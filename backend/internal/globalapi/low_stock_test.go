@@ -65,7 +65,7 @@ func newLowStockGatewayFixture(t *testing.T, ownership string) lowStockGatewayFi
 	require.NoError(t, err)
 	f := lowStockGatewayFixture{handler: gateway, db: db, pharmacy: v7(), outlet: v7(), sibling: v7(), product: v7(), tokens: map[string]string{}}
 	for actor, tenant := range tenants {
-		f.tokens[actor], err = signer.Mint("user-"+actor, tenant, time.Now(), time.Now().Add(15*time.Minute), "")
+		f.tokens[actor], err = signer.Mint("user-"+actor, tenant, time.Now(), time.Now().Add(15*time.Minute), "", "")
 		require.NoError(t, err)
 	}
 	f.root = "/v1/pharmacy/pharmacies/" + f.pharmacy + "/outlets/" + f.outlet

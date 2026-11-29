@@ -186,6 +186,16 @@ it("allows only the exact public signup and native verification paths without a 
   expect(refused.status).toBe(401);
 });
 
+it("allows only the exact server-side OIDC handshake endpoints before login", () => {
+  for (const path of ["/api/v1/auth/oidc/start", "/api/v1/auth/oidc/callback"]) {
+    const response = middleware(new NextRequest(`https://helivanta.app${path}`));
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  }
+  for (const path of ["/api/v1/auth/oidc", "/api/v1/auth/oidc/start/extra"]) {
+    expect(middleware(new NextRequest(`https://helivanta.app${path}`)).status).toBe(401);
+  }
+});
+
 it("allows only exact password recovery pages and browser endpoints before login", () => {
   for (const path of [
     "/recover-password",

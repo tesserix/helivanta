@@ -24,7 +24,7 @@ func (f supplierCompoundFixture) sourceStaffRequest(t *testing.T, actor authn.Pr
 		body, err = json.Marshal(input)
 		require.NoError(t, err)
 	}
-	token, err := f.signer.Mint(actor.Subject, actor.TenantID, actor.AuthTime, actor.IdleDeadline, "")
+	token, err := f.signer.Mint(actor.Subject, actor.TenantID, actor.AuthTime, actor.IdleDeadline, "", "")
 	require.NoError(t, err)
 	request := httptest.NewRequest(method, path, bytes.NewReader(body))
 	request.Header.Set("Authorization", "Bearer "+token)

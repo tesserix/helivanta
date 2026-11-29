@@ -173,7 +173,8 @@ Migration table declarations:
 - `0054_iam_staff_mfa_fences`: `iam_staff_mfa_commands`, `iam_staff_mfa_cancellations`, `iam_staff_mfa_fences`.
 - `0057_iam_security_keys`: `iam_security_keys`.
 - `0058_iam_manual_person_source_import`: `iam_manual_identity_profiles`, `iam_manual_identity_people`, `iam_manual_identity_bindings`, `iam_manual_identity_source_heads`, `iam_manual_identity_imports`.
-- `0059_iam_staff_account_unlocks`: `iam_staff_account_unlocks`, `iam_staff_account_unlock_outcomes`, `iam_staff_account_unlock_attempts`.
+- `0060_iam_oidc_handshakes`: `iam_oidc_handshakes`.
+- `0061_iam_staff_account_unlocks`: `iam_staff_account_unlocks`, `iam_staff_account_unlock_outcomes`, `iam_staff_account_unlock_attempts`.
 
 ## reference
 
@@ -2016,6 +2017,8 @@ Migration table declarations:
 | `GET /v1/auth/accounts` | bounded display-only choices after mailbox proof, no session required |
 | `GET /v1/auth/branding/:tenant` | published display-only branding must render before login; no identity or data access |
 | `GET /v1/auth/login/request/:id` | renders the login form before any Helivanta session exists |
+| `GET /v1/auth/oidc/callback` | completes the sign-in that creates the Helivanta session, so it cannot require one |
+| `GET /v1/auth/oidc/start` | starts a sign-in before any session exists; seals its own state and redirects to the identity provider |
 | `GET /v1/auth/password-recovery` | browser-bound retained recovery status; no session or native write |
 | `GET /v1/auth/release-capabilities` | bounded global onboarding availability; no tenant, account or targeting rules |
 | `GET /v1/auth/signup` | receipt-bound setup progress before a tenant session exists |
@@ -2027,6 +2030,7 @@ Migration table declarations:
 | `POST /v1/auth/login/factor` | checks the second factor that creates the session, so it cannot require one |
 | `POST /v1/auth/login/password` | checks the credential that creates the session, so it cannot require one |
 | `POST /v1/auth/login/password-change` | completes a sign-in whose password must change first, so it cannot require a session |
+| `POST /v1/auth/login/resume` | continues a sign-in right after password setup, so it cannot require a session |
 | `POST /v1/auth/password-recovery` | same-origin rate-limited mailbox delivery bound to a validated native tenant request; no account lookup |
 | `POST /v1/auth/password-recovery/cancel` | verified browser-bound cancellation of prepared intent only; processing commands remain fenced |
 | `POST /v1/auth/password-recovery/password` | verified browser-bound retained native reset command; ordinary password/MFA sign-in remains required |

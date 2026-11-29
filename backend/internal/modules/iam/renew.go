@@ -323,7 +323,7 @@ func (h *renewalHandlers) renew(c *gin.Context) {
 			"session_unavailable", "could not renew the session")
 		return
 	}
-	token, err := h.signer.Mint(p.Subject, tenantID, p.AuthTime, p.IdleDeadline, p.RecoveryGeneration)
+	token, err := h.signer.Mint(p.Subject, tenantID, p.AuthTime, p.IdleDeadline, p.RecoveryGeneration, p.ZitadelSessionID)
 	if err != nil {
 		logger.ErrorContext(c.Request.Context(), "renew: mint session failed", "err", err)
 		respond.Error(c, http.StatusServiceUnavailable,

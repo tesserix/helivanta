@@ -96,6 +96,7 @@ func (v *Verifier) Verify(raw string) (Claims, error) {
 		AuthTime:           time.Unix(claims.AuthTime, 0).UTC(),
 		IdleDeadline:       time.Unix(claims.IdleDeadline, 0).UTC(),
 		RecoveryGeneration: string(claims.RecoveryGeneration),
+		ZitadelSessionID:   claims.ZitadelSessionID,
 		IssuedAt:           issuedAt,
 		ExpiresAt:          expiresAt,
 		Issuer:             claims.Issuer,

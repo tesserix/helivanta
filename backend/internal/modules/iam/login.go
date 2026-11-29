@@ -231,6 +231,77 @@ func (h *LoginHandlers) Login(c *gin.Context) {
 		return
 	}
 
+	issued, refusal := h.issueSession(c, principal, req.TenantID)
+	if refusal != nil {
+		refusal.answer(c)
+		return
+	}
+	// renew_at tells the browser when to call POST /v1/auth/renew for
+	// the FIRST time (#916 Task 4, F3). Computed by renewAtFor
+	// (renew.go) — the same function the renewal endpoint itself uses,
+	// not a second copy of the arithmetic — so the two cannot drift;
+	// TestLoginAndRenewAgreeOnRenewAt pins that.
+	//
+	// Before this field existed, spec D5's "the client obeys the
+	// server's schedule" held for every renewal EXCEPT the first, which
+	// came from a hardcoded 5-minute constant in the browser
+	// (apps/shell/lib/renew.ts's FALLBACK_RENEWAL_INTERVAL_MS). Any
+	// deployment with SESSION_TTL under ~5 minutes therefore logged
+	// every clinician out before their first renewal ever fired —
+	// silently. (config.RequireSessionTTL, #921, now refuses only a TTL
+	// under 90s, so the 90s..5m range this field protects stays valid.)
+	// This is additive: a client that ignores the field behaves exactly as
+	// before.
+	//
+	// expires_at (#941) is when this session stops being honoured — see
+	// expiresAtFor (renew.go): the browser bounds its retry cadence after
+	// a failed renewal by it, so one failure cannot outlast the session.
+	respond.OK(c, gin.H{
+		"tenant_id":  issued.tenantID,
+		"renew_at":   renewAtFor(issued.now, h.ttl),
+		"expires_at": expiresAtFor(issued.now, h.ttl),
+	})
+}
+
+// issuedSession is what issueSession minted and set: the tenant chosen and
+// the one clock reading the cookie's idle deadline was computed from.
+type issuedSession struct {
+	tenantID string
+	now      time.Time
+}
+
+// loginRefusal is why issueSession minted nothing. stage is a fixed word
+// for logs (never a token or identity); answer writes the exact response
+// POST /v1/auth/login has always given for it, which that route alone
+// uses — the server-side callback redirects instead (#915 spec D1).
+type loginRefusal struct {
+	stage  string
+	answer func(*gin.Context)
+}
+
+func refuse(stage string, answer func(*gin.Context)) *loginRefusal {
+	return &loginRefusal{stage: stage, answer: answer}
+}
+
+func respondSessionUnavailable(c *gin.Context) {
+	respond.Error(c, http.StatusServiceUnavailable, "session_unavailable", "could not issue a session")
+}
+
+func respondIdentityUnavailable(c *gin.Context) {
+	respond.Error(c, http.StatusServiceUnavailable, "identity_unavailable", "could not verify account status")
+}
+
+func respondCredentialNotCurrent(c *gin.Context) {
+	respond.Unauthenticated(c, "credential is no longer current; sign in again")
+}
+
+// issueSession is the Login decision for an already-verified Zitadel
+// principal, shared by POST /v1/auth/login and the server-side OIDC
+// callback (#915 spec D1) so the two cannot drift. requestedTenant is ""
+// to take the subject's first binding, or the tenant the caller pinned. On
+// success the session cookie is set, the discovery and recovery cookies
+// cleared and the issuance audited; the caller writes only its own answer.
+func (h *LoginHandlers) issueSession(c *gin.Context, principal authn.Principal, requestedTenant string) (issuedSession, *loginRefusal) {
 	// #841: the budget sits HERE — after Verify succeeded (there is no
 	// subject to key on before it) and before ListRoles (the OpenFGA
 	// call every tenant's login traffic shares; refusing after it would
@@ -256,10 +327,11 @@ func (h *LoginHandlers) Login(c *gin.Context) {
 		if d := h.limiter.Allow("login:"+principal.Subject, h.limit, time.Now()); !d.Allowed {
 			slog.WarnContext(c.Request.Context(), "login rate limited",
 				"subject", principal.Subject, "retry_after_ms", d.RetryAfter.Milliseconds())
-			respond.TooManyRequests(c,
-				"too many sign-in attempts; retry in "+d.RetryAfter.Round(time.Second).String(),
-				d.RetryAfter, d.Limit, d.Remaining)
-			return
+			return issuedSession{}, refuse("rate_limited", func(c *gin.Context) {
+				respond.TooManyRequests(c,
+					"too many sign-in attempts; retry in "+d.RetryAfter.Round(time.Second).String(),
+					d.RetryAfter, d.Limit, d.Remaining)
+			})
 		}
 	} else {
 		requestid.Logger(c).WarnContext(c.Request.Context(), "login: rate limiter unavailable, admitting (fail open)")
@@ -268,13 +340,13 @@ func (h *LoginHandlers) Login(c *gin.Context) {
 	bindings, err := h.roles.ListRoles(c.Request.Context(), principal.Subject)
 	if err != nil {
 		requestid.Logger(c).ErrorContext(c.Request.Context(), "login: list roles failed", "err", err)
-		respond.Error(c, http.StatusServiceUnavailable,
-			"authz_unavailable", "authorization is temporarily unavailable")
-		return
+		return issuedSession{}, refuse("authz_unavailable", func(c *gin.Context) {
+			respond.Error(c, http.StatusServiceUnavailable,
+				"authz_unavailable", "authorization is temporarily unavailable")
+		})
 	}
 	if len(bindings) == 0 {
-		respondNoAccessibleTenant(c)
-		return
+		return issuedSession{}, refuse("no_accessible_tenant", respondNoAccessibleTenant)
 	}
 
 	// Default to the first binding's tenant — ListRoles returns bindings
@@ -288,12 +360,11 @@ func (h *LoginHandlers) Login(c *gin.Context) {
 	// naming a tenant the caller does not belong to discloses nothing
 	// beyond "not this session".
 	tenantID := bindings[0].TenantID
-	if req.TenantID != "" {
-		if !hasBindingForTenant(bindings, req.TenantID) {
-			respondNoAccessibleTenant(c)
-			return
+	if requestedTenant != "" {
+		if !hasBindingForTenant(bindings, requestedTenant) {
+			return issuedSession{}, refuse("no_accessible_tenant", respondNoAccessibleTenant)
 		}
-		tenantID = req.TenantID
+		tenantID = requestedTenant
 	}
 
 	// Fail closed with no session verifier: without it this handler
@@ -308,13 +379,10 @@ func (h *LoginHandlers) Login(c *gin.Context) {
 	if h.sessions == nil {
 		requestid.Logger(c).ErrorContext(c.Request.Context(),
 			"login: no session verifier configured; refusing to mint")
-		respond.Error(c, http.StatusServiceUnavailable,
-			"session_unavailable", "could not issue a session")
-		return
+		return issuedSession{}, refuse("session_unavailable", respondSessionUnavailable)
 	}
 	if h.currentIdentity == nil {
-		respond.Error(c, http.StatusServiceUnavailable, "identity_unavailable", "could not verify account status")
-		return
+		return issuedSession{}, refuse("identity_unavailable", respondIdentityUnavailable)
 	}
 	generation, credential, err := h.loginCredential(c.Request.Context(), principal, tenantID)
 	var current bool
@@ -326,16 +394,13 @@ func (h *LoginHandlers) Login(c *gin.Context) {
 	}
 	if err != nil {
 		if errors.Is(err, loginclient.ErrBadCredentials) {
-			respond.Unauthenticated(c, "credential is no longer current; sign in again")
-			return
+			return issuedSession{}, refuse("credential_not_current", respondCredentialNotCurrent)
 		}
 		requestid.Logger(c).ErrorContext(c.Request.Context(), "login: current credential evidence unavailable", "err", err)
-		respond.Error(c, http.StatusServiceUnavailable, "identity_unavailable", "could not verify account status")
-		return
+		return issuedSession{}, refuse("identity_unavailable", respondIdentityUnavailable)
 	}
 	if !current {
-		respond.Unauthenticated(c, "credential is no longer current; sign in again")
-		return
+		return issuedSession{}, refuse("credential_not_current", respondCredentialNotCurrent)
 	}
 	principal.RecoveryGeneration = generation
 
@@ -345,12 +410,12 @@ func (h *LoginHandlers) Login(c *gin.Context) {
 		err = c.Request.Context().Err()
 	}
 	if err != nil {
-		respond.Error(c, http.StatusServiceUnavailable, "authz_unavailable", "authorization is temporarily unavailable")
-		return
+		return issuedSession{}, refuse("authz_unavailable", func(c *gin.Context) {
+			respond.Error(c, http.StatusServiceUnavailable, "authz_unavailable", "authorization is temporarily unavailable")
+		})
 	}
 	if !hasBindingForTenant(bindings, tenantID) {
-		respondNoAccessibleTenant(c)
-		return
+		return issuedSession{}, refuse("no_accessible_tenant", respondNoAccessibleTenant)
 	}
 
 	// authTime is principal.AuthTime — Zitadel's auth_time, verified and
@@ -368,12 +433,10 @@ func (h *LoginHandlers) Login(c *gin.Context) {
 	// in the same response.
 	now := h.now()
 	token, err := h.signer.Mint(principal.Subject, tenantID, principal.AuthTime,
-		h.idleDeadlineFor(c, principal, now), principal.RecoveryGeneration)
+		h.idleDeadlineFor(c, principal, now), principal.RecoveryGeneration, principal.NativeSessionID)
 	if err != nil {
 		requestid.Logger(c).ErrorContext(c.Request.Context(), "login: mint session failed", "err", err)
-		respond.Error(c, http.StatusServiceUnavailable,
-			"session_unavailable", "could not issue a session")
-		return
+		return issuedSession{}, refuse("session_unavailable", respondSessionUnavailable)
 	}
 
 	// httpOnly and sameSite=Lax are unchanged from what
@@ -392,31 +455,7 @@ func (h *LoginHandlers) Login(c *gin.Context) {
 	c.SetCookie(authn.SessionCookie, token, int(h.ttl.Seconds()), "/", "", h.secureCookie, true)
 	audit.Log(c.Request.Context(), requestid.Logger(c), slog.LevelInfo, "auth.session.issued", "session issued",
 		"subject", principal.Subject, "tenant_id", tenantID)
-	// renew_at tells the browser when to call POST /v1/auth/renew for
-	// the FIRST time (#916 Task 4, F3). Computed by renewAtFor
-	// (renew.go) — the same function the renewal endpoint itself uses,
-	// not a second copy of the arithmetic — so the two cannot drift;
-	// TestLoginAndRenewAgreeOnRenewAt pins that.
-	//
-	// Before this field existed, spec D5's "the client obeys the
-	// server's schedule" held for every renewal EXCEPT the first, which
-	// came from a hardcoded 5-minute constant in the browser
-	// (apps/shell/lib/renew.ts's FALLBACK_RENEWAL_INTERVAL_MS). Any
-	// deployment with SESSION_TTL under ~5 minutes therefore logged
-	// every clinician out before their first renewal ever fired —
-	// silently. (config.RequireSessionTTL, #921, now refuses only a TTL
-	// under 90s, so the 90s..5m range this field protects stays valid.)
-	// This is additive: a client that ignores the field behaves exactly as
-	// before.
-	//
-	// expires_at (#941) is when this session stops being honoured — see
-	// expiresAtFor (renew.go): the browser bounds its retry cadence after
-	// a failed renewal by it, so one failure cannot outlast the session.
-	respond.OK(c, gin.H{
-		"tenant_id":  tenantID,
-		"renew_at":   renewAtFor(now, h.ttl),
-		"expires_at": expiresAtFor(now, h.ttl),
-	})
+	return issuedSession{tenantID: tenantID, now: now}, nil
 }
 
 // idleDeadlineFor decides the idle_deadline this mint carries. It is the

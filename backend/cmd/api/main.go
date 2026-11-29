@@ -121,6 +121,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	// Same rung for the server-side OIDC redirect_uri's origin (#915): a
+	// missing or wrong HELIVANTA_WEB_ORIGIN outside dev refuses boot.
+	webOrigin, err := cfg.ValidatedWebOrigin()
+	if err != nil {
+		return err
+	}
 	// Resolved alongside the signing key, for the same reason: a missing
 	// login-client PAT is a configuration defect, not a runtime one, and
 	// it should surface before anything else costs time or a network
@@ -649,17 +655,17 @@ func run() error {
 	// mistyping their password repeatedly) could lock people out of the
 	// sign-in page itself — a self-inflicted denial of service on the
 	// sign-in path that buckets are distinct specifically to prevent.
-	// AuthRequest/Password's Rule is bootstrap.LoginRateLimitRule(cfg)
-	// — these two do not yet warrant a budget shaped differently from
-	// POST /v1/auth/login's (all are "one browser tab's worth of login
-	// traffic"). Factor and Enroll are DIFFERENT and get their OWN Rule,
+	// AuthRequest/Password/Account/PasswordChange take
+	// bootstrap.SignInIPRateLimitRule(cfg), not POST /v1/auth/login's
+	// per-subject rule: they are keyed on client IP, which every person
+	// behind one hospital address shares (#1278). Factor and Enroll are DIFFERENT and get their OWN Rule,
 	// bootstrap.FactorRateLimitRule(cfg) — see that function's doc
 	// comment: each is a six-digit code-guessing surface and a PRIMARY
 	// brute-force control, not a page-load budget, so folding them into
 	// LoginRateLimitRule would size them for the wrong threat. They share
 	// the Rule but not the bucket (iam's enrollRateBucket).
 	loginUIHandlers := iam.NewLoginUIHandlers(zitadelLoginClient, db,
-		limiter, bootstrap.LoginRateLimitRule(cfg), bootstrap.FactorRateLimitRule(cfg))
+		limiter, bootstrap.SignInIPRateLimitRule(cfg), bootstrap.FactorRateLimitRule(cfg))
 	loginUIHandlers.SetNativeWebClientID(cfg.ZitadelClientID)
 	loginUIHandlers.SetWebAuthnRPID(webAuthnRPID)
 
@@ -694,8 +700,34 @@ func run() error {
 	}
 	bootstrap.MountPasswordRecovery(srv.Engine, recoveryHandlers.Start, recoveryHandlers.Status, recoveryHandlers.Verify, recoveryHandlers.Prepare, recoveryHandlers.Cancel, recoveryHandlers.Password)
 	bootstrap.MountAccountDiscovery(srv.Engine, signupHandlers.DiscoverAccounts, signupHandlers.VerifyAccounts, signupHandlers.AccountChoices)
+	bootstrap.MountLoginResume(srv.Engine, loginUIHandlers.Resume)
+	signupHandlers.SetSessionParker(loginUIHandlers)
+	// #915 spec D1: the server-side OIDC start and callback. The callback
+	// runs loginHandlers' own decision and, for a signup, the same
+	// continuation POST /v1/auth/signup/sign-in runs; both share the one
+	// limiter, each route under its own per-IP bucket.
+	oidcEndpoint, err := authn.DiscoverEndpoint(ctx, cfg.ZitadelIssuerURL)
+	if err != nil {
+		return err
+	}
+	signupSigninDeps := customeronboarding.SigninDeps{Tokens: zitadelVerifier, Revocations: revocationChecker, Limiter: limiter, Limit: bootstrap.LoginRateLimitRule(cfg)}
+	oidcHandshake, err := iam.NewOIDCHandshakeHandlers(iam.OIDCHandshakeDeps{
+		Login:       loginHandlers,
+		SigningSeed: sessionSeed,
+		ClientID:    cfg.ZitadelClientID,
+		Endpoint:    oidcEndpoint,
+		WebOrigin:   webOrigin,
+		Signup:      signupHandlers.ContinueSignedIn(signupSigninDeps),
+		DB:          db,
+		Limiter:     limiter,
+		Limit:       bootstrap.LoginRateLimitRule(cfg),
+	})
+	if err != nil {
+		return err
+	}
+	bootstrap.MountOIDCHandshake(srv.Engine, oidcHandshake.Start, oidcHandshake.Callback)
 	bootstrap.MountStaffSetup(srv.Engine, signupHandlers.StaffSetup(customeronboarding.StaffSetupDeps{Limiter: limiter, Limit: ratelimit.Rule{Rate: 20, Burst: 10, Per: time.Minute}}))
-	bootstrap.MountCustomerSignup(srv.Engine, releasePolicy.Admission("POST", "/v1/auth/signup"), signupHandlers.Start, signupHandlers.Status, signupHandlers.VerifyEmail, signupHandlers.Password, signupHandlers.EmailLink, signupHandlers.PasswordLink, signupHandlers.Signin(customeronboarding.SigninDeps{Tokens: zitadelVerifier, Revocations: revocationChecker, Limiter: limiter, Limit: bootstrap.LoginRateLimitRule(cfg)}), signupHandlers.NewReceipt)
+	bootstrap.MountCustomerSignup(srv.Engine, releasePolicy.Admission("POST", "/v1/auth/signup"), signupHandlers.Start, signupHandlers.Status, signupHandlers.VerifyEmail, signupHandlers.Password, signupHandlers.EmailLink, signupHandlers.PasswordLink, signupHandlers.Signin(signupSigninDeps), signupHandlers.NewReceipt)
 
 	for _, m := range registry.All() {
 		if owner, ok := m.(*iam.Module); ok {

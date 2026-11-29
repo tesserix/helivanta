@@ -81,6 +81,17 @@ var UnauthenticatedRoutes = map[string]string{
 	// server-held Zitadel session as the factor step, at its own stage.
 	"POST /v1/auth/login/password-change": "completes a sign-in whose password must change first, so it cannot require a session",
 
+	// #1778: continues a sign-in with the session a password-setup step
+	// parked server-side, bound to an HttpOnly cookie; it finishes only
+	// through the same sufficiency decision as the password step.
+	"POST /v1/auth/login/resume": "continues a sign-in right after password setup, so it cannot require a session",
+	// #915 spec D1: the server-side OIDC handshake. Start runs before any
+	// identity is known and only sets a sealed, path-scoped cookie and
+	// redirects to Zitadel; the callback creates the Helivanta session the
+	// same way POST /v1/auth/login does, so neither can require one.
+	"GET /v1/auth/oidc/start":    "starts a sign-in before any session exists; seals its own state and redirects to the identity provider",
+	"GET /v1/auth/oidc/callback": "completes the sign-in that creates the Helivanta session, so it cannot require one",
+
 	// Liveness and readiness. Deliberately outside /v1 and unlimited: a
 	// throttled or authenticated probe takes a healthy replica out of
 	// service, which is the failure mode these exist to prevent.
@@ -92,6 +103,20 @@ var UnauthenticatedRoutes = map[string]string{
 func MountReleaseAvailability(e *gin.Engine, handler gin.HandlerFunc) {
 	mustHandler("GET /v1/auth/release-capabilities", handler)
 	e.GET("/v1/auth/release-capabilities", handler)
+}
+
+// MountLoginResume mounts the post-setup sign-in continuation (#1778).
+func MountLoginResume(e *gin.Engine, handler gin.HandlerFunc) {
+	mustHandler("POST /v1/auth/login/resume", handler)
+	e.POST("/v1/auth/login/resume", handler)
+}
+
+// MountOIDCHandshake mounts the server-side OIDC start and callback (#915).
+func MountOIDCHandshake(e *gin.Engine, start, callback gin.HandlerFunc) {
+	mustHandler("GET /v1/auth/oidc/start", start)
+	mustHandler("GET /v1/auth/oidc/callback", callback)
+	e.GET("/v1/auth/oidc/start", start)
+	e.GET("/v1/auth/oidc/callback", callback)
 }
 
 // MountStaffSetup mounts only the recipient capability endpoint before sign-in.

@@ -132,6 +132,16 @@ Both run in CI (slice 0, agreed 2026-11-28):
 1. **Proven.** Against the e2e job's real Zitadel, the `id_token`'s `sid` is the v2 session of the same user. `DELETE /v2/sessions/{sid}` with the login-client PAT alone, without the session token, returns 200, and the session then reads 404. D4 needs no fallback.
 2. **Proven.** On Chromium, Firefox and WebKit, the `Lax` cookie on `/api/v1/auth/oidc` reached the callback after a cross-site 302. The `Strict` control did not reach it.
 
+## Implementation notes and residual risks (slice 2, 2026-11-29)
+
+- **Freshness is checked, not trusted.** `prompt=login` is a request. The callback also refuses an `id_token` whose `auth_time` is before the handshake's `issued_at`, less the one-minute clock-skew allowance (OIDC Core 3.1.2.1). A reused live Zitadel session keeps its original `auth_time`, so this check is what makes "a surviving Zitadel session never signs the next person in" structural.
+- **Single use is a ledger, not the seal.** The callback records the state's hash in `iam_oidc_handshakes` before the code exchange, and refuses a second use. The row expires at `issued_at` + 60 minutes + the skew allowance, so a replica with a lagging clock cannot open a seal whose row was already swept. If the ledger cannot be written, the callback refuses.
+- **More than one handshake cookie is refused** (`cookie_ambiguous`), as the signup receipt is.
+- **Residual: a sibling host can plant a handshake.** A cookie set for `.helivanta.app` by another `*.helivanta.app` host would reach the callback. If it is the only cookie, it can complete a sign-in the attacker started, which is login CSRF. Every `*.helivanta.app` host must therefore stay first-party. A `__Host-` prefix would close this, but it requires `Path=/`, which is incompatible with scoping the cookie to `/api/v1/auth/oidc`.
+- **Residual: start is a cross-site-triggerable GET.** A third-party page can restart a victim's sign-in and prefill `login_hint`. This is a nuisance and availability matter only: nothing is granted without the password, and it is consistent with "a later start wins" (D2).
+- **Signing-key rotation strands in-flight sign-ins.** The handshake key derives from the session signing key. After a rotation, a handshake started before it no longer opens, and the callback lands on the start-again page (fail closed).
+- **`POST /v1/auth/login` now records `sid` too.** Because it shares the Login decision, an `id_token` whose `sid` exceeds 128 bytes is refused with 503 `session_unavailable` on both paths. Zitadel's `sid` is an 18-digit snowflake.
+
 ## Not in scope
 
 Renewal and idle timeout (unchanged), passkeys (#422), enterprise SSO (#423), D10 and D11 of #1751. D11 builds on this spec's callback, not on `oidc-client-ts`, so it waits for it.

@@ -2436,6 +2436,6 @@ writes to the owner. An owner
 Errors keep the reset's status codes with unlock copy: 401 `fresh_auth_required`
 "Sign in again to unlock accounts"; 403 and 404 "You can't unlock this account";
 400 invalid intent; 409 changed Staff, link or command; 503 unavailable.
-IAM migration `0059_iam_staff_account_unlocks` is additive, tenant-isolated and
+IAM migration `0061_iam_staff_account_unlocks` is additive, tenant-isolated and
 append-only, and grants the system pool only the identifier columns the
 reconciler selects.

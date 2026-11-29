@@ -26,10 +26,10 @@ a real read under it, which is a separate, not-yet-done task (see D7).
 | `SESSION_SIGNING_KEY` | `kv/data/helivanta/helivanta-api/session-signing-key` | Signs and verifies every Helivanta session token (Ed25519 seed) | Credential forgery — holder can mint valid sessions for any user, indistinguishable from a real login, until the key is rotated |
 | `ZITADEL_LOGIN_CLIENT_TOKEN` | `kv/data/helivanta/helivanta-api/zitadel-login-client-token` | PAT for Helivanta's `IAM_LOGIN_CLIENT` machine user; lets Helivanta's own login form check credentials and finalise sign-ins against production Zitadel | Instance-level (D2): a leaked PAT can finalise an OIDC auth request for **any** app on the shared Zitadel instance, not just Helivanta. Helivanta holding its own machine user buys independent revocation, attribution, and rotation — it does not narrow what the credential can do once read |
 
-`HELIVANTA_WEB_ORIGIN` used to appear here as config that refused boot when
-unset. The API no longer reads it (#947 deleted the hosted-login handoff it
-existed to guard), so a deployment may drop it; leaving it set is harmless.
-It was never a secret and never belonged under `kv/data/helivanta/*`.
+`HELIVANTA_WEB_ORIGIN` is config, not a secret, and never belongs under
+`kv/data/helivanta/*`. Since #915 the API reads it again as the origin of the
+server-side OIDC redirect URI, and outside dev refuses to boot unless it is
+exactly `https://helivanta.app` (the `helivanta-api` chart's `webOrigin`).
 
 ## Delivery chain (D4)
 
@@ -283,6 +283,12 @@ two boot secrets — a restart is cheap and the values change rarely — and is
 explicitly **not** the model for the per-tenant integration credentials
 #45 also describes, which need rotation without downtime and are why that
 work is a separate, not-yet-built slice.
+
+Rotating `SESSION_SIGNING_KEY` also changes the key the server-side OIDC
+handshake seals its `helivanta_oidc` cookie with (#915, HKDF from the same
+seed). A sign-in started before the restart and finished after it lands on
+the start-again page and must be started again. This is fail-closed by
+design, and nobody is signed in by it.
 
 ## Runtime Transit access
 

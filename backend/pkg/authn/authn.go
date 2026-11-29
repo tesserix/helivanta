@@ -25,8 +25,17 @@ const principalKey = "authn.principal"
 var ErrNoAuthTime = errors.New("authn: token has no auth_time claim")
 
 type Principal struct {
-	Subject            string `json:"subject"`
-	NativeSessionID    string `json:"-"`
+	Subject         string `json:"subject"`
+	NativeSessionID string `json:"-"`
+	// ZitadelSessionID is the Zitadel session a Helivanta session recorded
+	// at sign-in (#915 spec D4), carried by re-mints so sign-out can end
+	// it. Only a Helivanta session sets it, and it is never native-session
+	// evidence: NativeSessionID, from a verified Zitadel ID token, is.
+	ZitadelSessionID string `json:"-"`
+	// Nonce is a Zitadel ID token's `nonce`, compared by the server-side
+	// callback against the one it sealed at start (#915 spec D1). Empty
+	// for every other principal; nothing else may read it.
+	Nonce              string `json:"-"`
 	RecoveryGeneration string `json:"-"`
 	// TenantID is Helivanta's own fact, not the identity provider's (spec
 	// docs/superpowers/specs/2026-08-15-zitadel-auth-design.md, decision

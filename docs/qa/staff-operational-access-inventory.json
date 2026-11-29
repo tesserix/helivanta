@@ -1,10 +1,10 @@
 {
   "format_version": 1,
-  "registry_sha256": "81af02e48c0a351999f3f4969dd1a15ca76fe8bcbe4d046357ab8c735aa0d889",
+  "registry_sha256": "35613d95fb2521732942fc76c848c0e190455fe5e0e9da83e67492edf04cfb76",
   "scope": "Registered HTTP routes, unauthenticated allowlist entries, async consumers and broadcasts only. This is a source-review ledger, not proof of runtime cutoff or a complete inventory of timers, external integrations and unregistered background work.",
   "summary": {
-    "total": 1344,
-    "unclassified": 1183
+    "total": 1347,
+    "unclassified": 1186
   },
   "entries": [
     {
@@ -3187,7 +3187,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2dd1f2e3d8b45911e2aa9f75c3b3d1a42cfa7a29a38913f5ba3f07fa31f4a645",
+            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -3236,7 +3236,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2dd1f2e3d8b45911e2aa9f75c3b3d1a42cfa7a29a38913f5ba3f07fa31f4a645",
+            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -4269,7 +4269,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2dd1f2e3d8b45911e2aa9f75c3b3d1a42cfa7a29a38913f5ba3f07fa31f4a645",
+            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
             "symbol": "m.registerPartnerGrantDrafts(g, deps)"
           },
           {
@@ -4316,7 +4316,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2dd1f2e3d8b45911e2aa9f75c3b3d1a42cfa7a29a38913f5ba3f07fa31f4a645",
+            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
             "symbol": "m.registerPartnerGrantDrafts(g, deps)"
           },
           {
@@ -4619,17 +4619,17 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2dd1f2e3d8b45911e2aa9f75c3b3d1a42cfa7a29a38913f5ba3f07fa31f4a645",
+            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
             "symbol": "func (m *Module) Routes("
           },
           {
             "path": "backend/pkg/authn/authn.go",
-            "sha256": "574362e77052d4c94d2f206b54b0ce3c9b9e053155fadad46eba3dc00abda90c",
+            "sha256": "0acc3945e36c7eeb937f2a684563030f0a7fa8b02579f34968d202f39771fec2",
             "symbol": "func verifyCredential("
           },
           {
             "path": "backend/internal/modules/iam/renew.go",
-            "sha256": "1027d3aef2a5820a8e47c2966a56742b2250a0515d70590f95f05e90b771887c",
+            "sha256": "6664feee06d4f54a681e2c514f6d4041cc45735eb2bda49a0937b4db7eddecf2",
             "symbol": "func (h *renewalHandlers) renew("
           }
         ],
@@ -4664,17 +4664,17 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2dd1f2e3d8b45911e2aa9f75c3b3d1a42cfa7a29a38913f5ba3f07fa31f4a645",
+            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
             "symbol": "func (m *Module) Routes("
           },
           {
             "path": "backend/pkg/authn/authn.go",
-            "sha256": "574362e77052d4c94d2f206b54b0ce3c9b9e053155fadad46eba3dc00abda90c",
+            "sha256": "0acc3945e36c7eeb937f2a684563030f0a7fa8b02579f34968d202f39771fec2",
             "symbol": "func verifyCredential("
           },
           {
             "path": "backend/internal/modules/iam/activity.go",
-            "sha256": "dbb335a0083b34ddce857252f9c8eaaa31702e752ca3fbfa4b8a5891fd4a9474",
+            "sha256": "bb222a2f8d91822fb4fc72add46185585aceec3ffc6944ad9c8bd6e2ccdb3ab1",
             "symbol": "func (h *activityHandlers) activity("
           }
         ],
@@ -4799,12 +4799,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2dd1f2e3d8b45911e2aa9f75c3b3d1a42cfa7a29a38913f5ba3f07fa31f4a645",
+            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
             "symbol": "func (m *Module) Routes("
           },
           {
             "path": "backend/pkg/authn/authn.go",
-            "sha256": "574362e77052d4c94d2f206b54b0ce3c9b9e053155fadad46eba3dc00abda90c",
+            "sha256": "0acc3945e36c7eeb937f2a684563030f0a7fa8b02579f34968d202f39771fec2",
             "symbol": "func verifyCredential("
           },
           {
@@ -4977,7 +4977,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2dd1f2e3d8b45911e2aa9f75c3b3d1a42cfa7a29a38913f5ba3f07fa31f4a645",
+            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -5021,7 +5021,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2dd1f2e3d8b45911e2aa9f75c3b3d1a42cfa7a29a38913f5ba3f07fa31f4a645",
+            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -5373,7 +5373,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2dd1f2e3d8b45911e2aa9f75c3b3d1a42cfa7a29a38913f5ba3f07fa31f4a645",
+            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
             "symbol": "m.registerPartnerGrantDrafts(g, deps)"
           },
           {
@@ -21753,7 +21753,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "4db96bd571a5d5b0c204e593d748d1338012eaddde4c89ab317179e98c26b6bf",
+            "sha256": "4f0ac2c18d4fd876c743c69275b2af1fdf10bf383f19ccfe62e8d7a77711c647",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -23118,7 +23118,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "4db96bd571a5d5b0c204e593d748d1338012eaddde4c89ab317179e98c26b6bf",
+            "sha256": "4f0ac2c18d4fd876c743c69275b2af1fdf10bf383f19ccfe62e8d7a77711c647",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -23696,7 +23696,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "4db96bd571a5d5b0c204e593d748d1338012eaddde4c89ab317179e98c26b6bf",
+            "sha256": "4f0ac2c18d4fd876c743c69275b2af1fdf10bf383f19ccfe62e8d7a77711c647",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -24931,7 +24931,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "4db96bd571a5d5b0c204e593d748d1338012eaddde4c89ab317179e98c26b6bf",
+            "sha256": "4f0ac2c18d4fd876c743c69275b2af1fdf10bf383f19ccfe62e8d7a77711c647",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -25113,7 +25113,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "4db96bd571a5d5b0c204e593d748d1338012eaddde4c89ab317179e98c26b6bf",
+            "sha256": "4f0ac2c18d4fd876c743c69275b2af1fdf10bf383f19ccfe62e8d7a77711c647",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -25167,7 +25167,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "4db96bd571a5d5b0c204e593d748d1338012eaddde4c89ab317179e98c26b6bf",
+            "sha256": "4f0ac2c18d4fd876c743c69275b2af1fdf10bf383f19ccfe62e8d7a77711c647",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -26792,7 +26792,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "4db96bd571a5d5b0c204e593d748d1338012eaddde4c89ab317179e98c26b6bf",
+            "sha256": "4f0ac2c18d4fd876c743c69275b2af1fdf10bf383f19ccfe62e8d7a77711c647",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -27319,7 +27319,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "4db96bd571a5d5b0c204e593d748d1338012eaddde4c89ab317179e98c26b6bf",
+            "sha256": "4f0ac2c18d4fd876c743c69275b2af1fdf10bf383f19ccfe62e8d7a77711c647",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -27646,7 +27646,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "4db96bd571a5d5b0c204e593d748d1338012eaddde4c89ab317179e98c26b6bf",
+            "sha256": "4f0ac2c18d4fd876c743c69275b2af1fdf10bf383f19ccfe62e8d7a77711c647",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -27875,7 +27875,7 @@
           },
           {
             "path": "backend/internal/customeronboarding/handlers.go",
-            "sha256": "2517b6017a1103b32b73df3e259577e83d806869aa0625534c966c258483acdc",
+            "sha256": "037e4adc429b18ca0146b07325d281326147fc8729fc9f234643cafac22711c9",
             "symbol": "func (h *Handlers) browser("
           }
         ],
@@ -27902,6 +27902,26 @@
       "registration": {
         "route": "GET /v1/auth/login/request/:id",
         "rationale": "renders the login form before any Helivanta session exists"
+      },
+      "review": null
+    },
+    {
+      "id": "unauthenticated_http platform GET /v1/auth/oidc/callback",
+      "kind": "unauthenticated_http",
+      "module": "platform",
+      "registration": {
+        "route": "GET /v1/auth/oidc/callback",
+        "rationale": "completes the sign-in that creates the Helivanta session, so it cannot require one"
+      },
+      "review": null
+    },
+    {
+      "id": "unauthenticated_http platform GET /v1/auth/oidc/start",
+      "kind": "unauthenticated_http",
+      "module": "platform",
+      "registration": {
+        "route": "GET /v1/auth/oidc/start",
+        "rationale": "starts a sign-in before any session exists; seals its own state and redirects to the identity provider"
       },
       "review": null
     },
@@ -27957,7 +27977,7 @@
           },
           {
             "path": "backend/internal/customeronboarding/handlers.go",
-            "sha256": "2517b6017a1103b32b73df3e259577e83d806869aa0625534c966c258483acdc",
+            "sha256": "037e4adc429b18ca0146b07325d281326147fc8729fc9f234643cafac22711c9",
             "symbol": "func (h *Handlers) browser("
           }
         ],
@@ -27989,7 +28009,7 @@
           },
           {
             "path": "backend/internal/customeronboarding/handlers.go",
-            "sha256": "2517b6017a1103b32b73df3e259577e83d806869aa0625534c966c258483acdc",
+            "sha256": "037e4adc429b18ca0146b07325d281326147fc8729fc9f234643cafac22711c9",
             "symbol": "func (h *Handlers) browser("
           }
         ],
@@ -28056,6 +28076,16 @@
       "registration": {
         "route": "POST /v1/auth/login/password-change",
         "rationale": "completes a sign-in whose password must change first, so it cannot require a session"
+      },
+      "review": null
+    },
+    {
+      "id": "unauthenticated_http platform POST /v1/auth/login/resume",
+      "kind": "unauthenticated_http",
+      "module": "platform",
+      "registration": {
+        "route": "POST /v1/auth/login/resume",
+        "rationale": "continues a sign-in right after password setup, so it cannot require a session"
       },
       "review": null
     },

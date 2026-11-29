@@ -1,5 +1,9 @@
 # Manual test cases and MVP reviews
 
+For the full hospital-owned/standalone pharmacy design and owner/reviewer
+walkthroughs, start with the [Pharmacy testing handbook](pharmacy/README.md).
+It includes 67 detailed case templates and editable diagrams.
+
 Start with the owner testing guide to understand the features, prerequisites and known blockers. Use the issue review to compare delivered work with the remaining scope, then record your test results in the CSV.
 
 - [Owner testing guide](pilot-mvp-owner-testing-guide.md)

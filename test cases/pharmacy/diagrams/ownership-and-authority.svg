@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1110" viewBox="0 0 1440 1110" role="img" aria-labelledby="title desc">
+<title id="title">Two pharmacy models, explicit authority</title>
+<desc id="desc">Business ownership, employment and operating permission are separate records. Solid: ownership/source structure. Dashed: separately reviewed relationship or authority. Neither implies clinical approval.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/></marker></defs>
+<rect width="1440" height="1110" fill="#f8fafc"/>
+<text x="40" y="52" font-family="Arial, sans-serif" font-size="29" font-weight="700" fill="#0f172a">Two pharmacy models, explicit authority</text>
+<text x="40" y="88" font-family="Arial, sans-serif" font-size="18" fill="#475569">Business ownership, employment and operating permission are separate records.</text>
+<rect x="40" y="125" width="650" height="660" rx="16" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="62" y="158" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#2563eb">HOSPITAL CUSTOMER / TENANT A</text>
+<rect x="750" y="125" width="650" height="660" rx="16" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+<text x="772" y="158" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#059669">PHARMACY CUSTOMER / TENANT B</text>
+<polyline points="365,275 365,300 205,300 205,325" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<polyline points="365,275 365,300 520,300 520,325" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<polyline points="205,425 205,490" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<polyline points="520,425 520,490" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<polyline points="330,375 390,375" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<polyline points="205,590 205,625 260,625 260,665" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<polyline points="520,590 520,625 470,625 470,665" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<polyline points="1075,275 1075,325" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<polyline points="1075,425 1075,455 920,455 920,490" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<polyline points="1075,425 1075,455 1230,455 1230,490" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<polyline points="920,590 920,625 970,625 970,665" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<polyline points="1230,590 1230,625 1180,625 1180,665" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<g id="hc"><rect x="80" y="200" width="570" height="75" rx="11" fill="#eff6ff" stroke="#2563eb" stroke-width="1.7"/>
+<text x="97" y="234" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Tenant-owned identity organisation</text>
+<text x="97" y="257" font-family="Arial, sans-serif" font-size="17" fill="#334155">Current account, membership and session</text>
+</g>
+<g id="hh"><rect x="80" y="325" width="250" height="100" rx="11" fill="#eff6ff" stroke="#2563eb" stroke-width="1.7"/>
+<text x="97" y="360.5" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Hospital establishment</text>
+<text x="97" y="383.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">Workforce owns its employed</text>
+<text x="97" y="405.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">Staff</text>
+</g>
+<g id="hp"><rect x="390" y="325" width="260" height="100" rx="11" fill="#eff6ff" stroke="#2563eb" stroke-width="1.7"/>
+<text x="407" y="371.5" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Pharmacy organisation</text>
+<text x="407" y="394.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">Ownership: hospital_owned</text>
+</g>
+<g id="hd"><rect x="80" y="490" width="250" height="100" rx="11" fill="#eff6ff" stroke="#2563eb" stroke-width="1.7"/>
+<text x="97" y="525.5" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Pharmacy department</text>
+<text x="97" y="548.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">Current structure, Staff</text>
+<text x="97" y="570.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">and assignments</text>
+</g>
+<g id="ho"><rect x="390" y="490" width="260" height="100" rx="11" fill="#eff6ff" stroke="#2563eb" stroke-width="1.7"/>
+<text x="407" y="525.5" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Hospital outlets</text>
+<text x="407" y="548.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">H-1 / H-2: separate outlet</text>
+<text x="407" y="570.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">stock and grants</text>
+</g>
+<g id="hb"><rect x="130" y="665" width="470" height="80" rx="11" fill="#fffbeb" stroke="#b45309" stroke-width="1.7"/>
+<text x="147" y="701.5" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Reviewed department/outlet binding</text>
+<text x="147" y="724.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">Required current source for hospital stocktake work</text>
+</g>
+<g id="ic"><rect x="790" y="200" width="570" height="75" rx="11" fill="#ecfdf5" stroke="#059669" stroke-width="1.7"/>
+<text x="807" y="234" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Tenant-owned identity organisation</text>
+<text x="807" y="257" font-family="Arial, sans-serif" font-size="17" fill="#334155">Separate customer accounts and current session</text>
+</g>
+<g id="ip"><rect x="790" y="325" width="570" height="100" rx="11" fill="#ecfdf5" stroke="#059669" stroke-width="1.7"/>
+<text x="807" y="371.5" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Pharmacy organisation</text>
+<text x="807" y="394.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">Ownership: independent or chain</text>
+</g>
+<g id="ie"><rect x="790" y="490" width="260" height="100" rx="11" fill="#ecfdf5" stroke="#059669" stroke-width="1.7"/>
+<text x="807" y="525.5" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Pharmacy employer</text>
+<text x="807" y="548.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">Typed Workforce Staff and</text>
+<text x="807" y="570.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">reviewed account links</text>
+</g>
+<g id="io"><rect x="1100" y="490" width="260" height="100" rx="11" fill="#ecfdf5" stroke="#059669" stroke-width="1.7"/>
+<text x="1117" y="525.5" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Branches I-1 / I-2</text>
+<text x="1117" y="548.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">Pharma-owned outlets and</text>
+<text x="1117" y="570.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">separate stock</text>
+</g>
+<g id="id"><rect x="840" y="665" width="470" height="80" rx="11" fill="#fffbeb" stroke="#b45309" stroke-width="1.7"/>
+<text x="857" y="701.5" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Current exact-outlet operating duty</text>
+<text x="857" y="724.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">Reader, counter, reviewer or receiver are distinct</text>
+</g>
+<g id="ledger"><rect x="40" y="825" width="1360" height="80" rx="11" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.7"/>
+<text x="57" y="861.5" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">ONE OUTLET STOCK OWNER: PHARMACONNECT</text>
+<text x="57" y="884.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">Both models use outlet-scoped product / batch / location / immutable movement records. No shared branch balance.</text>
+</g>
+<g id="collab"><rect x="40" y="950" width="1360" height="105" rx="11" fill="#fff1f2" stroke="#be123c" stroke-width="1.7"/>
+<text x="57" y="988" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">SEPARATE HOSPITAL SUPPLY COLLABORATION — RELEASE LOCKED</text>
+<text x="57" y="1011" font-family="Arial, sans-serif" font-size="17" fill="#334155">A pharmacy may supply a hospital without becoming hospital-owned. Bilateral terms, recipient account/group grants, source acknowledgement and current authority remain</text>
+<text x="57" y="1033" font-family="Arial, sans-serif" font-size="17" fill="#334155">required.</text>
+</g>
+<text x="40" y="1092" font-family="Arial, sans-serif" font-size="16" fill="#475569">Solid: ownership/source structure. Dashed: separately reviewed relationship or authority. Neither implies clinical approval.</text></svg>

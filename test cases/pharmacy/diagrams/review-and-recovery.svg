@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1160" viewBox="0 0 1440 1160" role="img" aria-labelledby="title desc">
+<title id="title">A reviewer checks the exact purpose and version</title>
+<desc id="desc">There is no universal Reviewer role. Account-link, licence, stocktake, quality and clinical reviews are different. Owner appoints authorised actors. Professional qualification and clinical approval are never inferred from administrative ownership.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/></marker></defs>
+<rect width="1440" height="1160" fill="#f8fafc"/>
+<text x="40" y="52" font-family="Arial, sans-serif" font-size="29" font-weight="700" fill="#0f172a">A reviewer checks the exact purpose and version</text>
+<text x="40" y="88" font-family="Arial, sans-serif" font-size="18" fill="#475569">There is no universal Reviewer role. Account-link, licence, stocktake, quality and clinical reviews are different.</text>
+<polyline points="450,220 515,220" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<polyline points="925,220 990,220" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<polyline points="1195,280 1195,335 220,335 220,400" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<polyline points="400,455 535,455" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<polyline points="895,455 1040,455" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<polyline points="715,510 715,610" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<polyline points="220,510 220,610" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<polyline points="1220,510 1220,610" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<polyline points="1220,705 1220,805" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+<polyline points="220,705 220,805" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<g id="g1"><rect x="40" y="160" width="410" height="120" rx="11" fill="#fffbeb" stroke="#b45309" stroke-width="1.7"/>
+<text x="57" y="205.5" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">1. Availability</text>
+<text x="57" y="228.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">Released capability + provider dependencies +</text>
+<text x="57" y="250.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">valid pilot where required</text>
+</g>
+<g id="g2"><rect x="515" y="160" width="410" height="120" rx="11" fill="#fffbeb" stroke="#b45309" stroke-width="1.7"/>
+<text x="532" y="205.5" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">2. Current identity and scope</text>
+<text x="532" y="228.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">Signed account, exact tenant, Staff source and</text>
+<text x="532" y="250.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">current action assignment</text>
+</g>
+<g id="g3"><rect x="990" y="160" width="410" height="120" rx="11" fill="#fffbeb" stroke="#b45309" stroke-width="1.7"/>
+<text x="1007" y="205.5" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">3. Object and decision</text>
+<text x="1007" y="228.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">Exact outlet/version, maker history, evidence</text>
+<text x="1007" y="250.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">and domain prerequisites</text>
+</g>
+<g id="p"><rect x="40" y="400" width="360" height="110" rx="11" fill="#eff6ff" stroke="#2563eb" stroke-width="1.7"/>
+<text x="57" y="440.5" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Maker prepares</text>
+<text x="57" y="463.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">Retained intent, current source and</text>
+<text x="57" y="485.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">command identity</text>
+</g>
+<g id="r"><rect x="535" y="400" width="360" height="110" rx="11" fill="#ecfdf5" stroke="#059669" stroke-width="1.7"/>
+<text x="552" y="440.5" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Independent reviewer</text>
+<text x="552" y="463.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">Correct review purpose; genuine</text>
+<text x="552" y="485.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">independence; current exact version</text>
+</g>
+<g id="c"><rect x="1040" y="400" width="360" height="110" rx="11" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.7"/>
+<text x="1057" y="440.5" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Owning module commits</text>
+<text x="1057" y="463.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">Valid state transition + stock/financial</text>
+<text x="1057" y="485.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">effect + audit/outbox where required</text>
+</g>
+<g id="self"><rect x="535" y="610" width="360" height="95" rx="11" fill="#fff1f2" stroke="#be123c" stroke-width="1.7"/>
+<text x="552" y="643" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Self / alias / stale source?</text>
+<text x="552" y="666" font-family="Arial, sans-serif" font-size="17" fill="#334155">Refuse. A second login does not create</text>
+<text x="552" y="688" font-family="Arial, sans-serif" font-size="17" fill="#334155">independence.</text>
+</g>
+<g id="unknown"><rect x="1040" y="610" width="360" height="95" rx="11" fill="#fffbeb" stroke="#b45309" stroke-width="1.7"/>
+<text x="1057" y="643" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Response lost?</text>
+<text x="1057" y="666" font-family="Arial, sans-serif" font-size="17" fill="#334155">Unknown is not failed. Retain original</text>
+<text x="1057" y="688" font-family="Arial, sans-serif" font-size="17" fill="#334155">command reference.</text>
+</g>
+<g id="recover"><rect x="1040" y="805" width="360" height="100" rx="11" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.7"/>
+<text x="1057" y="840.5" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Recover original result</text>
+<text x="1057" y="863.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">Reauthorise; exact receipt/replay; never</text>
+<text x="1057" y="885.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">post a new intent to guess</text>
+</g>
+<g id="failed"><rect x="40" y="610" width="360" height="95" rx="11" fill="#fff1f2" stroke="#be123c" stroke-width="1.7"/>
+<text x="57" y="643" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">Dependency unavailable?</text>
+<text x="57" y="666" font-family="Arial, sans-serif" font-size="17" fill="#334155">Fail closed. No fabricated permission,</text>
+<text x="57" y="688" font-family="Arial, sans-serif" font-size="17" fill="#334155">zero balance or success.</text>
+</g>
+<g id="retained"><rect x="40" y="805" width="855" height="100" rx="11" fill="#ffffff" stroke="#64748b" stroke-width="1.7"/>
+<text x="57" y="840.5" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">History stays; new work remains separately gated</text>
+<text x="57" y="863.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">Withdrawal/revocation does not delete evidence. Narrow authorised recovery does not allow new count,</text>
+<text x="57" y="885.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">release or approval.</text>
+</g>
+<g id="gate"><rect x="40" y="970" width="1360" height="110" rx="11" fill="#ffffff" stroke="#64748b" stroke-width="1.7"/>
+<text x="57" y="1021.5" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">ACCEPTANCE: OBSERVED UI + OWNER STATE + RETAINED EVIDENCE</text>
+<text x="57" y="1044.5" font-family="Arial, sans-serif" font-size="17" fill="#334155">PASS only after this run proves the expected outcome. Missing release/source/fixture is BLOCKED. All 67 manual templates start NOT RUN.</text>
+</g>
+<text x="40" y="1142" font-family="Arial, sans-serif" font-size="16" fill="#475569">Owner appoints authorised actors. Professional qualification and clinical approval are never inferred from administrative ownership.</text></svg>

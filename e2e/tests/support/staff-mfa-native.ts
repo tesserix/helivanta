@@ -7,6 +7,7 @@ import { uuidv7 } from "./pharmacy";
 import { generateTOTP } from "./totp";
 import { ZITADEL_ORIGIN } from "./hosts";
 import { chooseAuthenticatorApp } from "./enrol-step";
+import { renewRecoveredNativeSession } from "./native-session-renewal";
 import nativeStaffTenants from "../../../scripts/lib/native-staff-fixture-tenants.json" with { type: "json" };
 
 const permissions = "/api/v1/iam/me/permissions";
@@ -441,7 +442,7 @@ export async function exerciseNativeStaffMFARecovery(
     }
     await targetPage.waitForURL((url) => url.pathname === "/dashboard", { timeout: 35000 });
     await identity(targetPage.request, tenant);
-    expect((await targetPage.request.post("/api/v1/auth/renew")).status()).toBe(200);
+    await renewRecoveredNativeSession(targetPage.request);
     await identity(targetPage.request, tenant);
     await page.getByRole("button", { name: "Check recovery status", exact: true }).click();
     await expect(

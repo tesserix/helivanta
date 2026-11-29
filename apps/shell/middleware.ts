@@ -60,6 +60,11 @@ export function middleware(req: NextRequest) {
 
   const { pathname } = req.nextUrl;
   if (pathname === "/login") return login(req, withPolicy, next);
+  // The API's start mints the handshake cookie, overwriting any sign-in in
+  // flight, so only a document navigation may reach it (see isDocumentNavigation).
+  if (pathname === "/api/v1/auth/oidc/start" && !isDocumentNavigation(req)) {
+    return notStarted(withPolicy);
+  }
   if (
     pathname === "/" ||
     pathname === "/workspace" ||
@@ -140,11 +145,12 @@ function login(
     ended,
     session: Boolean(req.cookies.get("helivanta_session")?.value),
   });
-  // A prefetch never starts a sign-in (#915 I3): it would mint a handshake
-  // cookie the real navigation then overwrites, or spend the start budget.
-  // It also leaves the session-end cookie for the real visit.
-  if (decision.kind === "redirect" && isPrefetch(req)) {
-    return noStore(withPolicy(new NextResponse(null, { status: 204 })));
+  // Only a document navigation starts a sign-in (#915 I3, #847): a prefetch
+  // or RSC fetch that followed this 302 would mint a handshake cookie,
+  // overwriting a sign-in in flight. It also leaves the session-end cookie
+  // for the real visit.
+  if (decision.kind === "redirect" && !isDocumentNavigation(req)) {
+    return notStarted(withPolicy);
   }
   const response = noStore(
     decision.kind === "redirect"
@@ -172,12 +178,31 @@ function noStore(response: NextResponse) {
   return response;
 }
 
-function isPrefetch(req: NextRequest) {
-  return (
-    req.headers.has("next-router-prefetch") ||
-    req.headers.get("purpose") === "prefetch" ||
-    (req.headers.get("sec-purpose") ?? "").includes("prefetch")
-  );
+// A real top-level page load, the only request allowed to start a sign-in.
+// Next 16 strips rsc, next-router-prefetch and the other flight headers before
+// middleware runs (next/dist/server/web/adapter.js), so a router prefetch or
+// RSC fetch is recognised by Fetch Metadata: sec-fetch-dest is "empty" for
+// fetch() and never "document". Those Next does pass on, and explicit
+// prefetch hints, also count. A browser that sends no Fetch Metadata at all
+// is treated as navigating, or it could never sign in; every current browser
+// sends it.
+function isDocumentNavigation(req: NextRequest) {
+  const h = req.headers;
+  if (
+    h.has("rsc") ||
+    h.has("next-router-prefetch") ||
+    h.get("purpose") === "prefetch" ||
+    (h.get("sec-purpose") ?? "").includes("prefetch")
+  ) {
+    return false;
+  }
+  const dest = h.get("sec-fetch-dest");
+  return dest === null || dest === "document";
+}
+
+// What a non-navigation gets instead of a start: nothing, and nothing to cache.
+function notStarted(withPolicy: (response: NextResponse) => NextResponse) {
+  return noStore(withPolicy(new NextResponse(null, { status: 204 })));
 }
 
 export const config = {

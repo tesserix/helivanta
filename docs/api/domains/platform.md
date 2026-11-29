@@ -704,8 +704,10 @@ landing, never a guess), `?workspace=` renders the landing, `?again=1` starts
 `email-login`, a `helivanta_ended` cookie renders the landing with its
 wording, a `helivanta_session` cookie renders the client session check, and
 anything else starts `email-login`. `?signout=failed` comes first and renders
-the failed sign-out landing, never the session check. A prefetch of a start
-row is answered 204, and both answers are `Cache-Control: no-store`. The
+the failed sign-out landing, never the session check. Only a document
+navigation (`sec-fetch-dest: document`, or no Fetch Metadata) reaches a start
+row or `/api/v1/auth/oidc/start`; a prefetch, RSC or other fetch is answered
+204, and both `/login` answers are `Cache-Control: no-store`. The
 browser holds no ID token, PKCE verifier or state, and runs no code exchange.
 
 `POST /v1/iam/me/sign-out` (D4, D5) admits a session past its idle deadline

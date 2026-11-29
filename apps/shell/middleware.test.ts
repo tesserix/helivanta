@@ -283,6 +283,54 @@ describe("/login", () => {
     expect(nonceOf(response)).toBeDefined();
   });
 
+  // #915: what Next 16 actually lets middleware see of a router prefetch or
+  // RSC fetch. It strips rsc, next-router-prefetch, next-router-state-tree
+  // and the other flight headers (and _rsc) before middleware runs
+  // (next/dist/server/web/adapter.js), so only Fetch Metadata and next-url
+  // survive. Such a fetch followed the 302 into the API's start three times
+  // after a sign-out (signout.spec #847), each minting a handshake cookie.
+  const nextPrefetch = {
+    "sec-fetch-dest": "empty",
+    "sec-fetch-mode": "cors",
+    "sec-fetch-site": "same-origin",
+    "next-url": "/dashboard",
+  };
+  it.each([
+    ["a stripped Next prefetch", nextPrefetch],
+    ["a fetch", { "sec-fetch-dest": "empty", "sec-fetch-mode": "cors" }],
+    ["a no-cors subresource", { "sec-fetch-dest": "image", "sec-fetch-mode": "no-cors" }],
+    ["an iframe", { "sec-fetch-dest": "iframe", "sec-fetch-mode": "navigate" }],
+    ["an unstripped RSC fetch", { rsc: "1" }],
+  ] as [string, Record<string, string>][])(
+    "never starts a sign-in for %s, at /login or at the start itself",
+    (_name, headers) => {
+      for (const path of [
+        "/login",
+        "/login?again=1",
+        "/api/v1/auth/oidc/start?purpose=email-login",
+      ]) {
+        const response = middleware(new NextRequest(`https://helivanta.app${path}`, { headers }));
+        expect(response.status, path).toBe(204);
+        expect(response.headers.get("location"), path).toBeNull();
+        expect(response.headers.get("x-middleware-next"), path).toBeNull();
+      }
+    },
+  );
+
+  it.each([
+    ["a document navigation", { "sec-fetch-dest": "document", "sec-fetch-mode": "navigate" }],
+    ["a browser without Fetch Metadata", {}],
+  ] as [string, Record<string, string>][])("still starts for %s", (_name, headers) => {
+    const login = middleware(new NextRequest("https://helivanta.app/login", { headers }));
+    expect(login.status).toBe(302);
+    const start = middleware(
+      new NextRequest("https://helivanta.app/api/v1/auth/oidc/start?purpose=email-login", {
+        headers,
+      }),
+    );
+    expect(start.headers.get("x-middleware-next")).toBe("1");
+  });
+
   it("still renders a prefetched page row", () => {
     const response = middleware(
       new NextRequest("https://helivanta.app/login?find=accounts", {

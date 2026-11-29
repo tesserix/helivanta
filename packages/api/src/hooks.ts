@@ -29,12 +29,18 @@ export function useApiQuery<T>(
     staleTime?: number;
     refetchOnWindowFocus?: boolean;
     request?: ApiQueryRequest;
+    // retry false is for a read whose failure must show at once (fail closed).
+    retry?: boolean;
+    // fetcher replaces apiFetch for a read that needs a typed client, such as
+    // an account-scoped request that checks its tenant and parses its schema.
+    fetcher?: (signal: AbortSignal) => Promise<T>;
   } = {},
 ): UseQueryResult<T, Error> {
   const poll = opts.poll;
   return useQuery({
     queryKey: key,
-    queryFn: ({ signal }) => apiFetch<T>(path, { ...opts.request, signal }),
+    queryFn: ({ signal }) =>
+      opts.fetcher ? opts.fetcher(signal) : apiFetch<T>(path, { ...opts.request, signal }),
     refetchInterval:
       typeof poll === "function"
         ? (query) => (poll(query.state.data) ? POLL_INTERVAL_MS : false)
@@ -56,6 +62,8 @@ export function useApiQuery<T>(
     gcTime: opts.gcTime,
     staleTime: opts.staleTime,
     refetchOnWindowFocus: opts.refetchOnWindowFocus,
+    // Only when set: an explicit undefined would replace the client default.
+    ...(opts.retry === undefined ? {} : { retry: opts.retry }),
   });
 }
 

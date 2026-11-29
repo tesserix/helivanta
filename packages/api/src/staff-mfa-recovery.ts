@@ -102,6 +102,9 @@ export async function readStaffAccountLockState(
   );
 }
 
+// The current Staff record behind a recovery or unlock form: its canonical
+// version (the command binds it), whether it is active, and its display name
+// for the unlock dialog's body (#855 D5).
 export async function readStaffMFAReviewContext(
   scope: StaffMFARecoveryScope,
   signal?: AbortSignal,

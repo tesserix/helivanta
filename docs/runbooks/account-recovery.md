@@ -97,8 +97,16 @@ Owner access loss retains the verified support/JIT path from ADR-0044.
   this account": the account is outside your organisation, is an owner or
   privileged account, or the identity service refused. "The unlock could not
   be confirmed": choose **Unlock account** again; it resends the same command
-  and never unlocks twice. If you close the dialog instead, Helivanta resends
-  that command itself within a few minutes and records the outcome.
+  and never unlocks twice. If you close the dialog instead, Helivanta reads the
+  identity service's record of that command within a few minutes and records
+  what happened. It never unlocks again on your behalf.
+- **For support: unsettled unlocks.** An unlock whose outcome could not be read
+  within seven days is recorded as unconfirmed (audit
+  `staff_account_unlock_unconfirmed`). Check the account's state in the
+  identity service and the command in its record. An unlock the identity
+  service never received is recorded as abandoned
+  (`staff_account_unlock_abandoned`); nothing changed, and the administrator
+  can unlock again.
 - **Owners and privileged accounts** (tenant owner, governance delegate,
   pharmacy or supply owner, supply administrator) go to Helivanta support, as
   for authenticator reset.

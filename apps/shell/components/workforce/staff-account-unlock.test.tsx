@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
-import { useApiQuery } from "@helivanta/api";
+import { StaffMFAResetInputContract, useApiQuery } from "@helivanta/api";
 import { releaseSnapshotForTest, renderWithProviders } from "@helivanta/api/testing";
 import { StaffAccountUnlock } from "./staff-account-unlock";
 
@@ -59,7 +59,13 @@ function RecordProbe() {
 
 type Lock = { locked: boolean; unlockable: boolean } | number;
 function setup(
-  opts: { admin?: boolean; enabled?: boolean; answer?: Answer[]; lock?: Lock[] } = {},
+  opts: {
+    admin?: boolean;
+    enabled?: boolean;
+    answer?: Answer[];
+    lock?: Lock[];
+    linkSubject?: string;
+  } = {},
 ) {
   const { admin = true, enabled = true } = opts;
   // Successive lock-state reads; the last answer repeats.
@@ -106,7 +112,11 @@ function setup(
   );
   const view = renderWithProviders(
     <>
-      <StaffAccountUnlock scope={scope} link={link} refresh={[["staff-record-probe"]]} />
+      <StaffAccountUnlock
+        scope={scope}
+        link={{ ...link, subject: opts.linkSubject ?? link.subject }}
+        refresh={[["staff-record-probe"]]}
+      />
       <RecordProbe />
     </>,
   );
@@ -128,48 +138,42 @@ function confirm() {
   return within(screen.getByRole("dialog")).getByRole("button", { name: "Unlock account" });
 }
 
-it("offers the action only to a tenant administrator when the release is available", async () => {
-  setup({ admin: false });
+// Each gate must withhold the lock-state read itself, not only the button:
+// wait until both gating answers have arrived, then a little longer.
+async function settledGates(f: ReturnType<typeof setup>) {
   await screen.findByText("Record read 1");
-  await waitFor(() =>
-    expect(fetch).toHaveBeenCalledWith(
-      expect.stringContaining("/iam/me/permissions"),
-      expect.anything(),
-    ),
-  );
+  await waitFor(() => {
+    const urls = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+    expect(urls.some((url) => url.endsWith("/iam/me/permissions"))).toBe(true);
+    expect(urls.some((url) => url.endsWith("/workspace/release-capabilities"))).toBe(true);
+  });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(f.lockReads()).toBe(0);
+  expect(screen.queryByText("Locked")).toBeNull();
   expect(screen.queryByRole("button", { name: "Unlock account" })).toBeNull();
+}
+
+it("reads no lock state without tenant administration", async () => {
+  await settledGates(setup({ admin: false }));
 });
 
-it("hides the action when the release capability is off", async () => {
-  setup({ enabled: false });
-  await screen.findByText("Record read 1");
-  await waitFor(() =>
-    expect(fetch).toHaveBeenCalledWith(
-      expect.stringContaining("/workspace/release-capabilities"),
-      expect.anything(),
-    ),
-  );
-  expect(screen.queryByRole("button", { name: "Unlock account" })).toBeNull();
+it("reads no lock state when the release capability is off", async () => {
+  await settledGates(setup({ enabled: false }));
 });
 
-it("hides the action on the administrator's own account", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => Response.json({})),
-  );
-  renderWithProviders(
-    <StaffAccountUnlock scope={scope} link={{ ...link, subject: scope.subject }} refresh={[]} />,
-  );
-  expect(screen.queryByRole("button", { name: "Unlock account" })).toBeNull();
+it("reads no lock state on the administrator's own account", async () => {
+  await settledGates(setup({ linkSubject: scope.subject }));
 });
 
-it("requires a reason before any request", async () => {
+it("requires a reason before any request, with the contract's inline message", async () => {
   const f = setup();
   await submit(f.user, "");
-  expect(await screen.findByRole("dialog")).toHaveTextContent(/./);
-  await waitFor(() =>
-    expect(screen.getByLabelText("Reason")).toHaveAttribute("aria-invalid", "true"),
-  );
+  const expected = StaffMFAResetInputContract.pick({ reason: true }).safeParse({ reason: "" });
+  if (expected.success) throw new Error("an empty reason must be refused");
+  expect(
+    await within(screen.getByRole("dialog")).findByText(expected.error.issues[0].message),
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText("Reason")).toHaveAttribute("aria-invalid", "true");
   expect(f.writes).toHaveLength(0);
 });
 
@@ -270,4 +274,33 @@ it("drops the badge after a confirmed unlock", async () => {
   await screen.findByText("Account unlocked");
   await waitFor(() => expect(screen.queryByText("Locked")).toBeNull());
   expect(f.lockReads()).toBe(2);
+});
+
+it("hides the badge and action when a refetch of the lock state fails, keeping the open dialog", async () => {
+  const f = setup({ answer: [answers.forbidden], lock: [{ locked: true, unlockable: true }, 503] });
+  await submit(f.user);
+  // The refusal refreshes the lock state, which now fails.
+  await waitFor(() => expect(f.lockReads()).toBe(2));
+  expect(await screen.findByRole("alert")).toHaveTextContent("You can't unlock this account");
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  expect(screen.queryByText("Locked")).toBeNull();
+  await f.user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("button", { name: "Unlock account" })).toBeNull();
+});
+
+it("keeps the dialog holding an unconfirmed command when the lock state changes", async () => {
+  const f = setup({
+    answer: [answers.unavailable, answers.completed],
+    lock: [
+      { locked: true, unlockable: true },
+      { locked: false, unlockable: true },
+    ],
+  });
+  await submit(f.user);
+  expect(await screen.findByRole("alert")).toHaveTextContent(/could not be confirmed/i);
+  await waitFor(() => expect(f.lockReads()).toBe(2));
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  await f.user.click(confirm());
+  expect(await screen.findByText("Account unlocked")).toBeInTheDocument();
+  expect(f.writes[1].body).toEqual(f.writes[0].body);
 });

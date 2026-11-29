@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import {
   Badge,
   Button,
@@ -24,6 +23,7 @@ import {
   readStaffMFAReviewContext,
   unlockStaffAccount,
   useApiMutation,
+  useApiQuery,
   useReleaseCapabilities,
   type StaffMFARecoveryScope,
   type StaffMFAResetInput,
@@ -71,21 +71,31 @@ export const staffAccountLockStateKey = (scope: StaffMFARecoveryScope) => [
 
 function LockState(props: Props & { link: Link }) {
   const [open, setOpen] = useState(false);
-  const state = useQuery({
-    queryKey: [...staffAccountLockStateKey(props.scope), props.link.id, props.link.version],
-    queryFn: ({ signal }) => readStaffAccountLockState(props.scope, signal),
-    retry: false,
-    refetchOnWindowFocus: false,
-  });
-  if (!state.data?.locked) return null;
+  const state = useApiQuery(
+    [...staffAccountLockStateKey(props.scope), props.link.id, props.link.version],
+    "",
+    {
+      fetcher: (signal) => readStaffAccountLockState(props.scope, signal),
+      retry: false,
+      refetchOnWindowFocus: false,
+    },
+  );
+  // A failed refetch keeps the old data but not success: show nothing then.
+  const locked = state.isSuccess && state.data.locked;
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Badge variant="secondary">Locked</Badge>
-      {state.data.unlockable && (
-        <Button variant="outline" onClick={() => setOpen(true)}>
-          Unlock account
-        </Button>
+    <>
+      {locked && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="secondary">Locked</Badge>
+          {state.data.unlockable && (
+            <Button variant="outline" onClick={() => setOpen(true)}>
+              Unlock account
+            </Button>
+          )}
+        </div>
       )}
+      {/* Mounted outside the gate, so a refreshed lock state cannot drop a
+          dialog that still holds an unconfirmed command (#855 M2). */}
       {open && (
         <UnlockDialog
           {...props}
@@ -93,7 +103,7 @@ function LockState(props: Props & { link: Link }) {
           onClose={() => setOpen(false)}
         />
       )}
-    </div>
+    </>
   );
 }
 
@@ -108,8 +118,8 @@ function UnlockDialog({
   // A retry after an unconfirmed answer must resend the same command (D3).
   const [retained, setRetained] = useState<StaffMFAResetInput | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const context = useQuery({
-    queryKey: [
+  const context = useApiQuery(
+    [
       "staff-mfa-review",
       scope.tenantId,
       scope.subject,
@@ -117,12 +127,15 @@ function UnlockDialog({
       scope.employerId,
       scope.staffId,
     ],
-    queryFn: ({ signal }) => readStaffMFAReviewContext(scope, signal),
-    staleTime: 0,
-    gcTime: 0,
-    retry: false,
-    refetchOnWindowFocus: false,
-  });
+    "",
+    {
+      fetcher: (signal) => readStaffMFAReviewContext(scope, signal),
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+      refetchOnWindowFocus: false,
+    },
+  );
   const unlock = useApiMutation((input: StaffMFAResetInput) => unlockStaffAccount(scope, input), {
     suppressErrorToast: true,
     invalidate: refresh,

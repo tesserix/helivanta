@@ -724,8 +724,13 @@ or a failed sign-out. A sign-out the API did not confirm answers 502 without
 `helivanta_signout_pending` (`HttpOnly; Secure; SameSite=Strict;
 Path=/logout`, at most 15 minutes and never past the token's `exp`), which is
 never read as a session; the browser goes to `/login?signout=failed`, whose
-"Sign out again" posts `/logout` to revoke the held token. An API 401 counts as
-nothing left to revoke. `/login` reads the session-end cookie once and expires
+"Sign out again" posts `/logout` to revoke the held token. A 401 counts as
+nothing left to revoke only for `unauthenticated`/"credential revoked",
+`session_expired`, or `session_idle` during idle teardown; any other 401 is a
+failure. Every `/v1` route now answers a session past its `exp` with 401
+`session_expired` ("your session has expired") instead of
+`unauthenticated`/"invalid credentials", which stays the answer for a token
+that cannot be verified. `/login` reads the session-end cookie once and expires
 it.
 
 `?scope=session` ends only the calling session (idle teardown, #848 D6): it

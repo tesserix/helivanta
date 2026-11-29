@@ -278,21 +278,65 @@ describe("POST /logout, pending", () => {
       expect(ended(res)).toBeUndefined();
     });
 
-    // A 401 is the API refusing the token itself (revoked, expired or
-    // invalid): it cannot be used anywhere, so nothing is left to revoke.
-    it("treats a token the API already refuses as nothing left to revoke", async () => {
-      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 401 }));
-      const res = await POST(
+    // A 401 counts as nothing left to revoke ONLY when its code says the
+    // token is dead everywhere (the codes pkg/authn and the identity guard
+    // emit); any other 401 is a failure, and the token stays pending.
+    const refusal = (body: unknown) => vi.fn(async () => Response.json(body, { status: 401 }));
+    const retry = (path = "/logout") =>
+      POST(
         request(
           { "sec-fetch-site": "same-origin" },
           undefined,
-          "/logout",
+          path,
           `helivanta_signout_pending=${token(600)}`,
         ),
       );
+
+    it.each([
+      ["revoked by the watermark", { error: "unauthenticated", message: "credential revoked" }],
+      ["past its exp", { error: "session_expired", message: "your session has expired" }],
+    ])("treats a token %s as nothing left to revoke", async (_name, body) => {
+      vi.stubGlobal("fetch", refusal(body));
+      const res = await retry();
       expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ ok: true });
       expect(pending(res)).toMatch(/Max-Age=0/);
       expect(ended(res)).toMatch(/^helivanta_ended=signed_out;/);
+    });
+
+    it("treats an idle refusal as dead only when idle teardown asked", async () => {
+      vi.stubGlobal("fetch", refusal({ error: "session_idle", message: "idle" }));
+      const idle = await POST(
+        request({ "sec-fetch-site": "same-origin" }, token(600), "/logout?ended=idle"),
+      );
+      expect(idle.status).toBe(200);
+      expect(ended(idle)).toMatch(/^helivanta_ended=idle;/);
+
+      vi.stubGlobal("fetch", refusal({ error: "session_idle", message: "idle" }));
+      const explicit = await retry();
+      expect(explicit.status).toBe(502);
+      expect(pending(explicit)).toMatch(/^helivanta_signout_pending=ey/);
+    });
+
+    it.each([
+      [
+        "a bad signature or unknown key",
+        { error: "unauthenticated", message: "invalid credentials" },
+      ],
+      ["no credential", { error: "unauthenticated", message: "missing credentials" }],
+      ["a changed identity", { error: "unauthenticated", message: "credential identity changed" }],
+      ["an unknown code", { error: "something_new", message: "credential revoked" }],
+      ["no body", null],
+    ])("keeps the token pending and claims nothing for a 401 with %s", async (_name, body) => {
+      vi.stubGlobal(
+        "fetch",
+        body === null ? vi.fn(async () => new Response("nope", { status: 401 })) : refusal(body),
+      );
+      const res = await retry();
+      expect(res.status).toBe(502);
+      expect(await res.json()).not.toHaveProperty("ok");
+      expect(pending(res)).toMatch(/^helivanta_signout_pending=ey/);
+      expect(ended(res)).toBeUndefined();
     });
   });
 });

@@ -63,6 +63,31 @@ function holdPending(res: NextResponse, token: string) {
   });
 }
 
+type Refusal = { error?: unknown; message?: unknown };
+
+async function readRefusal(res: Response): Promise<Refusal> {
+  try {
+    return ((await res.json()) as Refusal) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+// The 401s that prove the token is dead everywhere, so a sign-out has
+// nothing left to revoke (#915). Exactly the codes the API emits for them:
+// pkg/authn and the iam identity guard for a revoked credential, pkg/authn
+// for a token past its exp, and pkg/authn's idle refusal when idle teardown
+// asked (its token is refused everywhere but sign-out by its own deadline).
+// Any other 401 (a signature or key it could not check, no credential, an
+// unknown code) proves nothing about the token: a failure.
+function deadEverywhere({ error, message }: Refusal, reason: string | null): boolean {
+  return (
+    (error === "unauthenticated" && message === "credential revoked") ||
+    error === "session_expired" ||
+    (reason === "idle" && error === "session_idle")
+  );
+}
+
 function clearCredentials(res: NextResponse) {
   res.cookies.set(SESSION_COOKIE, "", { path: "/", maxAge: 0 });
   res.cookies.set(PENDING_COOKIE, "", {
@@ -127,10 +152,7 @@ export async function POST(req: NextRequest) {
     } catch {
       return failed();
     }
-    // A 401 is the API refusing the token itself (revoked, expired or
-    // invalid): it cannot be used anywhere, so nothing is left to revoke
-    // from this browser. Anything else unconfirmed is a failure.
-    if (!res.ok && res.status !== 401) {
+    if (!res.ok && !(res.status === 401 && deadEverywhere(await readRefusal(res), reason))) {
       return failed();
     }
   }

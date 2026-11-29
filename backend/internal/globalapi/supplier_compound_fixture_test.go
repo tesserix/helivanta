@@ -54,7 +54,7 @@ func (f supplierCompoundFixture) actors(t *testing.T, tenant string) operatingDu
 	authenticated := time.Now()
 	for alias, subject := range subjects {
 		require.NoError(t, f.graph.GrantRole(t.Context(), tenant, subject, authz.RoleTenantAdmin))
-		token, err := f.signer.Mint(subject, tenant, authenticated, authenticated.Add(time.Hour), "")
+		token, err := f.signer.Mint(subject, tenant, authenticated, authenticated.Add(time.Hour), "", "")
 		require.NoError(t, err)
 		tokens[alias] = token
 	}

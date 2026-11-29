@@ -1548,6 +1548,13 @@
           "id": "0059_iam_parked_sessions",
           "sql_sha256": "0485b75619ac0bbc0b22677142e65a5dd92ef579e3f7df45d693711e70fda0fb",
           "creates_tables": []
+        },
+        {
+          "id": "0060_iam_oidc_handshakes",
+          "sql_sha256": "9a6a3a7af62eb812305c305691c7d0fef7e32162ee75cd035d4b0bd7ec46c1ad",
+          "creates_tables": [
+            "iam_oidc_handshakes"
+          ]
         }
       ]
     },
@@ -16723,6 +16730,8 @@
     "GET /v1/auth/accounts": "bounded display-only choices after mailbox proof, no session required",
     "GET /v1/auth/branding/:tenant": "published display-only branding must render before login; no identity or data access",
     "GET /v1/auth/login/request/:id": "renders the login form before any Helivanta session exists",
+    "GET /v1/auth/oidc/callback": "completes the sign-in that creates the Helivanta session, so it cannot require one",
+    "GET /v1/auth/oidc/start": "starts a sign-in before any session exists; seals its own state and redirects to the identity provider",
     "GET /v1/auth/password-recovery": "browser-bound retained recovery status; no session or native write",
     "GET /v1/auth/release-capabilities": "bounded global onboarding availability; no tenant, account or targeting rules",
     "GET /v1/auth/signup": "receipt-bound setup progress before a tenant session exists",

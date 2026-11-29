@@ -309,6 +309,16 @@
     },
     {
       "method": "GET",
+      "path": "/v1/auth/oidc/start",
+      "capability": "baseline"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/auth/oidc/callback",
+      "capability": "baseline"
+    },
+    {
+      "method": "GET",
       "path": "/v1/auth/release-capabilities",
       "capability": "baseline"
     },

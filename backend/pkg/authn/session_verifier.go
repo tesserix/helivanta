@@ -47,5 +47,6 @@ func (s *sessionTokenVerifier) Verify(_ context.Context, raw string) (Principal,
 		AuthTime:           claims.AuthTime,
 		IdleDeadline:       claims.IdleDeadline,
 		RecoveryGeneration: claims.RecoveryGeneration,
+		ZitadelSessionID:   claims.ZitadelSessionID,
 	}, nil
 }

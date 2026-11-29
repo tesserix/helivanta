@@ -557,6 +557,7 @@ func TestTenantSwitchPreservesAdmittedRecoveryGeneration(t *testing.T) {
 	env := newMeEnv(t)
 	const generation = "019f39c2-1738-7998-b5de-6d4214f614e0"
 	env.principal.RecoveryGeneration = generation
+	env.principal.ZitadelSessionID = "386320787679739123"
 	env.sessionWithDeadline(t, time.Now().Add(4*time.Minute))
 	res := testutil.Do(env.r, http.MethodPost, "/v1/iam/me/tenant", "jane", `{"tenant_id":"`+testutil.TenantB+`"}`)
 	require.Equal(t, http.StatusOK, res.Code, res.Body.String())
@@ -564,6 +565,7 @@ func TestTenantSwitchPreservesAdmittedRecoveryGeneration(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, testutil.TenantB, claims.TenantID)
 	require.Equal(t, generation, claims.RecoveryGeneration)
+	require.Equal(t, "386320787679739123", claims.ZitadelSessionID, "a tenant switch dropped the Zitadel session (#915)")
 	require.Equal(t, env.principal.AuthTime, claims.AuthTime)
 	require.Equal(t, env.principal.IdleDeadline, claims.IdleDeadline)
 }

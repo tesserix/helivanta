@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+	"golang.org/x/oauth2"
 )
 
 // zitadelClaims is the subset of a Zitadel ID token's payload this
@@ -86,6 +87,25 @@ func (z *zitadelVerifier) Verify(ctx context.Context, raw string) (Principal, er
 	return Principal{
 		Subject:         idToken.Subject,
 		NativeSessionID: claims.SessionID,
+		Nonce:           idToken.Nonce,
 		AuthTime:        time.Unix(claims.AuthTime, 0).UTC(),
 	}, nil
+}
+
+// DiscoverEndpoint returns the issuer's authorize and token endpoints from
+// its discovery document, for the server-side OIDC handshake (#915). The
+// same discovery NewZitadelVerifier performs, so both agree on the issuer.
+func DiscoverEndpoint(ctx context.Context, issuerURL string) (oauth2.Endpoint, error) {
+	if issuerURL == "" {
+		return oauth2.Endpoint{}, errors.New("authn: zitadel issuer URL is required")
+	}
+	provider, err := oidc.NewProvider(ctx, issuerURL)
+	if err != nil {
+		return oauth2.Endpoint{}, fmt.Errorf("authn: zitadel discovery at %s: %w", issuerURL, err)
+	}
+	endpoint := provider.Endpoint()
+	if endpoint.AuthURL == "" || endpoint.TokenURL == "" {
+		return oauth2.Endpoint{}, fmt.Errorf("authn: zitadel discovery at %s names no authorize or token endpoint", issuerURL)
+	}
+	return endpoint, nil
 }

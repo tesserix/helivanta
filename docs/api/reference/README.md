@@ -173,6 +173,7 @@ Migration table declarations:
 - `0054_iam_staff_mfa_fences`: `iam_staff_mfa_commands`, `iam_staff_mfa_cancellations`, `iam_staff_mfa_fences`.
 - `0057_iam_security_keys`: `iam_security_keys`.
 - `0058_iam_manual_person_source_import`: `iam_manual_identity_profiles`, `iam_manual_identity_people`, `iam_manual_identity_bindings`, `iam_manual_identity_source_heads`, `iam_manual_identity_imports`.
+- `0060_iam_oidc_handshakes`: `iam_oidc_handshakes`.
 
 ## reference
 
@@ -2006,6 +2007,8 @@ Migration table declarations:
 | `GET /v1/auth/accounts` | bounded display-only choices after mailbox proof, no session required |
 | `GET /v1/auth/branding/:tenant` | published display-only branding must render before login; no identity or data access |
 | `GET /v1/auth/login/request/:id` | renders the login form before any Helivanta session exists |
+| `GET /v1/auth/oidc/callback` | completes the sign-in that creates the Helivanta session, so it cannot require one |
+| `GET /v1/auth/oidc/start` | starts a sign-in before any session exists; seals its own state and redirects to the identity provider |
 | `GET /v1/auth/password-recovery` | browser-bound retained recovery status; no session or native write |
 | `GET /v1/auth/release-capabilities` | bounded global onboarding availability; no tenant, account or targeting rules |
 | `GET /v1/auth/signup` | receipt-bound setup progress before a tenant session exists |

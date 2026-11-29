@@ -300,12 +300,19 @@ func (h *LoginUIHandlers) allowedByLimiter(c *gin.Context, bucket string, rule r
 // one bucket not keyed on client IP (emailPasswordRateBucket). key is never
 // logged: for that bucket it is derived from the submitted email.
 func (h *LoginUIHandlers) allowedByKey(c *gin.Context, bucket, key string, rule ratelimit.Rule) bool {
-	if h.limiter == nil {
+	return allowedByLimiterKey(c, h.limiter, bucket, key, rule)
+}
+
+// allowedByLimiterKey is allowedByKey for any pre-session route holding the
+// shared limiter, so the OIDC handshake routes (#915) apply the identical
+// admit/refuse/log/fail-open logic rather than a copy of it.
+func allowedByLimiterKey(c *gin.Context, limiter ratelimit.Limiter, bucket, key string, rule ratelimit.Rule) bool {
+	if limiter == nil {
 		requestid.Logger(c).WarnContext(c.Request.Context(), "login: rate limiter unavailable, admitting (fail open)",
 			"bucket", bucket)
 		return true
 	}
-	d := h.limiter.Allow(bucket+key, rule, time.Now())
+	d := limiter.Allow(bucket+key, rule, time.Now())
 	if d.Allowed {
 		return true
 	}

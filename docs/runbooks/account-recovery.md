@@ -97,13 +97,16 @@ Owner access loss retains the verified support/JIT path from ADR-0044.
   this account": the account is outside your organisation, is an owner or
   privileged account, or the identity service refused. "The unlock could not
   be confirmed": choose **Unlock account** again; it resends the same command
-  and never unlocks twice.
+  and never unlocks twice. If you close the dialog instead, Helivanta resends
+  that command itself within a few minutes and records the outcome.
 - **Owners and privileged accounts** (tenant owner, governance delegate,
   pharmacy or supply owner, supply administrator) go to Helivanta support, as
   for authenticator reset.
-- **Not yet shown.** Workforce cannot show a **Locked** badge before the
-  action: the identity owner offers no lock-state read for an existing Staff
-  account (#855 spec, D3). The action is offered on every active reviewed link.
+- **What Workforce shows.** A **Locked** badge appears on the reviewed account
+  link only while the identity owner reports the account locked. **Unlock
+  account** appears beside it only for an ordinary member; a locked owner or
+  privileged account shows the badge alone. If the lock state cannot be read,
+  neither appears; refresh the Staff record or try again later.
 
 ## Release evidence
 

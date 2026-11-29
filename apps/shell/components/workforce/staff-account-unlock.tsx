@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Badge,
   Button,
   Dialog,
   DialogContent,
@@ -19,6 +20,7 @@ import {
   StaffMFAResetInputContract,
   capabilityForPanel,
   newStaffMFARecoveryCommandId,
+  readStaffAccountLockState,
   readStaffMFAReviewContext,
   unlockStaffAccount,
   useApiMutation,
@@ -39,11 +41,12 @@ const reasonSchema = StaffMFAResetInputContract.pick({ reason: true });
 const refused = "You can't unlock this account";
 
 /**
- * Unlock account (#855). Offered on an active, reviewed account link to a
- * tenant administrator; the server enforces the same authority regardless.
- * Owner Observe is bound to the account-creation command and its initiator,
- * so no lock state is readable for an arbitrary Staff record: the action is
- * always offered and the owner answers not_locked when there is nothing to do.
+ * Locked badge and Unlock account (#855 D5) on an active reviewed account
+ * link, for a tenant administrator. The badge shows only when the identity
+ * owner reports the account locked; the action also needs the server's
+ * ordinary-member rule, so a locked owner shows the badge alone. A lock-state
+ * read that fails shows neither: never offer an unlock that cannot be
+ * confirmed as needed. The server enforces unlock authority regardless.
  */
 export function StaffAccountUnlock(props: Props) {
   const release = useReleaseCapabilities();
@@ -52,20 +55,45 @@ export function StaffAccountUnlock(props: Props) {
   if (!link || link.subject === scope.subject) return null;
   return (
     <Can permission="iam.member.manage">
-      <UnlockAction {...props} link={link} />
+      <LockState {...props} link={link} />
     </Can>
   );
 }
 
-function UnlockAction(props: Props & { link: Link }) {
+export const staffAccountLockStateKey = (scope: StaffMFARecoveryScope) => [
+  "staff-account-lock-state",
+  scope.tenantId,
+  scope.subject,
+  scope.employerKind,
+  scope.employerId,
+  scope.staffId,
+];
+
+function LockState(props: Props & { link: Link }) {
   const [open, setOpen] = useState(false);
+  const state = useQuery({
+    queryKey: [...staffAccountLockStateKey(props.scope), props.link.id, props.link.version],
+    queryFn: ({ signal }) => readStaffAccountLockState(props.scope, signal),
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  if (!state.data?.locked) return null;
   return (
-    <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        Unlock account
-      </Button>
-      {open && <UnlockDialog {...props} onClose={() => setOpen(false)} />}
-    </>
+    <div className="flex flex-wrap items-center gap-2">
+      <Badge variant="secondary">Locked</Badge>
+      {state.data.unlockable && (
+        <Button variant="outline" onClick={() => setOpen(true)}>
+          Unlock account
+        </Button>
+      )}
+      {open && (
+        <UnlockDialog
+          {...props}
+          refresh={[...props.refresh, staffAccountLockStateKey(props.scope)]}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </div>
   );
 }
 

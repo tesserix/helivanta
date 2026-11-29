@@ -57,8 +57,14 @@ function RecordProbe() {
   return query.data ? <span>Record read {query.data.n}</span> : null;
 }
 
-function setup(opts: { admin?: boolean; enabled?: boolean; answer?: Answer[] } = {}) {
+type Lock = { locked: boolean; unlockable: boolean } | number;
+function setup(
+  opts: { admin?: boolean; enabled?: boolean; answer?: Answer[]; lock?: Lock[] } = {},
+) {
   const { admin = true, enabled = true } = opts;
+  // Successive lock-state reads; the last answer repeats.
+  const locks = [...(opts.lock ?? [{ locked: true, unlockable: true }])];
+  let lockReads = 0;
   const queue = [...(opts.answer ?? [answers.completed])];
   const writes: Array<{ url: string; body: Record<string, unknown> }> = [];
   let probes = 0;
@@ -82,6 +88,13 @@ function setup(opts: { admin?: boolean; enabled?: boolean; answer?: Answer[] } =
         );
       if (url.endsWith("/probe")) return Response.json({ n: ++probes });
       if (url.endsWith("?directory_context=v1")) return Response.json(record);
+      if (url.endsWith(`/staff/${scope.staffId}/account-lock-state`)) {
+        lockReads++;
+        const lock = locks.length > 1 ? locks.shift()! : locks[0];
+        return typeof lock === "number"
+          ? Response.json({ error: "unavailable", message: "Unavailable" }, { status: lock })
+          : Response.json(lock);
+      }
       if (url.includes("/account-unlocks/") && init?.method === "PUT") {
         const body = JSON.parse(String(init.body));
         writes.push({ url, body });
@@ -97,7 +110,7 @@ function setup(opts: { admin?: boolean; enabled?: boolean; answer?: Answer[] } =
       <RecordProbe />
     </>,
   );
-  return { ...view, writes };
+  return { ...view, writes, lockReads: () => lockReads };
 }
 
 async function submit(
@@ -210,4 +223,51 @@ it("retries an unconfirmed unlock under the same command", async () => {
   expect(await screen.findByText("Account unlocked")).toBeInTheDocument();
   expect(f.writes).toHaveLength(2);
   expect(f.writes[1].body).toEqual(f.writes[0].body);
+});
+
+it("shows the Locked badge and the action for a locked ordinary member", async () => {
+  setup();
+  expect(await screen.findByText("Locked")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Unlock account" })).toBeInTheDocument();
+});
+
+it("shows the badge without the action for a locked owner or privileged account", async () => {
+  const f = setup({ lock: [{ locked: true, unlockable: false }] });
+  expect(await screen.findByText("Locked")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Unlock account" })).toBeNull();
+  expect(f.lockReads()).toBe(1);
+});
+
+it("shows neither badge nor action when the account is not locked", async () => {
+  const f = setup({ lock: [{ locked: false, unlockable: true }] });
+  await waitFor(() => expect(f.lockReads()).toBe(1));
+  await screen.findByText("Record read 1");
+  expect(screen.queryByText("Locked")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Unlock account" })).toBeNull();
+});
+
+it.each([503, 404])(
+  "fails closed when the lock state read answers %i, leaving the record intact",
+  async (status) => {
+    const f = setup({ lock: [status] });
+    await waitFor(() => expect(f.lockReads()).toBe(1));
+    expect(await screen.findByText("Record read 1")).toBeInTheDocument();
+    expect(screen.queryByText("Locked")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Unlock account" })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  },
+);
+
+it("drops the badge after a confirmed unlock", async () => {
+  const f = setup({
+    lock: [
+      { locked: true, unlockable: true },
+      { locked: false, unlockable: true },
+    ],
+  });
+  await screen.findByText("Locked");
+  await submit(f.user);
+  await screen.findByText("Account unlocked");
+  await waitFor(() => expect(screen.queryByText("Locked")).toBeNull());
+  expect(f.lockReads()).toBe(2);
 });

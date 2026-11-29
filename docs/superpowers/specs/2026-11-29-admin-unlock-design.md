@@ -47,7 +47,7 @@ onboarding-service owns staff identities, so it performs the unlock:
 
 Helivanta calls it through `staffclient.UnlockAccount` (`GetAccountUnlock` reads it), the client the reset uses. Its Workforce route is `PUT /v1/workforce/{hospitals|pharmacies|suppliers}/:employer/staff/:id/account-unlocks/:command`, taking the reset's `StaffMFAResetInput` so the reviewed link and Staff version bind the target. Helivanta records `staff_account_unlocked` only on `completed`.
 
-**Lock state on the staff record (revised 2026-11-29).** The owner adds no `locked` field: changing `StaffIdentityObservationReceipt` would break the deployed Helivanta's strict decoder. Its Observe read already reports `observation.state == "locked"`, but that read is bound to the account-creation command ID and the administrator who started it, and Helivanta does not keep that command ID on the Staff record. It cannot serve an arbitrary Staff record. Until the owner offers a lock-state read keyed by the reviewed account, Workforce offers **Unlock account** on every active reviewed link and shows no **Locked** badge; `not_locked` covers an account that was not locked.
+**Lock state on the staff record (revised 2026-11-29).** The owner adds no `locked` field to `StaffIdentityObservationReceipt` (that would break the deployed Helivanta's strict decoder), and its Observe read is bound to the account-creation command. Instead it adds a read keyed by the account: `GET /v1/orgs/:id/staff-accounts/:subject/lock-state?actor_subject=` → `{subject, locked}` (`customercontract.StaffAccountLockState`, `staffclient.AccountLockState`). `locked` is true only for `USER_STATE_LOCKED`; owners and managers report their real state. Workforce reads it through `GET /v1/workforce/{family}/:employer/staff/:id/account-lock-state`, which resolves the single active reviewed link and answers `{locked, unlockable}`. `unlockable` is the unlock's own ordinary-member rule (`ordinaryMFATarget`) for this administrator.
 
 ### D4: what unlock does not do
 
@@ -62,7 +62,7 @@ Unlock only clears the lock, and the attempt counter with it (Zitadel's unlock r
 
 Copy below approved by the user on 2026-11-29.
 
-- **The staff record.** When the owner reports the account locked, it shows a **Locked** badge and an **Unlock account** action. The action shows only with `Can` for `iam.member.manage`; the server enforces it regardless. _This slice (see D3):_ no lock read exists for an arbitrary Staff record, so the action shows on every active reviewed link that is not the administrator's own, and the badge waits for that owner read.
+- **The staff record.** When the owner reports the account locked, it shows a **Locked** badge. The **Unlock account** action shows only when the account is locked and `unlockable`, and only with `Can` for `iam.member.manage`; the server enforces it regardless. A locked owner or privileged account shows the badge without the action. A lock-state read that fails (404 or 503) shows neither, so an unlock is never offered without proof it is needed, and the rest of the record is unaffected.
 - **The dialog.** It's titled "Unlock account" with the body "{Name} can sign in again straight away. Their password and authenticator stay the same." It has a required **Reason** field and the buttons **Unlock account** and **Cancel**. It is not a `ConfirmDialog`, because the action is not destructive. It is a form with `useZodForm`.
 - **Success** shows the toast "Account unlocked".
 - **`not_locked`** shows the toast "This account is not locked". The record refreshes.

@@ -167,6 +167,8 @@ test("a genuinely locked native account gets actionable recovery guidance withou
     await adminPage
       .getByRole("button", { name: `Account link for ${staffName}`, exact: true })
       .click();
+    const lockedBadge = adminPage.getByText("Locked", { exact: true });
+    await expect(lockedBadge).toBeVisible();
     await adminPage.getByRole("button", { name: "Unlock account", exact: true }).click();
     const dialog = adminPage.getByRole("dialog", { name: "Unlock account" });
     await expect(dialog).toContainText(
@@ -183,6 +185,7 @@ test("a genuinely locked native account gets actionable recovery guidance withou
     expect(answer.status()).toBe(200);
     expect((await answer.json()).result).toBe("completed");
     await expect(adminPage.getByText("Account unlocked")).toBeVisible();
+    await expect(lockedBadge).toBeHidden();
     expect(await nativeUser()).toBe("USER_STATE_ACTIVE");
   } finally {
     await admin.close();

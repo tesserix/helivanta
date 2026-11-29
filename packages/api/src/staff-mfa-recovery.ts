@@ -89,6 +89,19 @@ export async function unlockStaffAccount(scope: StaffMFARecoveryScope, input: St
   return receipt;
 }
 
+const lockStateSchema = z.object({ locked: z.boolean(), unlockable: z.boolean() }).strict();
+export type StaffAccountLockState = z.infer<typeof lockStateSchema>;
+// Whether the reviewed account is locked now, and whether this administrator
+// may unlock it (an ordinary member). The server enforces unlock regardless.
+export async function readStaffAccountLockState(
+  scope: StaffMFARecoveryScope,
+  signal?: AbortSignal,
+) {
+  return lockStateSchema.parse(
+    await accountScopedRequest(scope, `${staffPath(scope)}/account-lock-state`, signal),
+  );
+}
+
 export async function readStaffMFAReviewContext(
   scope: StaffMFARecoveryScope,
   signal?: AbortSignal,

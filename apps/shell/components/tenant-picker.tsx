@@ -12,13 +12,7 @@ import {
   useApiQuery,
   accountProfileSchema,
 } from "@helivanta/api";
-import {
-  Button,
-  ConfirmDialog,
-  endZitadelSession,
-  SIGNED_OUT_MARK,
-  useConfirmLeave,
-} from "@helivanta/ui";
+import { Button, ConfirmDialog, useConfirmLeave } from "@helivanta/ui";
 
 export function TenantPicker() {
   const profileQuery = useApiQuery(["iam", "me", "profile"], "/iam/me/profile");
@@ -48,7 +42,9 @@ export function TenantPicker() {
       clearRenewAt();
       cache.clear();
       notifySessionChanged();
-      await endZitadelSession(SIGNED_OUT_MARK);
+      // POST /logout has revoked the session, ended the Zitadel session and
+      // set the signed-out cookie (#915 spec D4/D5): /login shows the button.
+      window.location.href = "/login";
     },
     { suppressErrorToast: true },
   );

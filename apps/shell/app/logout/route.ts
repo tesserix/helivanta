@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { globalApiURL } from "../../lib/global-api-url";
+import { SESSION_ENDED_COOKIE, type SessionEnded } from "../../lib/login-decision";
 
 const SESSION_COOKIE = "helivanta_session";
 const API_URL = globalApiURL(process.env.API_URL, process.env.NODE_ENV === "production");
@@ -17,11 +18,41 @@ const API_URL = globalApiURL(process.env.API_URL, process.env.NODE_ENV === "prod
  * `packages/ui/src/hms-shell.tsx` renders sign-out as a form for the same
  * reason; see docs/standards/frontend.md §6 for the documented exception.
  */
+// The session-end cookie (#915 spec D5) /login reads, once, to show the
+// landing and its wording instead of starting a sign-in (#847). This route is
+// what answers the browser, so it sets the cookie; the API's own sign-out sets
+// the same one for a caller that reaches it directly.
+function markEnded(res: NextResponse, ended: SessionEnded) {
+  res.cookies.set(SESSION_ENDED_COOKIE, ended, {
+    path: "/login",
+    maxAge: 300,
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+  });
+}
+
+/**
+ * `?ended=idle` is HmsShell's idle teardown (#848 D6) and `?ended=none` a
+ * session that ended for another reason; no parameter is a sign-out.
+ */
 export async function POST(req: NextRequest) {
   const fetchSite = req.headers.get("sec-fetch-site");
   if (fetchSite && fetchSite !== "same-origin") {
     return NextResponse.json({ error: "invalid_request" }, { status: 403 });
   }
+  const reason = req.nextUrl.searchParams.get("ended");
+  if (reason !== null && reason !== "idle" && reason !== "none") {
+    return NextResponse.json({ error: "invalid_request" }, { status: 400 });
+  }
+  // A failed revoke is never reported as a sign-out. The idle wording is
+  // still true: the session ended through inactivity whether or not the
+  // revoke answered (an idled-out session is refused by the API itself).
+  const failed = () => {
+    const out = NextResponse.json({ error: "sign_out_failed" }, { status: 502 });
+    if (reason === "idle") markEnded(out, "idle");
+    return out;
+  };
 
   // Server-side revocation first. If this fails the session stays live,
   // and telling the caller they are signed out when they are not is the
@@ -36,10 +67,10 @@ export async function POST(req: NextRequest) {
         headers: { Authorization: `Bearer ${session}` },
       });
     } catch {
-      return NextResponse.json({ error: "sign_out_failed" }, { status: 502 });
+      return failed();
     }
     if (!res.ok) {
-      return NextResponse.json({ error: "sign_out_failed" }, { status: 502 });
+      return failed();
     }
   }
 
@@ -52,5 +83,6 @@ export async function POST(req: NextRequest) {
     httpOnly: true,
     sameSite: "strict",
   });
+  if (reason !== "none") markEnded(out, reason === "idle" ? "idle" : "signed_out");
   return out;
 }

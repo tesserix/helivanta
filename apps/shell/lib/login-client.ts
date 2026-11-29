@@ -2,7 +2,7 @@ import { ApiError, apiFetch } from "@helivanta/api";
 
 // The wire shape GET /v1/auth/login/request/:id answers with —
 // authRequestResponse in loginui.go. Fetched directly via useApiQuery in
-// apps/shell/app/login/page.tsx's ValidatedCredentialForm (no wrapper
+// apps/shell/app/login/login-card.tsx's ValidatedCredentialForm (no wrapper
 // function here, unlike checkPassword below — a plain GET with no body
 // to build and no discriminated outcome to narrow needs nothing this
 // file would add over calling useApiQuery with this type directly, the

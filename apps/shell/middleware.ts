@@ -1,15 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CSP_REPORT_PATH, contentSecurityPolicy, createNonce } from "@/lib/csp";
 import { CLIENT_ERROR_PATH } from "@/lib/frontend-errors-contract";
+import { LOGIN_ENDED_HEADER, SESSION_ENDED_COOKIE, decideLogin } from "@/lib/login-decision";
 
-// Read directly rather than through lib/env.ts, whose @helivanta/api import
-// would pull React Query into the edge bundle. new URL() throws on a missing
-// value, so the shell still refuses to serve without it.
-const ISSUER_ORIGIN = new URL(process.env.NEXT_PUBLIC_ZITADEL_ISSUER_URL ?? "").origin;
-
-// "/api/auth" covers app/api/auth/callback/page.tsx, the redirect target
-// Zitadel sends the browser back to — it does not run with an
-// helivanta_session cookie yet, since completing it IS what obtains one.
+// "/api/auth" covers app/api/auth/callback/route.ts, the retired browser
+// redirect target Zitadel may still send an in-flight sign-in back to (#915
+// D7); it only redirects to /login, and never has a session yet.
 // "/api/session" (the old Firebase-era route that set the cookie from a
 // raw ID token) is gone; the API sets the cookie itself now (design spec
 // D1). There used to be a second route here,
@@ -26,8 +22,8 @@ const ISSUER_ORIGIN = new URL(process.env.NEXT_PUBLIC_ZITADEL_ISSUER_URL ?? "").
 // protected "/api/v1/*" surface: it is the exchange endpoint itself
 // (backend/internal/modules/iam/login.go, mounted outside the API's own
 // authenticated chain for the identical reason — see main.go's comment
-// on bootstrap.MountUnauthenticated). The first login
-// (app/api/auth/callback/page.tsx) calls it with a Zitadel ID token,
+// on bootstrap.MountUnauthenticated). Its id_token path stays until #915
+// slice 4; a caller presents a Zitadel ID token,
 // never an helivanta_session, so this middleware must not demand one
 // either — the exact bug that produced a `role="alert"` reading "missing
 // credentials" on every login attempt before this exemption existed
@@ -49,22 +45,21 @@ export function middleware(req: NextRequest) {
   // A fresh nonce per request (#1113). Next.js reads it from the forwarded
   // request policy and stamps its own scripts; the root layout reads x-nonce.
   const nonce = createNonce();
-  const policy = contentSecurityPolicy(nonce, {
-    dev: process.env.NODE_ENV === "development",
-    issuerOrigin: ISSUER_ORIGIN,
-  });
+  const policy = contentSecurityPolicy(nonce, { dev: process.env.NODE_ENV === "development" });
   const withPolicy = (response: NextResponse) => {
     response.headers.set("Content-Security-Policy", policy);
     return response;
   };
-  const next = () => {
+  const next = (edit?: (headers: Headers) => void) => {
     const headers = new Headers(req.headers);
+    edit?.(headers);
     headers.set("x-nonce", nonce);
     headers.set("Content-Security-Policy", policy);
     return withPolicy(NextResponse.next({ request: { headers } }));
   };
 
   const { pathname } = req.nextUrl;
+  if (pathname === "/login") return login(req, withPolicy, next);
   if (
     pathname === "/" ||
     pathname === "/workspace" ||
@@ -121,6 +116,47 @@ export function middleware(req: NextRequest) {
     return withPolicy(NextResponse.redirect(login));
   }
   return next();
+}
+
+// /login decides here (#915 spec D3), so every redirect is a real 302 issued
+// before anything renders: a redirect thrown by the page itself can stream as
+// a 200 with a meta refresh under app/loading.tsx's Suspense boundary, which
+// is the intermediate page D3 removes. The page re-runs the same decision for
+// what it renders. helivanta_ended is one-shot: expired on this response, and
+// handed to the page in a request header this function always overwrites, so
+// a client cannot supply its own (Next can show the page a cookie this
+// response deletes as already gone).
+function login(
+  req: NextRequest,
+  withPolicy: (response: NextResponse) => NextResponse,
+  next: (edit?: (headers: Headers) => void) => NextResponse,
+) {
+  const ended = req.cookies.get(SESSION_ENDED_COOKIE)?.value;
+  const query: Record<string, string[]> = {};
+  for (const key of req.nextUrl.searchParams.keys()) {
+    query[key] = req.nextUrl.searchParams.getAll(key);
+  }
+  const decision = decideLogin(query, {
+    ended,
+    session: Boolean(req.cookies.get("helivanta_session")?.value),
+  });
+  const response =
+    decision.kind === "redirect"
+      ? withPolicy(NextResponse.redirect(new URL(decision.location, req.url), 302))
+      : next((headers) => {
+          headers.delete(LOGIN_ENDED_HEADER);
+          if (ended !== undefined) headers.set(LOGIN_ENDED_HEADER, ended);
+        });
+  if (ended !== undefined) {
+    response.cookies.set(SESSION_ENDED_COOKIE, "", {
+      path: "/login",
+      maxAge: 0,
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+    });
+  }
+  return response;
 }
 
 export const config = {

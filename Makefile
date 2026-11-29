@@ -103,9 +103,9 @@ API_URL ?= http://localhost:$(HELIVANTA_GLOBAL_API_PORT)
 # it, so that recursive invocation re-parses this file with the real
 # value already written to dev/zitadel/secrets/zitadel.env. A developer
 # running `make dev-web` on its own, before `make dev-infra`, gets an
-# empty NEXT_PUBLIC_ZITADEL_CLIENT_ID — apps/shell/lib/env.ts refuses to
-# construct with one, the same fail-closed shape as `dev-api`'s own guard
-# just above.
+# empty NEXT_PUBLIC_ZITADEL_CLIENT_ID. The shell no longer reads it (#915:
+# the API starts every sign-in with ZITADEL_CLIENT_ID); it stays exported
+# for the e2e shell builds until the old browser flow is removed (slice 4).
 NEXT_PUBLIC_ZITADEL_ISSUER_URL ?= $(ZITADEL_ISSUER_URL)
 NEXT_PUBLIC_ZITADEL_CLIENT_ID ?= $(ZITADEL_CLIENT_ID)
 

@@ -13,7 +13,6 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
 }));
-vi.mock("@/lib/oidc", () => ({ getUserManager: () => ({ signinRedirect: vi.fn() }) }));
 
 const TENANT = "22222222-2222-4222-8222-222222222222";
 

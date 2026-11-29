@@ -18,12 +18,13 @@ import {
 } from "@tesserix/web";
 import {
   ApiError,
+  clearPermissionsCache,
   storeExpiresAt,
   storeRenewAt,
   useApiMutation,
   useApiQuery,
 } from "@helivanta/api";
-import { Field, IDLE_ENDED_MARK, SIGNED_OUT_MARK, controlClass, useZodForm } from "@helivanta/ui";
+import { Field, controlClass, useZodForm } from "@helivanta/ui";
 import { QRCodeSVG } from "qrcode.react";
 
 import {
@@ -33,10 +34,10 @@ import {
   retainLoginBrandingTenant,
 } from "@/components/login-branding";
 import { peekSetupResume, takeSetupResume } from "@/lib/setup-resume";
-import { getUserManager } from "@/lib/oidc";
+import { oidcStartHref } from "@/lib/oidc-start";
+import type { SessionEnded } from "@/lib/login-decision";
 import { AccountDiscovery } from "@/components/account-discovery";
 import { MfaCodeForm } from "@/components/mfa-code-form";
-import { workspaceSigninScope } from "@/lib/workspace-signin";
 import { RenewalFailedError, renewSession, type RenewalResult } from "@/lib/renew";
 import {
   changePassword,
@@ -69,7 +70,12 @@ import {
 // Scoped links keep their exact native organisation. Neither discovery nor a
 // routing hint grants membership; native credentials/MFA and session exchange
 // remain the enforcement boundaries. Credential labels are also the e2e contract.
-export default function LoginPage() {
+//
+// app/login/page.tsx has already decided on the server (#915 spec D3): every
+// row that starts a sign-in was a 302, so this card only renders. `view` says
+// whether to run the client session check; `ended` is the session-end
+// cookie's wording, which the server alone can read.
+export function LoginCard({ view, ended }: { view: "session" | "page"; ended?: SessionEnded }) {
   return (
     // Suspense boundary: useSearchParams() opts a page out of Next's
     // static shell unless something above it can suspend for the value.
@@ -80,27 +86,20 @@ export default function LoginPage() {
     // slow ward terminal that reads as a broken page, not a loading one.
     <Suspense fallback={<AuthChromeLoading />}>
       <LoginBrandingProvider>
-        <LoginPageContent />
+        <LoginPageContent view={view} ended={ended} />
       </LoginBrandingProvider>
     </Suspense>
   );
 }
 
-function LoginPageContent() {
+function LoginPageContent({ view, ended }: { view: "session" | "page"; ended?: SessionEnded }) {
   const params = useSearchParams();
   const authRequestId = params.get("authRequest");
   if (authRequestId) {
     return <ValidatedCredentialForm authRequestId={authRequestId} />;
   }
-  // "Sign in again" asks for a new sign-in, so the live session is not
-  // consulted and cannot answer for it (#1820 slice 2 D2).
-  if (params.get("again") === "1" && !params.has("workspace")) {
-    return <RedirectLanding />;
-  }
-  if (!params.has("workspace") && !params.has("authRequest")) {
-    return <SessionLanding />;
-  }
-  return <RedirectLanding autoStart={params.get("start") === "1"} />;
+  if (view === "session") return <SessionLanding />;
+  return <RedirectLanding ended={ended} />;
 }
 
 function SessionLanding() {
@@ -108,44 +107,33 @@ function SessionLanding() {
   const [state, setState] = useState<"checking" | "signIn" | "unavailable">("checking");
   const [attempt, setAttempt] = useState(0);
   const request = useRef<Promise<RenewalResult> | null>(null);
+  // A just-ended session never reaches here: the server renders the landing
+  // for the session-end cookie instead (#915 spec D3).
   useEffect(() => {
     let active = true;
-    let ended = false;
-    try {
-      ended = Boolean(
-        window.sessionStorage.getItem(SIGNED_OUT_MARK) ||
-        window.sessionStorage.getItem(IDLE_ENDED_MARK),
-      );
-    } catch {
-      // The server remains authoritative when browser storage is unavailable.
-    }
-    if (ended) {
-      void Promise.resolve().then(() => {
-        if (active) setState("signIn");
-      });
-    } else {
-      request.current ??= renewSession();
-      const pending = request.current;
-      void pending.then(
-        (result) => {
-          if (request.current === pending) request.current = null;
-          if (!active) return;
-          storeRenewAt(result.renewAt);
-          storeExpiresAt(result.expiresAt);
-          router.replace("/dashboard");
-        },
-        (error) => {
-          if (request.current === pending) request.current = null;
-          if (active) setState(error instanceof RenewalFailedError ? "signIn" : "unavailable");
-        },
-      );
-    }
+    request.current ??= renewSession();
+    const pending = request.current;
+    void pending.then(
+      (result) => {
+        if (request.current === pending) request.current = null;
+        if (!active) return;
+        storeRenewAt(result.renewAt);
+        storeExpiresAt(result.expiresAt);
+        router.replace("/dashboard");
+      },
+      (error) => {
+        if (request.current === pending) request.current = null;
+        if (active) setState(error instanceof RenewalFailedError ? "signIn" : "unavailable");
+      },
+    );
     return () => {
       active = false;
     };
   }, [router, attempt]);
   if (state === "checking") return <AuthChromeLoading />;
-  if (state === "signIn") return <RedirectLanding />;
+  // A refused session is the "None of the above" row arrived at late: start
+  // the email sign-in, as the server does for a visitor with no cookie.
+  if (state === "signIn") return <RedirectLanding autoStart />;
   return (
     <TenantLoginLayout>
       <AuthCardCentered>
@@ -205,7 +193,7 @@ function AuthChromeLoading() {
 //  - error → RedirectLanding, with the API's own message (e.g. "this
 //    sign-in attempt has expired; start again") as the greeting and its
 //    Sign in button doing double duty as "start again": clicking it
-//    calls the exact same signinRedirect() a fresh visit to /login does,
+//    starts the exact same API sign-in a fresh visit to /login does,
 //    which is genuinely what starting again means here.
 //  - success → CredentialForm, unchanged.
 // The scope prefix that pins an auth request to one Zitadel organisation.
@@ -216,6 +204,10 @@ const ORGANIZATION_SCOPE_PREFIX = "urn:zitadel:iam:org:id:";
 const FIND_ACCOUNTS_HREF = "/login?find=accounts";
 
 function ValidatedCredentialForm({ authRequestId }: { authRequestId: string }) {
+  // Whoever signs in now owns this browser's permission cache. The browser
+  // callback that cleared it is gone (#915 spec D6), and a session that
+  // lapsed without a sign-out leaves the previous person's entry behind.
+  useEffect(() => clearPermissionsCache(), []);
   const authRequest = useApiQuery<AuthRequestInfo>(
     ["auth-login-request", authRequestId],
     `/auth/login/request/${encodeURIComponent(authRequestId)}`,
@@ -382,7 +374,7 @@ function LoginFlow({
   // Every outcome of a verified password, whether it came from the
   // credential card or from picking an account, leads to the same next step.
   // `complete` is the ONLY outcome that navigates — window.location.assign
-  // (not router.push), because /api/auth/callback is a full-page OIDC
+  // (not router.push), because the OIDC callback is a full-page API
   // callback. No outcome sends the browser to Zitadel's hosted login.
   function advance(result: PasswordCheckResult, currentPassword: string) {
     switch (result.outcome) {
@@ -1556,92 +1548,47 @@ function PasswordChangeStep({
   );
 }
 
-// The pre-#854 landing page — logic unchanged, now ALSO reused as the
-// "start again" affordance for an expired/unknown/already-used auth
-// request (see LoginPage's header comment and ValidatedCredentialForm).
-// Shown whenever this route has no auth request to act on, OR the auth
-// request it was given turned out not to be a good one. The common case
-// for the former is arriving at /login directly, or as the post-logout
-// redirect target, neither of which has an auth request to act on yet.
-// Clicking the button below is what obtains one either way:
-// getUserManager().signinRedirect() sends the browser to Zitadel's own
-// /oauth/v2/authorize, which (per D1) redirects it right back here, this
-// time WITH a fresh ?authRequest= set — landing in LoginPageContent's
-// other branch, ValidatedCredentialForm.
+// The landing page, also reused as the "start again" affordance for an
+// expired/unknown/already-used auth request (see ValidatedCredentialForm) and
+// for a flow LoginFlow ended. Its button starts a sign-in at the API
+// (GET /v1/auth/oidc/start), which redirects through Zitadel's
+// /oauth/v2/authorize and back here WITH a fresh ?authRequest=, landing in
+// LoginPageContent's other branch, ValidatedCredentialForm.
 //
-// message overrides the default greeting ("Sign in to continue." / "You
-// are signed out." / the idle-ended wording) with ValidatedCredentialForm's
-// own wording (e.g. "this sign-in attempt has expired; start again") when
-// this component is being reused as the expired-request state. When
-// message is set, the SIGNED_OUT_MARK/IDLE_ENDED_MARK check below is
-// skipped entirely — mixing one of those into an already-more-specific
-// expired-request message would only confuse which outcome actually
-// happened.
+// `message` overrides the default greeting with the caller's own wording
+// (e.g. "this sign-in attempt has expired; start again"), and the session-end
+// wording is then not shown: mixing the two would confuse which outcome
+// actually happened.
 //
 // This page distinguishes THREE states (#848 D6, on top of #850's
 // sign-out/neither distinction): ended through inactivity, deliberately
-// signed out, and neither (arrived here unauthenticated with no prior
-// session event to report). They must never be collapsed into each
-// other — #850 exists precisely because claiming a sign-out that did not
-// happen is untrue, and telling an idle-ended session "you are signed
-// out" is the same class of lie, worse on a shared terminal because it
-// implies the previous clinician's session was ended deliberately.
+// signed out, and neither. They must never be collapsed into each other —
+// claiming a sign-out that did not happen is untrue, and telling an
+// idle-ended session "you are signed out" implies the previous clinician's
+// session was ended deliberately. `ended` comes from the helivanta_ended
+// cookie (#915 spec D5), which the server reads and clears once, so a reload
+// shows the neutral wording; one cookie holds one value, so the two can no
+// longer both be present.
 //
-// BOTH marks CAN be present in sessionStorage at once — this is not
-// merely theoretical, and treating it as impossible was itself a defect
-// (review finding): a SIGNED_OUT_MARK from an earlier sign-out survives
-// if that sign-out's navigation to /login never completed in this tab
-// (closed before the redirect landed, or the redirect failed and fell
-// back — endZitadelSession's own fallback path is exactly such a case),
-// and the SAME tab can then go on to idle-timeout a later session, which
-// sets IDLE_ENDED_MARK without ever having cleared the stale one.
-// IDLE_ENDED_MARK is checked and consumed FIRST, and — precisely because
-// a stale SIGNED_OUT_MARK must not survive to lie on the NEXT render —
-// this effect clears BOTH marks whenever it finds IDLE_ENDED_MARK, not
-// only the one it acted on.
+// **Sign-in after a session ends is a button, never a start on arrival**
+// (#847): signing in became something that happened to you on page load
+// rather than an act you performed, which is the wrong default on a terminal
+// several people use, and arriving after a sign-out should look like "you
+// are signed out", not like a spinner that throws you at a login form. The
+// server shows this landing for the session-end cookie and never starts.
+// What this does NOT fix: a clinician who walks away without signing out —
+// that is #848 (idle timeout).
 //
-// Uses @tesserix/web's AuthLayout chrome without its credential parts —
-// this is the one case on this page where that is still correct, because
-// there is no auth request yet for a credential to check against.
-//
-// **OIDC authorization is triggered by a button, not by mounting** (#847). This
-// page used to call signinRedirect() from a useEffect on arrival, which
-// caused two distinct defects:
-//
-//  1. Sign-out lands here (it is the registered post_logout_redirect_uri),
-//     and an authorization request fired on mount raced Zitadel's own
-//     session teardown. Signing in as a DIFFERENT user then failed with
-//     "User not found in the system" — reproduced deterministically, and
-//     hit by a human tester before that. On a shared ward terminal that is
-//     the ordinary end-of-shift sequence: one clinician signs out, the
-//     next cannot sign in, and the error blames their account rather than
-//     the state.
-//  2. Signing in became something that happened to you on page load rather
-//     than an act you performed, which is the wrong default on a terminal
-//     several people use.
-//
-// A button also gives the post-logout page somewhere to *be* — arriving
-// here after signing out should look like "you are signed out", not like a
-// spinner that immediately throws you at a login form.
-//
-// What this does NOT fix, and must not be mistaken for fixing: a clinician
-// who walks away without signing out. Their Helivanta session cookie is still
-// valid, so the next person never reaches this page at all. That is #848
-// (idle timeout), and it is the control that actually covers the ward
-// terminal.
-//
-// The one exception is opt-in per link (#1431 D1): a "Sign in" link the user
-// has just clicked carries `?start=1`, and asking them a second time is the
-// defect. `autoStart` starts the redirect on mount, but only when no session
-// has just ended (neither mark present) and storage could be read. Sign-out
-// never carries `start`, so the race above cannot come back through it; any
-// doubt falls back to the button.
+// `autoStart` is set only by SessionLanding when the server refused the
+// session: the "None of the above" row of D3, reached after the check.
 function RedirectLanding({
   message,
+  ended,
   autoStart = false,
   headingRef,
 }: {
   message?: string;
+  ended?: SessionEnded;
   autoStart?: boolean;
   // Set only by LoginFlow, which focuses it when an attempt ends (#1854 D2).
   headingRef?: Ref<HTMLHeadingElement>;
@@ -1650,127 +1597,45 @@ function RedirectLanding({
   const workspace = params.get("workspace") ?? "";
   // The emailed-code finder, asked for explicitly (FIND_ACCOUNTS_HREF).
   const findAccounts = !workspace && params.get("find") === "accounts";
-  // A workspace link starts only when it says so (?start=1, #1431). With no
-  // workspace, sign-in starts on its own (#1751 spec D1): prompt=login means
-  // nothing is granted until a password is typed. The effect below still
-  // shows the button after a sign-out or idle end, #847's race.
-  const shouldStart = workspace ? autoStart : !findAccounts && !message;
+  const shouldStart = autoStart && !workspace && !findAccounts && !message;
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(shouldStart);
-  // React's development double-mount must not start two redirects.
+  // React's development double-mount must not start two navigations.
   const autoStarted = useRef(false);
-  // Whether the user actually signed out, as opposed to landing here
-  // because middleware.ts redirects an unauthenticated request. Telling
-  // someone who was never signed in that they are "signed out" is simply
-  // untrue, and on a shared terminal it is worse than untrue — it implies
-  // the previous person's session was ended when nothing of the sort
-  // happened.
-  //
-  // Read in an effect, not during render: sessionStorage does not exist on
-  // the server, and branching on it while rendering would mismatch
-  // hydration. The first paint shows the neutral wording and settles.
-  const [signedOut, setSignedOut] = useState(false);
-  // Whether the session ended because the clinician was idle (#848 D6) —
-  // either this browser's own onExpire timer or the server's 401
-  // `session_idle` refusal, both funnelled through the same teardown in
-  // hms-shell.tsx before it lands here. NOT mutually exclusive with
-  // `signedOut` in sessionStorage (see this component's doc comment on
-  // why both marks can coexist) — kept as its own flag, rather than
-  // folded into `signedOut`, so the two messages can never be conflated,
-  // and this component's effect below is what enforces which one wins.
-  const [idleEnded, setIdleEnded] = useState(false);
 
-  const signIn = useCallback(async () => {
+  const signIn = useCallback(() => {
     setError(null);
-    setStarting(true);
+    // Only a workspace link pins the request. Anything else is unscoped and
+    // the API finds the account from the email after the password (#1751
+    // spec D1): a workspace remembered by this browser sent the next person
+    // to the previous person's workspace (#1820 spec D1). The API forces a
+    // fresh authentication on every start (prompt=login and its auth_time
+    // check), so a live Zitadel session cannot answer for whoever is now at
+    // the keyboard.
+    const tenant = workspace.trim();
+    let href: string;
     try {
-      // prompt=login on this request only — never on the silent renewal in
-      // lib/renew.ts, which relies on prompt=none. Applying it there would
-      // make every renewal demand a password and turn a background refresh
-      // into an interruption mid-consultation.
-      //
-      // Here it is cheap and worth it: this is an explicit, deliberate
-      // sign-in, and forcing re-authentication means a live Zitadel session
-      // cannot silently answer for whoever is now at the keyboard.
-      // Only a workspace link pins the request. Anything else is unscoped and
-      // the API finds the account from the email after the password (#1751
-      // spec D1): a workspace remembered by this browser sent the next person
-      // to the previous person's workspace (#1820 spec D1).
-      const tenant = workspace.trim();
-      await getUserManager().signinRedirect({
-        prompt: "login",
-        ...(tenant
-          ? {
-              scope: workspaceSigninScope(tenant),
-              state: { purpose: "workspace-login", tenantId: tenant },
-            }
-          : { state: { purpose: "email-login" } }),
-      });
+      href = oidcStartHref(
+        tenant ? { purpose: "workspace-login", tenantId: tenant } : { purpose: "email-login" },
+      );
     } catch {
+      // A workspace the API would refuse is never guessed (#915 spec D3).
       setStarting(false);
-      // signinRedirect only throws library or network errors, never our wording.
-      setError("Check your connection and try again.");
+      setError("Enter a valid workspace ID from your workspace link.");
+      return;
     }
+    setStarting(true);
+    window.location.assign(href);
   }, [workspace]);
 
   useEffect(() => {
-    // An explicit message (the expired-request state) always wins — see
-    // this function's doc comment on why the states must never be mixed.
-    if (message) return;
-    // Every branch below that finds a just-ended session, or cannot read
-    // storage, shows the button instead — and for good: the marks are
-    // consumed here, so a re-run of this effect (Strict Mode, a re-render)
-    // must not read their absence as "nothing ended" and start a redirect
-    // over the sign-out wording (#847).
-    const showLanding = () => {
-      autoStarted.current = true;
-      setStarting(false);
-    };
-    try {
-      if (window.sessionStorage.getItem(IDLE_ENDED_MARK)) {
-        showLanding();
-        // Consuming a one-shot storage mark after hydration is the external sync effects exist for.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setIdleEnded(true);
-        // Consumed: a reload, or coming back here later in the same tab,
-        // is no longer "your session just ended from inactivity".
-        window.sessionStorage.removeItem(IDLE_ENDED_MARK);
-        // A stale SIGNED_OUT_MARK from an earlier, uncompleted sign-out
-        // (see this component's doc comment) must not survive to lie on
-        // the NEXT arrival at /login in this tab, once idle-ended has
-        // already won this one — cleared here, not merely left unread.
-        window.sessionStorage.removeItem(SIGNED_OUT_MARK);
-        return;
-      }
-      if (window.sessionStorage.getItem(SIGNED_OUT_MARK)) {
-        showLanding();
-        setSignedOut(true);
-        // Consumed: a reload, or coming back here later in the same tab,
-        // is no longer "you just signed out".
-        window.sessionStorage.removeItem(SIGNED_OUT_MARK);
-        return;
-      }
-    } catch {
-      // Blocked storage — fall back to the neutral wording and the button.
-      showLanding();
-      return;
-    }
-    if (!shouldStart || autoStarted.current) {
-      showLanding();
-      return;
-    }
+    if (!shouldStart || autoStarted.current) return;
     autoStarted.current = true;
-    // Back from the credential form returns to the landing, not to another start.
-    const url = new URL(window.location.href);
-    url.searchParams.delete("start");
-    url.searchParams.delete("again");
-    window.history.replaceState(window.history.state, "", url);
-    void signIn();
-  }, [message, shouldStart, signIn]);
+    signIn();
+  }, [shouldStart, signIn]);
 
-  // While the redirect is starting, stay on the pending card rather than
-  // swapping the button's wording. A failed start clears `starting` and
-  // shows the landing with its error.
+  // While the navigation is starting, stay on the pending card rather than
+  // swapping the button's wording.
   if (starting && !error) return <AuthChromeLoading />;
 
   return (
@@ -1781,9 +1646,9 @@ function RedirectLanding({
           <TenantLoginHeading ref={headingRef} />
           <p className="text-sm text-muted-foreground">
             {message ??
-              (idleEnded
+              (ended === "idle"
                 ? "Your session ended after a period of inactivity."
-                : signedOut
+                : ended === "signed_out"
                   ? "You are signed out."
                   : "Sign in to continue.")}
           </p>
@@ -1807,13 +1672,10 @@ function RedirectLanding({
           <AccountDiscovery
             onSelect={async (tenantId, email) => {
               retainLoginBrandingTenant(tenantId);
-              await getUserManager().signinRedirect({
-                prompt: "login",
-                scope: workspaceSigninScope(tenantId),
-                state: { purpose: "workspace-login", tenantId },
-                // The credential card prefills the email discovery proved.
-                ...(email ? { login_hint: email } : {}),
-              });
+              // The credential card prefills the email discovery proved.
+              window.location.assign(
+                oidcStartHref({ purpose: "workspace-login", tenantId }, email),
+              );
             }}
           />
         )}

@@ -34,12 +34,6 @@ import { AccountPresentationsProvider } from "./account-identity";
 import { BrandLogo, TesserixFooter } from "./branding";
 import { HelivantaMark } from "./brand-mark.generated";
 import { BrandThemeContext } from "./brand-theme";
-import {
-  endZitadelSession,
-  IDLE_ENDED_MARK,
-  SIGNED_OUT_MARK,
-  type SessionEndMark,
-} from "./zitadel-session";
 import { createIdleTracker, WARNING_LEAD_MS, type IdleTracker } from "./idle-timer";
 import { IdleWarning } from "./idle-warning";
 import { AccountMenu } from "./account-menu";
@@ -47,6 +41,31 @@ import { CHROME_FLAG_ATTRIBUTES, NAVIGATION_KEY, flagAttributeValue } from "./ch
 
 // Navigation stays within the unified app. Sign-out remains a POST because
 // it revokes server-side credentials.
+
+// How a session ended, for the wording /login shows (#915 spec D5). The shell's
+// POST /logout sets the helivanta_ended cookie from it: `signed_out` is its
+// default, `idle` is #848 D6's inactivity, and `none` sets nothing, for a
+// session that ended for another reason (a revoked membership, a lapsed exp)
+// that neither wording describes.
+type SessionEnd = "signed_out" | "idle" | "none";
+
+// Ends this browser's session through the shell's POST /logout, which revokes
+// it (#781), ends the Zitadel session server-side (#915 spec D4) and sets the
+// session-end cookie, then lands on /login. Nothing in the browser holds an
+// IdP token any more, so there is no Zitadel redirect to make. The landing
+// navigation happens even if /logout is unreachable: the person must still be
+// able to leave a shared workstation, and /login's own session check then
+// says truthfully whether a session survived.
+async function endBrowserSession(ended: SessionEnd): Promise<void> {
+  try {
+    await fetch(ended === "signed_out" ? "/logout" : `/logout?ended=${ended}`, {
+      method: "POST",
+    });
+  } catch {
+    // Reported by /login's session check, above.
+  }
+  window.location.href = "/login";
+}
 
 // Same-tab writes fire no `storage` event, and unwritable storage keeps the flag in memory.
 const flagListeners = new Set<() => void>();
@@ -329,16 +348,11 @@ export function HmsShell({
   tenantPicker?: ReactNode;
   /**
    * An override for the ENTIRE sign-out sequence, for a caller that needs
-   * something this package's own default cannot express. Not needed for
-   * ordinary Zitadel-ending sign-out any more — see the default path's
-   * comment below for why that turned out to be true everywhere, not only
-   * in the shell app.
+   * something this package's own default cannot express.
    *
-   * A caller-supplied `onSignOut` owns navigation end to end and must not
-   * return normally on success if it navigates: `handleSignOut` below
-   * does not navigate after it, specifically so a redirect it starts
-   * (e.g. through an IdP's own logout) is never raced by a second,
-   * competing navigation to `/login`.
+   * A caller-supplied `onSignOut` owns navigation end to end:
+   * `handleSignOut` below does not navigate after it, so a navigation it
+   * starts is never raced by a second, competing one to `/login`.
    */
   onSignOut?: () => void | Promise<void>;
   children: ReactNode;
@@ -370,8 +384,8 @@ export function HmsShell({
   const closeOverlays = () => setMenuOpen(false);
 
   // Idle-session tracking (design spec D2/D4/D7). Mounted here, not in
-  // apps/shell, for the exact reason endZitadelSession's doc comment
-  // records for sign-out: every app that renders HmsShell — medicore,
+  // apps/shell, for the same reason as sign-out: every app that renders
+  // HmsShell — medicore,
   // pharmacy, lab, not only the shell's own dashboard — must count as
   // "active" while a clinician works in it, or they get signed out
   // mid-consultation while the feature looks implemented.
@@ -421,9 +435,9 @@ export function HmsShell({
   // idle expiry, #781's revocation watermark, or a lapsed `exp`, so
   // teardown always runs. `mark` is separate from "should teardown run at
   // all": it is ONLY about which wording `/login` shows afterwards, and
-  // is `IDLE_ENDED_MARK` for onExpire (a client timer reaching the
+  // is `"idle"` for onExpire (a client timer reaching the
   // deadline is definitionally idle) and for a 401 whose `ApiError.code`
-  // is specifically `"session_idle"`, `undefined` for any other 401 code
+  // is specifically `"session_idle"`, `"none"` for any other 401 code
   // (review finding: tearing down is correct for those too, but claiming
   // inactivity when the real cause was a revoked membership or an
   // ordinary token lapse is its own false claim, so those get /login's
@@ -437,10 +451,9 @@ export function HmsShell({
   //
   // tornDownRef guards against running this twice — onExpire's timer and a
   // 401 from a THEN-in-flight activity call can both fire once the
-  // deadline has passed, and endZitadelSession() must only ever be asked
-  // to navigate once.
+  // deadline has passed, and teardown must only ever navigate once.
   const tornDownRef = useRef(false);
-  const endIdleSession = useCallback((mark: SessionEndMark | undefined) => {
+  const endIdleSession = useCallback((mark: Exclude<SessionEnd, "signed_out">) => {
     if (tornDownRef.current) return;
     tornDownRef.current = true;
     // Same reasoning as handleSignOut's calls below: an idle timeout ends
@@ -455,22 +468,8 @@ export function HmsShell({
     clearPermissionsCache();
     clearRenewAt();
     notifySessionChanged();
-    void (async () => {
-      try {
-        await fetch("/logout", { method: "POST" });
-      } catch {
-        // Same reasoning as handleSignOut below: the browser must still
-        // end up on a signed-out-looking page even if the Helivanta session
-        // revoke call itself is unreachable.
-      }
-      // endZitadelSession() itself does the sessionStorage.setItem for
-      // `mark`, immediately before it navigates — see that function's own
-      // doc comment for why it, and only it, may ever set one of these
-      // marks (review finding: two call sites each stamping their own
-      // mark is what previously left BOTH marks in sessionStorage at
-      // once).
-      await endZitadelSession(mark);
-    })();
+    // One request names one wording, so two marks can never coexist.
+    void endBrowserSession(mark);
   }, []);
 
   // Reports genuine interaction to the server and folds the response back
@@ -502,7 +501,7 @@ export function HmsShell({
         // inactivity did it, so those pass `undefined` and get the
         // neutral greeting instead.
         if (err instanceof ApiError && err.status === 401) {
-          endIdleSession(err.code === "session_idle" ? IDLE_ENDED_MARK : undefined);
+          endIdleSession(err.code === "session_idle" ? "idle" : "none");
         }
       });
   }, [endIdleSession]);
@@ -527,9 +526,9 @@ export function HmsShell({
       // teardown a server-side 401 (reportActivity's catch, above) does —
       // see endIdleSession's own comment for why both triggers exist and
       // why running it twice is guarded against there, not here. Always
-      // IDLE_ENDED_MARK: a client timer reaching the deadline IS idle
+      // "idle": a client timer reaching the deadline IS idle
       // expiry, unlike a 401 whose cause could be something else.
-      onExpire: () => endIdleSession(IDLE_ENDED_MARK),
+      onExpire: () => endIdleSession("idle"),
       // D5's "or any interaction … the modal closes" (review finding):
       // the deadline can move forward from THIS tab's own activity (a
       // keydown/scroll fired while the modal happens to be open) or from
@@ -597,26 +596,15 @@ export function HmsShell({
   // round-trip so a slow or failed revoke can never leave stale
   // permissions visible.
   //
-  // The default path ends BOTH sessions — the Helivanta one (POST /logout) and
-  // Zitadel's own SSO cookie (zitadel-session.ts's endZitadelSession) —
-  // from EVERY app, not only the shell's dashboard. That used to be
-  // shell-only, on the same "only the shell carries Zitadel client
-  // config" reasoning `tenantPicker` still uses — and it was wrong for
-  // sign-out specifically: signing out from a zone page hit only the POST
-  // below, leaving Zitadel's SSO session alive, so the very next login on
-  // that browser (even for a DIFFERENT identity) completed silently with
-  // no credential prompt. Found live driving the real e2e suite, not
-  // theorised — see zitadel-session.ts's doc comment for the full trace.
+  // The default path ends BOTH sessions — the Helivanta one and Zitadel's
+  // own SSO session — from EVERY app, not only the shell's dashboard: a
+  // surviving Zitadel session once let the very next login on that browser
+  // (even for a DIFFERENT identity) complete with no credential prompt.
+  // Both now end on the server in one POST /logout (#915 spec D4); see
+  // endBrowserSession above.
   //
-  // Navigation only happens in the `else` branch. A caller-supplied
-  // `onSignOut` (see its doc comment) owns navigation itself, and
-  // endZitadelSession() ALSO owns navigation on its own success path
-  // (signoutRedirect() is a real cross-origin redirect) — forcing
-  // `/login` after either would cancel an in-flight navigation and
-  // replace it with a same-origin one, undoing the whole point.
-  // endZitadelSession() already falls back to a same-origin `/login`
-  // redirect itself when it can't reach Zitadel, so there is nothing left
-  // for this function to do in either case.
+  // A caller-supplied `onSignOut` (see its doc comment) owns navigation
+  // itself, so nothing navigates after it.
   async function handleSignOut(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     clearPermissionsCache();
@@ -632,13 +620,7 @@ export function HmsShell({
       await onSignOut();
       return;
     }
-    try {
-      await fetch("/logout", { method: "POST" });
-    } catch {
-      // The user must still be able to leave a shared workstation even
-      // if the revoke call itself is unreachable.
-    }
-    await endZitadelSession(SIGNED_OUT_MARK);
+    await endBrowserSession("signed_out");
   }
 
   const currentPage = activePage(activeZone(pathname), pathname);

@@ -17,10 +17,7 @@ export function createNonce(): string {
   return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
 }
 
-export function contentSecurityPolicy(
-  nonce: string,
-  { dev, issuerOrigin }: { dev: boolean; issuerOrigin: string },
-): string {
+export function contentSecurityPolicy(nonce: string, { dev }: { dev: boolean }): string {
   return [
     "default-src 'self'",
     // React needs eval in development only, to rebuild server error stacks.
@@ -32,8 +29,9 @@ export function contentSecurityPolicy(
     // Tenant logos are arbitrary https URLs (validLogo in the workspace module).
     "img-src 'self' data: blob: https:",
     "font-src 'self'",
-    // oidc-client-ts calls Zitadel's discovery and token endpoints from the browser.
-    `connect-src 'self' ${issuerOrigin}`,
+    // Only same-origin calls: the browser no longer talks to Zitadel's
+    // discovery or token endpoints (#915 spec D6); sign-in is navigation.
+    "connect-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

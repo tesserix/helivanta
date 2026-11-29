@@ -67,7 +67,7 @@ test("every shell page renders without a policy violation", async ({ page }) => 
     await page.goto(path);
     await clean(path);
   }
-  // A bare /login starts sign-in by itself (#1751 D1) and comes back as the
+  // A bare /login 302s to the API's start (#915 D3) and comes back as the
   // credential card. Wait for that landing, so the card is what gets judged
   // and no redirect is still in flight when login() navigates next.
   await page.goto("/login");
@@ -75,7 +75,7 @@ test("every shell page renders without a policy violation", async ({ page }) => 
   await expect(page.getByLabel("Email or username", { exact: true })).toBeVisible();
   await clean("/login");
 
-  // Through /login, the IdP and /api/auth/callback.
+  // Through /login, the IdP and the API's /api/v1/auth/oidc/callback.
   await login(page, specAdmin());
   await clean("sign-in");
 

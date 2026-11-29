@@ -1,11 +1,12 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@helivanta/api/testing";
 import { SignupVerification } from "./verification";
 
+// The start URL each helper navigates to is pinned in lib/signup-signin.test.ts.
 const signinRedirect = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/oidc", () => ({ getUserManager: () => ({ signinRedirect }) }));
+vi.mock("@/lib/signup-signin", () => ({ signinForCustomerSignup: signinRedirect }));
 
 async function setPassword(
   user: ReturnType<typeof userEvent.setup>,
@@ -15,11 +16,6 @@ async function setPassword(
   await user.type(screen.getByLabelText("Confirm password"), secret);
   await user.click(screen.getByRole("button", { name: "Set password" }));
 }
-
-beforeEach(() => {
-  // oidc-client-ts resolves once the browser is navigating away.
-  signinRedirect.mockResolvedValue(undefined);
-});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -89,13 +85,7 @@ it("starts the workspace-pinned sign-in at once for an already set password", as
   renderWithProviders(<SignupVerification />);
   expect(await screen.findByRole("heading", { name: "Signing you in" })).toBeVisible();
   await waitFor(() => expect(signinRedirect).toHaveBeenCalledTimes(1));
-  expect(signinRedirect).toHaveBeenCalledWith(
-    expect.objectContaining({
-      prompt: "login",
-      scope: `openid profile email urn:zitadel:iam:org:id:helivanta-${tenantId}`,
-      state: { purpose: "customer-signup-login", tenantId },
-    }),
-  );
+  expect(signinRedirect).toHaveBeenCalledWith(tenantId);
   expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
   expect(fetcher).toHaveBeenCalledTimes(1);
 });

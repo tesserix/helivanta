@@ -76,7 +76,7 @@ export function useApiMutation<TData, TVars = void>(
     //
     // The one class of exception is a mutation that ALREADY renders its
     // own dedicated, more specific error surface next to the fields it
-    // concerns — apps/shell/app/login/page.tsx's credential check is the
+    // concerns — apps/shell/app/login/login-card.tsx's credential check is the
     // motivating case: it shows the API's shared refusal message in a
     // `role="alert"` paragraph next to the email/password fields (spec
     // D5/D6), which is what a screen reader user focused on the form

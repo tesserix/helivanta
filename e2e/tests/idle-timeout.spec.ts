@@ -98,8 +98,8 @@ test("an untouched session is refused after IDLE_TIMEOUT and returns to a real s
   // of the direct check above) reaches the same deadline on its own
   // client-side timer and runs its own teardown
   // (packages/ui/src/hms-shell.tsx's endIdleSession) — ending the Helivanta
-  // session, ending this browser's Zitadel SSO session, and navigating
-  // here. That is a SEPARATE code path from step 3's direct probe, and
+  // session and its Zitadel session server-side (POST /logout?ended=idle),
+  // and navigating here, where the helivanta_ended cookie picks the wording. That is a SEPARATE code path from step 3's direct probe, and
   // both must hold for the feature to be real: the server enforces the
   // deadline (step 3) and the browser also detects it and gets itself to
   // a safe, re-authenticating state (this step) — a client that only
@@ -111,8 +111,8 @@ test("an untouched session is refused after IDLE_TIMEOUT and returns to a real s
   // --- 5. Signing in again requires credentials --------------------------
   // login() drives Helivanta's own credential form end to end (Email + Password
   // fields, "Sign in" submit) and only resolves once the API accepts the
-  // resulting session — RedirectLanding's signIn() forces `prompt=login`
-  // on every attempt (apps/shell/app/login/page.tsx), so this can only
+  // resulting session — the API's start forces `prompt=login` and refuses
+  // an older auth_time on every attempt (#915), so this can only
   // succeed by actually presenting and submitting credentials again, not
   // by silently reusing anything left over from before the idle timeout.
   await login(page);

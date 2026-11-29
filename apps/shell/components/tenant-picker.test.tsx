@@ -4,13 +4,11 @@ import { renderWithProviders } from "@helivanta/api/testing";
 import { cancelTenantTransition, PERMISSIONS_CACHE_KEY } from "@helivanta/api";
 import { NavigationGuardProvider } from "@helivanta/ui";
 import { TenantPicker } from "./tenant-picker";
-const endSession = vi.hoisted(() => vi.fn());
-vi.mock("@helivanta/ui", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@helivanta/ui")>()),
-  endZitadelSession: endSession,
-}));
+// POST /logout ends both sessions server-side (#915 spec D4); the picker
+// then only navigates to /login.
+const navigatedToLogin = () => window.location.href === "/login";
 beforeEach(() => {
-  endSession.mockReset();
+  vi.stubGlobal("location", { ...window.location, href: "" });
   window.localStorage.clear();
 });
 afterEach(() => {
@@ -84,7 +82,7 @@ describe("Separate account switching", () => {
       expect(screen.queryByText("private-tenant-id")).toBeNull();
       await user.click(screen.getByRole("button", { name: "Switch account" }));
       await user.click(screen.getByRole("button", { name: "Cancel" }));
-      expect(endSession).not.toHaveBeenCalled();
+      expect(navigatedToLogin()).toBe(false);
     },
   );
   it("requires confirmation and signs out before switching", async () => {
@@ -95,7 +93,7 @@ describe("Separate account switching", () => {
     await user.click(screen.getByRole("button", { name: "Switch account" }));
     expect(fetch).not.toHaveBeenCalledWith("/logout", { method: "POST" });
     await user.click(screen.getByRole("button", { name: "Sign out and switch" }));
-    await waitFor(() => expect(endSession).toHaveBeenCalled());
+    await waitFor(() => expect(navigatedToLogin()).toBe(true));
     expect(fetch).toHaveBeenCalledWith("/logout", { method: "POST" });
     expect(window.localStorage.getItem(PERMISSIONS_CACHE_KEY)).toBeNull();
   });
@@ -111,7 +109,7 @@ describe("Separate account switching", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /current account has not been replaced/,
     );
-    expect(endSession).not.toHaveBeenCalled();
+    expect(navigatedToLogin()).toBe(false);
     expect(window.localStorage.getItem(PERMISSIONS_CACHE_KEY)).toBe("old permissions");
   });
   it("cancels without changing the session", async () => {
@@ -121,6 +119,6 @@ describe("Separate account switching", () => {
     await user.click(screen.getByRole("button", { name: "Switch account" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(fetch).not.toHaveBeenCalledWith("/logout", { method: "POST" });
-    expect(endSession).not.toHaveBeenCalled();
+    expect(navigatedToLogin()).toBe(false);
   });
 });

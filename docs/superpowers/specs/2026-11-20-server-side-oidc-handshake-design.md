@@ -4,6 +4,7 @@
 **Also resolves:** [#1289](https://github.com/tesserix/helivanta/issues/1289) (one-step sign-in), finished at the server.
 **Builds on:** [#1751](https://github.com/tesserix/helivanta/issues/1751) (unscoped sign-in), PR #1819 (single sign-in card), PR #1828 ([sign-in never routes by memory](2026-11-24-no-sign-in-routing-by-memory-design.md)) and PR #1830 ([Sign in again starts fresh](2026-11-24-sign-in-again-starts-fresh-design.md)).
 **Revisits:** [D1 and D4a of the Zitadel auth design](2026-08-15-zitadel-auth-design.md). Its author must agree; see "Decisions that need agreement".
+**Status:** slices 0-2 merged (PRs #1917, #1921, #1924); slice 3 (D3-D6) in review, see its notes below; slice 4 (D7.3) follows in the next release.
 **Reference implementation:** mark8ly admin, `apps/admin/app/login/authorize/route.ts`, plus the session-cookie size guard in tesserix-home `packages/platform-auth/src/session-cookie-size.ts` (#915, 2026-08-19 comments).
 
 ## Problem
@@ -141,6 +142,18 @@ Both run in CI (slice 0, agreed 2026-11-28):
 - **Residual: start is a cross-site-triggerable GET.** A third-party page can restart a victim's sign-in and prefill `login_hint`. This is a nuisance and availability matter only: nothing is granted without the password, and it is consistent with "a later start wins" (D2).
 - **Signing-key rotation strands in-flight sign-ins.** The handshake key derives from the session signing key. After a rotation, a handshake started before it no longer opens, and the callback lands on the start-again page (fail closed).
 - **`POST /v1/auth/login` now records `sid` too.** Because it shares the Login decision, an `id_token` whose `sid` exceeds 128 bytes is refused with 503 `session_unavailable` on both paths. Zitadel's `sid` is an 18-digit snowflake.
+
+## Implementation notes and residual risks (slice 3, 2026-11-29)
+
+- **D3 runs in middleware, the page renders.** A `redirect()` thrown by the page streams as a 200 with a meta refresh under `app/loading.tsx`'s Suspense boundary, which is the intermediate page D3 removes. `apps/shell/lib/login-decision.ts` holds the table once; `middleware.ts` answers its redirect rows with real 302s and `app/login/page.tsx` re-runs it for what it renders.
+- **The session-end cookie reaches the page in a header.** Middleware expires `helivanta_ended` on the response, and Next can show the page a cookie its middleware deletes as already gone, so the value is passed in `x-helivanta-ended`, which middleware always overwrites on `/login`: a browser cannot supply its own.
+- **An unknown `helivanta_ended` value counts as ended** (the button, neutral wording), never as "nothing ended" (#847).
+- **`?workspace=<tenant>&start=1` and `?again=1` start even right after a sign-out.** They come before the session-end row in the table: both are links a person just clicked, and the #847 race (a start racing Zitadel's teardown) no longer exists, because the Zitadel session is deleted server-side before the browser reaches `/login`.
+- **Who sets the cookie.** The shell's `POST /logout` answers the browser, so it sets `helivanta_ended`: `signed_out` after a confirmed revoke, `idle` for idle teardown whether or not the revoke answered (an idle session is refused by the API anyway), nothing for a session that ended for another reason or a failed sign-out. `POST /v1/iam/me/sign-out` sets `signed_out` too, for a caller that reaches the API directly.
+- **A failed sign-out is no longer worded as one.** The browser used to show "You are signed out." even when `/logout` could not revoke. Now `/login` runs the session check against the surviving cookie and returns to the dashboard: honest, but the person sees no error. A visible failure message is a copy decision not taken here.
+- **The old callback route redirects.** `/api/auth/callback` stays registered in Zitadel until slice 4, so a sign-in a tab started before the deploy lands there; it now 302s to `/login?again=1` instead of a 404.
+- **`POST /v1/auth/login` e2e coverage now mints its own ID token** (`e2e/tests/support/id-token.ts`, PKCE against the old redirect URI) until slice 4 removes that path.
+- **Residual: the login card clears the permissions cache** that the removed browser callback cleared, on mount; the server callback cannot reach `localStorage`.
 
 ## Not in scope
 

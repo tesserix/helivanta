@@ -157,12 +157,13 @@ test("ready workspace sign-in pins the native organisation with PKCE", async ({ 
   expect(url.searchParams.get("scope")?.split(" ")).toContain(
     `urn:zitadel:iam:org:id:helivanta-${tenant}`,
   );
+  // Started by the API (#915): prompt=login and its auth_time check force a
+  // fresh authentication, and the code returns to the API's own callback.
   expect(url.searchParams.get("prompt")).toBe("login");
-  expect(url.searchParams.get("max_age")).toBe("0");
   expect(url.searchParams.get("code_challenge_method")).toBe("S256");
   expect(url.searchParams.get("code_challenge")).toBeTruthy();
   expect(url.searchParams.get("redirect_uri")).toBe(
-    new URL("/api/auth/callback", origin).toString(),
+    new URL("/api/v1/auth/oidc/callback", origin).toString(),
   );
 });
 

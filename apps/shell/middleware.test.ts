@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { middleware } from "./middleware";
 it("allows only the exact diagnostic collector before login", () => {
@@ -128,7 +128,8 @@ function signedIn(path: string): NextRequest {
 it("sets the policy on every exit path", () => {
   const cases: [NextRequest, number][] = [
     [new NextRequest("https://helivanta.app/"), 200],
-    [new NextRequest("https://helivanta.app/login"), 200],
+    [new NextRequest("https://helivanta.app/login?authRequest=V2_x"), 200],
+    [new NextRequest("https://helivanta.app/login"), 302],
     [new NextRequest("https://helivanta.app/api/csp-report", { method: "POST" }), 200],
     [signedIn("/dashboard"), 200],
     [new NextRequest("https://helivanta.app/dashboard"), 307],
@@ -151,7 +152,7 @@ it("mints a fresh nonce per request", () => {
 // root layout reads x-nonce; NextResponse.next forwards both as
 // x-middleware-request-* headers.
 it("forwards the nonce to rendering", () => {
-  for (const request of [signedIn("/dashboard"), new NextRequest("https://helivanta.app/login")]) {
+  for (const request of [signedIn("/dashboard"), signedIn("/login")]) {
     const response = middleware(request);
     expect(response.headers.get("x-middleware-request-x-nonce")).toBe(nonceOf(response));
     expect(response.headers.get("x-middleware-request-content-security-policy")).toBe(
@@ -215,4 +216,67 @@ it("allows only exact password recovery pages and browser endpoints before login
       path.startsWith("/api/") ? 401 : 307,
     );
   }
+});
+
+// #915 spec D3: /login answers every start row with a real 302 before
+// anything renders (#1289: one step from a protected page to the card).
+describe("/login", () => {
+  const login = (path: string, cookie?: string) =>
+    middleware(
+      new NextRequest(`https://helivanta.app${path}`, cookie ? { headers: { cookie } } : undefined),
+    );
+  const ended = (response: Response) =>
+    response.headers.getSetCookie().find((cookie) => cookie.startsWith("helivanta_ended="));
+
+  it("302s a fresh visitor straight to the API's start, with the policy set", () => {
+    const response = login("/login");
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      "https://helivanta.app/api/v1/auth/oidc/start?purpose=email-login",
+    );
+    expect(nonceOf(response)).toBeDefined();
+    expect(response.headers.get("x-middleware-next")).toBeNull();
+  });
+
+  it("is where a protected page sends a visitor with no session", () => {
+    expect(
+      middleware(new NextRequest("https://helivanta.app/dashboard")).headers.get("location"),
+    ).toBe("https://helivanta.app/login");
+  });
+
+  it("starts a pinned workspace for the signup hand-off and Sign in again", () => {
+    const tenant = "11111111-1111-4111-8111-111111111111";
+    const response = login(`/login?workspace=${tenant}&start=1`);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      `https://helivanta.app/api/v1/auth/oidc/start?purpose=workspace-login&tenant=${tenant}`,
+    );
+  });
+
+  it("renders, and hands the page the session-end value once, expiring the cookie", () => {
+    const response = login("/login", "helivanta_ended=idle; helivanta_session=s");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-middleware-request-x-helivanta-ended")).toBe("idle");
+    const cleared = ended(response);
+    expect(cleared).toMatch(/^helivanta_ended=;/);
+    expect(cleared).toMatch(/Path=\/login(;|$)/);
+    expect(cleared).toMatch(/Max-Age=0(;|$)/);
+  });
+
+  it("expires the cookie on a redirect too, so it never outlives one visit", () => {
+    const response = login("/login?again=1", "helivanta_ended=signed_out");
+    expect(response.status).toBe(302);
+    expect(ended(response)).toMatch(/Max-Age=0(;|$)/);
+  });
+
+  it("never passes a session-end value the browser supplied itself", () => {
+    const response = middleware(
+      new NextRequest("https://helivanta.app/login", {
+        headers: { cookie: "helivanta_session=s", "x-helivanta-ended": "signed_out" },
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-middleware-request-x-helivanta-ended")).toBeNull();
+    expect(ended(response)).toBeUndefined();
+  });
 });

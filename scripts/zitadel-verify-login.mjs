@@ -24,7 +24,7 @@
 // returning a callback_url with a `code` and `state` in it, which it
 // always did correctly. NONE of them drove the actual
 // `POST /oauth/v2/token` exchange a real browser performs next
-// (apps/shell/app/api/auth/callback/page.tsx via oidc-client-ts). That
+// (then apps/shell/app/api/auth/callback/page.tsx; now the API callback). That
 // exchange was silently broken — Task 1's Zitadel app provisioning left
 // `helivanta-web` unable to complete it at all (invalid_client: empty client
 // secret; see zitadel-bootstrap.mjs's LOGIN_VERSION comment for the full

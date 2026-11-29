@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   renewSession,
   nextRenewalDelayMs,
+  FIRST_RENEWAL_DELAY_MS,
   retryDelayMs,
   RenewalUnavailableError,
 } from "@/lib/renew";
@@ -181,27 +182,20 @@ export function SessionRenewal() {
         });
     };
 
-    // The FIRST renewal is scheduled from the server's own answer too
-    // (#916 Task 4, F3) — POST /v1/auth/login now returns `renew_at`
-    // from the same helper POST /v1/auth/renew uses
-    // (backend/.../iam/renew.go's renewAtFor), and the auth-callback
-    // page stored it (packages/api/src/renew-schedule.ts) before navigating here.
+    // The FIRST renewal is scheduled from the server's own answer when this
+    // tab holds one (#916 Task 4, F3): /login's session check stores it
+    // (packages/api/src/renew-schedule.ts), and every renewal rewrites it.
     //
-    // This closes the one interval spec D5 did not. Previously this line
-    // read `nextRenewalDelayMs(undefined)` — the bounded five-minute
-    // fallback — which meant the server's SESSION_TTL governed every
-    // renewal EXCEPT the first. Any deployment with SESSION_TTL under
-    // about five minutes lost every session before its first renewal
-    // fired, silently — and the API's boot-time minimum
-    // (config.RequireSessionTTL, #921) is 90s, so that range is still a
-    // valid configuration. Nothing coupled the two; that is exactly the
-    // gap D5 claimed to have closed structurally.
-    //
-    // loadRenewAt() returning undefined still yields the identical old
-    // behaviour through the identical code path, so the fallback keeps
-    // its other two documented cases (a 200 with no parseable
-    // `renew_at`, and every RenewalUnavailableError retry) unchanged.
-    scheduleNext(nextRenewalDelayMs(loadRenewAt()));
+    // With none stored it is FIRST_RENEWAL_DELAY_MS, the floor (#915). That
+    // is every tab right after a sign-in: the API's callback 302s straight
+    // here and cannot hand the browser `renew_at`, as the removed browser
+    // callback page did. The five-minute fallback used to fill this gap,
+    // which lost every session under a five-minute SESSION_TTL before its
+    // first renewal; the API's boot-time minimum (config.RequireSessionTTL,
+    // #921) is 90s, so that range is a valid configuration. Asking the
+    // server early costs one renewal; asking late signs the clinician out.
+    const stored = loadRenewAt();
+    scheduleNext(stored ? nextRenewalDelayMs(stored) : FIRST_RENEWAL_DELAY_MS);
 
     return () => {
       cancelled = true;

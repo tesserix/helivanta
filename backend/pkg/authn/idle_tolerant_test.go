@@ -80,6 +80,22 @@ func TestIdleTolerantRouteStillRefusesAnExpiredToken(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: authn.SessionCookie, Value: token})
 	r.ServeHTTP(w, req)
 	require.Equal(t, http.StatusUnauthorized, w.Code)
+	// Told apart from a bad credential, so /logout can know it is dead.
+	require.JSONEq(t, `{"error":"session_expired","message":"your session has expired"}`, w.Body.String())
+
+	// A token signed by another key is never reported as merely expired.
+	_, otherPriv, err := ed25519.GenerateKey(nil)
+	require.NoError(t, err)
+	other, err := session.NewSigner(otherPriv, sessionTestKID, sessionTestIssuer, time.Second)
+	require.NoError(t, err)
+	forged, err := other.Mint("user-1", "tenant-1", time.Now(), time.Now().Add(time.Hour), "", "")
+	require.NoError(t, err)
+	w = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/v1/iam/me/sign-out", nil)
+	req.AddCookie(&http.Cookie{Name: authn.SessionCookie, Value: forged})
+	r.ServeHTTP(w, req)
+	require.Equal(t, http.StatusUnauthorized, w.Code)
+	require.JSONEq(t, `{"error":"unauthenticated","message":"invalid credentials"}`, w.Body.String())
 }
 
 // #915: the shell's helivanta_signout_pending cookie holds a token only so

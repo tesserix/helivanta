@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"github.com/tesserix/helivanta/pkg/session"
 	"github.com/tesserix/helivanta/pkg/tenantdb"
 )
 
@@ -175,6 +176,12 @@ func TenantPrincipal(c *gin.Context) (Principal, uuid.UUID, bool) {
 
 func verifyCredential(c *gin.Context, v TokenVerifier, rev RevocationChecker, raw string, idleTolerant bool) (Principal, bool) {
 	p, err := v.Verify(c.Request.Context(), raw)
+	if errors.Is(err, session.ErrTokenExpired) {
+		// Its own code: an expired session is dead everywhere, which a
+		// sign-out needs to tell apart from a credential it cannot read (#915).
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "session_expired", "message": "your session has expired"})
+		return Principal{}, false
+	}
 	if err != nil {
 		slog.Warn("auth verification failed", "err", err, "path", c.Request.URL.Path)
 		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated", "message": "invalid credentials"})

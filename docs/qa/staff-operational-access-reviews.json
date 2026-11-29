@@ -1230,7 +1230,7 @@
         },
         {
           "path": "backend/pkg/authn/authn.go",
-          "sha256": "e86ebc9c8d916280180ddb88f4fddcc1d86a0180b813ba311ba63c3ebc22f0e6",
+          "sha256": "1a097218462aff1cbef58f329d97a4a89f991337004d0e4088c7f297f06197e9",
           "symbol": "func verifyCredential("
         },
         {
@@ -1260,7 +1260,7 @@
         },
         {
           "path": "backend/pkg/authn/authn.go",
-          "sha256": "e86ebc9c8d916280180ddb88f4fddcc1d86a0180b813ba311ba63c3ebc22f0e6",
+          "sha256": "1a097218462aff1cbef58f329d97a4a89f991337004d0e4088c7f297f06197e9",
           "symbol": "func verifyCredential("
         },
         {
@@ -1289,7 +1289,7 @@
         },
         {
           "path": "backend/pkg/authn/authn.go",
-          "sha256": "e86ebc9c8d916280180ddb88f4fddcc1d86a0180b813ba311ba63c3ebc22f0e6",
+          "sha256": "1a097218462aff1cbef58f329d97a4a89f991337004d0e4088c7f297f06197e9",
           "symbol": "func verifyCredential("
         },
         {

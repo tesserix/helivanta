@@ -16,8 +16,8 @@ Each slice is its own PR, merged only when CI is green.
 
 ## Slice 1: register the callback URI (D7.1)
 
-- **Dev.** `scripts/zitadel-bootstrap.mjs` adds `${webOrigin(port)}/api/v1/auth/oidc/callback` to `helivanta-web` and to the idle-timeout and renewal apps, next to the old URI. The bootstrap must be idempotent: rerunning it against an existing app updates the URIs. That is checked by its existing test.
-- **Production.** `tesserix-k8s/k8s/operators/zitadel/claims/helivanta.yaml` adds `https://helivanta.app/api/v1/auth/oidc/callback`. That file is marked "adoption preview only", so the live app's redirect URIs must also be updated by its configuration owner. That is an operator step for the user, recorded in the PR.
+- **Dev.** `scripts/zitadel-bootstrap.mjs` adds `${webOrigin(port)}/api/v1/auth/oidc/callback` to `helivanta-web` and to the idle-timeout and renewal apps, next to the old URI. The bootstrap is idempotent: its full `oidc_config` PUT runs for existing apps too, so a rerun updates the URIs. No test covered the URI list, so `e2e/tests/oidc-callback-registered.spec.ts` asks Zitadel directly: an authorize with the new callback reaches Helivanta's login page, and an unregistered callback does not.
+- **Production.** `tesserix-k8s/k8s/operators/zitadel/claims/helivanta.yaml` adds `https://helivanta.app/api/v1/auth/oidc/callback`. The file says "adoption preview only", but it is in the claims kustomization and the live `helivanta-web` claim reports `Ready=True` (Reconciled) on 2026-11-29, so Argo CD applying the merged claim updates the production app. No manual step (tesserix-k8s#1731).
 
 ## Slice 2: start and callback (D1, D2, and D4's `sid` claim)
 

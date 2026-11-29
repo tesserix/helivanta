@@ -649,17 +649,17 @@ func run() error {
 	// mistyping their password repeatedly) could lock people out of the
 	// sign-in page itself — a self-inflicted denial of service on the
 	// sign-in path that buckets are distinct specifically to prevent.
-	// AuthRequest/Password's Rule is bootstrap.LoginRateLimitRule(cfg)
-	// — these two do not yet warrant a budget shaped differently from
-	// POST /v1/auth/login's (all are "one browser tab's worth of login
-	// traffic"). Factor and Enroll are DIFFERENT and get their OWN Rule,
+	// AuthRequest/Password/Account/PasswordChange take
+	// bootstrap.SignInIPRateLimitRule(cfg), not POST /v1/auth/login's
+	// per-subject rule: they are keyed on client IP, which every person
+	// behind one hospital address shares (#1278). Factor and Enroll are DIFFERENT and get their OWN Rule,
 	// bootstrap.FactorRateLimitRule(cfg) — see that function's doc
 	// comment: each is a six-digit code-guessing surface and a PRIMARY
 	// brute-force control, not a page-load budget, so folding them into
 	// LoginRateLimitRule would size them for the wrong threat. They share
 	// the Rule but not the bucket (iam's enrollRateBucket).
 	loginUIHandlers := iam.NewLoginUIHandlers(zitadelLoginClient, db,
-		limiter, bootstrap.LoginRateLimitRule(cfg), bootstrap.FactorRateLimitRule(cfg))
+		limiter, bootstrap.SignInIPRateLimitRule(cfg), bootstrap.FactorRateLimitRule(cfg))
 	loginUIHandlers.SetNativeWebClientID(cfg.ZitadelClientID)
 	loginUIHandlers.SetWebAuthnRPID(webAuthnRPID)
 

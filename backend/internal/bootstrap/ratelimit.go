@@ -325,3 +325,21 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 		},
 	}
 }
+
+// SignInIPRateLimitRule builds the per-IP budget for the sign-in page's
+// routes that run before any subject is verified (#1278): the auth-request
+// read, the password check's IP bucket, the account choice and the forced
+// password change. Their key is the client IP, and every person behind one
+// hospital NAT or proxy shares it, so it is sized for a building rather than
+// for one person the way LoginRateLimitRule is: Burst 60 covers a ward
+// opening the page in the same few seconds at a shift change, and the
+// default 300/min (about 100 sign-ins a minute at three requests each)
+// refills that in 12s. See docs/superpowers/specs/2026-11-29-sign-in-ip-budget-design.md.
+//
+// It is a capacity control for the shared Zitadel instance, not the
+// brute-force control: guessing against one account stays bounded by the
+// per-email password bucket and Zitadel's lockout, which this does not
+// change.
+func SignInIPRateLimitRule(cfg config.Config) ratelimit.Rule {
+	return ratelimit.Rule{Rate: cfg.RateLimitSignInIPPerMin, Burst: 60, Per: time.Minute}
+}

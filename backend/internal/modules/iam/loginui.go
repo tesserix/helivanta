@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -296,6 +297,22 @@ func (h *LoginUIHandlers) allowedByLimiter(c *gin.Context, bucket string, rule r
 	return h.allowedByKey(c, bucket, c.ClientIP(), rule)
 }
 
+// ipClass names the kind of address a request came from without naming the
+// address: loopback, private, public, or invalid.
+func ipClass(raw string) string {
+	ip, err := netip.ParseAddr(raw)
+	switch {
+	case err != nil:
+		return "invalid"
+	case ip.IsLoopback():
+		return "loopback"
+	case ip.IsPrivate() || ip.IsLinkLocalUnicast():
+		return "private"
+	default:
+		return "public"
+	}
+}
+
 // allowedByKey is allowedByLimiter with the caller choosing the key, for the
 // one bucket not keyed on client IP (emailPasswordRateBucket). key is never
 // logged: for that bucket it is derived from the submitted email.
@@ -405,8 +422,12 @@ func (h *LoginUIHandlers) AuthRequest(c *gin.Context) {
 		return
 	}
 
+	// The classes, never the addresses, show whether the per-IP budget's key
+	// is the real client: all-loopback in production means the proxy in
+	// front of the API is not trusted and every user shares one bucket
+	// (#1278, spec D2).
 	requestid.Logger(c).InfoContext(c.Request.Context(), "login: auth request read",
-		"auth_request_id", ar.ID)
+		"auth_request_id", ar.ID, "client_ip_class", ipClass(c.ClientIP()), "peer_class", ipClass(c.RemoteIP()))
 	respond.OK(c, authRequestResponse{
 		ID:          ar.ID,
 		ClientID:    ar.ClientID,

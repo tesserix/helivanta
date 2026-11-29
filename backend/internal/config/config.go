@@ -182,6 +182,12 @@ type Config struct {
 	// drawing from Principal. See bootstrap.RenewRateLimitRule for the
 	// arithmetic behind the default.
 	RateLimitRenewPerMin int
+	// RateLimitSignInIPPerMin bounds the sign-in page's routes that have no
+	// verified subject yet (auth request, password, account choice, password
+	// change), keyed on client IP. Separate from RateLimitLoginPerMin, which
+	// is one subject's budget: every person behind one hospital address
+	// shares this one (#1278). See bootstrap.SignInIPRateLimitRule.
+	RateLimitSignInIPPerMin int
 
 	// TrustedProxyCIDRs is the raw value of TRUSTED_PROXY_CIDRS, a
 	// comma-separated list of CIDR blocks — e.g. the production pod
@@ -312,6 +318,7 @@ func Load() Config {
 		RateLimitActivityPerMin:  getenvInt("RATE_LIMIT_ACTIVITY_PER_MIN", 10),
 		RateLimitFactorPerMin:    getenvInt("RATE_LIMIT_FACTOR_PER_MIN", 10),
 		RateLimitRenewPerMin:     getenvInt("RATE_LIMIT_RENEW_PER_MIN", 6),
+		RateLimitSignInIPPerMin:  getenvInt("RATE_LIMIT_SIGNIN_IP_PER_MIN", 300),
 
 		TrustedProxyCIDRs: getenvCIDRList("TRUSTED_PROXY_CIDRS"),
 	}

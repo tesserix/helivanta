@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { specPharmacist, type Credentials } from "./support/login";
+import { specAdmin, specPharmacist, type Credentials } from "./support/login";
+import { uuidv7 } from "./support/pharmacy";
 import { ZITADEL_ORIGIN } from "./support/hosts";
 import { signInNativeStaff } from "./support/staff-mfa-native";
 import nativeStaffTenants from "../../scripts/lib/native-staff-fixture-tenants.json" with { type: "json" };
@@ -31,8 +32,9 @@ async function refusedSignIn(page: Page, account: Credentials) {
 
 test("a genuinely locked native account gets actionable recovery guidance without an account-existence oracle", async ({
   page,
+  browser,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   if (
     process.env.HELIVANTA_STAFF_MFA_RECOVERY_FIXTURE !== "true" ||
     new URL(test.info().project.use.baseURL!).origin !== "http://helivanta.localhost:4301" ||
@@ -108,4 +110,98 @@ test("a genuinely locked native account gets actionable recovery guidance withou
     password: account.password,
   });
   expect(absent).toEqual(incorrect);
+
+  // #855: an administrator unlocks the account from Workforce with a reason,
+  // and the clinician signs in with the same password without waiting.
+  const admin = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+  const reviewer = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+  try {
+    const adminPage = await admin.newPage();
+    const reviewerPage = await reviewer.newPage();
+    const actor = await signedIn(adminPage, specAdmin());
+    const review = await signedIn(reviewerPage, {
+      email: "e2e-account-lockout-native-reviewer@helivanta.dev",
+      password: account.password,
+    });
+    const hospital = randomUUID(),
+      staff = randomUUID(),
+      link = uuidv7();
+    const root = `/api/v1/workforce/hospitals/${hospital}`;
+    const name = `Synthetic lockout ${hospital.slice(0, 8)}`;
+    const staffName = "Synthetic Locked Colleague";
+    const put = (path: string, data: unknown) =>
+      adminPage.request.put(path, { headers: actor.headers, data });
+    expect((await put(root, { name })).status()).toBe(200);
+    for (const subject of [actor.subject, review.subject])
+      expect((await put(`${root}/access/${subject}`, { level: "manager" })).status()).toBe(200);
+    expect(
+      (
+        await put(`${root}/staff/${staff}`, {
+          employee_code: "NATIVE-LOCK-01",
+          display_name: staffName,
+          job_category: "pharmacist",
+          employment_status: "active",
+        })
+      ).status(),
+    ).toBe(200);
+    const links = `${root}/staff/${staff}/login-links/${link}`;
+    expect(
+      (
+        await put(links, {
+          subject: principal.subject,
+          reason: "Verified isolated lockout account",
+        })
+      ).status(),
+    ).toBe(200);
+    expect(
+      (
+        await reviewerPage.request.post(`${links}/decision`, {
+          headers: review.headers,
+          data: { expected_version: 1, decision: "approve", reason: "Independent identity review" },
+        })
+      ).status(),
+    ).toBe(200);
+    await adminPage.goto("/workforce");
+    await adminPage.getByRole("combobox", { name: "Hospital", exact: true }).click();
+    await adminPage.getByRole("option", { name, exact: true }).click();
+    await adminPage
+      .getByRole("button", { name: `Account link for ${staffName}`, exact: true })
+      .click();
+    await adminPage.getByRole("button", { name: "Unlock account", exact: true }).click();
+    const dialog = adminPage.getByRole("dialog", { name: "Unlock account" });
+    await expect(dialog).toContainText(
+      `${staffName} can sign in again straight away. Their password and authenticator stay the same.`,
+    );
+    await dialog.getByLabel("Reason", { exact: true }).fill("Locked out during the shift");
+    const unlocked = adminPage.waitForResponse(
+      (response) =>
+        response.request().method() === "PUT" &&
+        new URL(response.url()).pathname.startsWith(`${root}/staff/${staff}/account-unlocks/`),
+    );
+    await dialog.getByRole("button", { name: "Unlock account", exact: true }).click();
+    const answer = await unlocked;
+    expect(answer.status()).toBe(200);
+    expect((await answer.json()).result).toBe("completed");
+    await expect(adminPage.getByText("Account unlocked")).toBeVisible();
+    expect(await nativeUser()).toBe("USER_STATE_ACTIVE");
+  } finally {
+    await admin.close();
+    await reviewer.close();
+  }
+  await page.context().clearCookies();
+  await signInNativeStaff(page, account, tenant);
+  await page.waitForURL((url) => url.pathname === "/dashboard");
 });
+
+async function signedIn(page: Page, account: Credentials) {
+  await signInNativeStaff(page, account, tenant);
+  await page.waitForURL((url) => url.pathname === "/dashboard");
+  const response = await page.request.get(permissionPath);
+  expect(response.status()).toBe(200);
+  const { tenant_id, subject } = (await response.json()) as { tenant_id: string; subject: string };
+  expect(tenant_id).toBe(tenant);
+  return {
+    subject,
+    headers: { "X-Helivanta-Expected-Tenant": tenant_id, "X-Helivanta-Expected-Subject": subject },
+  };
+}

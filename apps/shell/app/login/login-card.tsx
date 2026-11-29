@@ -75,7 +75,9 @@ import {
 // row that starts a sign-in was a 302, so this card only renders. `view` says
 // whether to run the client session check; `ended` is the session-end
 // cookie's wording, which the server alone can read.
-export function LoginCard({ view, ended }: { view: "session" | "page"; ended?: SessionEnded }) {
+type LoginView = "session" | "page" | "signoutFailed";
+
+export function LoginCard({ view, ended }: { view: LoginView; ended?: SessionEnded }) {
   return (
     // Suspense boundary: useSearchParams() opts a page out of Next's
     // static shell unless something above it can suspend for the value.
@@ -92,14 +94,55 @@ export function LoginCard({ view, ended }: { view: "session" | "page"; ended?: S
   );
 }
 
-function LoginPageContent({ view, ended }: { view: "session" | "page"; ended?: SessionEnded }) {
+function LoginPageContent({ view, ended }: { view: LoginView; ended?: SessionEnded }) {
   const params = useSearchParams();
+  if (view === "signoutFailed") return <SignOutFailedLanding />;
   const authRequestId = params.get("authRequest");
   if (authRequestId) {
     return <ValidatedCredentialForm authRequestId={authRequestId} />;
   }
   if (view === "session") return <SessionLanding />;
   return <RedirectLanding ended={ended} />;
+}
+
+// A sign-out the API did not confirm (#915 C1). POST /logout has already
+// dropped this browser's session cookie, but the session may still be live
+// server-side, so this page never runs the session check and offers only a
+// retry. A confirmed retry sets the signed-out cookie, so /login then shows
+// the ordinary signed-out landing.
+function SignOutFailedLanding() {
+  const retry = useApiMutation(
+    async () => {
+      const res = await fetch("/logout", { method: "POST" });
+      // Only the route's own confirmation counts as signed out.
+      if (!res.ok || (await res.json()).ok !== true) throw new Error("sign_out_failed");
+    },
+    {
+      suppressErrorToast: true,
+      onSuccess: () => window.location.assign("/login"),
+    },
+  );
+  return (
+    <TenantLoginLayout entry>
+      <AuthCardCentered>
+        <div className="space-y-2 text-center">
+          <TenantLoginHeading />
+          <h2 className="text-lg font-semibold tracking-tight">Sign-out didn&apos;t finish</h2>
+          <p className="text-sm text-muted-foreground">
+            Sign out again before you leave this computer.
+          </p>
+        </div>
+        <Button
+          size="lg"
+          className="w-full"
+          onClick={() => retry.mutate()}
+          disabled={retry.isPending}
+        >
+          Sign out again
+        </Button>
+      </AuthCardCentered>
+    </TenantLoginLayout>
+  );
 }
 
 function SessionLanding() {
@@ -769,9 +812,11 @@ function CredentialForm({
           Remember my username
         </label>
 
-        {/* A pinned card can be left (#1820 spec D3): plain /login is unscoped. */}
+        {/* A pinned card can be left (#1820 spec D3): plain /login is unscoped.
+            Never prefetched: plain /login starts a sign-in (#915 I3). */}
         <Link
           href={scoped ? "/login" : FIND_ACCOUNTS_HREF}
+          prefetch={false}
           className="mt-2 block text-sm text-muted-foreground underline underline-offset-4"
         >
           {scoped ? "Not your workspace? Sign in with your email" : "Find my accounts by email"}

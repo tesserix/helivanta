@@ -52,19 +52,24 @@ type SessionEnd = "signed_out" | "idle" | "none";
 // Ends this browser's session through the shell's POST /logout, which revokes
 // it (#781), ends the Zitadel session server-side (#915 spec D4) and sets the
 // session-end cookie, then lands on /login. Nothing in the browser holds an
-// IdP token any more, so there is no Zitadel redirect to make. The landing
-// navigation happens even if /logout is unreachable: the person must still be
-// able to leave a shared workstation, and /login's own session check then
-// says truthfully whether a session survived.
+// IdP token any more, so there is no Zitadel redirect to make.
+//
+// Only the route's own `{ ok: true }` counts as signed out. Anything else, an
+// unreachable /logout included, lands on /login?signout=failed (#915 C1):
+// plain /login would run the session check, which could resume the previous
+// person's session if the revoke never happened. The person must still be
+// able to leave a shared workstation, so the navigation always happens.
 async function endBrowserSession(ended: SessionEnd): Promise<void> {
+  let confirmed = false;
   try {
-    await fetch(ended === "signed_out" ? "/logout" : `/logout?ended=${ended}`, {
+    const res = await fetch(ended === "signed_out" ? "/logout" : `/logout?ended=${ended}`, {
       method: "POST",
     });
+    confirmed = res.ok && ((await res.json()) as { ok?: unknown }).ok === true;
   } catch {
-    // Reported by /login's session check, above.
+    // Unconfirmed: the failure landing below.
   }
-  window.location.href = "/login";
+  window.location.href = confirmed ? "/login" : "/login?signout=failed";
 }
 
 // Same-tab writes fire no `storage` event, and unwritable storage keeps the flag in memory.
@@ -444,10 +449,11 @@ export function HmsShell({
   // neutral wording instead — see reportActivity's catch for the code
   // check).
   //
-  // Deliberately NOT subject-wide revocation (that is sign-out's #781
-  // semantics, driven through handleSignOut below): ending every device's
-  // session because ONE ward terminal sat idle would sign a clinician out
-  // of their office desktop and phone too.
+  // It goes through the same POST /logout as sign-out, so it IS the
+  // subject-wide revocation (#781's watermark ends the subject's sessions
+  // on every device) and it ends the Zitadel session: the API admits an
+  // idle session to sign-out alone for this (#915 I1). #848 D6 asked for
+  // this-browser-only teardown; that narrower ending does not exist yet.
   //
   // tornDownRef guards against running this twice — onExpire's timer and a
   // 401 from a THEN-in-flight activity call can both fire once the

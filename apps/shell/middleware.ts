@@ -140,13 +140,20 @@ function login(
     ended,
     session: Boolean(req.cookies.get("helivanta_session")?.value),
   });
-  const response =
+  // A prefetch never starts a sign-in (#915 I3): it would mint a handshake
+  // cookie the real navigation then overwrites, or spend the start budget.
+  // It also leaves the session-end cookie for the real visit.
+  if (decision.kind === "redirect" && isPrefetch(req)) {
+    return noStore(withPolicy(new NextResponse(null, { status: 204 })));
+  }
+  const response = noStore(
     decision.kind === "redirect"
       ? withPolicy(NextResponse.redirect(new URL(decision.location, req.url), 302))
       : next((headers) => {
           headers.delete(LOGIN_ENDED_HEADER);
           if (ended !== undefined) headers.set(LOGIN_ENDED_HEADER, ended);
-        });
+        }),
+  );
   if (ended !== undefined) {
     response.cookies.set(SESSION_ENDED_COOKIE, "", {
       path: "/login",
@@ -157,6 +164,20 @@ function login(
     });
   }
   return response;
+}
+
+// Both /login answers depend on the request's cookies (#915 M2).
+function noStore(response: NextResponse) {
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
+function isPrefetch(req: NextRequest) {
+  return (
+    req.headers.has("next-router-prefetch") ||
+    req.headers.get("purpose") === "prefetch" ||
+    (req.headers.get("sec-purpose") ?? "").includes("prefetch")
+  );
 }
 
 export const config = {

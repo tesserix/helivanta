@@ -15,7 +15,10 @@ export type LoginDecision =
   // "session": the client session check (POST /v1/auth/renew), which can
   // resume or rotate the session. "page": everything else the client card
   // renders from the URL: the credential card, the finder or the landing.
-  | { kind: "render"; view: "session" | "page"; ended?: SessionEnded };
+  | { kind: "render"; view: "session" | "page"; ended?: SessionEnded }
+  // A sign-out the API did not confirm (#915 C1): its own landing, never
+  // the session check, which could resume the previous person's session.
+  | { kind: "render"; view: "signoutFailed" };
 
 // The first value, as useSearchParams().get reads it on the client.
 function first(value: string | string[] | undefined): string | undefined {
@@ -44,6 +47,7 @@ export function decideLogin(
   const ended = endedValue(cookies.ended);
   const page = { kind: "render", view: "page", ended } as const;
 
+  if (first(query.signout) === "failed") return { kind: "render", view: "signoutFailed" };
   if (first(query.authRequest)) return page;
   if (first(query.find) === "accounts") {
     // As today: a live session answers the finder before it is shown.

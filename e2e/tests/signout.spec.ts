@@ -4,17 +4,25 @@ import { webClientId } from "./support/id-token";
 import { SHELL_PORT, ZITADEL_ORIGIN, webOrigin } from "./support/hosts";
 import { login, specAdmin, specPharmacist } from "./support/login";
 import { signOut } from "./support/sign-out";
+import { recordedZitadelSession, zitadelSessionStatus } from "./support/zitadel-session";
 
 // The IdP's origin and the app's, read from tests/support/hosts.ts. They are
 // different REGISTRABLE DOMAINS on purpose — see
 // e2e/tests/cross-site-harness.spec.ts.
 const WEB_ORIGIN = webOrigin(SHELL_PORT);
 
-// Every key in script-readable storage that could carry an IdP credential:
-// oidc-client-ts's `oidc.` entries, or any value naming an id_token.
+// Everything script can read that could carry a credential: oidc-client-ts's
+// `oidc.` entries, any storage value naming an id_token or verifier, and any
+// script-readable cookie that is a session, handshake or token.
 async function storedCredentialKeys(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const found: string[] = [];
+    for (const cookie of document.cookie.split(";")) {
+      const [name = "", value = ""] = cookie.trim().split("=");
+      if (/^helivanta_(session|oidc)$|token/i.test(name) || /^eyJ/.test(value)) {
+        found.push(`cookie:${name}`);
+      }
+    }
     for (const store of [window.sessionStorage, window.localStorage]) {
       for (let i = 0; i < store.length; i++) {
         const key = store.key(i) ?? "";
@@ -39,32 +47,36 @@ async function signOutToLanding(page: Page): Promise<void> {
 // #781's replay test, rewritten for #915: the browser no longer holds an
 // id_token at all, so there is nothing in it to replay. What is asserted is
 // the absence itself, after sign-in and after sign-out, and that sign-out
-// ended Zitadel's own session, not only Helivanta's.
-test("the browser holds no IdP credential, and sign-out ends the Zitadel session", async ({
+// deleted the Zitadel session the Helivanta session recorded (spec D4),
+// checked at Zitadel itself as spike 1 did.
+test("the browser holds no IdP credential, and sign-out deletes the Zitadel session", async ({
   page,
 }) => {
   await login(page);
   expect(await storedCredentialKeys(page), "after sign-in").toEqual([]);
+  const sid = await recordedZitadelSession(page.context());
+  expect(sid, "the session records the Zitadel session it came from").toBeTruthy();
+  expect(await zitadelSessionStatus(sid!), "the Zitadel session lives before sign-out").toBe(200);
 
   await signOutToLanding(page);
   expect(await storedCredentialKeys(page), "after sign-out").toEqual([]);
+  expect(
+    await zitadelSessionStatus(sid!),
+    "sign-out must delete the Zitadel session (DELETE /v2/sessions/{sid}), not only Helivanta's",
+  ).toBe(404);
 
-  // A surviving Zitadel session would sign the next person at a shared
-  // terminal in silently. It has to be checked with an authorize request
-  // carrying NO prompt: every Helivanta start sends prompt=login, which
-  // forces a credential form whether or not a session survives, so only a
-  // plain authorize can fail this.
+  // UI-level only, on top of the check above: a plain authorize (no
+  // prompt) after sign-out shows the credential card rather than silently
+  // reaching the callback.
   const plainAuthorize =
     `${ZITADEL_ORIGIN}/oauth/v2/authorize?client_id=${webClientId()}` +
     `&redirect_uri=${encodeURIComponent(`${WEB_ORIGIN}/api/v1/auth/oidc/callback`)}` +
     `&response_type=code&scope=openid&state=s&nonce=n` +
     `&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256`;
   await page.goto(plainAuthorize);
-  await expect(
-    page.getByLabel("Email or username", { exact: true }),
-    "a plain authorize after sign-out must prompt for credentials; reaching the callback " +
-      "silently means Zitadel's session outlived sign-out (DELETE /v2/sessions/{sid} failed)",
-  ).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByLabel("Email or username", { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
 });
 
 // Clearing the browser protects the shared workstation; only the watermark
@@ -102,14 +114,36 @@ test("a session captured before sign-out is refused afterwards", async ({ page, 
 // #847: signing out and then signing in as a DIFFERENT person is the
 // ordinary end of a shift on a shared terminal. A start racing the previous
 // session's teardown once failed it with "User not found in the system".
-test("after a sign-out, a different person signs in", async ({ page }) => {
+// The next person uses the landing's own button, and nothing starts until
+// they press it.
+test("after a sign-out, a different person signs in from the landing's button", async ({
+  page,
+}) => {
   await login(page, specAdmin());
+  const starts: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/v1/auth/oidc/start") starts.push(request.url());
+  });
   await signOutToLanding(page);
+  // The landing stays put: no sign-in starts on arrival.
+  await page.waitForTimeout(2_000);
+  expect(starts, "nothing may start a sign-in while the signed-out landing is shown").toEqual([]);
+  await expect(page.getByText("You are signed out.")).toBeVisible();
 
-  await login(page, specPharmacist());
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const next = specPharmacist();
+  await page.getByLabel("Email or username", { exact: true }).fill(next.email);
+  await page.getByLabel("Password", { exact: true }).fill(next.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible({
+    timeout: 30_000,
+  });
+  expect(starts, "the button started exactly one, unscoped, sign-in").toEqual([
+    `${WEB_ORIGIN}/api/v1/auth/oidc/start?purpose=email-login`,
+  ]);
   const email = await page.evaluate(async () => {
     const res = await fetch("/api/v1/iam/me/profile");
     return res.ok ? ((await res.json()) as { email?: string }).email : `status ${res.status}`;
   });
-  expect(email).toBe(specPharmacist().email);
+  expect(email).toBe(next.email);
 });

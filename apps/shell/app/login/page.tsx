@@ -15,5 +15,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     session: Boolean(jar.get("helivanta_session")?.value),
   });
   if (decision.kind === "redirect") redirect(decision.location);
-  return <LoginCard view={decision.view} ended={decision.ended} />;
+  return (
+    <LoginCard view={decision.view} ended={"ended" in decision ? decision.ended : undefined} />
+  );
 }

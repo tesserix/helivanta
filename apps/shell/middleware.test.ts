@@ -269,6 +269,39 @@ describe("/login", () => {
     expect(ended(response)).toMatch(/Max-Age=0(;|$)/);
   });
 
+  // #915 I3: a prefetch must never start a sign-in (it would mint a
+  // handshake cookie the real navigation then overwrites).
+  it.each([
+    { "next-router-prefetch": "1" },
+    { purpose: "prefetch" },
+    { "sec-purpose": "prefetch" },
+    { "sec-purpose": "prefetch;prerender" },
+  ] as Record<string, string>[])("answers a prefetch of a start row with 204: %j", (headers) => {
+    const response = middleware(new NextRequest("https://helivanta.app/login", { headers }));
+    expect(response.status).toBe(204);
+    expect(response.headers.get("location")).toBeNull();
+    expect(nonceOf(response)).toBeDefined();
+  });
+
+  it("still renders a prefetched page row", () => {
+    const response = middleware(
+      new NextRequest("https://helivanta.app/login?find=accounts", {
+        headers: { "next-router-prefetch": "1" },
+      }),
+    );
+    expect(response.status).toBe(200);
+  });
+
+  // #915 M2: neither answer is cacheable; both depend on cookies.
+  it.each(["/login", "/login?authRequest=V2_x"])("never lets %s be cached", (path) => {
+    expect(login(path).headers.get("cache-control")).toBe("no-store");
+  });
+
+  // #915 C1: a failed sign-out lands on its own page, never a start.
+  it("renders the failed sign-out landing rather than starting", () => {
+    expect(login("/login?signout=failed").status).toBe(200);
+  });
+
   it("never passes a session-end value the browser supplied itself", () => {
     const response = middleware(
       new NextRequest("https://helivanta.app/login", {

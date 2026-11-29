@@ -60,3 +60,12 @@ it("ignores a session-end cookie it was not handed by middleware", async () => {
   request.cookies.set("helivanta_ended", "idle");
   await expect(page()).rejects.toThrow("NEXT_REDIRECT");
 });
+
+// #915 C1: the failed sign-out landing, never the session check.
+it("renders the failed sign-out landing even with a session cookie", async () => {
+  request.cookies.set("helivanta_session", "s");
+  expect((await page({ signout: "failed" })).props).toEqual({
+    view: "signoutFailed",
+    ended: undefined,
+  });
+});

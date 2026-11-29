@@ -703,10 +703,14 @@ applied by `middleware.ts` as real 302s): `?authRequest=` renders the card,
 landing, never a guess), `?workspace=` renders the landing, `?again=1` starts
 `email-login`, a `helivanta_ended` cookie renders the landing with its
 wording, a `helivanta_session` cookie renders the client session check, and
-anything else starts `email-login`. The browser holds no ID token, PKCE
-verifier or state, and runs no code exchange.
+anything else starts `email-login`. `?signout=failed` comes first and renders
+the failed sign-out landing, never the session check. A prefetch of a start
+row is answered 204, and both answers are `Cache-Control: no-store`. The
+browser holds no ID token, PKCE verifier or state, and runs no code exchange.
 
-`POST /v1/iam/me/sign-out` (D4, D5) writes the revocation watermark, then
+`POST /v1/iam/me/sign-out` (D4, D5) admits a session past its idle deadline
+(that route only; signature, `exp` and watermark still apply), writes the
+revocation watermark, then
 deletes the recorded Zitadel session with `DELETE /v2/sessions/{sid}` on the
 login-client PAT. A failed delete is logged at error level and a session
 with no recorded `sid` skips it with a warning; neither fails the sign-out,
@@ -715,7 +719,9 @@ which still revokes and clears its cookies. It sets
 Max-Age=300`). The shell's `POST /logout`, which answers the browser, sets the
 same cookie: `signed_out` after a confirmed revoke, `idle` for
 `?ended=idle` (whether or not the revoke answered), none for `?ended=none`
-or a failed sign-out. `/login` reads it once and expires it. The old
+or a failed sign-out. A sign-out the API did not confirm answers 502 without
+`ok` and still clears the session cookie; the browser then goes to
+`/login?signout=failed`. `/login` reads the cookie once and expires it. The old
 `/api/auth/callback` redirect URI stays registered until slice 4 and now only
 redirects to `/login?again=1`; `POST /v1/auth/login`'s ID-token path also
 stays until then.

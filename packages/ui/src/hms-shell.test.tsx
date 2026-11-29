@@ -98,7 +98,7 @@ describe("HmsShell", () => {
   it("notifies other tabs before waiting for remote logout", async () => {
     let complete: () => void = () => {};
     const pending = new Promise<Response>((resolve) => {
-      complete = () => resolve(new Response(null, { status: 200 }));
+      complete = () => resolve(Response.json({ ok: true }));
     });
     vi.stubGlobal(
       "fetch",
@@ -193,7 +193,7 @@ describe("HmsShell", () => {
   // revoke the Helivanta session AND end Zitadel's own SSO session by
   // default. Both happen on the server behind POST /logout (#915 spec D4).
   it("POSTs to /logout as a sign-out, then lands on /login, when no onSignOut is supplied", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    const fetchMock = vi.fn(async () => Response.json({ ok: true }));
     vi.stubGlobal("fetch", fetchMock);
     const { user } = renderWithProviders(<HmsShell>content</HmsShell>);
 
@@ -219,7 +219,10 @@ describe("HmsShell", () => {
   // test on clearRenewAt() proves only that the function works, not that
   // sign-out ever calls it.
   it("drops the stored renewal schedule on sign-out", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200 }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ ok: true })),
+    );
     storeRenewAt(new Date(Date.now() + 60_000).toISOString());
     expect(window.sessionStorage.getItem(RENEW_AT_KEY)).not.toBeNull();
 
@@ -229,16 +232,23 @@ describe("HmsShell", () => {
     await waitFor(() => expect(window.sessionStorage.getItem(RENEW_AT_KEY)).toBeNull());
   });
 
-  // The person must still be able to leave a shared workstation when the
-  // revoke call is unreachable; /login's session check then says
-  // truthfully whether a session survived.
-  it("still lands on /login when POST /logout is unreachable", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+  // #915 C1: a sign-out the shell did not confirm must never land on plain
+  // /login, whose session check could resume the previous person's
+  // session. It lands on the failure landing, which never checks one.
+  it.each([
+    [
+      "a 502",
+      () => vi.fn(async () => Response.json({ error: "sign_out_failed" }, { status: 502 })),
+    ],
+    ["a 200 without confirmation", () => vi.fn(async () => Response.json({}))],
+    ["an unreachable /logout", () => vi.fn().mockRejectedValue(new TypeError("Failed to fetch"))],
+  ])("lands on the failed sign-out landing after %s", async (_name, fetcher) => {
+    vi.stubGlobal("fetch", fetcher());
     const { user } = renderWithProviders(<HmsShell>content</HmsShell>);
 
     await signOut(user);
 
-    await waitFor(() => expect(landedOnLogin()).toBe(true));
+    await waitFor(() => expect(window.location.href).toBe("/login?signout=failed"));
   });
 
   // A caller that DOES supply onSignOut (an extension point this package
@@ -633,7 +643,7 @@ describe("HmsShell", () => {
           });
         }
         if (url.startsWith("/logout")) {
-          return Promise.resolve({ ok: true, status: 200 });
+          return Promise.resolve(Response.json({ ok: true }));
         }
         return Promise.resolve({ ok: true, status: 200, json: async () => ({ data: [] }) });
       });
@@ -703,11 +713,10 @@ describe("HmsShell", () => {
       ).toBeNull();
     });
 
-    // D6 explicitly forbids subject-wide revocation here — that is
-    // sign-out's #781 semantics. Nothing in this teardown path may call
-    // anything resembling a global/subject revoke; the only server call is
-    // the same-origin, this-browser-only POST /logout.
-    it("never calls anything beyond this-browser teardown on expiry", async () => {
+    // The only call teardown makes beyond the activity seed is the shell's
+    // own POST /logout?ended=idle; nothing else is reached from the browser.
+    // (That route revokes subject-wide, see endIdleSession's comment.)
+    it("makes no call on expiry beyond POST /logout?ended=idle", async () => {
       vi.useFakeTimers();
       const fetchMock = stubActivityFetch(() => new Date(Date.now() + 5_000));
       renderWithProviders(<HmsShell>content</HmsShell>);
@@ -746,7 +755,7 @@ describe("HmsShell", () => {
           });
         }
         if (url.startsWith("/logout")) {
-          return Promise.resolve({ ok: true, status: 200 });
+          return Promise.resolve(Response.json({ ok: true }));
         }
         return Promise.resolve({ ok: true, status: 200, json: async () => ({ data: [] }) });
       });
@@ -778,7 +787,7 @@ describe("HmsShell", () => {
           });
         }
         if (url.startsWith("/logout")) {
-          return Promise.resolve({ ok: true, status: 200 });
+          return Promise.resolve(Response.json({ ok: true }));
         }
         return Promise.resolve({ ok: true, status: 200, json: async () => ({ data: [] }) });
       });

@@ -10,6 +10,20 @@ const none = { session: false };
 const session = { session: true };
 
 describe("decideLogin", () => {
+  // #915 C1: a sign-out that did not finish never resumes or starts a
+  // session; it renders its own landing whatever else is present.
+  it("renders the failed sign-out landing before any other row", () => {
+    const failed = { kind: "render", view: "signoutFailed" };
+    expect(decideLogin({ signout: "failed" }, none)).toEqual(failed);
+    expect(decideLogin({ signout: "failed" }, session)).toEqual(failed);
+    expect(
+      decideLogin({ signout: "failed", again: "1", workspace: TENANT, start: "1" }, session),
+    ).toEqual(failed);
+    expect(decideLogin({ signout: "failed" }, { ...session, ended: "signed_out" })).toEqual(failed);
+    // Only that value: anything else is not a failure claim.
+    expect(decideLogin({ signout: "other" }, none)).toEqual(EMAIL);
+  });
+
   it("renders the credential card for an auth request, whatever else is present", () => {
     expect(decideLogin({ authRequest: "V2_x" }, none)).toEqual({ kind: "render", view: "page" });
     expect(decideLogin({ authRequest: "V2_x", again: "1" }, { ...session, ended: "idle" })).toEqual(

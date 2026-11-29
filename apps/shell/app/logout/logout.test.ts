@@ -45,28 +45,26 @@ describe("POST /logout", () => {
     expect(res.cookies.get("__Host-helivanta-accounts")?.value).toBe("");
   });
 
-  // The literal regression test for #781: revoking server-side must
-  // complete, and be seen to complete, before the transport cookie is
-  // cleared. Telling the caller they are signed out while the session is
-  // still live server-side is exactly the failure this endpoint exists to
-  // prevent.
-  it("does not clear the cookie when server-side revocation fails", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 500 }));
+  // #781 and #915 C1: a revoke the API did not confirm is reported as a
+  // failure (502, never a sign-out), and the terminal still stops holding
+  // the credential: the next person must not resume the previous session.
+  it.each([
+    ["answers an error", () => vi.fn().mockResolvedValue({ ok: false, status: 500 })],
+    ["throws", () => vi.fn().mockRejectedValue(new Error("network down"))],
+  ])(
+    "reports a failure and drops the session cookie when the revoke %s",
+    async (_name, fetcher) => {
+      vi.stubGlobal("fetch", fetcher());
 
-    const res = await POST(request({ "sec-fetch-site": "same-origin" }, "a-session-token"));
+      const res = await POST(request({ "sec-fetch-site": "same-origin" }, "a-session-token"));
 
-    expect(res.status).toBe(502);
-    expect(res.cookies.get("helivanta_session")?.value).toBeUndefined();
-  });
-
-  it("does not clear the cookie when the revoke call itself throws", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network down")));
-
-    const res = await POST(request({ "sec-fetch-site": "same-origin" }, "a-session-token"));
-
-    expect(res.status).toBe(502);
-    expect(res.cookies.get("helivanta_session")?.value).toBeUndefined();
-  });
+      expect(res.status).toBe(502);
+      expect(await res.json()).not.toHaveProperty("ok");
+      const cleared = res.headers.getSetCookie().find((c) => c.startsWith("helivanta_session="));
+      expect(cleared).toMatch(/^helivanta_session=;/);
+      expect(cleared).toMatch(/Max-Age=0(;|$)/);
+    },
+  );
 
   it("revokes server-side with the session bearer token, then clears the cookie", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });

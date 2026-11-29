@@ -73,10 +73,11 @@ COPY backend/internal/modules/emergency/contract ./backend/internal/modules/emer
 # NEXT_PUBLIC_* are inlined by Next.js into the CLIENT bundle at build time —
 # they become string literals in .next/static/chunks/*.js. Setting them in a
 # Deployment's `env:` does nothing at all. apps/shell/lib/env.ts validates
-# both through defineEnv with no fallbacks (issuer must parse as a URL,
-# client id must be non-empty), so a build without them FAILS here rather
-# than producing an image that 500s on /login. That is deliberate: the
-# alternative is a green build that cannot complete OIDC.
+# NEXT_PUBLIC_ZITADEL_ISSUER_URL through defineEnv with no fallback (it must
+# parse as a URL), so a build without it FAILS here rather than producing a
+# login card that refuses every security key. The client id is no longer
+# read by the shell: the API starts every sign-in (#915); it is still passed
+# until the old browser flow's last pieces go in #915 slice 4.
 #
 # API_URL is read in apps/shell/next.config.ts to construct the rewrite
 # table, which Next

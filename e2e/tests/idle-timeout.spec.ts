@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { login } from "./support/login";
+import { recordedZitadelSession, zitadelSessionStatus } from "./support/zitadel-session";
 
 // #848 Task 8 — the end-to-end proof that an untouched session actually
 // stops working, and returns the browser to a real sign-in.
@@ -60,6 +61,22 @@ test("an untouched session is refused after IDLE_TIMEOUT and returns to a real s
   const sessionCookie = cookies.find((c) => c.name === "helivanta_session");
   expect(sessionCookie, "no helivanta_session cookie after a successful sign-in").toBeTruthy();
   const capturedSession = sessionCookie!.value;
+  const zitadelSession = await recordedZitadelSession(page.context());
+  expect(zitadelSession, "the session records its Zitadel session").toBeTruthy();
+  expect(await zitadelSessionStatus(zitadelSession!)).toBe(200);
+
+  // The browser's own teardown signs out at the deadline (#915 I1: sign-out
+  // admits an idle session), which would revoke this token before step 3
+  // can show the idle refusal itself. Its POST /logout is held until then.
+  let releaseLogout!: () => void;
+  const logoutHeld = new Promise<void>((resolve) => (releaseLogout = resolve));
+  await page.route(
+    (url) => url.pathname === "/logout",
+    async (route) => {
+      await logoutHeld;
+      await route.continue();
+    },
+  );
 
   // --- 2. Do nothing past the window -------------------------------------
   // No pointerdown/keydown/scroll — that is the entire point. Real time,
@@ -93,13 +110,16 @@ test("an untouched session is refused after IDLE_TIMEOUT and returns to a real s
     "session_idle",
   );
 
+  releaseLogout();
+
   // --- 4. The browser lands on /login with the inactivity wording -------
   // The open page's own idle-tracker (mounted via HmsShell, independent
   // of the direct check above) reaches the same deadline on its own
   // client-side timer and runs its own teardown
-  // (packages/ui/src/hms-shell.tsx's endIdleSession) — ending the Helivanta
-  // session and its Zitadel session server-side (POST /logout?ended=idle),
-  // and navigating here, where the helivanta_ended cookie picks the wording. That is a SEPARATE code path from step 3's direct probe, and
+  // (packages/ui/src/hms-shell.tsx's endIdleSession): POST /logout?ended=idle
+  // signs out through the API, which revokes the subject and deletes the
+  // Zitadel session, and the browser navigates here, where the
+  // helivanta_ended cookie picks the wording. That is a SEPARATE code path from step 3's direct probe, and
   // both must hold for the feature to be real: the server enforces the
   // deadline (step 3) and the browser also detects it and gets itself to
   // a safe, re-authenticating state (this step) — a client that only
@@ -107,6 +127,23 @@ test("an untouched session is refused after IDLE_TIMEOUT and returns to a real s
   // frozen on screen even though every API call against it now fails.
   await page.waitForURL(/\/login/, { timeout: 20_000 });
   await expect(page.getByText("Your session ended after a period of inactivity.")).toBeVisible();
+  await page.unroute((url) => url.pathname === "/logout");
+
+  // The teardown's sign-out really happened: the same token is now refused
+  // as revoked (the watermark is checked before the idle deadline), and the
+  // Zitadel session is gone.
+  const revoked = await request.get(`${IDLE_API_URL}${PERMISSIONS_PATH}`, {
+    headers: { Cookie: `helivanta_session=${capturedSession}` },
+  });
+  expect(revoked.status()).toBe(401);
+  expect(
+    ((await revoked.json()) as { message?: string }).message,
+    "idle teardown must sign out, not merely leave an idle session behind",
+  ).toBe("credential revoked");
+  expect(
+    await zitadelSessionStatus(zitadelSession!),
+    "idle teardown deletes the Zitadel session",
+  ).toBe(404);
 
   // --- 5. Signing in again requires credentials --------------------------
   // login() drives Helivanta's own credential form end to end (Email + Password

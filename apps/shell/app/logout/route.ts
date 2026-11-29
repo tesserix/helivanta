@@ -32,6 +32,17 @@ function markEnded(res: NextResponse, ended: SessionEnded) {
   });
 }
 
+function clearCredentials(res: NextResponse) {
+  res.cookies.set(SESSION_COOKIE, "", { path: "/", maxAge: 0 });
+  res.cookies.set("__Host-helivanta-accounts", "", {
+    path: "/",
+    maxAge: 0,
+    secure: true,
+    httpOnly: true,
+    sameSite: "strict",
+  });
+}
+
 /**
  * `?ended=idle` is HmsShell's idle teardown (#848 D6) and `?ended=none` a
  * session that ended for another reason; no parameter is a sign-out.
@@ -45,19 +56,22 @@ export async function POST(req: NextRequest) {
   if (reason !== null && reason !== "idle" && reason !== "none") {
     return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   }
-  // A failed revoke is never reported as a sign-out. The idle wording is
-  // still true: the session ended through inactivity whether or not the
-  // revoke answered (an idled-out session is refused by the API itself).
+  // A failed revoke is never reported as a sign-out (502, no `ok`), and the
+  // browser still stops holding the credential (#915 C1, fail closed for
+  // the terminal): leaving it would let /login's session check resume the
+  // previous person's session. The idle wording is still true: the session
+  // ended through inactivity whether or not the revoke answered.
   const failed = () => {
     const out = NextResponse.json({ error: "sign_out_failed" }, { status: 502 });
+    clearCredentials(out);
     if (reason === "idle") markEnded(out, "idle");
     return out;
   };
 
-  // Server-side revocation first. If this fails the session stays live,
-  // and telling the caller they are signed out when they are not is the
-  // failure this endpoint exists to prevent — the cookie below is only
-  // ever cleared once the API call has actually succeeded.
+  // Server-side revocation first. If this fails the session stays live
+  // server-side, and telling the caller they are signed out when they are
+  // not is the failure this endpoint exists to prevent: the answer is then
+  // a 502, though the cookie is cleared either way (see failed()).
   const session = req.cookies.get(SESSION_COOKIE)?.value;
   if (session) {
     let res: Response;
@@ -75,14 +89,7 @@ export async function POST(req: NextRequest) {
   }
 
   const out = NextResponse.json({ ok: true });
-  out.cookies.set(SESSION_COOKIE, "", { path: "/", maxAge: 0 });
-  out.cookies.set("__Host-helivanta-accounts", "", {
-    path: "/",
-    maxAge: 0,
-    secure: true,
-    httpOnly: true,
-    sameSite: "strict",
-  });
+  clearCredentials(out);
   if (reason !== "none") markEnded(out, reason === "idle" ? "idle" : "signed_out");
   return out;
 }

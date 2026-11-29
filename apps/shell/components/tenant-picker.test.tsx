@@ -97,20 +97,23 @@ describe("Separate account switching", () => {
     expect(fetch).toHaveBeenCalledWith("/logout", { method: "POST" });
     expect(window.localStorage.getItem(PERMISSIONS_CACHE_KEY)).toBeNull();
   });
-  it("keeps the current account when logout fails", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(Response.json({ error: "sign_out_failed" }, { status: 502 })),
-    );
+  // #915 C1: /logout drops the session cookie even when the revoke fails,
+  // so the current account is NOT kept; the picker lands on the failed
+  // sign-out landing, which never resumes a session.
+  it.each([
+    [
+      "a refused sign-out",
+      () => vi.fn(async () => Response.json({ error: "sign_out_failed" }, { status: 502 })),
+    ],
+    ["an unreachable /logout", () => vi.fn().mockRejectedValue(new TypeError("Failed to fetch"))],
+  ])("lands on the failed sign-out landing after %s", async (_name, fetcher) => {
+    vi.stubGlobal("fetch", fetcher());
     window.localStorage.setItem(PERMISSIONS_CACHE_KEY, "old permissions");
     const { user } = renderPicker();
     await user.click(screen.getByRole("button", { name: "Switch account" }));
     await user.click(screen.getByRole("button", { name: "Sign out and switch" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      /current account has not been replaced/,
-    );
-    expect(navigatedToLogin()).toBe(false);
-    expect(window.localStorage.getItem(PERMISSIONS_CACHE_KEY)).toBe("old permissions");
+    await waitFor(() => expect(window.location.href).toBe("/login?signout=failed"));
+    expect(window.localStorage.getItem(PERMISSIONS_CACHE_KEY)).toBeNull();
   });
   it("cancels without changing the session", async () => {
     const fetch = vi.fn();

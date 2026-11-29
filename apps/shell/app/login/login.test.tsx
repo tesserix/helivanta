@@ -11,7 +11,13 @@ const router = vi.hoisted(() => ({ replace: vi.fn() }));
 
 // The client card as app/login/page.tsx renders it after the server decided
 // (#915 spec D3): "page" unless a test is about the session check.
-function LoginPage({ view = "page", ended }: { view?: "session" | "page"; ended?: SessionEnded }) {
+function LoginPage({
+  view = "page",
+  ended,
+}: {
+  view?: "session" | "page" | "signoutFailed";
+  ended?: SessionEnded;
+}) {
   return <LoginCard view={view} ended={ended} />;
 }
 
@@ -301,6 +307,61 @@ describe("LoginPage", () => {
     expect(screen.getByText("Sign in to continue.")).toBeInTheDocument();
     expect(screen.queryByText(/Redirecting/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Sign in" })).not.toBeInTheDocument();
+  });
+
+  // #915 C1: a sign-out that did not finish says so, never checks or
+  // resumes a session, and offers only to sign out again.
+  describe("after a sign-out that did not finish", () => {
+    it("says so and never runs the session check", async () => {
+      const assign = stubNavigation();
+      const request = vi.fn();
+      vi.stubGlobal("fetch", request);
+      renderWithProviders(
+        <StrictMode>
+          <LoginPage view="signoutFailed" />
+        </StrictMode>,
+      );
+      expect(screen.getByRole("heading", { name: "Sign-out didn't finish" })).toBeInTheDocument();
+      expect(
+        screen.getByText("Sign out again before you leave this computer."),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Sign out again" })).toBeEnabled();
+      expect(screen.queryByRole("button", { name: "Sign in" })).not.toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(request).not.toHaveBeenCalled();
+      expect(assign).not.toHaveBeenCalled();
+      expect(router.replace).not.toHaveBeenCalled();
+    });
+
+    it("lands on the signed-out landing once a retry is confirmed", async () => {
+      const assign = stubNavigation();
+      const request = vi.fn().mockResolvedValue(jsonResponse(200, { ok: true }));
+      vi.stubGlobal("fetch", request);
+      const { user } = renderWithProviders(<LoginPage view="signoutFailed" />);
+      await user.click(screen.getByRole("button", { name: "Sign out again" }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith("/login"));
+      expect(request).toHaveBeenCalledWith("/logout", { method: "POST" });
+      expect(request).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [
+        "a refused retry",
+        () => vi.fn().mockResolvedValue(jsonResponse(502, { error: "sign_out_failed" })),
+      ],
+      ["an unconfirmed 200", () => vi.fn().mockResolvedValue(jsonResponse(200, {}))],
+      ["an unreachable retry", () => vi.fn().mockRejectedValue(new TypeError("Failed to fetch"))],
+    ])("stays on this landing after %s", async (_name, fetcher) => {
+      const assign = stubNavigation();
+      vi.stubGlobal("fetch", fetcher());
+      const { user } = renderWithProviders(<LoginPage view="signoutFailed" />);
+      await user.click(screen.getByRole("button", { name: "Sign out again" }));
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Sign out again" })).toBeEnabled(),
+      );
+      expect(assign).not.toHaveBeenCalled();
+      expect(screen.getByRole("heading", { name: "Sign-out didn't finish" })).toBeInTheDocument();
+    });
   });
 
   describe("with no auth request (landing page)", () => {

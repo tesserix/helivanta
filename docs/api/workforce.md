@@ -2369,3 +2369,73 @@ fence-before-dispatch, source/privilege denial, prepared cancellation after targ
 promotion and independent-pharmacy employer isolation. Hosted execution, the
 administrative UI/native Staff reset/enrollment/browser acceptance, reviewed
 migration, Kargo deployment and deployed verification remain required.
+
+## Staff account unlock candidate (#855)
+
+Same gate (`staff_mfa_recovery`), owners and authority as the authenticator
+reset above; not deployed or accepted. For each employer family Workforce
+registers `PUT` (gated) and `GET` (baseline status read) with the reset's family
+permission:
+
+- `/v1/workforce/hospitals/:hospital/staff/:id/account-unlocks/:command`
+- `/v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command`
+- `/v1/workforce/suppliers/:supplier/staff/:id/account-unlocks/:command`
+
+The body is the reset's canonical `StaffMFAResetInput` (`commandId`,
+`expectedLinkId`, `expectedLinkVersion`, `expectedStaffVersion`, `reason`), with
+the same bounds, headers and strictness. Workforce resolves the subject from the
+current active reviewed link and Staff record; IAM applies the reset's shared
+authority (`authorizeStaffRecovery`: five-minute authentication, current
+credential and membership, tenant administrator, ordinary non-self target) before
+it calls onboarding-service `PUT /v1/orgs/:id/staff-account-unlocks/:commandId`
+through `staffclient.UnlockAccount` with `{actorSubject, subject, staffId,
+expectedStaffVersion, reason}`.
+
+Success is 200 with the owner's `StaffAccountUnlockReceipt` (`commandId`,
+`result`): `completed`, `not_locked` (nothing to clear) or `rejected` (owner
+refused; final). An unconfirmed or unverifiable owner answer is 503 and the
+client retries the same command; the owner never unlocks twice.
+
+Before the owner is called, IAM commits the intent (actor, target, employer,
+Staff, version, reason, time) in append-only `iam_staff_account_unlocks` with a
+`staff_account_unlock_requested` audit, in the same transaction as the target
+authorization. A final owner answer is recorded once in
+`iam_staff_account_unlock_outcomes`; only `completed` writes
+`staff_account_unlocked`, attributed to the original actor.
+
+Only the administrator's own `PUT`, inside its five-minute fresh-auth window and
+after re-proving the actor, sends the owner unlock. An intent with no outcome is
+otherwise settled read-only, through `staffclient.GetAccountUnlock`, by the
+initiator's `GET` or by `iam.RunStaffAccountUnlockReconciler`:
+
+- The reconciler runs every minute beside the other reconcilers. It takes at
+  most 20 due intents, ordered by `next_attempt_at` in
+  `iam_staff_account_unlock_attempts`, and backs each off exponentially up to an
+  hour. A new intent waits a minute.
+- A stored owner receipt is recorded as is.
+- Owner 404 means the command was never claimed. It is recorded as `abandoned`
+  (audit `staff_account_unlock_abandoned`), and the `GET` answers 404.
+- An owner 400 or 409, or seven days unsettled, is recorded as `unconfirmed`
+  (audit `staff_account_unlock_unconfirmed`), and the `GET` answers 503
+  `unlock_unconfirmed`, for support.
+
+The reason is never in audit detail or logs.
+
+`GET .../staff/:id/account-lock-state` (same permission, release-gated) feeds
+the D5 **Locked** badge. Workforce resolves the single active reviewed link of
+an active Staff record; IAM requires a current tenant administrator (no fresh
+sign-in: it discloses only a flag), applies the unlock's ordinary-member rule
+without taking any membership lock (a read-only transaction),
+and reads onboarding-service `GET /v1/orgs/:id/staff-accounts/:subject/lock-state`
+through `staffclient.AccountLockState`. It answers `{locked, unlockable}`, where
+`unlockable` is true only for a locked ordinary member. It writes a
+`staff_account_lock_state_read` audit (resource type `staff_account`) and never
+writes to the owner. An owner
+404 or 503 is returned as is, and the shell then shows neither badge nor action.
+
+Errors keep the reset's status codes with unlock copy: 401 `fresh_auth_required`
+"Sign in again to unlock accounts"; 403 and 404 "You can't unlock this account";
+400 invalid intent; 409 changed Staff, link or command; 503 unavailable.
+IAM migration `0061_iam_staff_account_unlocks` is additive, tenant-isolated and
+append-only, and grants the system pool only the identifier columns the
+reconciler selects.

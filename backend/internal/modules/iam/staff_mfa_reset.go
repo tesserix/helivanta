@@ -81,6 +81,16 @@ func mfaAuthorityError(err error) error {
 }
 
 func (h *staffMFAResetService) authorize(ctx context.Context, p authn.Principal, target string, id uuid.UUID) error {
+	return h.authorizeStaffRecovery(ctx, p, target, id, "staff_mfa_reset_authorized", "iam_staff_mfa_fences", nil)
+}
+
+// authorizeStaffRecovery is the shared administrator authority for authenticator
+// reset and account unlock (#855): recent authentication, a current credential
+// and membership, tenant administration, and an ordinary target that is not
+// the actor. Every refusal fails closed before any owner call. retain, when
+// set, runs in the same transaction after the target check, so a command's
+// durable intent commits only with its authorization.
+func (h *staffMFAResetService) authorizeStaffRecovery(ctx context.Context, p authn.Principal, target string, id uuid.UUID, action, resource string, retain func(*gorm.DB) error) error {
 	if err := h.validate(p); err != nil {
 		return err
 	}
@@ -111,17 +121,32 @@ func (h *staffMFAResetService) authorize(ctx context.Context, p authn.Principal,
 				return err
 			}
 		}
-		return tx.Exec(`INSERT INTO audit_events(tenant_id,actor_subject,action,resource_type,resource_id) VALUES(?,?,'staff_mfa_reset_authorized','iam_staff_mfa_fences',?)`, p.TenantID, p.Subject, id).Error
+		if retain != nil {
+			if err := retain(tx); err != nil {
+				return err
+			}
+		}
+		return tx.Exec(`INSERT INTO audit_events(tenant_id,actor_subject,action,resource_type,resource_id) VALUES(?,?,?,?,?)`, p.TenantID, p.Subject, action, resource, id).Error
 	}))
 }
 
 func ordinaryMFATarget(tx *gorm.DB, p authn.Principal, target string) error {
+	return ordinaryTarget(tx, p, target, true)
+}
+
+// ordinaryTarget is the ordinary-member rule. lock=false is a plain read for
+// a disclosure that never acts (#855 I4); commands keep the locking form.
+func ordinaryTarget(tx *gorm.DB, p authn.Principal, target string, lock bool) error {
 	if target == p.Subject {
 		return authz.ErrScopedCommandDenied
 	}
 	// Lock the subject epoch that every membership transition must update.
+	epoch := `SELECT member_count FROM iam_subject_membership_epochs WHERE tenant_id=? AND subject=?`
+	if lock {
+		epoch += ` FOR UPDATE`
+	}
 	var count int64
-	if err := tx.Raw(`SELECT member_count FROM iam_subject_membership_epochs WHERE tenant_id=? AND subject=? FOR UPDATE`, p.TenantID, target).Scan(&count).Error; err != nil {
+	if err := tx.Raw(epoch, p.TenantID, target).Scan(&count).Error; err != nil {
 		return err
 	}
 	if count < 1 {

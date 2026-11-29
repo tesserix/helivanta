@@ -1,10 +1,10 @@
 {
   "format_version": 1,
-  "registry_sha256": "0c94aadc052cf5999ffa45da96d05c0f3d09dd7dfe05821ceace96a5407a5ea8",
+  "registry_sha256": "35613d95fb2521732942fc76c848c0e190455fe5e0e9da83e67492edf04cfb76",
   "scope": "Registered HTTP routes, unauthenticated allowlist entries, async consumers and broadcasts only. This is a source-review ledger, not proof of runtime cutoff or a complete inventory of timers, external integrations and unregistered background work.",
   "summary": {
-    "total": 1338,
-    "unclassified": 1177
+    "total": 1347,
+    "unclassified": 1186
   },
   "entries": [
     {
@@ -3187,7 +3187,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2df09d480e6b01c4fe13dee0a906498a4cff28ade4306b0df50cbf060fcc3261",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -3236,7 +3236,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2df09d480e6b01c4fe13dee0a906498a4cff28ade4306b0df50cbf060fcc3261",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -4269,7 +4269,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2df09d480e6b01c4fe13dee0a906498a4cff28ade4306b0df50cbf060fcc3261",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "m.registerPartnerGrantDrafts(g, deps)"
           },
           {
@@ -4279,7 +4279,7 @@
           },
           {
             "path": "backend/internal/modules/iam/membership_commands.go",
-            "sha256": "0b0f1ef759d42b67363f454a1d771842a3baba1f274c4c370072297650778a08",
+            "sha256": "699b126a1655afd6fb6c762c5b1bca804b5f220fadd0600a85181d5385ee1ffa",
             "symbol": "func membershipActor("
           },
           {
@@ -4316,7 +4316,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2df09d480e6b01c4fe13dee0a906498a4cff28ade4306b0df50cbf060fcc3261",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "m.registerPartnerGrantDrafts(g, deps)"
           },
           {
@@ -4326,7 +4326,7 @@
           },
           {
             "path": "backend/internal/modules/iam/membership_commands.go",
-            "sha256": "0b0f1ef759d42b67363f454a1d771842a3baba1f274c4c370072297650778a08",
+            "sha256": "699b126a1655afd6fb6c762c5b1bca804b5f220fadd0600a85181d5385ee1ffa",
             "symbol": "func membershipActor("
           },
           {
@@ -4619,7 +4619,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2df09d480e6b01c4fe13dee0a906498a4cff28ade4306b0df50cbf060fcc3261",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -4664,7 +4664,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2df09d480e6b01c4fe13dee0a906498a4cff28ade4306b0df50cbf060fcc3261",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -4714,7 +4714,7 @@
           {
             "path": "backend/internal/modules/iam/membership_commands.go",
             "symbol": "func membershipActor(",
-            "sha256": "0b0f1ef759d42b67363f454a1d771842a3baba1f274c4c370072297650778a08"
+            "sha256": "699b126a1655afd6fb6c762c5b1bca804b5f220fadd0600a85181d5385ee1ffa"
           },
           {
             "path": "backend/internal/customeronboarding/identity_projection.go",
@@ -4799,7 +4799,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2df09d480e6b01c4fe13dee0a906498a4cff28ade4306b0df50cbf060fcc3261",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -4876,7 +4876,7 @@
           {
             "path": "backend/internal/modules/iam/membership_commands.go",
             "symbol": "func membershipActor(",
-            "sha256": "0b0f1ef759d42b67363f454a1d771842a3baba1f274c4c370072297650778a08"
+            "sha256": "699b126a1655afd6fb6c762c5b1bca804b5f220fadd0600a85181d5385ee1ffa"
           },
           {
             "path": "backend/internal/customeronboarding/identity_projection.go",
@@ -4977,7 +4977,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2df09d480e6b01c4fe13dee0a906498a4cff28ade4306b0df50cbf060fcc3261",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -5021,7 +5021,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2df09d480e6b01c4fe13dee0a906498a4cff28ade4306b0df50cbf060fcc3261",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -5373,7 +5373,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "2df09d480e6b01c4fe13dee0a906498a4cff28ade4306b0df50cbf060fcc3261",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "m.registerPartnerGrantDrafts(g, deps)"
           },
           {
@@ -5383,7 +5383,7 @@
           },
           {
             "path": "backend/internal/modules/iam/membership_commands.go",
-            "sha256": "0b0f1ef759d42b67363f454a1d771842a3baba1f274c4c370072297650778a08",
+            "sha256": "699b126a1655afd6fb6c762c5b1bca804b5f220fadd0600a85181d5385ee1ffa",
             "symbol": "func membershipActor("
           },
           {
@@ -19867,6 +19867,38 @@
       "review": null
     },
     {
+      "id": "http workforce GET /v1/workforce/hospitals/:hospital/staff/:id/account-lock-state",
+      "kind": "http",
+      "module": "workforce",
+      "registration": {
+        "source": "backend/internal/modules/workforce/module.go",
+        "method": "GET",
+        "path": "/v1/workforce/hospitals/:hospital/staff/:id/account-lock-state",
+        "permission": "workforce.login_links.manage",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": null
+    },
+    {
+      "id": "http workforce GET /v1/workforce/hospitals/:hospital/staff/:id/account-unlocks/:command",
+      "kind": "http",
+      "module": "workforce",
+      "registration": {
+        "source": "backend/internal/modules/workforce/module.go",
+        "method": "GET",
+        "path": "/v1/workforce/hospitals/:hospital/staff/:id/account-unlocks/:command",
+        "permission": "workforce.login_links.manage",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": null
+    },
+    {
       "id": "http workforce GET /v1/workforce/hospitals/:hospital/staff/:id/attendance",
       "kind": "http",
       "module": "workforce",
@@ -21701,12 +21733,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-            "sha256": "b7501b6f9081519dc40b1076f766885f031a75cc2de06aa61b21d26a1723c281",
+            "sha256": "a317f10f40962f5647fa102cc90b88122c1e4461d88ff406731e160c2bfba8af",
             "symbol": "func (h *handlers) staffMFA("
           },
           {
             "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-            "sha256": "6c9e6fc23164f389ef62c63158a34626c1f131d08a26e60fde7396be8f5767d8",
+            "sha256": "3329f5864dcbf95b2cf3ef2e60d165f8a46d212b837dad65d216e897acf58ae6",
             "symbol": "func (h *staffMFAResetService) Read("
           },
           {
@@ -21721,7 +21753,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "5f9a1a692044ab0357bfa214cb3d4ad8e8f2a74d399f0dc838619dbc5834bbda",
+            "sha256": "a9dadc9ecaa01b7a6c2f1023e051f54f7cdf59f9ba0c44396632f7ed3c6652a9",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -22788,6 +22820,38 @@
       }
     },
     {
+      "id": "http workforce GET /v1/workforce/pharmacies/:pharmacy/staff/:id/account-lock-state",
+      "kind": "http",
+      "module": "workforce",
+      "registration": {
+        "source": "backend/internal/modules/workforce/module.go",
+        "method": "GET",
+        "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/account-lock-state",
+        "permission": "workforce.independent_login.manage",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": null
+    },
+    {
+      "id": "http workforce GET /v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command",
+      "kind": "http",
+      "module": "workforce",
+      "registration": {
+        "source": "backend/internal/modules/workforce/module.go",
+        "method": "GET",
+        "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command",
+        "permission": "workforce.independent_login.manage",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": null
+    },
+    {
       "id": "http workforce GET /v1/workforce/pharmacies/:pharmacy/staff/:id/credentials",
       "kind": "http",
       "module": "workforce",
@@ -23034,12 +23098,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-            "sha256": "b7501b6f9081519dc40b1076f766885f031a75cc2de06aa61b21d26a1723c281",
+            "sha256": "a317f10f40962f5647fa102cc90b88122c1e4461d88ff406731e160c2bfba8af",
             "symbol": "func (h *handlers) staffMFA("
           },
           {
             "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-            "sha256": "6c9e6fc23164f389ef62c63158a34626c1f131d08a26e60fde7396be8f5767d8",
+            "sha256": "3329f5864dcbf95b2cf3ef2e60d165f8a46d212b837dad65d216e897acf58ae6",
             "symbol": "func (h *staffMFAResetService) Read("
           },
           {
@@ -23054,7 +23118,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "5f9a1a692044ab0357bfa214cb3d4ad8e8f2a74d399f0dc838619dbc5834bbda",
+            "sha256": "a9dadc9ecaa01b7a6c2f1023e051f54f7cdf59f9ba0c44396632f7ed3c6652a9",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -23558,6 +23622,38 @@
       }
     },
     {
+      "id": "http workforce GET /v1/workforce/suppliers/:supplier/staff/:id/account-lock-state",
+      "kind": "http",
+      "module": "workforce",
+      "registration": {
+        "source": "backend/internal/modules/workforce/module.go",
+        "method": "GET",
+        "path": "/v1/workforce/suppliers/:supplier/staff/:id/account-lock-state",
+        "permission": "workforce.independent_login.manage",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": null
+    },
+    {
+      "id": "http workforce GET /v1/workforce/suppliers/:supplier/staff/:id/account-unlocks/:command",
+      "kind": "http",
+      "module": "workforce",
+      "registration": {
+        "source": "backend/internal/modules/workforce/module.go",
+        "method": "GET",
+        "path": "/v1/workforce/suppliers/:supplier/staff/:id/account-unlocks/:command",
+        "permission": "workforce.independent_login.manage",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": null
+    },
+    {
       "id": "http workforce GET /v1/workforce/suppliers/:supplier/staff/:id/mfa-recoveries/:command",
       "kind": "http",
       "module": "workforce",
@@ -23580,12 +23676,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-            "sha256": "b7501b6f9081519dc40b1076f766885f031a75cc2de06aa61b21d26a1723c281",
+            "sha256": "a317f10f40962f5647fa102cc90b88122c1e4461d88ff406731e160c2bfba8af",
             "symbol": "func (h *handlers) staffMFA("
           },
           {
             "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-            "sha256": "6c9e6fc23164f389ef62c63158a34626c1f131d08a26e60fde7396be8f5767d8",
+            "sha256": "3329f5864dcbf95b2cf3ef2e60d165f8a46d212b837dad65d216e897acf58ae6",
             "symbol": "func (h *staffMFAResetService) Read("
           },
           {
@@ -23600,7 +23696,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "5f9a1a692044ab0357bfa214cb3d4ad8e8f2a74d399f0dc838619dbc5834bbda",
+            "sha256": "a9dadc9ecaa01b7a6c2f1023e051f54f7cdf59f9ba0c44396632f7ed3c6652a9",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -24815,12 +24911,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-            "sha256": "b7501b6f9081519dc40b1076f766885f031a75cc2de06aa61b21d26a1723c281",
+            "sha256": "a317f10f40962f5647fa102cc90b88122c1e4461d88ff406731e160c2bfba8af",
             "symbol": "func (h *handlers) staffMFA("
           },
           {
             "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-            "sha256": "6c9e6fc23164f389ef62c63158a34626c1f131d08a26e60fde7396be8f5767d8",
+            "sha256": "3329f5864dcbf95b2cf3ef2e60d165f8a46d212b837dad65d216e897acf58ae6",
             "symbol": "func (h *staffMFAResetService) Cancel("
           },
           {
@@ -24835,7 +24931,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "5f9a1a692044ab0357bfa214cb3d4ad8e8f2a74d399f0dc838619dbc5834bbda",
+            "sha256": "a9dadc9ecaa01b7a6c2f1023e051f54f7cdf59f9ba0c44396632f7ed3c6652a9",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -24997,12 +25093,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-            "sha256": "b7501b6f9081519dc40b1076f766885f031a75cc2de06aa61b21d26a1723c281",
+            "sha256": "a317f10f40962f5647fa102cc90b88122c1e4461d88ff406731e160c2bfba8af",
             "symbol": "func (h *handlers) staffMFA("
           },
           {
             "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-            "sha256": "6c9e6fc23164f389ef62c63158a34626c1f131d08a26e60fde7396be8f5767d8",
+            "sha256": "3329f5864dcbf95b2cf3ef2e60d165f8a46d212b837dad65d216e897acf58ae6",
             "symbol": "func (h *staffMFAResetService) Cancel("
           },
           {
@@ -25017,7 +25113,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "5f9a1a692044ab0357bfa214cb3d4ad8e8f2a74d399f0dc838619dbc5834bbda",
+            "sha256": "a9dadc9ecaa01b7a6c2f1023e051f54f7cdf59f9ba0c44396632f7ed3c6652a9",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -25051,12 +25147,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-            "sha256": "b7501b6f9081519dc40b1076f766885f031a75cc2de06aa61b21d26a1723c281",
+            "sha256": "a317f10f40962f5647fa102cc90b88122c1e4461d88ff406731e160c2bfba8af",
             "symbol": "func (h *handlers) staffMFA("
           },
           {
             "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-            "sha256": "6c9e6fc23164f389ef62c63158a34626c1f131d08a26e60fde7396be8f5767d8",
+            "sha256": "3329f5864dcbf95b2cf3ef2e60d165f8a46d212b837dad65d216e897acf58ae6",
             "symbol": "func (h *staffMFAResetService) Cancel("
           },
           {
@@ -25071,7 +25167,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "5f9a1a692044ab0357bfa214cb3d4ad8e8f2a74d399f0dc838619dbc5834bbda",
+            "sha256": "a9dadc9ecaa01b7a6c2f1023e051f54f7cdf59f9ba0c44396632f7ed3c6652a9",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -25771,6 +25867,22 @@
         "method": "PUT",
         "path": "/v1/workforce/hospitals/:hospital/staff/:id",
         "permission": "public",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": null
+    },
+    {
+      "id": "http workforce PUT /v1/workforce/hospitals/:hospital/staff/:id/account-unlocks/:command",
+      "kind": "http",
+      "module": "workforce",
+      "registration": {
+        "source": "backend/internal/modules/workforce/module.go",
+        "method": "PUT",
+        "path": "/v1/workforce/hospitals/:hospital/staff/:id/account-unlocks/:command",
+        "permission": "workforce.login_links.manage",
         "authentication_required": true,
         "membership_required": true,
         "paginated": false,
@@ -26660,12 +26772,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-            "sha256": "b7501b6f9081519dc40b1076f766885f031a75cc2de06aa61b21d26a1723c281",
+            "sha256": "a317f10f40962f5647fa102cc90b88122c1e4461d88ff406731e160c2bfba8af",
             "symbol": "func (h *handlers) staffMFA("
           },
           {
             "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-            "sha256": "6c9e6fc23164f389ef62c63158a34626c1f131d08a26e60fde7396be8f5767d8",
+            "sha256": "3329f5864dcbf95b2cf3ef2e60d165f8a46d212b837dad65d216e897acf58ae6",
             "symbol": "func (h *staffMFAResetService) Reset("
           },
           {
@@ -26680,7 +26792,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "5f9a1a692044ab0357bfa214cb3d4ad8e8f2a74d399f0dc838619dbc5834bbda",
+            "sha256": "a9dadc9ecaa01b7a6c2f1023e051f54f7cdf59f9ba0c44396632f7ed3c6652a9",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -27021,6 +27133,22 @@
       }
     },
     {
+      "id": "http workforce PUT /v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command",
+      "kind": "http",
+      "module": "workforce",
+      "registration": {
+        "source": "backend/internal/modules/workforce/module.go",
+        "method": "PUT",
+        "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command",
+        "permission": "workforce.independent_login.manage",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": null
+    },
+    {
       "id": "http workforce PUT /v1/workforce/pharmacies/:pharmacy/staff/:id/credentials/:credential/reviews/:review",
       "kind": "http",
       "module": "workforce",
@@ -27171,12 +27299,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-            "sha256": "b7501b6f9081519dc40b1076f766885f031a75cc2de06aa61b21d26a1723c281",
+            "sha256": "a317f10f40962f5647fa102cc90b88122c1e4461d88ff406731e160c2bfba8af",
             "symbol": "func (h *handlers) staffMFA("
           },
           {
             "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-            "sha256": "6c9e6fc23164f389ef62c63158a34626c1f131d08a26e60fde7396be8f5767d8",
+            "sha256": "3329f5864dcbf95b2cf3ef2e60d165f8a46d212b837dad65d216e897acf58ae6",
             "symbol": "func (h *staffMFAResetService) Reset("
           },
           {
@@ -27191,7 +27319,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "5f9a1a692044ab0357bfa214cb3d4ad8e8f2a74d399f0dc838619dbc5834bbda",
+            "sha256": "a9dadc9ecaa01b7a6c2f1023e051f54f7cdf59f9ba0c44396632f7ed3c6652a9",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -27460,6 +27588,22 @@
       }
     },
     {
+      "id": "http workforce PUT /v1/workforce/suppliers/:supplier/staff/:id/account-unlocks/:command",
+      "kind": "http",
+      "module": "workforce",
+      "registration": {
+        "source": "backend/internal/modules/workforce/module.go",
+        "method": "PUT",
+        "path": "/v1/workforce/suppliers/:supplier/staff/:id/account-unlocks/:command",
+        "permission": "workforce.independent_login.manage",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": null
+    },
+    {
       "id": "http workforce PUT /v1/workforce/suppliers/:supplier/staff/:id/mfa-recoveries/:command",
       "kind": "http",
       "module": "workforce",
@@ -27482,12 +27626,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-            "sha256": "b7501b6f9081519dc40b1076f766885f031a75cc2de06aa61b21d26a1723c281",
+            "sha256": "a317f10f40962f5647fa102cc90b88122c1e4461d88ff406731e160c2bfba8af",
             "symbol": "func (h *handlers) staffMFA("
           },
           {
             "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-            "sha256": "6c9e6fc23164f389ef62c63158a34626c1f131d08a26e60fde7396be8f5767d8",
+            "sha256": "3329f5864dcbf95b2cf3ef2e60d165f8a46d212b837dad65d216e897acf58ae6",
             "symbol": "func (h *staffMFAResetService) Reset("
           },
           {
@@ -27502,7 +27646,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "5f9a1a692044ab0357bfa214cb3d4ad8e8f2a74d399f0dc838619dbc5834bbda",
+            "sha256": "a9dadc9ecaa01b7a6c2f1023e051f54f7cdf59f9ba0c44396632f7ed3c6652a9",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],

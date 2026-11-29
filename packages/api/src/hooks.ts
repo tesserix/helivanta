@@ -29,12 +29,18 @@ export function useApiQuery<T>(
     staleTime?: number;
     refetchOnWindowFocus?: boolean;
     request?: ApiQueryRequest;
+    // retry false is for a read whose failure must show at once (fail closed).
+    retry?: boolean;
+    // fetcher replaces apiFetch for a read that needs a typed client, such as
+    // an account-scoped request that checks its tenant and parses its schema.
+    fetcher?: (signal: AbortSignal) => Promise<T>;
   } = {},
 ): UseQueryResult<T, Error> {
   const poll = opts.poll;
   return useQuery({
     queryKey: key,
-    queryFn: ({ signal }) => apiFetch<T>(path, { ...opts.request, signal }),
+    queryFn: ({ signal }) =>
+      opts.fetcher ? opts.fetcher(signal) : apiFetch<T>(path, { ...opts.request, signal }),
     refetchInterval:
       typeof poll === "function"
         ? (query) => (poll(query.state.data) ? POLL_INTERVAL_MS : false)
@@ -56,6 +62,8 @@ export function useApiQuery<T>(
     gcTime: opts.gcTime,
     staleTime: opts.staleTime,
     refetchOnWindowFocus: opts.refetchOnWindowFocus,
+    // Only when set: an explicit undefined would replace the client default.
+    ...(opts.retry === undefined ? {} : { retry: opts.retry }),
   });
 }
 
@@ -63,7 +71,9 @@ export function useApiMutation<TData, TVars = void>(
   fn: (vars: TVars) => Promise<TData>,
   opts: {
     gcTime?: number;
-    successToast?: string;
+    // A function picks the toast from the result, for a command whose
+    // success has more than one outcome (an unlock that was not needed).
+    successToast?: string | ((data: TData) => string | undefined);
     invalidate?: unknown[][];
     onSuccess?: (data: TData) => void;
     // onError runs after the hook's own error handling, for a caller that must
@@ -102,7 +112,9 @@ export function useApiMutation<TData, TVars = void>(
     gcTime: opts.gcTime,
     networkMode: opts.networkMode,
     onSuccess: (data) => {
-      if (opts.successToast) toast.success(opts.successToast);
+      const message =
+        typeof opts.successToast === "function" ? opts.successToast(data) : opts.successToast;
+      if (message) toast.success(message);
       for (const key of opts.invalidate ?? []) {
         void queryClient.invalidateQueries({ queryKey: key });
       }

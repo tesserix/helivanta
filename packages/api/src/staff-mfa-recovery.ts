@@ -7,11 +7,13 @@ import {
   StaffMFARecoveryReceiptContract,
   type StaffMFAResetInput,
   type StaffMFARecoveryReceipt,
+  StaffAccountUnlockReceiptContract,
+  type StaffAccountUnlockReceipt,
 } from "@tesserix/onboarding-contracts/customer-signup";
 import { accountScopedRequest, type AccountRequestScope } from "./account-scoped-request";
 
 export { StaffMFAResetInputContract, StaffMFARecoveryReceiptContract };
-export type { StaffMFAResetInput, StaffMFARecoveryReceipt };
+export type { StaffMFAResetInput, StaffMFARecoveryReceipt, StaffAccountUnlockReceipt };
 export { v7 as newStaffMFARecoveryCommandId } from "uuid";
 export type StaffMFARecoveryScope = AccountRequestScope & {
   employerKind: "hospital" | "pharmacy" | "supplier";
@@ -68,6 +70,41 @@ export async function cancelStaffMFARecovery(scope: StaffMFARecoveryScope, comma
   );
 }
 
+// Account unlock (#855) carries the same reviewed-link intent as a reset.
+export async function unlockStaffAccount(scope: StaffMFARecoveryScope, input: StaffMFAResetInput) {
+  const body = StaffMFAResetInputContract.parse(input);
+  const receipt = StaffAccountUnlockReceiptContract.parse(
+    await accountScopedRequest(
+      scope,
+      `${staffPath(scope)}/account-unlocks/${body.commandId}`,
+      undefined,
+      {
+        method: "PUT",
+        body,
+      },
+    ),
+  );
+  if (receipt.commandId !== body.commandId)
+    throw new Error("The unlock response could not be verified. Try again.");
+  return receipt;
+}
+
+const lockStateSchema = z.object({ locked: z.boolean(), unlockable: z.boolean() }).strict();
+export type StaffAccountLockState = z.infer<typeof lockStateSchema>;
+// Whether the reviewed account is locked now, and whether this administrator
+// may unlock it (an ordinary member). The server enforces unlock regardless.
+export async function readStaffAccountLockState(
+  scope: StaffMFARecoveryScope,
+  signal?: AbortSignal,
+) {
+  return lockStateSchema.parse(
+    await accountScopedRequest(scope, `${staffPath(scope)}/account-lock-state`, signal),
+  );
+}
+
+// The current Staff record behind a recovery or unlock form: its canonical
+// version (the command binds it), whether it is active, and its display name
+// for the unlock dialog's body (#855 D5).
 export async function readStaffMFAReviewContext(
   scope: StaffMFARecoveryScope,
   signal?: AbortSignal,
@@ -88,5 +125,9 @@ export async function readStaffMFAReviewContext(
         : row.supplier_id;
   if (row.id !== scope.staffId || owner !== scope.employerId)
     throw new Error("The current Staff record could not be verified. Refresh the Staff panel.");
-  return { staffVersion: row.version, active: row.employment_status === "active" };
+  return {
+    staffVersion: row.version,
+    active: row.employment_status === "active",
+    name: row.display_name,
+  };
 }

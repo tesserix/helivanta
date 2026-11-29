@@ -118,7 +118,11 @@ const directoryRecord = {
 it("reads the current canonical Staff version without inventing one from a legacy row", async () => {
   const fetcher = vi.fn(async () => Response.json(directoryRecord));
   vi.stubGlobal("fetch", fetcher);
-  expect(await readStaffMFAReviewContext(scope)).toEqual({ staffVersion: 7, active: true });
+  expect(await readStaffMFAReviewContext(scope)).toEqual({
+    staffVersion: 7,
+    active: true,
+    name: "Synthetic Staff",
+  });
   expect((fetcher.mock.calls[0] as unknown as [string])[0]).toBe(
     `/api/v1/workforce/hospitals/${scope.employerId}/staff/${scope.staffId}?directory_context=v1`,
   );
@@ -148,6 +152,7 @@ it.each([
     expect(await readStaffMFAReviewContext({ ...scope, employerKind })).toEqual({
       staffVersion: 7,
       active: true,
+      name: "Synthetic Staff",
     });
     expect((fetcher.mock.calls[0] as unknown as [string])[0]).toBe(
       `/api/v1/workforce/${family}/${scope.employerId}/staff/${scope.staffId}?directory_context=v1`,

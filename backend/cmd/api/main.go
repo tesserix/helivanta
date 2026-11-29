@@ -764,6 +764,8 @@ func run() error {
 	// token — are deleted at boot and every loginAttemptTTL, rather than only
 	// when the same auth_request_id happens to be read again.
 	go loginUIHandlers.RunAttemptSweeper(ctx)
+	// #855: records the owner outcome of an unlock whose answer was lost.
+	go iam.RunStaffAccountUnlockReconciler(ctx, deps)
 
 	httpSrv := &http.Server{Addr: ":" + cfg.Port, Handler: srv.Engine, ReadHeaderTimeout: 10 * time.Second}
 	errCh := make(chan error, 1)

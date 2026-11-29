@@ -174,6 +174,12 @@ const USERS = [
           homeTenant: nativeStaffTenants.hospital,
           memberships: [{ tenantId: nativeStaffTenants.hospital, role: "tenant_admin" }],
         },
+        // Independent account-link reviewer for the lockout spec's unlock (#855).
+        {
+          email: "e2e-account-lockout-native-reviewer@helivanta.dev",
+          homeTenant: nativeStaffTenants.hospital,
+          memberships: [{ tenantId: nativeStaffTenants.hospital, role: "tenant_admin" }],
+        },
       ]
     : []),
   ...(process.env.HELIVANTA_STAFF_MFA_RECOVERY_FIXTURE === "true"

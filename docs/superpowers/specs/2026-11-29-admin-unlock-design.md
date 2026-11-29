@@ -21,13 +21,13 @@ Exactly the authority for an authenticator reset, enforced by the same code (`st
 - The actor is not the target.
 - The target is an ordinary member. Owners, governance delegates and supply owners/admins are refused. Their path is Helivanta support through the operator runbook, as for authenticator reset.
 
-Each refusal uses the reset's existing answer: 403 for a member without the permission, 404 for a target outside the tenant or not found, and 401 with `reauthentication_required` for a stale sign-in.
+Each refusal uses the reset's existing answer: 403 for a member without the permission, 404 for a target outside the tenant or not found, and 401 with the reset's `fresh_auth_required` code for a stale sign-in.
 
 ### D2: a reason is required
 
 1 to 500 characters, cleaned, reusing the reset's `reason` field rules (`StaffMFAResetInput.Reason`). It is recorded with the actor, the target and the time:
 
-- in Helivanta's `audit_events`, as `staff_account_unlocked`;
+- in Helivanta's `audit_events`, as `staff_account_unlocked`, pointing at an append-only `iam_staff_account_unlocks` row that holds the reason (`audit_events` has no column for it);
 - in the owner's command record.
 
 It is not shown to the clinician. It is never logged at info level.
@@ -36,17 +36,18 @@ It is not shown to the clinician. It is never logged at info level.
 
 onboarding-service owns staff identities, so it performs the unlock:
 
-- A new command `PUT /internal/v1/orgs/:id/staff-account-unlocks/:commandId` takes `{expectedStaffVersion, reason}`.
+- A new command `PUT /v1/orgs/:id/staff-account-unlocks/:commandId` (the authenticated product-machine group, beside `staff-mfa-recoveries`) takes `{actorSubject, subject, staffId, expectedStaffVersion, reason}`. Tenant and command ID come from the path. `GET` on the same path returns the stored receipt to the same actor.
 - The command ID is client-generated UUIDv7, so a retry is the same command.
 - The owner checks that the user is in its organisation and currently `USER_STATE_LOCKED`. It calls Zitadel's unlock for that user, then reads the state back and requires `USER_STATE_ACTIVE` before answering `completed`.
-- Answers:
-  - not locked → `not_locked`, a no-op success;
-  - unlock refused → `rejected`;
-  - unlock not confirmed → `unavailable`, retryable under the same command ID.
+- Answers (receipt `{commandId, result}`):
+  - unlocked and read back active → `completed`;
+  - not locked → `not_locked`, a no-op success with no Zitadel write;
+  - unlock refused, or the target is a native org owner/manager → `rejected`, final;
+  - unlock not confirmed → 503, retryable under the same command ID. A retry whose readback is active answers `completed`, because the earlier attempt may have unlocked before its acknowledgement was lost.
 
-Helivanta calls it through `staffclient`, the client the reset uses.
+Helivanta calls it through `staffclient.UnlockAccount` (`GetAccountUnlock` reads it), the client the reset uses. Its Workforce route is `PUT /v1/workforce/{hospitals|pharmacies|suppliers}/:employer/staff/:id/account-unlocks/:command`, taking the reset's `StaffMFAResetInput` so the reviewed link and Staff version bind the target. Helivanta records `staff_account_unlocked` only on `completed`.
 
-The lock state shows on the staff record. The owner's staff read gains `locked: bool`, from the same state read, so Workforce can show **Locked** before anyone presses anything.
+**Lock state on the staff record (revised 2026-11-29).** The owner adds no `locked` field: changing `StaffIdentityObservationReceipt` would break the deployed Helivanta's strict decoder. Its Observe read already reports `observation.state == "locked"`, but that read is bound to the account-creation command ID and the administrator who started it, and Helivanta does not keep that command ID on the Staff record. It cannot serve an arbitrary Staff record. Until the owner offers a lock-state read keyed by the reviewed account, Workforce offers **Unlock account** on every active reviewed link and shows no **Locked** badge; `not_locked` covers an account that was not locked.
 
 ### D4: what unlock does not do
 
@@ -61,7 +62,7 @@ Unlock only clears the lock, and the attempt counter with it (Zitadel's unlock r
 
 Copy below approved by the user on 2026-11-29.
 
-- **The staff record.** When `locked` is true, it shows a **Locked** badge and an **Unlock account** action. The action shows only with `Can` for `iam.member.manage`; the server enforces it regardless.
+- **The staff record.** When the owner reports the account locked, it shows a **Locked** badge and an **Unlock account** action. The action shows only with `Can` for `iam.member.manage`; the server enforces it regardless. _This slice (see D3):_ no lock read exists for an arbitrary Staff record, so the action shows on every active reviewed link that is not the administrator's own, and the badge waits for that owner read.
 - **The dialog.** It's titled "Unlock account" with the body "{Name} can sign in again straight away. Their password and authenticator stay the same." It has a required **Reason** field and the buttons **Unlock account** and **Cancel**. It is not a `ConfirmDialog`, because the action is not destructive. It is a form with `useZodForm`.
 - **Success** shows the toast "Account unlocked".
 - **`not_locked`** shows the toast "This account is not locked". The record refreshes.

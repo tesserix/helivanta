@@ -73,6 +73,38 @@ The separate audited Staff MFA reset is still under development. Do not treat
 this screen as that capability or bypass authentication to complete acceptance.
 Owner access loss retains the verified support/JIT path from ADR-0044.
 
+## Locked account
+
+- **What locks an account.** 10 wrong passwords or authenticator codes in a row
+  (`maxPasswordAttempts` and `maxOtpAttempts` in the tesserix-k8s
+  `zitadel-bootstrap` policy). Both count toward one lock on the person, not
+  the factor. The lock never expires by time.
+- **Who unlocks it, and where.** A tenant administrator (`iam.member.manage`)
+  who signed in within the last five minutes. In Workforce, open the Staff
+  record's reviewed account link (hospital: **Account link for {name}**;
+  independent pharmacy or supplier: the Staff record's reviewed accounts) and
+  choose **Unlock account**. Administrators cannot unlock their own account.
+- **A reason is required.** 1 to 500 characters. It is recorded with the
+  administrator, the account and the time in Helivanta
+  (`iam_staff_account_unlocks`, audit action `staff_account_unlocked`) and in
+  the identity owner's command record. The clinician never sees it.
+- **What it does.** It clears the lock and the attempt counter. The password,
+  the authenticator and any security keys stay the same, and nobody is signed
+  in. A forgotten password still uses password recovery; a lost authenticator
+  still needs an authenticator reset.
+- **Outcomes.** "Account unlocked": the owner confirmed the account is active.
+  "This account is not locked": there was nothing to clear. "You can't unlock
+  this account": the account is outside your organisation, is an owner or
+  privileged account, or the identity service refused. "The unlock could not
+  be confirmed": choose **Unlock account** again; it resends the same command
+  and never unlocks twice.
+- **Owners and privileged accounts** (tenant owner, governance delegate,
+  pharmacy or supply owner, supply administrator) go to Helivanta support, as
+  for authenticator reset.
+- **Not yet shown.** Workforce cannot show a **Locked** badge before the
+  action: the identity owner offers no lock-state read for an existing Staff
+  account (#855 spec, D3). The action is offered on every active reviewed link.
+
 ## Release evidence
 
 The identity owner and its canonical Go/Zod models are onboarding-service.

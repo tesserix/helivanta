@@ -59,6 +59,12 @@ test("a missing app session reopens the email card with the remembered name and 
 }) => {
   const user = specAdmin();
   await login(page, user);
+  // Leave the dashboard before clearing: its mount-time POST
+  // /auth/session/activity, sent with the cookie, re-mints the session, and
+  // a response landing after the clear put the cookie back (CI, #1927). The
+  // public home page runs no activity or renewal, and once it has loaded
+  // every request the dashboard started is finished or cancelled.
+  await page.goto("/");
   await page.context().clearCookies({ name: "helivanta_session" });
   const challenges = observeChallenges(page);
   const renewals: string[] = [];

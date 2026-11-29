@@ -1,5 +1,23 @@
 # Issue #1688 — desktop barcode input
 
+## Status correction — 29 November 2026
+
+The implementation was subsequently merged in [PR #1918](https://github.com/tesserix/helivanta/pull/1918)
+as `0c20dcd06da6d7b55a6883dbdcbe9e3397e10111`. Read-only production inspection
+on 29 November found API/Global API/Shell and workers on descendant main revision
+`259cc6e6`, with all seven application deployments 2/2 ready. The code is present
+in that running image. The configured retail pilot expired on 26 November;
+current account availability still needs an approved active pilot, provider flags
+and permissions. Physical scanner hardware and a new live barcode journey were
+not tested in this review.
+
+The original notes below describe the pre-merge implementation session. Their
+“uncommitted” and “no commit, push or deployment” statements are historical,
+not current delivery status. Use the [current owner test guide](<../../test cases/pilot-mvp-owner-testing-guide.md>)
+for the release boundary and next test steps.
+
+## Original implementation-session record
+
 Base: `9f235f4c` (fetched `origin/main`, 2026-11-28). Implementation is uncommitted in the isolated `helivanta-barcode-1688-20261128` worktree. The original checkout retains only its two pre-existing inventory design files.
 
 ## Acceptance and ownership

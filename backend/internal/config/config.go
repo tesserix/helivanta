@@ -75,6 +75,10 @@ type Config struct {
 	// WebAuthnRPID is the WebAuthn relying-party ID (WEBAUTHN_RP_ID); see
 	// ValidatedWebAuthnRPID. Deliberately no default.
 	WebAuthnRPID string
+	// WebOrigin is HELIVANTA_WEB_ORIGIN, the browser origin of the
+	// server-side OIDC redirect_uri (#915); see ValidatedWebOrigin.
+	// Deliberately no default outside dev.
+	WebOrigin string
 
 	// ZitadelLoginClientToken is the raw value of
 	// ZITADEL_LOGIN_CLIENT_TOKEN — an instance-level Zitadel Personal
@@ -294,6 +298,7 @@ func Load() Config {
 
 		ZitadelIssuerURL: getenv("ZITADEL_ISSUER_URL", "http://auth.tesserix.localhost:20080"),
 		WebAuthnRPID:     os.Getenv("WEBAUTHN_RP_ID"),
+		WebOrigin:        os.Getenv("HELIVANTA_WEB_ORIGIN"),
 		ZitadelClientID:  getenv("ZITADEL_CLIENT_ID", ""),
 
 		// os.Getenv, not getenv(): mirrors SessionSigningKey immediately

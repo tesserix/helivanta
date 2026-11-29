@@ -649,6 +649,54 @@ wrong passwords at once, then one every three minutes. A right password does
 not spend it. Login names without `@` and scoped requests are
 unchanged.
 
+### Server-side OIDC handshake (#915)
+
+`GET /v1/auth/oidc/start?purpose=&tenant=&login_hint=` and
+`GET /v1/auth/oidc/callback?code=&state=` move the authorization-code exchange
+from the browser to the API
+([design](../../superpowers/specs/2026-11-20-server-side-oidc-handshake-design.md),
+D1, D2). Both are unauthenticated, outside the `/v1` chain, baseline, and
+rate-limited per client IP in their own buckets.
+
+Start accepts the shell's sign-in purposes: `email-login` and `customer-signup`
+with no tenant, `workspace-login` with a lowercase GUID tenant that is not the
+nil UUID, and `customer-signup-login` with a lowercase RFC UUID tenant.
+`login_hint` is at most 320 characters. Anything else is HTTP 400
+`invalid_request` and sets no cookie. A valid start seals the state, nonce,
+PKCE verifier, purpose, tenant, login hint and issue time with AES-256-GCM
+under a key derived by HKDF-SHA256 from the session signing key (info
+`helivanta-oidc-handshake-v1`) into `helivanta_oidc`
+(`HttpOnly; SameSite=Lax; Path=/api/v1/auth/oidc; Max-Age=3600`, and `Secure`
+outside dev), refusing to mint above 3,800 bytes. It answers 302 to the issuer's authorize endpoint
+with the configured client, `redirect_uri` `HELIVANTA_WEB_ORIGIN` +
+`/api/v1/auth/oidc/callback`, `response_type=code`, scope
+`openid profile email` plus `urn:zitadel:iam:org:id:helivanta-<tenant>` for
+the two tenant purposes, S256 PKCE, `prompt=login` and the login hint. The
+redirect URI never comes from the request's Host.
+
+The callback always expires `helivanta_oidc`. It opens the seal (refusing a
+tampered seal or one issued more than 60 minutes ago), compares `state` in
+constant time, records the state's hash in `iam_oidc_handshakes` so each
+cookie completes at most once, exchanges the code with the verifier as a
+public client, verifies the ID token with the existing Zitadel verifier and
+compares its `nonce`. It also refuses an `auth_time` from before the start
+(less one minute of clock skew), more than one `helivanta_oidc` cookie, and
+an over-budget request, each with the same start-again redirect. The ledger
+row lives until the seal's lifetime plus that skew. Login purposes then run the same decision as
+`POST /v1/auth/login` (tenant from `workspace-login`/`customer-signup-login`,
+the first binding for `email-login`), set `helivanta_session` recording the
+ID token's `sid` as the session's Zitadel session, and answer 302
+`/dashboard`. `customer-signup` runs the `POST /v1/auth/signup/sign-in`
+continuation with the verified principal and answers 302 `/signup`. Every
+refusal mints nothing and answers 302 `/login?again=1`, or
+`/login?workspace=<tenant>&start=1` for a tenant purpose; only the refusal
+stage is logged. A ledger that cannot be written refuses.
+
+Renewal, activity and tenant switching carry the recorded Zitadel session
+forward. `POST /v1/auth/login` records the `sid` of the ID token it is given
+too, and refuses one over 128 bytes with 503 `session_unavailable`. Sign-out does not yet use it, and the browser flow is unchanged
+(#915 slices 3-4).
+
 ### Explicit security-key continuation
 
 `POST /v1/auth/login/password` may return HTTP 200

@@ -44,6 +44,11 @@ func (s *loginAttemptStore) SweepExpired(ctx context.Context) (int64, error) {
 			return res.Error
 		}
 		deleted += res.RowsAffected
+		res = tx.Exec(`DELETE FROM iam_oidc_handshakes WHERE expires_at < now()`)
+		if res.Error != nil {
+			return res.Error
+		}
+		deleted += res.RowsAffected
 		return nil
 	})
 	if err != nil {

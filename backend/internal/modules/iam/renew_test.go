@@ -171,7 +171,7 @@ func newRenewEnv(t *testing.T, roles stubRoleLister, userState *stubUserState, t
 // needing to drive POST /v1/auth/login to produce one.
 func (e *renewEnv) mint(t *testing.T, subject, tenantID string, authTime, idleDeadline time.Time) string {
 	t.Helper()
-	tok, err := e.signer.Mint(subject, tenantID, authTime, idleDeadline, "")
+	tok, err := e.signer.Mint(subject, tenantID, authTime, idleDeadline, "", "")
 	require.NoError(t, err)
 	return tok
 }

@@ -337,6 +337,11 @@ var lintAllowlist = map[string]bool{
 	// a tenant, and is written before any tenant is chosen: the same reasoning
 	// as login_attempt. See backend/internal/modules/iam/security_keys.go.
 	"iam_security_keys": true,
+	// iam_oidc_handshakes records each server-side sign-in's state hash once,
+	// so the sealed handshake cookie is single-use (#915 spec D2). Written
+	// before any tenant is chosen, like login_attempt. See
+	// backend/internal/modules/iam/oidc_handshake.go.
+	"iam_oidc_handshakes": true,
 	// The drug master (#476 spec D1) is one catalogue every tenant reads,
 	// not tenant data: no PHI, no tenant to scope on. Each table is still
 	// FORCE ROW LEVEL SECURITY, hms_app holds SELECT only and sees only

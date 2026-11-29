@@ -88,6 +88,11 @@ linters:
             # TestModulesDoNotImportEachOther is what keeps it narrow
             # enough to be correct.
             - "github.com/tesserix/helivanta/internal/modules/iam/loginclient"
+            # oidchandshake is iam's own handshake-cookie sealing subpackage
+            # (#915), consumed only by iam's OIDC handlers; same reasoning and
+            # same compensating control (TestModulesDoNotImportEachOther) as
+            # iam/loginclient above.
+            - "github.com/tesserix/helivanta/internal/modules/iam/oidchandshake"
             # matching is NOT another module's internals — it lives under
             # internal/modules/patientmaster/ and is patientmaster's own
             # name-normalisation and scoring subpackage (#70 Task 3),

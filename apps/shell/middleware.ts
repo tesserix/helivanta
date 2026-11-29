@@ -89,6 +89,9 @@ export function middleware(req: NextRequest) {
       "/api/v1/auth/staff-setup/email",
       "/api/v1/auth/staff-setup/password",
       "/api/v1/auth/staff-setup/resend",
+      // The server-side OIDC handshake (#915) runs before any session exists.
+      "/api/v1/auth/oidc/start",
+      "/api/v1/auth/oidc/callback",
     ].includes(pathname) ||
     pathname === "/icon.svg" ||
     // The brand file set (#1835 D6): a browser fetches the manifest and icons

@@ -696,7 +696,7 @@ func TestGenuineLoginSetsAFreshIdleDeadline(t *testing.T) {
 func TestRenewalDoesNotResurrectAnAlreadyLapsedSession(t *testing.T) {
 	env := newLoginEnv(t)
 	lapsed := time.Now().Add(-2 * time.Minute).UTC().Truncate(time.Second)
-	stale, err := env.signer.Mint("user-1", tenantA, env.authTime, lapsed, "")
+	stale, err := env.signer.Mint("user-1", tenantA, env.authTime, lapsed, "", "")
 	require.NoError(t, err)
 
 	renewed := env.renewWith(t, stale)
@@ -718,7 +718,7 @@ func TestRenewalDoesNotResurrectAnAlreadyLapsedSession(t *testing.T) {
 func TestGenuineReAuthenticationAfterALapsedSessionGetsAFreshWindow(t *testing.T) {
 	env := newLoginEnv(t)
 	lapsed := time.Now().Add(-2 * time.Minute).UTC().Truncate(time.Second)
-	stale, err := env.signer.Mint("user-1", tenantA, env.authTime, lapsed, "")
+	stale, err := env.signer.Mint("user-1", tenantA, env.authTime, lapsed, "", "")
 	require.NoError(t, err)
 
 	// A NEW authentication: auth_time strictly after the one the stale
@@ -747,7 +747,7 @@ func TestGenuineLoginByADifferentSubjectDoesNotInheritTheOtherSessionsDeadline(t
 	// terminal. user-1 is the subject this env's Zitadel verifier
 	// authenticates.
 	nearlyOut := time.Now().Add(20 * time.Second).UTC().Truncate(time.Second)
-	othersCookie, err := env.signer.Mint("user-2", tenantA, env.authTime, nearlyOut, "")
+	othersCookie, err := env.signer.Mint("user-2", tenantA, env.authTime, nearlyOut, "", "")
 	require.NoError(t, err)
 
 	tok := env.renewWith(t, othersCookie) // same request shape; different subject's cookie

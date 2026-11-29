@@ -239,6 +239,11 @@
     },
     {
       "method": "GET",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/account-lock-state",
+      "capability": "staff_mfa_recovery"
+    },
+    {
+      "method": "GET",
       "path": "/v1/workforce/hospitals/:hospital/staff/:id/account-unlocks/:command",
       "capability": "baseline"
     },
@@ -249,12 +254,22 @@
     },
     {
       "method": "GET",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/account-lock-state",
+      "capability": "staff_mfa_recovery"
+    },
+    {
+      "method": "GET",
       "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command",
       "capability": "baseline"
     },
     {
       "method": "PUT",
       "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command",
+      "capability": "staff_mfa_recovery"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/account-lock-state",
       "capability": "staff_mfa_recovery"
     },
     {

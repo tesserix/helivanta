@@ -26,6 +26,16 @@ type StaffMFARecoveryService interface {
 	Unlock(context.Context, authn.Principal, customercontract.StaffMFAResetInput, StaffMFATargetReader) (customercontract.StaffAccountUnlockReceipt, error)
 	// UnlockStatus is the initiator's read of one unlock command; it settles an unsettled intent.
 	UnlockStatus(context.Context, authn.Principal, string, StaffMFARecoveryScope) (customercontract.StaffAccountUnlockReceipt, error)
+	// AccountLockState reads a reviewed account's lock state for the Locked badge (#855 D5).
+	AccountLockState(context.Context, authn.Principal, string) (StaffAccountLockView, error)
+}
+
+// StaffAccountLockView is what Workforce shows: whether the identity owner
+// reports the account locked, and whether this administrator may unlock it
+// under the unlock's own ordinary-member rule. Unlock enforces it again.
+type StaffAccountLockView struct {
+	Locked     bool `json:"locked"`
+	Unlockable bool `json:"unlockable"`
 }
 
 type staffMFARecoveryProvider interface {

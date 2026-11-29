@@ -7,6 +7,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -38,13 +39,15 @@ func registerStaffMFARecovery(r *platform.Router, h *handlers) {
 		// Unlock (#855) uses the reset's permission, authority and reviewed-link binding.
 		root.PUT("/:"+family.kind+"/staff/:id/account-unlocks/:command", family.permission, h.unlockStaffAccount)
 		root.GET("/:"+family.kind+"/staff/:id/account-unlocks/:command", family.permission, h.readStaffAccountUnlock)
+		root.GET("/:"+family.kind+"/staff/:id/account-lock-state", family.permission, h.readStaffAccountLockState)
 	}
 }
 
-func (h *handlers) resetStaffMFA(c *gin.Context)          { h.staffMFA(c, "reset") }
-func (h *handlers) readStaffMFA(c *gin.Context)           { h.staffMFA(c, "read") }
-func (h *handlers) unlockStaffAccount(c *gin.Context)     { h.staffMFA(c, "unlock") }
-func (h *handlers) readStaffAccountUnlock(c *gin.Context) { h.staffMFA(c, "unlock_read") }
+func (h *handlers) resetStaffMFA(c *gin.Context)             { h.staffMFA(c, "reset") }
+func (h *handlers) readStaffMFA(c *gin.Context)              { h.staffMFA(c, "read") }
+func (h *handlers) unlockStaffAccount(c *gin.Context)        { h.staffMFA(c, "unlock") }
+func (h *handlers) readStaffAccountUnlock(c *gin.Context)    { h.staffMFA(c, "unlock_read") }
+func (h *handlers) readStaffAccountLockState(c *gin.Context) { h.staffMFA(c, "lock_state") }
 
 func staffMFAScope(c *gin.Context) (authn.Principal, establishment, uuid.UUID, uuid.UUID, bool) {
 	var empty establishment
@@ -71,7 +74,10 @@ func staffMFAScope(c *gin.Context) (authn.Principal, establishment, uuid.UUID, u
 	employer, err := uuid.Parse(c.Param(kind))
 	staff, staffErr := uuid.Parse(c.Param("id"))
 	command, commandErr := uuid.Parse(c.Param("command"))
-	if err != nil || employer == uuid.Nil || employer.String() != c.Param(kind) || staffErr != nil || staff == uuid.Nil || staff.String() != c.Param("id") || commandErr != nil || command.Version() != 7 || command.Variant() != uuid.RFC4122 || command.String() != c.Param("command") {
+	// The lock-state read is per Staff record and has no command.
+	perCommand := !strings.HasSuffix(c.FullPath(), "/account-lock-state")
+	badCommand := commandErr != nil || command.Version() != 7 || command.Variant() != uuid.RFC4122 || command.String() != c.Param("command")
+	if err != nil || employer == uuid.Nil || employer.String() != c.Param(kind) || staffErr != nil || staff == uuid.Nil || staff.String() != c.Param("id") || perCommand && badCommand {
 		respond.NotFound(c, "staff recovery")
 		return p, empty, uuid.Nil, uuid.Nil, false
 	}
@@ -88,7 +94,7 @@ func (h *handlers) staffMFA(c *gin.Context, operation string) {
 	if !ok {
 		return
 	}
-	if operation != "read" && operation != "unlock_read" {
+	if operation != "read" && operation != "unlock_read" && operation != "lock_state" {
 		media, _, err := mime.ParseMediaType(c.GetHeader("Content-Type"))
 		if err != nil || media != "application/json" {
 			respond.Error(c, 415, "invalid_request", "Use JSON for an authenticator recovery command.")
@@ -126,6 +132,20 @@ func (h *handlers) staffMFA(c *gin.Context, operation string) {
 	}
 	source := func(ctx context.Context, intent customercontract.StaffMFAResetInput) (customercontract.StaffMFARecoveryTarget, error) {
 		return h.staffMFATarget(ctx, p, root, staff, intent, targetAction)
+	}
+	if operation == "lock_state" {
+		subject, err := h.staffAccountSubject(c.Request.Context(), p, root, staff)
+		if err != nil {
+			staffUnlockError(c, err)
+			return
+		}
+		view, err := h.staffMFARecovery.AccountLockState(c.Request.Context(), p, subject)
+		if err != nil {
+			staffUnlockError(c, err)
+			return
+		}
+		respond.OK(c, view)
+		return
 	}
 	if unlock || operation == "unlock_read" {
 		var result customercontract.StaffAccountUnlockReceipt
@@ -254,4 +274,41 @@ func staffUnlockError(c *gin.Context, err error) {
 	default:
 		respond.Error(c, 503, "unlock_unavailable", "The unlock could not be confirmed. Try again; retrying is safe.")
 	}
+}
+
+// staffAccountSubject resolves the single active reviewed account of an
+// active Staff record, under the same scoped checks as the reset's target read.
+func (h *handlers) staffAccountSubject(ctx context.Context, p authn.Principal, root establishment, staffID uuid.UUID) (string, error) {
+	var subject string
+	if h.db == nil {
+		return subject, staffclient.ErrUnavailable
+	}
+	err := h.transaction(ctx, p, root.id, func(tx *gorm.DB) error {
+		if err := root.requireKind(tx, p.TenantID); err != nil {
+			return err
+		}
+		if err := lockDirectoryManager(tx, p, root.id); err != nil {
+			return err
+		}
+		if err := tx.Exec(`SELECT set_config('app.workforce_login_link_access','authorized',true)`).Error; err != nil {
+			return err
+		}
+		var status string
+		if err := tx.Table("workforce_staff").Select("employment_status").Where("tenant_id=? AND hospital_id=? AND id=?", p.TenantID, root.id, staffID).Take(&status).Error; err != nil {
+			return err
+		}
+		if status != "active" {
+			return gorm.ErrRecordNotFound
+		}
+		var subjects []string
+		if err := tx.Table("workforce_login_links").Where("tenant_id=? AND hospital_id=? AND staff_id=? AND status='active'", p.TenantID, root.id, staffID).Limit(2).Pluck("subject", &subjects).Error; err != nil {
+			return err
+		}
+		if len(subjects) != 1 {
+			return gorm.ErrRecordNotFound
+		}
+		subject = subjects[0]
+		return tx.Exec(`INSERT INTO workforce_audit(tenant_id,hospital_id,actor_subject,action,resource_id,changes) VALUES(?,?,?,'staff_account_lock_state_target_read',?,'{}'::jsonb)`, p.TenantID, root.id, p.Subject, staffID).Error
+	})
+	return subject, err
 }

@@ -6289,7 +6289,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
+          "sha256": "cb6217d0fe4e08c5d66a0976888a64ed39cc04addfe8e1d75d61d55a734f68ed",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
@@ -6309,7 +6309,7 @@
         },
         {
           "path": "backend/go.mod",
-          "sha256": "934a6920e754357b2bdfc8ca6f7df21d838a8ada87483da955a3e60666e846d5",
+          "sha256": "728b8963b27489b42064f4b3cfb09f168b24891dafe1f9e9cd78a5c2861c8583",
           "symbol": "github.com/tesserix/onboarding-service/api"
         }
       ],
@@ -6328,7 +6328,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
+          "sha256": "cb6217d0fe4e08c5d66a0976888a64ed39cc04addfe8e1d75d61d55a734f68ed",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
@@ -6348,7 +6348,7 @@
         },
         {
           "path": "backend/go.mod",
-          "sha256": "934a6920e754357b2bdfc8ca6f7df21d838a8ada87483da955a3e60666e846d5",
+          "sha256": "728b8963b27489b42064f4b3cfb09f168b24891dafe1f9e9cd78a5c2861c8583",
           "symbol": "github.com/tesserix/onboarding-service/api"
         }
       ],
@@ -6367,7 +6367,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
+          "sha256": "cb6217d0fe4e08c5d66a0976888a64ed39cc04addfe8e1d75d61d55a734f68ed",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
@@ -6387,7 +6387,7 @@
         },
         {
           "path": "backend/go.mod",
-          "sha256": "934a6920e754357b2bdfc8ca6f7df21d838a8ada87483da955a3e60666e846d5",
+          "sha256": "728b8963b27489b42064f4b3cfb09f168b24891dafe1f9e9cd78a5c2861c8583",
           "symbol": "github.com/tesserix/onboarding-service/api"
         }
       ],
@@ -6406,7 +6406,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
+          "sha256": "cb6217d0fe4e08c5d66a0976888a64ed39cc04addfe8e1d75d61d55a734f68ed",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
@@ -6426,7 +6426,7 @@
         },
         {
           "path": "backend/go.mod",
-          "sha256": "934a6920e754357b2bdfc8ca6f7df21d838a8ada87483da955a3e60666e846d5",
+          "sha256": "728b8963b27489b42064f4b3cfb09f168b24891dafe1f9e9cd78a5c2861c8583",
           "symbol": "github.com/tesserix/onboarding-service/api"
         }
       ],
@@ -6445,7 +6445,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
+          "sha256": "cb6217d0fe4e08c5d66a0976888a64ed39cc04addfe8e1d75d61d55a734f68ed",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
@@ -6465,7 +6465,7 @@
         },
         {
           "path": "backend/go.mod",
-          "sha256": "934a6920e754357b2bdfc8ca6f7df21d838a8ada87483da955a3e60666e846d5",
+          "sha256": "728b8963b27489b42064f4b3cfb09f168b24891dafe1f9e9cd78a5c2861c8583",
           "symbol": "github.com/tesserix/onboarding-service/api"
         }
       ],
@@ -6484,7 +6484,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
+          "sha256": "cb6217d0fe4e08c5d66a0976888a64ed39cc04addfe8e1d75d61d55a734f68ed",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
@@ -6504,7 +6504,7 @@
         },
         {
           "path": "backend/go.mod",
-          "sha256": "934a6920e754357b2bdfc8ca6f7df21d838a8ada87483da955a3e60666e846d5",
+          "sha256": "728b8963b27489b42064f4b3cfb09f168b24891dafe1f9e9cd78a5c2861c8583",
           "symbol": "github.com/tesserix/onboarding-service/api"
         }
       ],
@@ -6523,7 +6523,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
+          "sha256": "cb6217d0fe4e08c5d66a0976888a64ed39cc04addfe8e1d75d61d55a734f68ed",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
@@ -6543,7 +6543,7 @@
         },
         {
           "path": "backend/go.mod",
-          "sha256": "934a6920e754357b2bdfc8ca6f7df21d838a8ada87483da955a3e60666e846d5",
+          "sha256": "728b8963b27489b42064f4b3cfb09f168b24891dafe1f9e9cd78a5c2861c8583",
           "symbol": "github.com/tesserix/onboarding-service/api"
         }
       ],
@@ -6562,7 +6562,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
+          "sha256": "cb6217d0fe4e08c5d66a0976888a64ed39cc04addfe8e1d75d61d55a734f68ed",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
@@ -6582,7 +6582,7 @@
         },
         {
           "path": "backend/go.mod",
-          "sha256": "934a6920e754357b2bdfc8ca6f7df21d838a8ada87483da955a3e60666e846d5",
+          "sha256": "728b8963b27489b42064f4b3cfb09f168b24891dafe1f9e9cd78a5c2861c8583",
           "symbol": "github.com/tesserix/onboarding-service/api"
         }
       ],
@@ -6601,7 +6601,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
+          "sha256": "cb6217d0fe4e08c5d66a0976888a64ed39cc04addfe8e1d75d61d55a734f68ed",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
@@ -6621,7 +6621,7 @@
         },
         {
           "path": "backend/go.mod",
-          "sha256": "934a6920e754357b2bdfc8ca6f7df21d838a8ada87483da955a3e60666e846d5",
+          "sha256": "728b8963b27489b42064f4b3cfb09f168b24891dafe1f9e9cd78a5c2861c8583",
           "symbol": "github.com/tesserix/onboarding-service/api"
         }
       ],

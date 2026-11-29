@@ -258,3 +258,45 @@ ORDER BY u.requested_at LIMIT ?`, minAge.Seconds(), unlockReconcileHorizon.Secon
 	}
 	return nil
 }
+
+// AccountLockState reads whether a reviewed account is locked now (#855 D5).
+// It needs a current tenant administrator but not a fresh sign-in, because it
+// discloses only a lock flag and changes nothing. Unlockable applies the
+// unlock's own target rule, so a locked owner shows the badge without the
+// action. Any owner or authority failure is an error; Workforce then shows
+// neither, never an unlock it cannot confirm is needed.
+func (h *staffMFAResetService) AccountLockState(ctx context.Context, p authn.Principal, subject string) (platform.StaffAccountLockView, error) {
+	var view platform.StaffAccountLockView
+	tenant, err := uuid.Parse(p.TenantID)
+	if err != nil || tenant == uuid.Nil || tenant.String() != p.TenantID || !identitySubjectValid(p.Subject) || !identitySubjectValid(subject) {
+		return view, staffclient.ErrInvalid
+	}
+	if h == nil || h.db == nil || h.owner == nil {
+		return view, staffclient.ErrUnavailable
+	}
+	ctx, cancel := staffMFAResetContext(ctx, p)
+	defer cancel()
+	unlockable := false
+	err = h.db.WithTenant(ctx, p.TenantID, func(tx *gorm.DB) error {
+		if err := membershipActor(tx, p, subject); err != nil {
+			return err
+		}
+		switch err := ordinaryMFATarget(tx, p, subject); {
+		case err == nil:
+			unlockable = true
+		case errors.Is(err, authz.ErrScopedCommandDenied), errors.Is(err, gorm.ErrRecordNotFound):
+		default:
+			return err
+		}
+		// audit_events.resource_id is a uuid; a name-based id stands for the account.
+		return tx.Exec(`INSERT INTO audit_events(tenant_id,actor_subject,action,resource_type,resource_id) VALUES(?,?,'staff_account_lock_state_read','iam_staff_account_unlocks',?)`, p.TenantID, p.Subject, uuid.NewSHA1(tenant, []byte(subject))).Error
+	})
+	if err != nil {
+		return view, mfaAuthorityError(err)
+	}
+	locked, err := h.owner.AccountLockState(ctx, tenant, p.Subject, subject)
+	if err != nil {
+		return view, err
+	}
+	return platform.StaffAccountLockView{Locked: locked, Unlockable: locked && unlockable}, nil
+}

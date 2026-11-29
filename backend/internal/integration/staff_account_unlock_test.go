@@ -27,13 +27,26 @@ type unlockOwner struct {
 	calls  []customercontract.StaffAccountUnlockInput
 	// afterUnlock runs before the owner answers, as another settle would.
 	afterUnlock func(command string)
+	// lockStatus and locked answer GET .../staff-accounts/:subject/lock-state.
+	lockStatus int
+	locked     bool
+	lockReads  []string
 }
 
 func (o *unlockOwner) roundTrip(r *http.Request) (*http.Response, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	require.Equal(o.t, http.MethodPut, r.Method)
 	parts := strings.Split(r.URL.Path, "/")
+	if r.Method == http.MethodGet && len(parts) == 7 && parts[4] == "staff-accounts" && parts[6] == "lock-state" {
+		o.lockReads = append(o.lockReads, parts[5]+" by "+r.URL.Query().Get("actor_subject"))
+		body := `{"error":"unavailable"}`
+		if o.lockStatus == 200 {
+			raw, _ := json.Marshal(map[string]any{"subject": parts[5], "locked": o.locked})
+			body = string(raw)
+		}
+		return &http.Response{StatusCode: o.lockStatus, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body))}, nil
+	}
+	require.Equal(o.t, http.MethodPut, r.Method)
 	require.Len(o.t, parts, 6)
 	require.Equal(o.t, "staff-account-unlocks", parts[4])
 	var in customercontract.StaffAccountUnlockInput
@@ -61,7 +74,7 @@ func newUnlockFixture(t *testing.T) *unlockFixture { return newUnlockFixtureAs(t
 
 func newUnlockFixtureAs(t *testing.T, managerRole string) *unlockFixture {
 	t.Helper()
-	owner := &unlockOwner{t: t, status: 200, result: "completed"}
+	owner := &unlockOwner{t: t, status: 200, result: "completed", lockStatus: 200, locked: true}
 	client, err := staffclient.New(staffclient.Config{Endpoint: "http://onboarding-api.onboarding.svc.cluster.local:8080", ProductKey: "helivanta", Tokens: mfaOwnerToken{}, HTTP: &http.Client{Transport: mfaOwnerTransport(owner.roundTrip)}})
 	require.NoError(t, err)
 	owner.client = client
@@ -357,4 +370,32 @@ func TestStaffAccountUnlockConcurrentSettleKeepsTheFirstOutcome(t *testing.T) {
 	require.JSONEq(t, `{"commandId":"`+f.intent.CommandID+`","result":"completed"}`, response.Body.String())
 	_, audits := f.unlocks(f.intent.CommandID)
 	require.Empty(t, audits, "the settle that recorded the outcome owns its audit")
+}
+
+func TestStaffAccountLockStateShowsTheBadgeAndOnlyOffersAnOrdinaryUnlock(t *testing.T) {
+	f := newUnlockFixture(t)
+	path := f.base + "/staff/" + f.staff + "/account-lock-state"
+	read := func(actor string, status int) string {
+		response := mfaRequest(t, f.r, "GET", path, actor, nil)
+		require.Equal(t, status, response.Code, response.Body.String())
+		return response.Body.String()
+	}
+	require.JSONEq(t, `{"locked":true,"unlockable":true}`, read("manager", 200))
+	require.Equal(t, []string{"user-candidate by user-manager"}, f.owner.lockReads, "the reviewed account is read for the acting administrator")
+	f.owner.locked = false
+	require.JSONEq(t, `{"locked":false,"unlockable":false}`, read("manager", 200))
+	for _, status := range []int{503, 404} {
+		f.owner.lockStatus = status
+		read("manager", status)
+	}
+	f.owner.lockStatus, f.owner.locked = 200, true
+	reads := len(f.owner.lockReads)
+	read("candidate", 403)
+	require.Len(t, f.owner.lockReads, reads, "a member without tenant administration reads nothing")
+	require.NoError(t, f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+		return tx.Exec(`INSERT INTO iam_members(tenant_id,subject,role_key) VALUES(?,'user-candidate','tenant_admin')`, staffMFATenantA).Error
+	}))
+	require.JSONEq(t, `{"locked":true,"unlockable":false}`, read("manager", 200), "a locked owner shows the badge without the action")
+	response := mfaRequest(t, f.r, "GET", f.base+"/staff/"+uuid.NewString()+"/account-lock-state", "manager", nil)
+	require.Equal(t, 404, response.Code, response.Body.String())
 }

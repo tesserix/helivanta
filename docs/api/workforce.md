@@ -2409,6 +2409,16 @@ other reconcilers, takes at most 20 intents older than a minute and younger than
 seven days, and resends only while the target is still an ordinary member.
 The reason is never in audit detail or logs.
 
+`GET .../staff/:id/account-lock-state` (same permission, release-gated) feeds
+the D5 **Locked** badge. Workforce resolves the single active reviewed link of
+an active Staff record; IAM requires a current tenant administrator (no fresh
+sign-in: it discloses only a flag), applies the unlock's ordinary-member rule,
+and reads onboarding-service `GET /v1/orgs/:id/staff-accounts/:subject/lock-state`
+through `staffclient.AccountLockState`. It answers `{locked, unlockable}`, where
+`unlockable` is true only for a locked ordinary member. It writes a
+`staff_account_lock_state_read` audit and never writes to the owner. An owner
+404 or 503 is returned as is, and the shell then shows neither badge nor action.
+
 Errors keep the reset's status codes with unlock copy: 401 `fresh_auth_required`
 "Sign in again to unlock accounts"; 403 and 404 "You can't unlock this account";
 400 invalid intent; 409 changed Staff, link or command; 503 unavailable.

@@ -2374,7 +2374,8 @@ migration, Kargo deployment and deployed verification remain required.
 
 Same gate (`staff_mfa_recovery`), owners and authority as the authenticator
 reset above; not deployed or accepted. For each employer family Workforce
-registers one `PUT` with the reset's family permission:
+registers `PUT` (gated) and `GET` (baseline status read) with the reset's family
+permission:
 
 - `/v1/workforce/hospitals/:hospital/staff/:id/account-unlocks/:command`
 - `/v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command`
@@ -2393,14 +2394,24 @@ expectedStaffVersion, reason}`.
 Success is 200 with the owner's `StaffAccountUnlockReceipt` (`commandId`,
 `result`): `completed`, `not_locked` (nothing to clear) or `rejected` (owner
 refused; final). An unconfirmed or unverifiable owner answer is 503 and the
-client retries the same command; the owner never unlocks twice. Only
-`completed` is recorded: IAM writes one append-only `iam_staff_account_unlocks`
-row (actor, target, employer, Staff, reason, time) and one `audit_events` row
-`staff_account_unlocked` per command, including when a retry after a lost
-acknowledgement replays `completed`. The reason is never in audit detail or logs.
+client retries the same command; the owner never unlocks twice.
+
+Before the owner is called, IAM commits the intent (actor, target, employer,
+Staff, version, reason, time) in append-only `iam_staff_account_unlocks` with a
+`staff_account_unlock_requested` audit, in the same transaction as the target
+authorization. A final owner answer is recorded once in
+`iam_staff_account_unlock_outcomes`; only `completed` writes
+`staff_account_unlocked`, attributed to the original actor. An intent with no
+outcome is settled by a resend of the same command, by the initiator's `GET`
+(which returns the recorded outcome or resends), or by
+`iam.RunStaffAccountUnlockReconciler`. That loop runs every minute beside the
+other reconcilers, takes at most 20 intents older than a minute and younger than
+seven days, and resends only while the target is still an ordinary member.
+The reason is never in audit detail or logs.
 
 Errors keep the reset's status codes with unlock copy: 401 `fresh_auth_required`
 "Sign in again to unlock accounts"; 403 and 404 "You can't unlock this account";
 400 invalid intent; 409 changed Staff, link or command; 503 unavailable.
 IAM migration `0059_iam_staff_account_unlocks` is additive, tenant-isolated and
-append-only. No GET is registered: retrying the same command is the status read.
+append-only, and grants the system pool only the identifier columns the
+reconciler selects.

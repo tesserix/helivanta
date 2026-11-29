@@ -6289,12 +6289,12 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "e310d7144f60664acb95b57d56c20f79f661e73d547f5493ae8f2c9fd547ea62",
+          "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
           "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-          "sha256": "20aec93112d15176274b2f65481fb97c560ffd2d5ff4bb99c25bbf111cec91df",
+          "sha256": "2dfc2851fa6ee4050845c98b5730f546928cb18114ead429fc35646c453ab9d0",
           "symbol": "func (h *staffMFAResetService) Cancel("
         },
         {
@@ -6328,12 +6328,12 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "e310d7144f60664acb95b57d56c20f79f661e73d547f5493ae8f2c9fd547ea62",
+          "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
           "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-          "sha256": "20aec93112d15176274b2f65481fb97c560ffd2d5ff4bb99c25bbf111cec91df",
+          "sha256": "2dfc2851fa6ee4050845c98b5730f546928cb18114ead429fc35646c453ab9d0",
           "symbol": "func (h *staffMFAResetService) Read("
         },
         {
@@ -6367,12 +6367,12 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "e310d7144f60664acb95b57d56c20f79f661e73d547f5493ae8f2c9fd547ea62",
+          "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
           "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-          "sha256": "20aec93112d15176274b2f65481fb97c560ffd2d5ff4bb99c25bbf111cec91df",
+          "sha256": "2dfc2851fa6ee4050845c98b5730f546928cb18114ead429fc35646c453ab9d0",
           "symbol": "func (h *staffMFAResetService) Reset("
         },
         {
@@ -6406,12 +6406,12 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "e310d7144f60664acb95b57d56c20f79f661e73d547f5493ae8f2c9fd547ea62",
+          "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
           "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-          "sha256": "20aec93112d15176274b2f65481fb97c560ffd2d5ff4bb99c25bbf111cec91df",
+          "sha256": "2dfc2851fa6ee4050845c98b5730f546928cb18114ead429fc35646c453ab9d0",
           "symbol": "func (h *staffMFAResetService) Cancel("
         },
         {
@@ -6445,12 +6445,12 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "e310d7144f60664acb95b57d56c20f79f661e73d547f5493ae8f2c9fd547ea62",
+          "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
           "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-          "sha256": "20aec93112d15176274b2f65481fb97c560ffd2d5ff4bb99c25bbf111cec91df",
+          "sha256": "2dfc2851fa6ee4050845c98b5730f546928cb18114ead429fc35646c453ab9d0",
           "symbol": "func (h *staffMFAResetService) Read("
         },
         {
@@ -6484,12 +6484,12 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "e310d7144f60664acb95b57d56c20f79f661e73d547f5493ae8f2c9fd547ea62",
+          "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
           "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-          "sha256": "20aec93112d15176274b2f65481fb97c560ffd2d5ff4bb99c25bbf111cec91df",
+          "sha256": "2dfc2851fa6ee4050845c98b5730f546928cb18114ead429fc35646c453ab9d0",
           "symbol": "func (h *staffMFAResetService) Reset("
         },
         {
@@ -6523,12 +6523,12 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "e310d7144f60664acb95b57d56c20f79f661e73d547f5493ae8f2c9fd547ea62",
+          "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
           "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-          "sha256": "20aec93112d15176274b2f65481fb97c560ffd2d5ff4bb99c25bbf111cec91df",
+          "sha256": "2dfc2851fa6ee4050845c98b5730f546928cb18114ead429fc35646c453ab9d0",
           "symbol": "func (h *staffMFAResetService) Cancel("
         },
         {
@@ -6562,12 +6562,12 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "e310d7144f60664acb95b57d56c20f79f661e73d547f5493ae8f2c9fd547ea62",
+          "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
           "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-          "sha256": "20aec93112d15176274b2f65481fb97c560ffd2d5ff4bb99c25bbf111cec91df",
+          "sha256": "2dfc2851fa6ee4050845c98b5730f546928cb18114ead429fc35646c453ab9d0",
           "symbol": "func (h *staffMFAResetService) Read("
         },
         {
@@ -6601,12 +6601,12 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "e310d7144f60664acb95b57d56c20f79f661e73d547f5493ae8f2c9fd547ea62",
+          "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
           "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-          "sha256": "20aec93112d15176274b2f65481fb97c560ffd2d5ff4bb99c25bbf111cec91df",
+          "sha256": "2dfc2851fa6ee4050845c98b5730f546928cb18114ead429fc35646c453ab9d0",
           "symbol": "func (h *staffMFAResetService) Reset("
         },
         {

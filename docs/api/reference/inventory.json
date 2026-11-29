@@ -1546,9 +1546,10 @@
         },
         {
           "id": "0059_iam_staff_account_unlocks",
-          "sql_sha256": "66d708db8ad9d634e637c0ba5ee78bc21ab22e4a278221a66fd4d2a26892a46c",
+          "sql_sha256": "134fccad567802f96187509e6e7318e78bcb8870bf056256223f3d17b4c61207",
           "creates_tables": [
-            "iam_staff_account_unlocks"
+            "iam_staff_account_unlocks",
+            "iam_staff_account_unlock_outcomes"
           ]
         }
       ]
@@ -13063,6 +13064,15 @@
           "counted": false
         },
         {
+          "method": "GET",
+          "path": "/v1/workforce/hospitals/:hospital/staff/:id/account-unlocks/:command",
+          "permission": "workforce.login_links.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
           "method": "PUT",
           "path": "/v1/workforce/hospitals/:hospital/staff/:id/account-unlocks/:command",
           "permission": "workforce.login_links.manage",
@@ -14334,6 +14344,15 @@
           "counted": false
         },
         {
+          "method": "GET",
+          "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
           "method": "PUT",
           "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command",
           "permission": "workforce.independent_login.manage",
@@ -14763,6 +14782,15 @@
           "authentication_required": true,
           "membership_required": true,
           "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/workforce/suppliers/:supplier/staff/:id/account-unlocks/:command",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
           "counted": false
         },
         {

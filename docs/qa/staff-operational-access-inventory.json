@@ -1,10 +1,10 @@
 {
   "format_version": 1,
-  "registry_sha256": "dd3c8ffa1a9f2b664d35dce84a7cbd3c3b77d6e68f2b44ba3b9e14297a170a5f",
+  "registry_sha256": "180d5c80c946f66b9e6bc29f5e9dd1e71a05ae7e2ca8c89662ca41cc87fabf7a",
   "scope": "Registered HTTP routes, unauthenticated allowlist entries, async consumers and broadcasts only. This is a source-review ledger, not proof of runtime cutoff or a complete inventory of timers, external integrations and unregistered background work.",
   "summary": {
-    "total": 1338,
-    "unclassified": 1177
+    "total": 1341,
+    "unclassified": 1180
   },
   "entries": [
     {
@@ -19867,6 +19867,22 @@
       "review": null
     },
     {
+      "id": "http workforce GET /v1/workforce/hospitals/:hospital/staff/:id/account-unlocks/:command",
+      "kind": "http",
+      "module": "workforce",
+      "registration": {
+        "source": "backend/internal/modules/workforce/module.go",
+        "method": "GET",
+        "path": "/v1/workforce/hospitals/:hospital/staff/:id/account-unlocks/:command",
+        "permission": "workforce.login_links.manage",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": null
+    },
+    {
       "id": "http workforce GET /v1/workforce/hospitals/:hospital/staff/:id/attendance",
       "kind": "http",
       "module": "workforce",
@@ -21701,12 +21717,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-            "sha256": "e310d7144f60664acb95b57d56c20f79f661e73d547f5493ae8f2c9fd547ea62",
+            "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
             "symbol": "func (h *handlers) staffMFA("
           },
           {
             "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-            "sha256": "20aec93112d15176274b2f65481fb97c560ffd2d5ff4bb99c25bbf111cec91df",
+            "sha256": "2dfc2851fa6ee4050845c98b5730f546928cb18114ead429fc35646c453ab9d0",
             "symbol": "func (h *staffMFAResetService) Read("
           },
           {
@@ -22788,6 +22804,22 @@
       }
     },
     {
+      "id": "http workforce GET /v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command",
+      "kind": "http",
+      "module": "workforce",
+      "registration": {
+        "source": "backend/internal/modules/workforce/module.go",
+        "method": "GET",
+        "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command",
+        "permission": "workforce.independent_login.manage",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": null
+    },
+    {
       "id": "http workforce GET /v1/workforce/pharmacies/:pharmacy/staff/:id/credentials",
       "kind": "http",
       "module": "workforce",
@@ -23034,12 +23066,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-            "sha256": "e310d7144f60664acb95b57d56c20f79f661e73d547f5493ae8f2c9fd547ea62",
+            "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
             "symbol": "func (h *handlers) staffMFA("
           },
           {
             "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-            "sha256": "20aec93112d15176274b2f65481fb97c560ffd2d5ff4bb99c25bbf111cec91df",
+            "sha256": "2dfc2851fa6ee4050845c98b5730f546928cb18114ead429fc35646c453ab9d0",
             "symbol": "func (h *staffMFAResetService) Read("
           },
           {
@@ -23558,6 +23590,22 @@
       }
     },
     {
+      "id": "http workforce GET /v1/workforce/suppliers/:supplier/staff/:id/account-unlocks/:command",
+      "kind": "http",
+      "module": "workforce",
+      "registration": {
+        "source": "backend/internal/modules/workforce/module.go",
+        "method": "GET",
+        "path": "/v1/workforce/suppliers/:supplier/staff/:id/account-unlocks/:command",
+        "permission": "workforce.independent_login.manage",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": null
+    },
+    {
       "id": "http workforce GET /v1/workforce/suppliers/:supplier/staff/:id/mfa-recoveries/:command",
       "kind": "http",
       "module": "workforce",
@@ -23580,12 +23628,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-            "sha256": "e310d7144f60664acb95b57d56c20f79f661e73d547f5493ae8f2c9fd547ea62",
+            "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
             "symbol": "func (h *handlers) staffMFA("
           },
           {
             "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-            "sha256": "20aec93112d15176274b2f65481fb97c560ffd2d5ff4bb99c25bbf111cec91df",
+            "sha256": "2dfc2851fa6ee4050845c98b5730f546928cb18114ead429fc35646c453ab9d0",
             "symbol": "func (h *staffMFAResetService) Read("
           },
           {
@@ -24815,12 +24863,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-            "sha256": "e310d7144f60664acb95b57d56c20f79f661e73d547f5493ae8f2c9fd547ea62",
+            "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
             "symbol": "func (h *handlers) staffMFA("
           },
           {
             "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-            "sha256": "20aec93112d15176274b2f65481fb97c560ffd2d5ff4bb99c25bbf111cec91df",
+            "sha256": "2dfc2851fa6ee4050845c98b5730f546928cb18114ead429fc35646c453ab9d0",
             "symbol": "func (h *staffMFAResetService) Cancel("
           },
           {
@@ -24997,12 +25045,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-            "sha256": "e310d7144f60664acb95b57d56c20f79f661e73d547f5493ae8f2c9fd547ea62",
+            "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
             "symbol": "func (h *handlers) staffMFA("
           },
           {
             "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-            "sha256": "20aec93112d15176274b2f65481fb97c560ffd2d5ff4bb99c25bbf111cec91df",
+            "sha256": "2dfc2851fa6ee4050845c98b5730f546928cb18114ead429fc35646c453ab9d0",
             "symbol": "func (h *staffMFAResetService) Cancel("
           },
           {
@@ -25051,12 +25099,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-            "sha256": "e310d7144f60664acb95b57d56c20f79f661e73d547f5493ae8f2c9fd547ea62",
+            "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
             "symbol": "func (h *handlers) staffMFA("
           },
           {
             "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-            "sha256": "20aec93112d15176274b2f65481fb97c560ffd2d5ff4bb99c25bbf111cec91df",
+            "sha256": "2dfc2851fa6ee4050845c98b5730f546928cb18114ead429fc35646c453ab9d0",
             "symbol": "func (h *staffMFAResetService) Cancel("
           },
           {
@@ -26676,12 +26724,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-            "sha256": "e310d7144f60664acb95b57d56c20f79f661e73d547f5493ae8f2c9fd547ea62",
+            "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
             "symbol": "func (h *handlers) staffMFA("
           },
           {
             "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-            "sha256": "20aec93112d15176274b2f65481fb97c560ffd2d5ff4bb99c25bbf111cec91df",
+            "sha256": "2dfc2851fa6ee4050845c98b5730f546928cb18114ead429fc35646c453ab9d0",
             "symbol": "func (h *staffMFAResetService) Reset("
           },
           {
@@ -27203,12 +27251,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-            "sha256": "e310d7144f60664acb95b57d56c20f79f661e73d547f5493ae8f2c9fd547ea62",
+            "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
             "symbol": "func (h *handlers) staffMFA("
           },
           {
             "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-            "sha256": "20aec93112d15176274b2f65481fb97c560ffd2d5ff4bb99c25bbf111cec91df",
+            "sha256": "2dfc2851fa6ee4050845c98b5730f546928cb18114ead429fc35646c453ab9d0",
             "symbol": "func (h *staffMFAResetService) Reset("
           },
           {
@@ -27530,12 +27578,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-            "sha256": "e310d7144f60664acb95b57d56c20f79f661e73d547f5493ae8f2c9fd547ea62",
+            "sha256": "bec761964091fde3af6cf850a1fa6a9e7fc360def74d44361e8e07630102e45b",
             "symbol": "func (h *handlers) staffMFA("
           },
           {
             "path": "backend/internal/modules/iam/staff_mfa_reset.go",
-            "sha256": "20aec93112d15176274b2f65481fb97c560ffd2d5ff4bb99c25bbf111cec91df",
+            "sha256": "2dfc2851fa6ee4050845c98b5730f546928cb18114ead429fc35646c453ab9d0",
             "symbol": "func (h *staffMFAResetService) Reset("
           },
           {

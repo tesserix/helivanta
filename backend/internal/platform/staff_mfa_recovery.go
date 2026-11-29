@@ -24,6 +24,8 @@ type StaffMFARecoveryService interface {
 	Read(context.Context, authn.Principal, string, StaffMFARecoveryScope, StaffMFATargetReader) (customercontract.StaffMFARecoveryReceipt, error)
 	// Unlock clears a locked account under the same authority and reviewed-link binding (#855).
 	Unlock(context.Context, authn.Principal, customercontract.StaffMFAResetInput, StaffMFATargetReader) (customercontract.StaffAccountUnlockReceipt, error)
+	// UnlockStatus is the initiator's read of one unlock command; it settles an unsettled intent.
+	UnlockStatus(context.Context, authn.Principal, string, StaffMFARecoveryScope) (customercontract.StaffAccountUnlockReceipt, error)
 }
 
 type staffMFARecoveryProvider interface {

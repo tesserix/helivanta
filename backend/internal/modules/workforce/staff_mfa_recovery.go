@@ -37,12 +37,14 @@ func registerStaffMFARecovery(r *platform.Router, h *handlers) {
 		root.POST(base+"/cancel", family.permission, h.cancelStaffMFA)
 		// Unlock (#855) uses the reset's permission, authority and reviewed-link binding.
 		root.PUT("/:"+family.kind+"/staff/:id/account-unlocks/:command", family.permission, h.unlockStaffAccount)
+		root.GET("/:"+family.kind+"/staff/:id/account-unlocks/:command", family.permission, h.readStaffAccountUnlock)
 	}
 }
 
-func (h *handlers) resetStaffMFA(c *gin.Context)      { h.staffMFA(c, "reset") }
-func (h *handlers) readStaffMFA(c *gin.Context)       { h.staffMFA(c, "read") }
-func (h *handlers) unlockStaffAccount(c *gin.Context) { h.staffMFA(c, "unlock") }
+func (h *handlers) resetStaffMFA(c *gin.Context)          { h.staffMFA(c, "reset") }
+func (h *handlers) readStaffMFA(c *gin.Context)           { h.staffMFA(c, "read") }
+func (h *handlers) unlockStaffAccount(c *gin.Context)     { h.staffMFA(c, "unlock") }
+func (h *handlers) readStaffAccountUnlock(c *gin.Context) { h.staffMFA(c, "unlock_read") }
 
 func staffMFAScope(c *gin.Context) (authn.Principal, establishment, uuid.UUID, uuid.UUID, bool) {
 	var empty establishment
@@ -86,7 +88,7 @@ func (h *handlers) staffMFA(c *gin.Context, operation string) {
 	if !ok {
 		return
 	}
-	if operation != "read" {
+	if operation != "read" && operation != "unlock_read" {
 		media, _, err := mime.ParseMediaType(c.GetHeader("Content-Type"))
 		if err != nil || media != "application/json" {
 			respond.Error(c, 415, "invalid_request", "Use JSON for an authenticator recovery command.")
@@ -125,8 +127,13 @@ func (h *handlers) staffMFA(c *gin.Context, operation string) {
 	source := func(ctx context.Context, intent customercontract.StaffMFAResetInput) (customercontract.StaffMFARecoveryTarget, error) {
 		return h.staffMFATarget(ctx, p, root, staff, intent, targetAction)
 	}
-	if unlock {
-		result, err := h.staffMFARecovery.Unlock(c.Request.Context(), p, input, source)
+	if unlock || operation == "unlock_read" {
+		var result customercontract.StaffAccountUnlockReceipt
+		if unlock {
+			result, err = h.staffMFARecovery.Unlock(c.Request.Context(), p, input, source)
+		} else {
+			result, err = h.staffMFARecovery.UnlockStatus(c.Request.Context(), p, command.String(), platform.StaffMFARecoveryScope{EmployerKind: root.kind, EmployerID: root.id, StaffID: staff})
+		}
 		if err != nil {
 			staffUnlockError(c, err)
 			return

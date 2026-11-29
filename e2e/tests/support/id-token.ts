@@ -47,9 +47,11 @@ export async function signInForIdToken(page: Page, user: Credentials): Promise<s
   await page.goto(authorize.toString());
   await page.getByLabel("Email or username", { exact: true }).fill(user.email);
   await page.getByLabel("Password", { exact: true }).fill(user.password);
-  // A hop of Zitadel's redirect chain, so observed rather than routed. The
-  // retired callback then sends the browser on to a fresh sign-in card,
-  // which only leaves the page on the shell's origin for the caller.
+  // The card the credentials go into; the chain below ends on a new one.
+  const typedInto = new URL(page.url()).searchParams.get("authRequest");
+  if (!typedInto) throw new Error("expected the credential card at /login?authRequest=");
+  // A redirect hop of Zitadel's chain, so observed: Playwright does not run
+  // route handlers for redirected requests.
   const returned = page.waitForRequest(
     (request) =>
       request.url().startsWith(`${redirectUri}?`) &&
@@ -59,7 +61,17 @@ export async function signInForIdToken(page: Page, user: Credentials): Promise<s
   await page.getByRole("button", { name: "Sign in" }).click();
   const code = new URL((await returned).url()).searchParams.get("code");
   if (!code) throw new Error("Zitadel returned no authorization code");
-  await page.waitForURL(/\/login\?authRequest=/, { timeout: 30_000 });
+  // The retired callback goes on to /login?again=1, the API's start and a
+  // fresh card. Wait for exactly that card, a different auth request from
+  // the one typed into (which already matches /login?authRequest=), and its
+  // load, so nothing is still navigating when the caller evaluates.
+  await page.waitForURL(
+    (url) =>
+      url.pathname === "/login" &&
+      url.searchParams.has("authRequest") &&
+      url.searchParams.get("authRequest") !== typedInto,
+    { timeout: 30_000, waitUntil: "load" },
+  );
 
   const res = await fetch(`${ZITADEL_ORIGIN}/oauth/v2/token`, {
     method: "POST",

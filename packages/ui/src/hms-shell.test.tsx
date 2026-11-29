@@ -714,8 +714,7 @@ describe("HmsShell", () => {
     });
 
     // The only call teardown makes beyond the activity seed is the shell's
-    // own POST /logout?ended=idle; nothing else is reached from the browser.
-    // (That route revokes subject-wide, see endIdleSession's comment.)
+    // own POST /logout?ended=idle, which ends this session alone (#848 D6).
     it("makes no call on expiry beyond POST /logout?ended=idle", async () => {
       vi.useFakeTimers();
       const fetchMock = stubActivityFetch(() => new Date(Date.now() + 5_000));
@@ -756,6 +755,33 @@ describe("HmsShell", () => {
         }
         if (url.startsWith("/logout")) {
           return Promise.resolve(Response.json({ ok: true }));
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ data: [] }) });
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      renderWithProviders(<HmsShell>content</HmsShell>);
+
+      await waitFor(() =>
+        expect(fetchMock).toHaveBeenCalledWith("/logout?ended=idle", { method: "POST" }),
+      );
+      await waitFor(() => expect(landedOnLogin()).toBe(true));
+    });
+
+    // #848 D6: idle teardown never lands on the failed sign-out page. Its
+    // token is already refused by its own deadline, so nothing can resume
+    // it, and that page's retry would revoke every session of the person.
+    it("lands on the inactivity landing even when the idle teardown is unconfirmed", async () => {
+      const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input.toString();
+        if (url.includes("/auth/session/activity")) {
+          return Promise.resolve({
+            ok: false,
+            status: 401,
+            json: async () => ({ error: "session_idle", message: "session expired" }),
+          });
+        }
+        if (url.startsWith("/logout")) {
+          return Promise.resolve(Response.json({ error: "sign_out_failed" }, { status: 502 }));
         }
         return Promise.resolve({ ok: true, status: 200, json: async () => ({ data: [] }) });
       });

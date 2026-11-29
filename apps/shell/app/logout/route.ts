@@ -4,6 +4,11 @@ import { globalApiURL } from "../../lib/global-api-url";
 import { SESSION_ENDED_COOKIE, type SessionEnded } from "../../lib/login-decision";
 
 const SESSION_COOKIE = "helivanta_session";
+// A token whose sign-out failed, held so "Sign out again" can still revoke it
+// (#915). Sent only to this route (Path=/logout, SameSite=Strict); nothing
+// reads it as a session: authn and middleware.ts read helivanta_session only.
+const PENDING_COOKIE = "helivanta_signout_pending";
+const PENDING_MAX_AGE = 15 * 60;
 const API_URL = globalApiURL(process.env.API_URL, process.env.NODE_ENV === "production");
 
 /**
@@ -32,8 +37,41 @@ function markEnded(res: NextResponse, ended: SessionEnded) {
   });
 }
 
+// Seconds until the token's own exp, for how long the pending cookie may
+// hold it. Read without verifying: it only bounds a lifetime, and the API
+// verifies the token when the retry presents it. Unreadable or past is 0.
+function secondsLeft(token: string): number {
+  try {
+    const { exp } = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString()) as {
+      exp?: unknown;
+    };
+    return typeof exp === "number" ? Math.floor(exp - Date.now() / 1000) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function holdPending(res: NextResponse, token: string) {
+  const maxAge = Math.min(secondsLeft(token), PENDING_MAX_AGE);
+  if (maxAge <= 0) return;
+  res.cookies.set(PENDING_COOKIE, token, {
+    path: "/logout",
+    maxAge,
+    httpOnly: true,
+    secure: true,
+    sameSite: "strict",
+  });
+}
+
 function clearCredentials(res: NextResponse) {
   res.cookies.set(SESSION_COOKIE, "", { path: "/", maxAge: 0 });
+  res.cookies.set(PENDING_COOKIE, "", {
+    path: "/logout",
+    maxAge: 0,
+    httpOnly: true,
+    secure: true,
+    sameSite: "strict",
+  });
   res.cookies.set("__Host-helivanta-accounts", "", {
     path: "/",
     maxAge: 0,
@@ -56,34 +94,43 @@ export async function POST(req: NextRequest) {
   if (reason !== null && reason !== "idle" && reason !== "none") {
     return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   }
+  // The session cookie, or on "Sign out again" the token a failed sign-out
+  // left pending.
+  const token = req.cookies.get(SESSION_COOKIE)?.value || req.cookies.get(PENDING_COOKIE)?.value;
+
   // A failed revoke is never reported as a sign-out (502, no `ok`), and the
-  // browser still stops holding the credential (#915 C1, fail closed for
-  // the terminal): leaving it would let /login's session check resume the
-  // previous person's session. The idle wording is still true: the session
-  // ended through inactivity whether or not the revoke answered.
+  // browser still stops holding the credential as a session (#915 C1, fail
+  // closed for the terminal): leaving it would let /login's session check
+  // resume the previous person's session. It moves to the pending cookie so a
+  // retry can still revoke it. Never for idle teardown: that ends only this
+  // session (#848 D6), its token is already refused by its idle deadline,
+  // and a retry would revoke everywhere. The idle wording is still true.
   const failed = () => {
     const out = NextResponse.json({ error: "sign_out_failed" }, { status: 502 });
     clearCredentials(out);
     if (reason === "idle") markEnded(out, "idle");
+    else if (token) holdPending(out, token);
     return out;
   };
 
-  // Server-side revocation first. If this fails the session stays live
-  // server-side, and telling the caller they are signed out when they are
-  // not is the failure this endpoint exists to prevent: the answer is then
-  // a 502, though the cookie is cleared either way (see failed()).
-  const session = req.cookies.get(SESSION_COOKIE)?.value;
-  if (session) {
+  if (token) {
     let res: Response;
     try {
-      res = await fetch(`${API_URL}/v1/iam/me/sign-out`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${session}` },
-      });
+      // Idle teardown ends this session alone; a sign-out ends every one.
+      res = await fetch(
+        `${API_URL}/v1/iam/me/sign-out${reason === "idle" ? "?scope=session" : ""}`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
     } catch {
       return failed();
     }
-    if (!res.ok) {
+    // A 401 is the API refusing the token itself (revoked, expired or
+    // invalid): it cannot be used anywhere, so nothing is left to revoke
+    // from this browser. Anything else unconfirmed is a failure.
+    if (!res.ok && res.status !== 401) {
       return failed();
     }
   }

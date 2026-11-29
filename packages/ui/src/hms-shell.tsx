@@ -55,7 +55,8 @@ type SessionEnd = "signed_out" | "idle" | "none";
 // IdP token any more, so there is no Zitadel redirect to make.
 //
 // Only the route's own `{ ok: true }` counts as signed out. Anything else, an
-// unreachable /logout included, lands on /login?signout=failed (#915 C1):
+// unreachable /logout included, lands on /login?signout=failed (#915 C1),
+// except idle teardown (below):
 // plain /login would run the session check, which could resume the previous
 // person's session if the revoke never happened. The person must still be
 // able to leave a shared workstation, so the navigation always happens.
@@ -69,7 +70,11 @@ async function endBrowserSession(ended: SessionEnd): Promise<void> {
   } catch {
     // Unconfirmed: the failure landing below.
   }
-  window.location.href = confirmed ? "/login" : "/login?signout=failed";
+  // Idle teardown ends only this session (#848 D6): its token is already
+  // refused by its own deadline, so nothing can resume it, and the failure
+  // page's retry would revoke every session of the person. It always lands
+  // on the inactivity wording, which /logout sets either way.
+  window.location.href = confirmed || ended === "idle" ? "/login" : "/login?signout=failed";
 }
 
 // Same-tab writes fire no `storage` event, and unwritable storage keeps the flag in memory.
@@ -449,11 +454,11 @@ export function HmsShell({
   // neutral wording instead — see reportActivity's catch for the code
   // check).
   //
-  // It goes through the same POST /logout as sign-out, so it IS the
-  // subject-wide revocation (#781's watermark ends the subject's sessions
-  // on every device) and it ends the Zitadel session: the API admits an
-  // idle session to sign-out alone for this (#915 I1). #848 D6 asked for
-  // this-browser-only teardown; that narrower ending does not exist yet.
+  // This-browser-only (#848 D6): POST /logout?ended=idle asks the API to end
+  // only this session (sign-out with scope=session), which deletes this
+  // token's Zitadel session and writes no watermark, so the person's other
+  // sessions, on other devices, stay signed in. The API admits an idle
+  // session to that route alone (#915 I1).
   //
   // tornDownRef guards against running this twice — onExpire's timer and a
   // 401 from a THEN-in-flight activity call can both fire once the

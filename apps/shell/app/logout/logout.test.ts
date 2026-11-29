@@ -6,15 +6,24 @@ function request(
   headers: Record<string, string>,
   sessionCookie?: string,
   path = "/logout",
+  cookie = sessionCookie ? `helivanta_session=${sessionCookie}` : "",
 ): NextRequest {
   return new NextRequest(`http://localhost${path}`, {
     method: "POST",
-    headers: {
-      ...headers,
-      ...(sessionCookie ? { cookie: `helivanta_session=${sessionCookie}` } : {}),
-    },
+    headers: { ...headers, ...(cookie ? { cookie } : {}) },
   });
 }
+
+// A session-shaped token: only its exp is read here, never trusted.
+function token(expiresInSeconds: number): string {
+  const payload = Buffer.from(
+    JSON.stringify({ sub: "s", exp: Math.floor(Date.now() / 1000) + expiresInSeconds }),
+  ).toString("base64url");
+  return `eyJhbGciOiJFZERTQSJ9.${payload}.sig`;
+}
+
+const setCookie = (res: Response, name: string) =>
+  res.headers.getSetCookie().find((cookie) => cookie.startsWith(`${name}=`));
 
 describe("POST /logout", () => {
   afterEach(() => {
@@ -111,18 +120,15 @@ describe("POST /logout", () => {
 
     it.each([
       [{ ok: true, status: 200 }, 200],
-      [{ ok: false, status: 401 }, 502],
-    ])(
-      "marks an idle teardown as idle whether or not the revoke answered",
-      async (answer, status) => {
-        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(answer));
-        const res = await POST(
-          request({ "sec-fetch-site": "same-origin" }, "a-session-token", "/logout?ended=idle"),
-        );
-        expect(res.status).toBe(status);
-        expect(ended(res)).toMatch(/^helivanta_ended=idle;/);
-      },
-    );
+      [{ ok: false, status: 503 }, 502],
+    ])("marks an idle teardown as idle whether or not the API answered", async (answer, status) => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(answer));
+      const res = await POST(
+        request({ "sec-fetch-site": "same-origin" }, "a-session-token", "/logout?ended=idle"),
+      );
+      expect(res.status).toBe(status);
+      expect(ended(res)).toMatch(/^helivanta_ended=idle;/);
+    });
 
     it("sets no wording for a session that ended for another reason", async () => {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200 }));
@@ -132,6 +138,19 @@ describe("POST /logout", () => {
       expect(res.status).toBe(200);
       expect(ended(res)).toBeUndefined();
       expect(res.cookies.get("helivanta_session")?.value).toBe("");
+    });
+
+    // #848 D6: idle teardown ends only this session, never everywhere.
+    it("ends an idle session alone, through the API's session scope", async () => {
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+      vi.stubGlobal("fetch", fetchMock);
+      await POST(
+        request({ "sec-fetch-site": "same-origin" }, "a-session-token", "/logout?ended=idle"),
+      );
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringMatching(/\/v1\/iam\/me\/sign-out\?scope=session$/),
+        expect.objectContaining({ method: "POST" }),
+      );
     });
 
     it("refuses an unknown ending without revoking", async () => {
@@ -166,4 +185,114 @@ it("sends logout through the configured Global API", async () => {
     vi.unstubAllGlobals();
     vi.resetModules();
   }
+});
+
+describe("POST /logout, pending", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // #915: a sign-out that failed keeps the token where only a retry of this
+  // route can use it, so "Sign out again" can still revoke it.
+  describe("the pending sign-out", () => {
+    const pending = (res: Response) => setCookie(res, "helivanta_signout_pending");
+    const ended = (res: Response) => setCookie(res, "helivanta_ended");
+
+    it("moves a token whose revoke failed into the pending cookie, scoped to /logout", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503 }));
+      const live = token(600);
+      const res = await POST(request({ "sec-fetch-site": "same-origin" }, live));
+      expect(res.status).toBe(502);
+      expect(setCookie(res, "helivanta_session")).toMatch(/^helivanta_session=;/);
+      const cookie = pending(res);
+      expect(cookie).toContain(`helivanta_signout_pending=${live};`);
+      expect(cookie).toMatch(/Path=\/logout(;|$)/);
+      expect(cookie).toMatch(/HttpOnly/);
+      expect(cookie).toMatch(/Secure/);
+      expect(cookie).toMatch(/SameSite=strict/i);
+      const maxAge = Number(/Max-Age=(\d+)/.exec(cookie!)?.[1]);
+      expect(maxAge).toBeGreaterThan(590);
+      expect(maxAge).toBeLessThanOrEqual(600);
+    });
+
+    it("holds it for at most fifteen minutes", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network down")));
+      const res = await POST(request({ "sec-fetch-site": "same-origin" }, token(3600)));
+      expect(pending(res)).toMatch(/Max-Age=900(;|$)/);
+    });
+
+    it.each([
+      ["has expired", token(-5)],
+      ["has no readable expiry", "a-session-token"],
+    ])("holds nothing when the token %s", async (_name, value) => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503 }));
+      const res = await POST(request({ "sec-fetch-site": "same-origin" }, value));
+      expect(res.status).toBe(502);
+      expect(pending(res)).toMatch(/^helivanta_signout_pending=;.*Max-Age=0/);
+    });
+
+    it("never holds an idle token: idle teardown never revokes everywhere", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503 }));
+      const res = await POST(
+        request({ "sec-fetch-site": "same-origin" }, token(600), "/logout?ended=idle"),
+      );
+      expect(pending(res)).toMatch(/^helivanta_signout_pending=;.*Max-Age=0/);
+    });
+
+    it("revokes the pending token on a retry, then clears it and says signed out", async () => {
+      const held = token(600);
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+      vi.stubGlobal("fetch", fetchMock);
+      const res = await POST(
+        request(
+          { "sec-fetch-site": "same-origin" },
+          undefined,
+          "/logout",
+          `helivanta_signout_pending=${held}`,
+        ),
+      );
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ ok: true });
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringMatching(/\/v1\/iam\/me\/sign-out$/),
+        expect.objectContaining({ headers: { Authorization: `Bearer ${held}` } }),
+      );
+      expect(pending(res)).toMatch(/^helivanta_signout_pending=;.*Max-Age=0/);
+      expect(ended(res)).toMatch(/^helivanta_ended=signed_out;/);
+    });
+
+    it("keeps the pending token and claims nothing when the retry fails too", async () => {
+      const held = token(600);
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503 }));
+      const res = await POST(
+        request(
+          { "sec-fetch-site": "same-origin" },
+          undefined,
+          "/logout",
+          `helivanta_signout_pending=${held}`,
+        ),
+      );
+      expect(res.status).toBe(502);
+      expect(await res.json()).not.toHaveProperty("ok");
+      expect(pending(res)).toContain(`helivanta_signout_pending=${held};`);
+      expect(ended(res)).toBeUndefined();
+    });
+
+    // A 401 is the API refusing the token itself (revoked, expired or
+    // invalid): it cannot be used anywhere, so nothing is left to revoke.
+    it("treats a token the API already refuses as nothing left to revoke", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 401 }));
+      const res = await POST(
+        request(
+          { "sec-fetch-site": "same-origin" },
+          undefined,
+          "/logout",
+          `helivanta_signout_pending=${token(600)}`,
+        ),
+      );
+      expect(res.status).toBe(200);
+      expect(pending(res)).toMatch(/Max-Age=0/);
+      expect(ended(res)).toMatch(/^helivanta_ended=signed_out;/);
+    });
+  });
 });

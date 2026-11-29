@@ -720,8 +720,18 @@ Max-Age=300`). The shell's `POST /logout`, which answers the browser, sets the
 same cookie: `signed_out` after a confirmed revoke, `idle` for
 `?ended=idle` (whether or not the revoke answered), none for `?ended=none`
 or a failed sign-out. A sign-out the API did not confirm answers 502 without
-`ok` and still clears the session cookie; the browser then goes to
-`/login?signout=failed`. `/login` reads the cookie once and expires it. The old
+`ok`, clears the session cookie and holds the token in
+`helivanta_signout_pending` (`HttpOnly; Secure; SameSite=Strict;
+Path=/logout`, at most 15 minutes and never past the token's `exp`), which is
+never read as a session; the browser goes to `/login?signout=failed`, whose
+"Sign out again" posts `/logout` to revoke the held token. An API 401 counts as
+nothing left to revoke. `/login` reads the session-end cookie once and expires
+it.
+
+`?scope=session` ends only the calling session (idle teardown, #848 D6): it
+deletes that token's Zitadel session, writes no revocation watermark, and sets
+`helivanta_ended=idle`; any other `scope` is 400. The shell's
+`POST /logout?ended=idle` uses it. The old
 `/api/auth/callback` redirect URI stays registered until slice 4 and now only
 redirects to `/login?again=1`; `POST /v1/auth/login`'s ID-token path also
 stays until then.

@@ -313,3 +313,16 @@ describe("/login", () => {
     expect(ended(response)).toBeUndefined();
   });
 });
+
+// #915: the pending sign-out cookie is never a session, here or at the API.
+it("treats a pending sign-out cookie alone as no session", () => {
+  const pendingOnly = (path: string) =>
+    middleware(
+      new NextRequest(`https://helivanta.app${path}`, {
+        headers: { cookie: "helivanta_signout_pending=a-token" },
+      }),
+    );
+  expect(pendingOnly("/dashboard").status).toBe(307);
+  expect(pendingOnly("/api/v1/iam/me/permissions").status).toBe(401);
+  expect(pendingOnly("/login").headers.get("location")).toContain("/api/v1/auth/oidc/start");
+});

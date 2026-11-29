@@ -1528,7 +1528,7 @@
         },
         {
           "id": "0057_iam_security_keys",
-          "sql_sha256": "65cb4e0ed795186c604be7a94379878760f9d2201e4fb9d696bdea65f7e9c33a",
+          "sql_sha256": "210928115d93b76d5b1f57db2c0b5c8214fb57f5bbb132fcb066483fd2fd521c",
           "creates_tables": [
             "iam_security_keys"
           ]

@@ -305,6 +305,7 @@ export const releasePanels = [
   { key: "staff.governance.scope.pharmacy", capability: "pharmacy_staff" },
   { key: "staff.governance.scope.supplier", capability: "supplier_collaboration" },
   { key: "staff.accounts.mfa_recovery", capability: "staff_mfa_recovery" },
+  { key: "staff.accounts.unlock", capability: "staff_mfa_recovery" },
   { key: "pharmacy.supplier_return_history", capability: "pharmacy_payables" },
   { key: "pharmacy.tally_export", capability: "pharmacy_payables" },
   { key: "staff.operating.supply.inventory_receiver.v1", capability: "baseline" },

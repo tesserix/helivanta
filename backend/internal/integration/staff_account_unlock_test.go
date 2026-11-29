@@ -1,0 +1,245 @@
+package integration_test
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+	"github.com/tesserix/onboarding-service/api/customercontract"
+	"github.com/tesserix/onboarding-service/api/staffclient"
+	"gorm.io/gorm"
+)
+
+// unlockOwner fakes onboarding-service's PUT /v1/orgs/:id/staff-account-unlocks/:commandId.
+type unlockOwner struct {
+	t      *testing.T
+	mu     sync.Mutex
+	status int
+	result string
+	calls  []customercontract.StaffAccountUnlockInput
+}
+
+func (o *unlockOwner) roundTrip(r *http.Request) (*http.Response, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	require.Equal(o.t, http.MethodPut, r.Method)
+	parts := strings.Split(r.URL.Path, "/")
+	require.Len(o.t, parts, 6)
+	require.Equal(o.t, "staff-account-unlocks", parts[4])
+	var in customercontract.StaffAccountUnlockInput
+	require.NoError(o.t, json.NewDecoder(r.Body).Decode(&in))
+	o.calls = append(o.calls, in)
+	body := `{"error":"unavailable"}`
+	if o.status == 200 {
+		body = `{"commandId":"` + parts[5] + `","result":"` + o.result + `"}`
+	}
+	return &http.Response{StatusCode: o.status, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body))}, nil
+}
+
+type unlockFixture struct {
+	*mfaResetFixture
+	owner  *unlockOwner
+	native *mfaNativeIdentity
+	intent customercontract.StaffMFAResetInput
+	link   string
+}
+
+func newUnlockFixture(t *testing.T) *unlockFixture { return newUnlockFixtureAs(t, "tenant_admin") }
+
+func newUnlockFixtureAs(t *testing.T, managerRole string) *unlockFixture {
+	t.Helper()
+	owner := &unlockOwner{t: t, status: 200, result: "completed"}
+	client, err := staffclient.New(staffclient.Config{Endpoint: "http://onboarding-api.onboarding.svc.cluster.local:8080", ProductKey: "helivanta", Tokens: mfaOwnerToken{}, HTTP: &http.Client{Transport: mfaOwnerTransport(owner.roundTrip)}})
+	require.NoError(t, err)
+	native := &mfaNativeIdentity{}
+	f := newMFAWorkforceFixture(t, client, native)
+	require.NoError(t, f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+		return tx.Exec(`INSERT INTO iam_members(tenant_id,subject,role_key) VALUES(?,'user-manager',?),(?,'user-reviewer','staff_member'),(?,'user-candidate','staff_member')`, staffMFATenantA, managerRole, staffMFATenantA, staffMFATenantA).Error
+	}))
+	link := uuid.Must(uuid.NewV7()).String()
+	f.call("PUT", f.path+"/"+link, "manager", `{"subject":"user-candidate","reason":"Verified synthetic target"}`, 200)
+	f.call("POST", f.path+"/"+link+"/decision", "reviewer", `{"expected_version":1,"decision":"approve","reason":"Independent identity review"}`, 200)
+	intent := customercontract.StaffMFAResetInput{CommandID: uuid.Must(uuid.NewV7()).String(), ExpectedLinkID: link, ExpectedLinkVersion: 2, ExpectedStaffVersion: 1, Reason: "Locked out after a shift handover"}
+	return &unlockFixture{mfaResetFixture: f, owner: owner, native: native, intent: intent, link: link}
+}
+
+func (f *unlockFixture) unlockPath(command string) string {
+	return f.base + "/staff/" + f.staff + "/account-unlocks/" + command
+}
+
+type unlockRecord struct{ ActorSubject, TargetSubject, StaffID, Reason string }
+
+// unlocks returns the attributed unlock records and staff_account_unlocked audit events for a command.
+func (f *unlockFixture) unlocks(command string) ([]unlockRecord, []string) {
+	f.t.Helper()
+	var records []unlockRecord
+	var audits []string
+	require.NoError(f.t, f.db.WithTenant(f.t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+		if err := tx.Table("iam_staff_account_unlocks").Select("actor_subject,target_subject,staff_id::text AS staff_id,reason").Where("command_id=?", command).Find(&records).Error; err != nil {
+			return err
+		}
+		return tx.Table("audit_events").Where("action='staff_account_unlocked' AND resource_type='iam_staff_account_unlocks' AND resource_id=?", command).Pluck("actor_subject", &audits).Error
+	}))
+	return records, audits
+}
+
+func TestStaffAccountUnlockRecordsOnlyACompletedOwnerResultOnce(t *testing.T) {
+	f := newUnlockFixture(t)
+	path := f.unlockPath(f.intent.CommandID)
+	response := mfaRequest(t, f.r, "PUT", path, "manager", f.intent)
+	require.Equal(t, 200, response.Code, response.Body.String())
+	require.JSONEq(t, `{"commandId":"`+f.intent.CommandID+`","result":"completed"}`, response.Body.String())
+	require.Equal(t, []customercontract.StaffAccountUnlockInput{{ActorSubject: "user-manager", Subject: "user-candidate", StaffID: f.staff, ExpectedStaffVersion: 1, Reason: f.intent.Reason}}, f.owner.calls)
+	records, audits := f.unlocks(f.intent.CommandID)
+	require.Equal(t, []unlockRecord{{ActorSubject: "user-manager", TargetSubject: "user-candidate", StaffID: f.staff, Reason: f.intent.Reason}}, records)
+	require.Equal(t, []string{"user-manager"}, audits)
+	// The owner replays a final command's receipt; Helivanta must not record a second unlock.
+	response = mfaRequest(t, f.r, "PUT", path, "manager", f.intent)
+	require.Equal(t, 200, response.Code, response.Body.String())
+	records, audits = f.unlocks(f.intent.CommandID)
+	require.Len(t, records, 1)
+	require.Len(t, audits, 1)
+	f.assertSelectionPrivate("iam_staff_account_unlocks")
+	for _, statement := range []string{`UPDATE iam_staff_account_unlocks SET reason='rewritten' WHERE command_id=?`, `DELETE FROM iam_staff_account_unlocks WHERE command_id=?`} {
+		require.Error(t, f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error { return tx.Exec(statement, f.intent.CommandID).Error }), "an unlock record is append-only")
+	}
+	require.NoError(t, f.db.WithTenant(t.Context(), staffMFATenantB, func(tx *gorm.DB) error {
+		var count int64
+		require.NoError(t, tx.Table("iam_staff_account_unlocks").Where("command_id=?", f.intent.CommandID).Count(&count).Error)
+		require.Zero(t, count, "unlock records must not cross verified tenants")
+		return nil
+	}))
+}
+
+func TestStaffAccountUnlockOwnerOutcomesOtherThanCompletedRecordNothing(t *testing.T) {
+	for _, tc := range []struct {
+		name, result string
+		status, want int
+	}{
+		{"not_locked", "not_locked", 200, 200},
+		{"rejected", "rejected", 200, 200},
+		{"unavailable", "", 503, 503},
+		{"protocol_unavailable_receipt", "unavailable", 200, 503},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newUnlockFixture(t)
+			f.owner.status, f.owner.result = tc.status, tc.result
+			response := mfaRequest(t, f.r, "PUT", f.unlockPath(f.intent.CommandID), "manager", f.intent)
+			require.Equal(t, tc.want, response.Code, response.Body.String())
+			if tc.want == 200 {
+				require.JSONEq(t, `{"commandId":"`+f.intent.CommandID+`","result":"`+tc.result+`"}`, response.Body.String())
+			}
+			require.Len(t, f.owner.calls, 1)
+			records, audits := f.unlocks(f.intent.CommandID)
+			require.Empty(t, records)
+			require.Empty(t, audits)
+		})
+	}
+}
+
+func TestStaffAccountUnlockRetryAfterUnavailableRecordsTheConfirmedUnlock(t *testing.T) {
+	f := newUnlockFixture(t)
+	path := f.unlockPath(f.intent.CommandID)
+	f.owner.status = 503
+	response := mfaRequest(t, f.r, "PUT", path, "manager", f.intent)
+	require.Equal(t, 503, response.Code, response.Body.String())
+	records, _ := f.unlocks(f.intent.CommandID)
+	require.Empty(t, records)
+	// A lost acknowledgement: the owner now confirms completed for the same command.
+	f.owner.status, f.owner.result = 200, "completed"
+	response = mfaRequest(t, f.r, "PUT", path, "manager", f.intent)
+	require.Equal(t, 200, response.Code, response.Body.String())
+	records, audits := f.unlocks(f.intent.CommandID)
+	require.Len(t, records, 1)
+	require.Equal(t, []string{"user-manager"}, audits)
+	require.Len(t, f.owner.calls, 2)
+	require.Equal(t, f.owner.calls[0], f.owner.calls[1], "a retry sends the same command")
+}
+
+func TestStaffAccountUnlockRefusesWithTheResetAuthorityBeforeOwnerIO(t *testing.T) {
+	f := newUnlockFixture(t)
+	path := f.unlockPath(f.intent.CommandID)
+	for _, tc := range []struct {
+		name, actor, path string
+		mutate            func(*customercontract.StaffMFAResetInput)
+		status            int
+		message           string
+	}{
+		{"stale_link", "manager", path, func(v *customercontract.StaffMFAResetInput) { v.ExpectedLinkVersion++ }, 409, ""},
+		{"stale_staff", "manager", path, func(v *customercontract.StaffMFAResetInput) { v.ExpectedStaffVersion++ }, 409, ""},
+		{"unknown_link", "manager", path, func(v *customercontract.StaffMFAResetInput) { v.ExpectedLinkID = uuid.Must(uuid.NewV7()).String() }, 404, "You can't unlock this account"},
+		{"foreign_staff", "manager", strings.Replace(path, f.staff, uuid.NewString(), 1), func(*customercontract.StaffMFAResetInput) {}, 404, "You can't unlock this account"},
+		{"member_without_administration", "candidate", path, func(*customercontract.StaffMFAResetInput) {}, 403, "You can't unlock this account"},
+		{"member_without_permission", "reviewer", path, func(*customercontract.StaffMFAResetInput) {}, 403, ""},
+		{"missing_reason", "manager", path, func(v *customercontract.StaffMFAResetInput) { v.Reason = "" }, 400, ""},
+		{"oversized_reason", "manager", path, func(v *customercontract.StaffMFAResetInput) { v.Reason = strings.Repeat("r", 501) }, 400, ""},
+		{"command_mismatch", "manager", f.unlockPath(uuid.Must(uuid.NewV7()).String()), func(*customercontract.StaffMFAResetInput) {}, 400, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := f.intent
+			tc.mutate(&in)
+			response := mfaRequest(t, f.r, "PUT", tc.path, tc.actor, in)
+			require.Equal(t, tc.status, response.Code, response.Body.String())
+			if tc.message != "" {
+				require.Contains(t, response.Body.String(), `"message":"`+tc.message+`"`)
+			}
+			require.Empty(t, f.owner.calls)
+		})
+	}
+	t.Run("stale_sign_in", func(t *testing.T) {
+		f.native.ineligible.Store(true)
+		t.Cleanup(func() { f.native.ineligible.Store(false) })
+		response := mfaRequest(t, f.r, "PUT", path, "manager", f.intent)
+		require.Equal(t, 401, response.Code, response.Body.String())
+		require.JSONEq(t, `{"error":"fresh_auth_required","message":"Sign in again to unlock accounts"}`, response.Body.String())
+		require.Empty(t, f.owner.calls)
+	})
+	t.Run("cross_tenant", func(t *testing.T) {
+		require.NoError(t, f.db.WithTenant(t.Context(), staffMFATenantB, func(tx *gorm.DB) error {
+			return tx.Exec(`INSERT INTO iam_members(tenant_id,subject,role_key) VALUES(?,'user-foreign','tenant_admin') ON CONFLICT DO NOTHING`, staffMFATenantB).Error
+		}))
+		raw, err := json.Marshal(f.intent)
+		require.NoError(t, err)
+		request := httptest.NewRequest("PUT", path, strings.NewReader(string(raw)))
+		request.Header.Set("Authorization", "Bearer foreign")
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("X-Helivanta-Expected-Tenant", staffMFATenantB)
+		request.Header.Set("X-Helivanta-Expected-Subject", "user-foreign")
+		response := httptest.NewRecorder()
+		f.r.ServeHTTP(response, request)
+		require.Equal(t, 404, response.Code, response.Body.String())
+		require.Empty(t, f.owner.calls)
+	})
+	// Promote the linked account: it is now both an owner-class target and, for itself, the actor.
+	require.NoError(t, f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+		return tx.Exec(`INSERT INTO iam_members(tenant_id,subject,role_key) VALUES(?,'user-candidate','tenant_admin')`, staffMFATenantA).Error
+	}))
+	t.Run("self", func(t *testing.T) {
+		response := mfaRequest(t, f.r, "PUT", path, "candidate", f.intent)
+		require.Equal(t, 403, response.Code, response.Body.String())
+		require.Empty(t, f.owner.calls)
+	})
+	t.Run("owner_target", func(t *testing.T) {
+		response := mfaRequest(t, f.r, "PUT", path, "manager", f.intent)
+		require.Equal(t, 403, response.Code, response.Body.String())
+		require.Contains(t, response.Body.String(), `"message":"You can't unlock this account"`)
+		require.Empty(t, f.owner.calls)
+	})
+	records, audits := f.unlocks(f.intent.CommandID)
+	require.Empty(t, records)
+	require.Empty(t, audits)
+}
+
+func TestStaffAccountUnlockRefusesAWorkforceManagerWithoutTenantAdministration(t *testing.T) {
+	f := newUnlockFixtureAs(t, "staff_member")
+	response := mfaRequest(t, f.r, "PUT", f.unlockPath(f.intent.CommandID), "manager", f.intent)
+	require.Equal(t, 403, response.Code, response.Body.String())
+	require.Contains(t, response.Body.String(), `"message":"You can't unlock this account"`)
+	require.Empty(t, f.owner.calls)
+}

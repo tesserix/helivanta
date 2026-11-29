@@ -182,6 +182,9 @@ var hospitalStocktakeTemplatesAfterSchema string
 //go:embed staff_mfa_fences.sql
 var staffMFAFencesSchema string
 
+//go:embed staff_account_unlocks.sql
+var staffAccountUnlocksSchema string
+
 //go:embed security_keys.sql
 var securityKeysSchema string
 
@@ -373,7 +376,7 @@ CREATE TABLE IF NOT EXISTS login_account_choice (
 );
 CREATE INDEX IF NOT EXISTS login_account_choice_expires_at_idx ON login_account_choice (expires_at);
 `,
-	}, {ID: "0054_iam_staff_mfa_fences", SQL: staffMFAFencesSchema}, {ID: "0055_iam_stocktake_operating_templates", SQL: stocktakeTemplatesBeforeSchema + operatingTemplatesStocktakeSchema + stocktakeTemplatesAfterSchema}, {ID: "0056_iam_pharmacy_stocktake_templates", SQL: hospitalStocktakeTemplatesBeforeSchema + hospitalStocktakeTemplatesSchema + hospitalStocktakeTemplatesAfterSchema}, {ID: "0057_iam_security_keys", SQL: staffSelectionAuditRecaptureSchema + securityKeysSchema + securityKeysGuardSchema}, {ID: "0058_iam_manual_person_source_import", SQL: manualPersonSourceBeforeSchema + manualPersonSourceContractSchema + manualPersonSourceSchema}}
+	}, {ID: "0054_iam_staff_mfa_fences", SQL: staffMFAFencesSchema}, {ID: "0055_iam_stocktake_operating_templates", SQL: stocktakeTemplatesBeforeSchema + operatingTemplatesStocktakeSchema + stocktakeTemplatesAfterSchema}, {ID: "0056_iam_pharmacy_stocktake_templates", SQL: hospitalStocktakeTemplatesBeforeSchema + hospitalStocktakeTemplatesSchema + hospitalStocktakeTemplatesAfterSchema}, {ID: "0057_iam_security_keys", SQL: staffSelectionAuditRecaptureSchema + securityKeysSchema + securityKeysGuardSchema}, {ID: "0058_iam_manual_person_source_import", SQL: manualPersonSourceBeforeSchema + manualPersonSourceContractSchema + manualPersonSourceSchema}, {ID: "0059_iam_staff_account_unlocks", SQL: staffAccountUnlocksSchema}}
 }
 
 type role struct {

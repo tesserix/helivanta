@@ -81,6 +81,14 @@ func mfaAuthorityError(err error) error {
 }
 
 func (h *staffMFAResetService) authorize(ctx context.Context, p authn.Principal, target string, id uuid.UUID) error {
+	return h.authorizeStaffRecovery(ctx, p, target, id, "staff_mfa_reset_authorized", "iam_staff_mfa_fences")
+}
+
+// authorizeStaffRecovery is the shared administrator authority for authenticator
+// reset and account unlock (#855): recent authentication, a current credential
+// and membership, tenant administration, and an ordinary target that is not
+// the actor. Every refusal fails closed before any owner call.
+func (h *staffMFAResetService) authorizeStaffRecovery(ctx context.Context, p authn.Principal, target string, id uuid.UUID, action, resource string) error {
 	if err := h.validate(p); err != nil {
 		return err
 	}
@@ -111,7 +119,7 @@ func (h *staffMFAResetService) authorize(ctx context.Context, p authn.Principal,
 				return err
 			}
 		}
-		return tx.Exec(`INSERT INTO audit_events(tenant_id,actor_subject,action,resource_type,resource_id) VALUES(?,?,'staff_mfa_reset_authorized','iam_staff_mfa_fences',?)`, p.TenantID, p.Subject, id).Error
+		return tx.Exec(`INSERT INTO audit_events(tenant_id,actor_subject,action,resource_type,resource_id) VALUES(?,?,?,?,?)`, p.TenantID, p.Subject, action, resource, id).Error
 	}))
 }
 

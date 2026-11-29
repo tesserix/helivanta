@@ -35,11 +35,14 @@ func registerStaffMFARecovery(r *platform.Router, h *handlers) {
 		root.PUT(base, family.permission, h.resetStaffMFA)
 		root.GET(base, family.permission, h.readStaffMFA)
 		root.POST(base+"/cancel", family.permission, h.cancelStaffMFA)
+		// Unlock (#855) uses the reset's permission, authority and reviewed-link binding.
+		root.PUT("/:"+family.kind+"/staff/:id/account-unlocks/:command", family.permission, h.unlockStaffAccount)
 	}
 }
 
-func (h *handlers) resetStaffMFA(c *gin.Context) { h.staffMFA(c, "reset") }
-func (h *handlers) readStaffMFA(c *gin.Context)  { h.staffMFA(c, "read") }
+func (h *handlers) resetStaffMFA(c *gin.Context)      { h.staffMFA(c, "reset") }
+func (h *handlers) readStaffMFA(c *gin.Context)       { h.staffMFA(c, "read") }
+func (h *handlers) unlockStaffAccount(c *gin.Context) { h.staffMFA(c, "unlock") }
 
 func staffMFAScope(c *gin.Context) (authn.Principal, establishment, uuid.UUID, uuid.UUID, bool) {
 	var empty establishment
@@ -53,7 +56,7 @@ func staffMFAScope(c *gin.Context) (authn.Principal, establishment, uuid.UUID, u
 	for header, expected := range map[string]string{"X-Helivanta-Expected-Tenant": p.TenantID, "X-Helivanta-Expected-Subject": p.Subject} {
 		values := c.Request.Header.Values(header)
 		if len(values) != 1 || values[0] != expected {
-			respond.Error(c, 409, "session_changed", "Refresh your account and workspace before resetting an authenticator.")
+			respond.Error(c, 409, "session_changed", "Refresh your account and workspace before continuing.")
 			return p, empty, uuid.Nil, uuid.Nil, false
 		}
 	}
@@ -77,6 +80,7 @@ func (h *handlers) cancelStaffMFA(c *gin.Context) { h.staffMFA(c, "cancel") }
 
 func (h *handlers) staffMFA(c *gin.Context, operation string) {
 	reset := operation == "reset"
+	unlock := operation == "unlock"
 	c.Header("Cache-Control", "no-store")
 	p, root, staff, command, ok := staffMFAScope(c)
 	if !ok {
@@ -95,7 +99,7 @@ func (h *handlers) staffMFA(c *gin.Context, operation string) {
 		return
 	}
 	var input customercontract.StaffMFAResetInput
-	if reset {
+	if reset || unlock {
 		if json.Unmarshal(raw, &input) != nil || input.CommandID != command.String() {
 			respond.Error(c, 400, "invalid_request", "Provide the current reviewed link, Staff version and a reason.")
 			return
@@ -114,8 +118,21 @@ func (h *handlers) staffMFA(c *gin.Context, operation string) {
 		staffMFAError(c, staffclient.ErrUnavailable)
 		return
 	}
+	targetAction := "staff_mfa_recovery_target_read"
+	if unlock {
+		targetAction = "staff_account_unlock_target_read"
+	}
 	source := func(ctx context.Context, intent customercontract.StaffMFAResetInput) (customercontract.StaffMFARecoveryTarget, error) {
-		return h.staffMFATarget(ctx, p, root, staff, intent)
+		return h.staffMFATarget(ctx, p, root, staff, intent, targetAction)
+	}
+	if unlock {
+		result, err := h.staffMFARecovery.Unlock(c.Request.Context(), p, input, source)
+		if err != nil {
+			staffUnlockError(c, err)
+			return
+		}
+		respond.OK(c, result)
+		return
 	}
 	var receipt customercontract.StaffMFARecoveryReceipt
 	if reset {
@@ -136,7 +153,7 @@ func (h *handlers) staffMFA(c *gin.Context, operation string) {
 	}
 }
 
-func (h *handlers) staffMFATarget(ctx context.Context, p authn.Principal, root establishment, staffID uuid.UUID, intent customercontract.StaffMFAResetInput) (customercontract.StaffMFARecoveryTarget, error) {
+func (h *handlers) staffMFATarget(ctx context.Context, p authn.Principal, root establishment, staffID uuid.UUID, intent customercontract.StaffMFAResetInput, action string) (customercontract.StaffMFARecoveryTarget, error) {
 	var target customercontract.StaffMFARecoveryTarget
 	if h.db == nil || intent.Validate() != nil {
 		return target, staffclient.ErrUnavailable
@@ -185,7 +202,7 @@ func (h *handlers) staffMFATarget(ctx context.Context, p authn.Principal, root e
 		if target.Validate() != nil {
 			return staffclient.ErrUnavailable
 		}
-		return tx.Exec(`INSERT INTO workforce_audit(tenant_id,hospital_id,actor_subject,action,resource_id,changes) VALUES(?,?,?,'staff_mfa_recovery_target_read',?,'{}'::jsonb)`, p.TenantID, root.id, p.Subject, staffID).Error
+		return tx.Exec(`INSERT INTO workforce_audit(tenant_id,hospital_id,actor_subject,action,resource_id,changes) VALUES(?,?,?,?,?,'{}'::jsonb)`, p.TenantID, root.id, p.Subject, action, staffID).Error
 	})
 	return target, err
 }
@@ -207,5 +224,27 @@ func staffMFAError(c *gin.Context, err error) {
 		respond.Conflict(c, "The Staff account or recovery command changed. Refresh before continuing.")
 	default:
 		respond.Error(c, 503, "recovery_unavailable", "Authenticator recovery could not be confirmed. Check the same command's status before retrying.")
+	}
+}
+
+// staffUnlockError keeps the reset's status codes with the unlock copy approved
+// for Workforce (#855 D5). A 404 never says whether the account exists.
+func staffUnlockError(c *gin.Context, err error) {
+	if p, ok := authn.PrincipalFrom(c); ok && !time.Now().Before(p.IdleDeadline) {
+		err = authz.ErrScopedCredentialRevoked
+	}
+	switch {
+	case errors.Is(err, authz.ErrScopedCredentialRevoked):
+		respond.Error(c, 401, "fresh_auth_required", "Sign in again to unlock accounts")
+	case errors.Is(err, authz.ErrScopedCommandDenied):
+		respond.Forbidden(c, "You can't unlock this account")
+	case errors.Is(err, staffclient.ErrNotFound), errors.Is(err, gorm.ErrRecordNotFound):
+		respond.Error(c, 404, "not_found", "You can't unlock this account")
+	case errors.Is(err, staffclient.ErrInvalid):
+		respond.Error(c, 400, "invalid_request", "Check the reviewed Staff link and reason.")
+	case errors.Is(err, staffclient.ErrConflict):
+		respond.Conflict(c, "The Staff account or unlock command changed. Refresh before continuing.")
+	default:
+		respond.Error(c, 503, "unlock_unavailable", "The unlock could not be confirmed. Try again; retrying is safe.")
 	}
 }

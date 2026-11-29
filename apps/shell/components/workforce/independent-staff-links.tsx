@@ -29,6 +29,7 @@ import {
 } from "@helivanta/ui";
 
 import { StaffMFARecoveryPanel } from "./staff-mfa-recovery";
+import { StaffAccountUnlock } from "./staff-account-unlock";
 
 import { StaffAccountInitiation } from "./staff-account-initiation";
 
@@ -57,6 +58,11 @@ function Links({ scope, staffVersion, canManage, canReview, canInitiate }: Props
       <StaffMFARecoveryPanel
         scope={scope}
         link={active.length === 1 ? active[0].link : undefined}
+      />
+      <StaffAccountUnlock
+        scope={scope}
+        link={active.length === 1 ? active[0].link : undefined}
+        refresh={[independentStaffLinksKey(scope)]}
       />
       {query.isPending ? (
         <p role="status">Loading reviewed accounts…</p>

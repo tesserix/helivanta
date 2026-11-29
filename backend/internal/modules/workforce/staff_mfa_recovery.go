@@ -158,7 +158,16 @@ func (h *handlers) staffMFA(c *gin.Context, operation string) {
 			staffUnlockError(c, err)
 			return
 		}
-		respond.OK(c, result)
+		// Helivanta's terminal outcomes are not owner receipts (#855 I2):
+		// abandoned did nothing natively; unconfirmed needs support.
+		switch result.Result {
+		case "abandoned":
+			respond.Error(c, 404, "not_found", "You can't unlock this account")
+		case "unconfirmed":
+			respond.Error(c, 503, "unlock_unconfirmed", "The unlock could not be confirmed. Contact Helivanta support with this command.")
+		default:
+			respond.OK(c, result)
+		}
 		return
 	}
 	var receipt customercontract.StaffMFARecoveryReceipt

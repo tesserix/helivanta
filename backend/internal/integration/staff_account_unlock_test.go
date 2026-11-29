@@ -1,13 +1,16 @@
 package integration_test
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -31,6 +34,11 @@ type unlockOwner struct {
 	lockStatus int
 	locked     bool
 	lockReads  []string
+	// stored answers GET .../staff-account-unlocks/:commandId by command: a
+	// result string, or "" for getStatus (404 when never claimed by default).
+	stored    map[string]string
+	getStatus int
+	gets      int
 }
 
 func (o *unlockOwner) roundTrip(r *http.Request) (*http.Response, error) {
@@ -45,6 +53,13 @@ func (o *unlockOwner) roundTrip(r *http.Request) (*http.Response, error) {
 			body = string(raw)
 		}
 		return &http.Response{StatusCode: o.lockStatus, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body))}, nil
+	}
+	if r.Method == http.MethodGet && len(parts) == 6 && parts[4] == "staff-account-unlocks" {
+		o.gets++
+		if result := o.stored[parts[5]]; result != "" {
+			return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"commandId":"` + parts[5] + `","result":"` + result + `"}`))}, nil
+		}
+		return &http.Response{StatusCode: o.getStatus, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"error":"x"}`))}, nil
 	}
 	require.Equal(o.t, http.MethodPut, r.Method)
 	require.Len(o.t, parts, 6)
@@ -74,7 +89,7 @@ func newUnlockFixture(t *testing.T) *unlockFixture { return newUnlockFixtureAs(t
 
 func newUnlockFixtureAs(t *testing.T, managerRole string) *unlockFixture {
 	t.Helper()
-	owner := &unlockOwner{t: t, status: 200, result: "completed", lockStatus: 200, locked: true}
+	owner := &unlockOwner{t: t, status: 200, result: "completed", lockStatus: 200, locked: true, stored: map[string]string{}, getStatus: 404}
 	client, err := staffclient.New(staffclient.Config{Endpoint: "http://onboarding-api.onboarding.svc.cluster.local:8080", ProductKey: "helivanta", Tokens: mfaOwnerToken{}, HTTP: &http.Client{Transport: mfaOwnerTransport(owner.roundTrip)}})
 	require.NoError(t, err)
 	owner.client = client
@@ -88,6 +103,29 @@ func newUnlockFixtureAs(t *testing.T, managerRole string) *unlockFixture {
 	f.call("POST", f.path+"/"+link+"/decision", "reviewer", `{"expected_version":1,"decision":"approve","reason":"Independent identity review"}`, 200)
 	intent := customercontract.StaffMFAResetInput{CommandID: uuid.Must(uuid.NewV7()).String(), ExpectedLinkID: link, ExpectedLinkVersion: 2, ExpectedStaffVersion: 1, Reason: "Locked out after a shift handover"}
 	return &unlockFixture{mfaResetFixture: f, owner: owner, native: native, intent: intent, link: link}
+}
+
+// due makes an intent's next reconcile attempt due now.
+func (f *unlockFixture) due(command string) {
+	f.t.Helper()
+	require.NoError(f.t, f.db.WithTenant(f.t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+		return tx.Exec(`UPDATE iam_staff_account_unlock_attempts SET next_attempt_at=clock_timestamp()-interval '1 second' WHERE command_id=?`, command).Error
+	}))
+}
+
+func (f *unlockFixture) reconcile() {
+	f.t.Helper()
+	require.NoError(f.t, iam.ReconcileStaffAccountUnlocks(f.t.Context(), f.db, f.owner.client))
+}
+
+// audited returns the actors of one audit action for a command.
+func (f *unlockFixture) audited(action, command string) []string {
+	f.t.Helper()
+	var actors []string
+	require.NoError(f.t, f.db.WithTenant(f.t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+		return tx.Table("audit_events").Where("action=? AND resource_id=?", action, command).Pluck("actor_subject", &actors).Error
+	}))
+	return actors
 }
 
 func (f *unlockFixture) unlockPath(command string) string {
@@ -287,17 +325,20 @@ func TestStaffAccountUnlockRefusesAWorkforceManagerWithoutTenantAdministration(t
 }
 
 // An owner 503 the administrator never retries must still be recorded: the
-// unlock may have happened natively (#855).
-func TestStaffAccountUnlockUnsettledIntentIsReconciledWithoutAClientRetry(t *testing.T) {
+// unlock may have happened natively. Unattended settling only reads the
+// owner's stored receipt and never resends the unlock (#855 I2).
+func TestStaffAccountUnlockUnsettledIntentIsSettledReadOnlyWithoutAClientRetry(t *testing.T) {
 	for _, via := range []string{"sweep", "status_read"} {
 		t.Run(via, func(t *testing.T) {
 			f := newUnlockFixture(t)
 			f.owner.status = 503
 			response := mfaRequest(t, f.r, "PUT", f.unlockPath(f.intent.CommandID), "manager", f.intent)
 			require.Equal(t, 503, response.Code, response.Body.String())
-			f.owner.status, f.owner.result = 200, "completed"
+			// The owner did unlock before its answer was lost.
+			f.owner.stored[f.intent.CommandID] = "completed"
 			if via == "sweep" {
-				require.NoError(t, iam.ReconcileStaffAccountUnlocks(t.Context(), f.db, f.owner.client, 0))
+				f.due(f.intent.CommandID)
+				f.reconcile()
 			} else {
 				response = mfaRequest(t, f.r, "GET", f.unlockPath(f.intent.CommandID), "manager", nil)
 				require.Equal(t, 200, response.Code, response.Body.String())
@@ -306,30 +347,105 @@ func TestStaffAccountUnlockUnsettledIntentIsReconciledWithoutAClientRetry(t *tes
 			records, audits := f.unlocks(f.intent.CommandID)
 			require.Equal(t, []unlockRecord{{ActorSubject: "user-manager", TargetSubject: "user-candidate", StaffID: f.staff, Reason: f.intent.Reason, Result: "completed"}}, records)
 			require.Equal(t, []string{"user-manager"}, audits)
-			require.Len(t, f.owner.calls, 2)
-			require.Equal(t, f.owner.calls[0], f.owner.calls[1], "reconciliation resends the original command")
-			// Settled commands are not resent and never audited twice.
-			require.NoError(t, iam.ReconcileStaffAccountUnlocks(t.Context(), f.db, f.owner.client, 0))
-			response = mfaRequest(t, f.r, "GET", f.unlockPath(f.intent.CommandID), "manager", nil)
-			require.Equal(t, 200, response.Code, response.Body.String())
-			response = mfaRequest(t, f.r, "PUT", f.unlockPath(f.intent.CommandID), "manager", f.intent)
-			require.Equal(t, 200, response.Code, response.Body.String())
+			require.Len(t, f.owner.calls, 1, "settling never resends the unlock")
+			gets := f.owner.gets
+			f.due(f.intent.CommandID)
+			f.reconcile()
+			mfaRequest(t, f.r, "GET", f.unlockPath(f.intent.CommandID), "manager", nil)
+			require.Equal(t, 200, mfaRequest(t, f.r, "PUT", f.unlockPath(f.intent.CommandID), "manager", f.intent).Code)
 			_, audits = f.unlocks(f.intent.CommandID)
-			require.Len(t, audits, 1)
-			require.Len(t, f.owner.calls, 2, "a settled outcome is answered from Helivanta's record")
+			require.Len(t, audits, 1, "replay never audits twice")
+			require.Len(t, f.owner.calls, 1)
+			require.Equal(t, gets, f.owner.gets, "a settled outcome is answered from Helivanta's record")
 		})
 	}
 }
 
-func TestStaffAccountUnlockReconciliationKeepsAnUnavailableOwnerUnsettled(t *testing.T) {
+func TestStaffAccountUnlockReconcilerRecordsTerminalOutcomesWithoutResending(t *testing.T) {
+	for _, tc := range []struct {
+		name, stored, want, audit string
+		getStatus                 int
+		expire                    bool
+	}{
+		{"never_claimed", "", "abandoned", "staff_account_unlock_abandoned", 404, false},
+		{"owner_refused_read", "", "unconfirmed", "staff_account_unlock_unconfirmed", 400, false},
+		{"past_horizon", "", "unconfirmed", "staff_account_unlock_unconfirmed", 503, true},
+		{"stored_not_locked", "not_locked", "not_locked", "", 503, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newUnlockFixture(t)
+			f.owner.status = 503
+			mfaRequest(t, f.r, "PUT", f.unlockPath(f.intent.CommandID), "manager", f.intent)
+			f.owner.getStatus = tc.getStatus
+			if tc.stored != "" {
+				f.owner.stored[f.intent.CommandID] = tc.stored
+			}
+			if tc.expire {
+				require.NoError(t, f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+					return tx.Exec(`UPDATE iam_staff_account_unlock_attempts SET expires_at=clock_timestamp()-interval '1 second' WHERE command_id=?`, f.intent.CommandID).Error
+				}))
+			}
+			gets := f.owner.gets
+			f.due(f.intent.CommandID)
+			f.reconcile()
+			records, audits := f.unlocks(f.intent.CommandID)
+			require.Equal(t, tc.want, records[0].Result)
+			require.Empty(t, audits, "nothing is recorded as unlocked")
+			if tc.audit != "" {
+				require.Equal(t, []string{"user-manager"}, f.audited(tc.audit, f.intent.CommandID), "attributed to the original actor")
+			}
+			if tc.expire {
+				require.Equal(t, gets, f.owner.gets, "past the horizon the owner is not read")
+			}
+			require.Len(t, f.owner.calls, 1, "the reconciler never resends the unlock")
+		})
+	}
+}
+
+func TestStaffAccountUnlockReconcilerBacksOffAnUnavailableOwner(t *testing.T) {
 	f := newUnlockFixture(t)
-	f.owner.status = 503
+	f.owner.status, f.owner.getStatus = 503, 503
 	mfaRequest(t, f.r, "PUT", f.unlockPath(f.intent.CommandID), "manager", f.intent)
-	require.NoError(t, iam.ReconcileStaffAccountUnlocks(t.Context(), f.db, f.owner.client, 0))
+	f.reconcile()
+	require.Zero(t, f.owner.gets, "a new intent is left to its own request for a minute")
+	f.due(f.intent.CommandID)
+	f.reconcile()
+	require.Equal(t, 1, f.owner.gets)
 	records, audits := f.unlocks(f.intent.CommandID)
 	require.Empty(t, records[0].Result)
 	require.Empty(t, audits)
-	require.Len(t, f.owner.calls, 2)
+	var attempts int
+	var deferred bool
+	require.NoError(t, f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+		return tx.Raw(`SELECT attempts,next_attempt_at>clock_timestamp()+interval '50 seconds' FROM iam_staff_account_unlock_attempts WHERE command_id=?`, f.intent.CommandID).Row().Scan(&attempts, &deferred)
+	}))
+	require.Equal(t, 1, attempts)
+	require.True(t, deferred, "an unavailable owner is retried later, not on the next pass")
+	f.reconcile()
+	require.Equal(t, 1, f.owner.gets)
+	require.Len(t, f.owner.calls, 1)
+}
+
+// Twenty-one intents the owner cannot answer must not starve one it can (#855 I3).
+func TestStaffAccountUnlockReconcilerDoesNotStarveASettleableIntent(t *testing.T) {
+	f := newUnlockFixture(t)
+	f.owner.status, f.owner.getStatus = 503, 503
+	var commands []string
+	for range 22 {
+		in := f.intent
+		in.CommandID = uuid.Must(uuid.NewV7()).String()
+		require.Equal(t, 503, mfaRequest(t, f.r, "PUT", f.unlockPath(in.CommandID), "manager", in).Code)
+		commands = append(commands, in.CommandID)
+	}
+	require.NoError(t, f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+		return tx.Exec(`UPDATE iam_staff_account_unlock_attempts a SET next_attempt_at=u.requested_at-interval '1 hour' FROM iam_staff_account_unlocks u WHERE u.tenant_id=a.tenant_id AND u.command_id=a.command_id`).Error
+	}))
+	settleable := commands[21]
+	f.owner.stored[settleable] = "completed"
+	f.reconcile()
+	f.reconcile()
+	records, _ := f.unlocks(settleable)
+	require.Equal(t, "completed", records[0].Result)
 }
 
 func TestStaffAccountUnlockStatusReadIsTheInitiatorsOnly(t *testing.T) {
@@ -339,21 +455,6 @@ func TestStaffAccountUnlockStatusReadIsTheInitiatorsOnly(t *testing.T) {
 	require.Equal(t, 404, response.Code, response.Body.String())
 	response = mfaRequest(t, f.r, "GET", f.unlockPath(f.intent.CommandID), "candidate", nil)
 	require.Equal(t, 403, response.Code, response.Body.String())
-}
-
-func TestStaffAccountUnlockReconciliationDoesNotResendForAPromotedTarget(t *testing.T) {
-	f := newUnlockFixture(t)
-	f.owner.status = 503
-	mfaRequest(t, f.r, "PUT", f.unlockPath(f.intent.CommandID), "manager", f.intent)
-	require.NoError(t, f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
-		return tx.Exec(`INSERT INTO iam_members(tenant_id,subject,role_key) VALUES(?,'user-candidate','tenant_admin')`, staffMFATenantA).Error
-	}))
-	f.owner.status, f.owner.result = 200, "completed"
-	require.NoError(t, iam.ReconcileStaffAccountUnlocks(t.Context(), f.db, f.owner.client, 0))
-	require.Len(t, f.owner.calls, 1, "an old intent must not unlock a since-privileged account")
-	records, audits := f.unlocks(f.intent.CommandID)
-	require.Empty(t, records[0].Result)
-	require.Empty(t, audits)
 }
 
 // Two settles of one command (a resend racing the reconciler) record one
@@ -398,4 +499,63 @@ func TestStaffAccountLockStateShowsTheBadgeAndOnlyOffersAnOrdinaryUnlock(t *test
 	require.JSONEq(t, `{"locked":true,"unlockable":false}`, read("manager", 200), "a locked owner shows the badge without the action")
 	response := mfaRequest(t, f.r, "GET", f.base+"/staff/"+uuid.NewString()+"/account-lock-state", "manager", nil)
 	require.Equal(t, 404, response.Code, response.Body.String())
+	var audit struct{ ActorSubject, ResourceType string }
+	require.NoError(t, f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+		return tx.Table("audit_events").Select("actor_subject,resource_type").Where("action='staff_account_lock_state_read'").Order("occurred_at DESC").Limit(1).Take(&audit).Error
+	}))
+	require.Equal(t, "user-manager", audit.ActorSubject)
+	require.Equal(t, "staff_account", audit.ResourceType)
+}
+
+func TestStaffAccountLockStateRefusesAForeignTenantAndARevokedCredential(t *testing.T) {
+	f := newUnlockFixture(t)
+	path := f.base + "/staff/" + f.staff + "/account-lock-state"
+	require.NoError(t, f.db.WithTenant(t.Context(), staffMFATenantB, func(tx *gorm.DB) error {
+		return tx.Exec(`INSERT INTO iam_members(tenant_id,subject,role_key) VALUES(?,'user-foreign','tenant_admin') ON CONFLICT DO NOTHING`, staffMFATenantB).Error
+	}))
+	request := httptest.NewRequest("GET", path, nil)
+	request.Header.Set("Authorization", "Bearer foreign")
+	request.Header.Set("X-Helivanta-Expected-Tenant", staffMFATenantB)
+	request.Header.Set("X-Helivanta-Expected-Subject", "user-foreign")
+	response := httptest.NewRecorder()
+	f.r.ServeHTTP(response, request)
+	require.Equal(t, 404, response.Code, response.Body.String())
+	require.NoError(t, f.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
+		return tx.Exec(`INSERT INTO iam_credential_revocations(subject,revoked_at,reason,actor,updated_at) VALUES('user-manager',clock_timestamp()+interval '1 second','admin_revoke','synthetic-test',now())`).Error
+	}))
+	require.Equal(t, 401, mfaRequest(t, f.r, "GET", path, "manager", nil).Code)
+	require.Empty(t, f.owner.lockReads, "neither principal reads the owner")
+}
+
+// The lock-state read discloses a flag and must not queue behind, or block,
+// a membership change (#855 I4): it takes no row or advisory lock.
+func TestStaffAccountLockStateTakesNoMembershipLocks(t *testing.T) {
+	f := newUnlockFixture(t)
+	held, release := make(chan struct{}), make(chan struct{})
+	go func() {
+		_ = f.db.WithTenant(context.Background(), staffMFATenantA, func(tx *gorm.DB) error {
+			if err := tx.Exec(`SELECT 1 FROM iam_subject_membership_epochs WHERE tenant_id=? AND subject='user-candidate' FOR UPDATE`, staffMFATenantA).Error; err != nil {
+				return err
+			}
+			if err := tx.Exec(`SELECT 1 FROM iam_members WHERE tenant_id=? AND subject='user-manager' FOR UPDATE`, staffMFATenantA).Error; err != nil {
+				return err
+			}
+			if err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtextextended('iam.credential:user-manager',0))`).Error; err != nil {
+				return err
+			}
+			close(held)
+			select {
+			case <-release:
+			case <-time.After(10 * time.Second):
+			}
+			return errors.New("roll back the synthetic lock holder")
+		})
+	}()
+	<-held
+	started := time.Now()
+	response := mfaRequest(t, f.r, "GET", f.base+"/staff/"+f.staff+"/account-lock-state", "manager", nil)
+	elapsed := time.Since(started)
+	close(release)
+	require.Equal(t, 200, response.Code, response.Body.String())
+	require.Less(t, elapsed, 3*time.Second, "the read waited on a membership lock")
 }

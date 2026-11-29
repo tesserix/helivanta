@@ -131,12 +131,22 @@ func (h *staffMFAResetService) authorizeStaffRecovery(ctx context.Context, p aut
 }
 
 func ordinaryMFATarget(tx *gorm.DB, p authn.Principal, target string) error {
+	return ordinaryTarget(tx, p, target, true)
+}
+
+// ordinaryTarget is the ordinary-member rule. lock=false is a plain read for
+// a disclosure that never acts (#855 I4); commands keep the locking form.
+func ordinaryTarget(tx *gorm.DB, p authn.Principal, target string, lock bool) error {
 	if target == p.Subject {
 		return authz.ErrScopedCommandDenied
 	}
 	// Lock the subject epoch that every membership transition must update.
+	epoch := `SELECT member_count FROM iam_subject_membership_epochs WHERE tenant_id=? AND subject=?`
+	if lock {
+		epoch += ` FOR UPDATE`
+	}
 	var count int64
-	if err := tx.Raw(`SELECT member_count FROM iam_subject_membership_epochs WHERE tenant_id=? AND subject=? FOR UPDATE`, p.TenantID, target).Scan(&count).Error; err != nil {
+	if err := tx.Raw(epoch, p.TenantID, target).Scan(&count).Error; err != nil {
 		return err
 	}
 	if count < 1 {

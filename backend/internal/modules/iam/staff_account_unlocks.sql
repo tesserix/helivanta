@@ -4,7 +4,7 @@ SET LOCAL statement_timeout='60s';
 -- owner is called, in the same transaction as its authorization and
 -- staff_account_unlock_requested audit, so an unlock that happens natively
 -- after a lost answer can always be reconciled and attributed. The reason is
--- kept only here, never in audit_events or logs. Both tables are append-only.
+-- kept only here, never in audit_events or logs.
 CREATE TABLE iam_staff_account_unlocks (
  tenant_id uuid NOT NULL,
  command_id uuid NOT NULL CHECK(command_id::text ~ '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
@@ -18,17 +18,31 @@ CREATE TABLE iam_staff_account_unlocks (
  requested_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY(tenant_id,command_id)
 );
--- The owner's final answer for an intent. No row means unsettled: the owner
--- may or may not have unlocked, and the reconciler resends the same command.
+-- The final answer for an intent. No row means unsettled: the owner may or
+-- may not have unlocked. completed, not_locked and rejected are the owner's
+-- stored receipt; abandoned means the owner never claimed the command, so it
+-- did nothing natively; unconfirmed means it was not settled within seven
+-- days or the owner refused the read, and needs support.
 CREATE TABLE iam_staff_account_unlock_outcomes (
  tenant_id uuid NOT NULL,
  command_id uuid NOT NULL,
- result text NOT NULL CHECK(result IN('completed','not_locked','rejected')),
+ result text NOT NULL CHECK(result IN('completed','not_locked','rejected','abandoned','unconfirmed')),
  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY(tenant_id,command_id),
  FOREIGN KEY(tenant_id,command_id) REFERENCES iam_staff_account_unlocks(tenant_id,command_id)
 );
-CREATE INDEX iam_staff_account_unlocks_unsettled ON iam_staff_account_unlocks(requested_at);
+-- The reconciler's schedule, the only mutable unlock row. Exponential backoff
+-- keeps an owner that cannot answer some commands from starving the rest.
+CREATE TABLE iam_staff_account_unlock_attempts (
+ tenant_id uuid NOT NULL,
+ command_id uuid NOT NULL,
+ attempts integer NOT NULL DEFAULT 0 CHECK(attempts>=0),
+ next_attempt_at timestamptz NOT NULL,
+ expires_at timestamptz NOT NULL,
+ PRIMARY KEY(tenant_id,command_id),
+ FOREIGN KEY(tenant_id,command_id) REFERENCES iam_staff_account_unlocks(tenant_id,command_id)
+);
+CREATE INDEX iam_staff_account_unlock_attempts_due ON iam_staff_account_unlock_attempts(next_attempt_at);
 CREATE FUNCTION iam_staff_account_unlock_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
  -- Authority is checked in Go inside the same transaction; this pins attribution.
@@ -38,21 +52,23 @@ BEGIN
  RETURN NEW;
 END $$;
 CREATE TRIGGER iam_staff_account_unlock_guard BEFORE INSERT ON iam_staff_account_unlocks FOR EACH ROW EXECUTE FUNCTION iam_staff_account_unlock_guard();
+CREATE TRIGGER iam_staff_account_unlocks_no_change BEFORE UPDATE OR DELETE ON iam_staff_account_unlocks FOR EACH ROW EXECUTE FUNCTION iam_membership_preserve();
+CREATE TRIGGER iam_staff_account_unlock_outcomes_no_change BEFORE UPDATE OR DELETE ON iam_staff_account_unlock_outcomes FOR EACH ROW EXECUTE FUNCTION iam_membership_preserve();
+CREATE TRIGGER iam_staff_account_unlock_attempts_no_delete BEFORE DELETE ON iam_staff_account_unlock_attempts FOR EACH ROW EXECUTE FUNCTION iam_membership_preserve();
 DO $tables$
 DECLARE relation text;
 BEGIN
- FOREACH relation IN ARRAY ARRAY['iam_staff_account_unlocks','iam_staff_account_unlock_outcomes'] LOOP
+ FOREACH relation IN ARRAY ARRAY['iam_staff_account_unlocks','iam_staff_account_unlock_outcomes','iam_staff_account_unlock_attempts'] LOOP
   EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY',relation);
   EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY',relation);
   EXECUTE format('CREATE POLICY tenant_isolation ON %I USING(hms_tenant_visible(tenant_id) AND tenant_id=NULLIF(current_setting(''app.tenant_id'',true),'''')::uuid) WITH CHECK(tenant_id=NULLIF(current_setting(''app.tenant_id'',true),'''')::uuid)',relation);
-  EXECUTE format('CREATE TRIGGER %I BEFORE UPDATE OR DELETE ON %I FOR EACH ROW EXECUTE FUNCTION iam_membership_preserve()',relation||'_no_change',relation);
   EXECUTE format('CREATE TRIGGER %I BEFORE TRUNCATE ON %I FOR EACH STATEMENT EXECUTE FUNCTION iam_membership_preserve()',relation||'_no_truncate',relation);
   EXECUTE format('CREATE POLICY assignment_target_purpose ON %I AS RESTRICTIVE FOR ALL USING(NULLIF(current_setting(''app.iam_staff_selection'',true),'''') IS NULL) WITH CHECK(NULLIF(current_setting(''app.iam_staff_selection'',true),'''') IS NULL)',relation);
   EXECUTE format('CREATE POLICY assignment_target_delete ON %I AS RESTRICTIVE FOR DELETE USING(NULLIF(current_setting(''app.iam_staff_selection'',true),'''') IS NULL)',relation);
  END LOOP;
 END $tables$;
--- The reconciler finds unsettled intents across tenants through the system
--- pool; it reads only these identifiers, then settles each under WithTenant.
-GRANT SELECT (tenant_id, command_id, requested_at) ON iam_staff_account_unlocks TO helivanta_system;
+-- The reconciler finds due intents across tenants through the system pool;
+-- it reads only these columns, then settles each under WithTenant.
 GRANT SELECT (tenant_id, command_id) ON iam_staff_account_unlock_outcomes TO helivanta_system;
+GRANT SELECT (tenant_id, command_id, next_attempt_at) ON iam_staff_account_unlock_attempts TO helivanta_system;
 SELECT iam_staff_selection_capture_integrity();

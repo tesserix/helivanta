@@ -117,11 +117,20 @@ func auditMembershipReceipt(tx *gorm.DB, p authn.Principal, id uuid.UUID) error 
 }
 
 func membershipActor(tx *gorm.DB, p authn.Principal, target string) error {
+	return membershipActorProof(tx, p, target, true)
+}
+
+// membershipActorProof is the tenant-administrator proof. lock=false takes no
+// advisory or row lock, for a read that discloses but never acts (#855 I4);
+// every command keeps the locking form so membership cannot change under it.
+func membershipActorProof(tx *gorm.DB, p authn.Principal, target string, lock bool) error {
 	if p.AuthTime.IsZero() || p.IdleDeadline.IsZero() || !time.Now().Before(p.IdleDeadline) {
 		return authz.ErrScopedCredentialRevoked
 	}
-	if err := tx.Exec(`SELECT pg_advisory_xact_lock_shared(hashtextextended(?,0))`, "iam.credential:"+p.Subject).Error; err != nil {
-		return errors.Join(errMembershipAuthority, err)
+	if lock {
+		if err := tx.Exec(`SELECT pg_advisory_xact_lock_shared(hashtextextended(?,0))`, "iam.credential:"+p.Subject).Error; err != nil {
+			return errors.Join(errMembershipAuthority, err)
+		}
 	}
 	var revoked bool
 	if err := tx.Raw(`SELECT EXISTS(SELECT 1 FROM iam_credential_revocations WHERE subject=? AND revoked_at>=?)`, p.Subject, p.AuthTime).Scan(&revoked).Error; err != nil {
@@ -134,7 +143,11 @@ func membershipActor(tx *gorm.DB, p authn.Principal, target string) error {
 		Subject string
 		RoleKey string
 	}
-	if err := tx.Table("iam_members").Select("subject,role_key").Where("tenant_id=? AND ((subject=? AND role_key=?) OR subject=?)", p.TenantID, p.Subject, authz.RoleTenantAdmin, target).Order("subject,role_key").Limit(len(authz.SystemRoles()) + 2).Clauses(clause.Locking{Strength: "UPDATE"}).Find(&rows).Error; err != nil {
+	q := tx.Table("iam_members").Select("subject,role_key").Where("tenant_id=? AND ((subject=? AND role_key=?) OR subject=?)", p.TenantID, p.Subject, authz.RoleTenantAdmin, target).Order("subject,role_key").Limit(len(authz.SystemRoles()) + 2)
+	if lock {
+		q = q.Clauses(clause.Locking{Strength: "UPDATE"})
+	}
+	if err := q.Find(&rows).Error; err != nil {
 		return errors.Join(errMembershipAuthority, err)
 	}
 	if len(rows) > len(authz.SystemRoles())+1 {

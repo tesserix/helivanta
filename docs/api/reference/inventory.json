@@ -1546,10 +1546,11 @@
         },
         {
           "id": "0059_iam_staff_account_unlocks",
-          "sql_sha256": "134fccad567802f96187509e6e7318e78bcb8870bf056256223f3d17b4c61207",
+          "sql_sha256": "24eff9e92e53b4427b8372e9fcaba6b9ad3952c072c6b1e7a8c9eaf35b096167",
           "creates_tables": [
             "iam_staff_account_unlocks",
-            "iam_staff_account_unlock_outcomes"
+            "iam_staff_account_unlock_outcomes",
+            "iam_staff_account_unlock_attempts"
           ]
         }
       ]

@@ -41,3 +41,16 @@ func TestStaffAccountUnlockRejectsInvalidAuthorityBeforeSourceOrOwnerIO(t *testi
 		})
 	}
 }
+
+func TestStaffAccountUnlockReconcilerReturnsAtOnceWithoutAnOwnerClient(t *testing.T) {
+	done := make(chan struct{})
+	go func() {
+		RunStaffAccountUnlockReconciler(context.Background(), platform.Deps{})
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the reconciler kept running without an owner client")
+	}
+}

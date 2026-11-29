@@ -2401,22 +2401,36 @@ Staff, version, reason, time) in append-only `iam_staff_account_unlocks` with a
 `staff_account_unlock_requested` audit, in the same transaction as the target
 authorization. A final owner answer is recorded once in
 `iam_staff_account_unlock_outcomes`; only `completed` writes
-`staff_account_unlocked`, attributed to the original actor. An intent with no
-outcome is settled by a resend of the same command, by the initiator's `GET`
-(which returns the recorded outcome or resends), or by
-`iam.RunStaffAccountUnlockReconciler`. That loop runs every minute beside the
-other reconcilers, takes at most 20 intents older than a minute and younger than
-seven days, and resends only while the target is still an ordinary member.
+`staff_account_unlocked`, attributed to the original actor.
+
+Only the administrator's own `PUT`, inside its five-minute fresh-auth window and
+after re-proving the actor, sends the owner unlock. An intent with no outcome is
+otherwise settled read-only, through `staffclient.GetAccountUnlock`, by the
+initiator's `GET` or by `iam.RunStaffAccountUnlockReconciler`:
+
+- The reconciler runs every minute beside the other reconcilers. It takes at
+  most 20 due intents, ordered by `next_attempt_at` in
+  `iam_staff_account_unlock_attempts`, and backs each off exponentially up to an
+  hour. A new intent waits a minute.
+- A stored owner receipt is recorded as is.
+- Owner 404 means the command was never claimed. It is recorded as `abandoned`
+  (audit `staff_account_unlock_abandoned`), and the `GET` answers 404.
+- An owner 400 or 409, or seven days unsettled, is recorded as `unconfirmed`
+  (audit `staff_account_unlock_unconfirmed`), and the `GET` answers 503
+  `unlock_unconfirmed`, for support.
+
 The reason is never in audit detail or logs.
 
 `GET .../staff/:id/account-lock-state` (same permission, release-gated) feeds
 the D5 **Locked** badge. Workforce resolves the single active reviewed link of
 an active Staff record; IAM requires a current tenant administrator (no fresh
-sign-in: it discloses only a flag), applies the unlock's ordinary-member rule,
+sign-in: it discloses only a flag), applies the unlock's ordinary-member rule
+without taking any membership lock (a read-only transaction),
 and reads onboarding-service `GET /v1/orgs/:id/staff-accounts/:subject/lock-state`
 through `staffclient.AccountLockState`. It answers `{locked, unlockable}`, where
 `unlockable` is true only for a locked ordinary member. It writes a
-`staff_account_lock_state_read` audit and never writes to the owner. An owner
+`staff_account_lock_state_read` audit (resource type `staff_account`) and never
+writes to the owner. An owner
 404 or 503 is returned as is, and the shell then shows neither badge nor action.
 
 Errors keep the reset's status codes with unlock copy: 401 `fresh_auth_required`

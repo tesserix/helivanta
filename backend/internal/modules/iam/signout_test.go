@@ -1,9 +1,11 @@
 package iam
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -114,6 +116,8 @@ type signoutHarnessConfig struct {
 	membership fakeMembership
 	perms      stubResolver
 	roles      platform.RoleLister
+	// sessions, when set, ends Zitadel sessions on sign-out (#915 D4).
+	sessions ZitadelSessionEnder
 }
 
 // newSignoutHarness builds the sign-out/admin-revoke routes wired exactly
@@ -161,6 +165,9 @@ func newSignoutHarness(t *testing.T, cfg signoutHarnessConfig) (*gin.Engine, *te
 
 	deps := platform.Deps{DB: db, Bus: bus, Roles: cfg.roles}
 	m := New(checker)
+	if cfg.sessions != nil {
+		m.SetZitadelSessionEnder(cfg.sessions)
+	}
 	m.Routes(api, deps)
 	require.NoError(t, bus.StartConsumers(ctx, db, m.Consumers(deps)))
 	require.NoError(t, bus.StartBroadcasts(ctx, m.Broadcasts(deps)))
@@ -265,6 +272,109 @@ func TestSignOutWritesTheWatermark(t *testing.T) {
 
 	require.False(t, watermarkFor(t, db, "uid-nurse").IsZero(),
 		"sign-out must write the watermark, not merely clear a cookie")
+}
+
+// fakeSessionEnder records the Zitadel sessions sign-out asks to end, and
+// refuses the ones listed in fail.
+type fakeSessionEnder struct {
+	mu    sync.Mutex
+	ended []string
+	fail  map[string]bool
+}
+
+func (f *fakeSessionEnder) EndZitadelSession(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ended = append(f.ended, id)
+	if f.fail[id] {
+		return errors.New("zitadel unreachable")
+	}
+	return nil
+}
+
+// signOutLog is one JSON log line sign-out wrote.
+type signOutLog struct {
+	Level   string `json:"level"`
+	Msg     string `json:"msg"`
+	Subject string `json:"subject"`
+}
+
+func signOutLogs(buf *bytes.Buffer) []signOutLog {
+	var out []signOutLog
+	for _, line := range bytes.Split(buf.Bytes(), []byte("\n")) {
+		var entry signOutLog
+		if json.Unmarshal(line, &entry) == nil && strings.HasPrefix(entry.Msg, "sign-out:") {
+			out = append(out, entry)
+		}
+	}
+	return out
+}
+
+func endedCookie(w *httptest.ResponseRecorder) *http.Cookie {
+	for _, cookie := range w.Result().Cookies() {
+		if cookie.Name == "helivanta_ended" {
+			return cookie
+		}
+	}
+	return nil
+}
+
+// #915 spec D4/D5: sign-out ends the Zitadel session the Helivanta session
+// recorded, and a delete that fails, or a session with nothing recorded,
+// still signs out: the watermark is what protects the next person.
+func TestSignOutEndsTheRecordedZitadelSession(t *testing.T) {
+	var logged bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	ender := &fakeSessionEnder{fail: map[string]bool{"sid-down": true}}
+	now := time.Now()
+	r, db, _, _ := newSignoutHarness(t, signoutHarnessConfig{
+		verifier: fixedVerifier{
+			"tok-recorded": {Subject: "uid-recorded", TenantID: signoutTestTenantA, AuthTime: now, ZitadelSessionID: "sid-live"},
+			"tok-down":     {Subject: "uid-down", TenantID: signoutTestTenantA, AuthTime: now, ZitadelSessionID: "sid-down"},
+			"tok-legacy":   {Subject: "uid-legacy", TenantID: signoutTestTenantA, AuthTime: now},
+		},
+		membership: fakeMembership{},
+		perms:      stubResolver{},
+		sessions:   ender,
+	})
+	signOut := func(t *testing.T, token, subject string) *httptest.ResponseRecorder {
+		t.Helper()
+		logged.Reset()
+		w := doRequest(r, http.MethodPost, "/v1/iam/me/sign-out", token, "")
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		require.False(t, watermarkFor(t, db, subject).IsZero(), "the Helivanta session is revoked")
+		cookie := endedCookie(w)
+		require.NotNil(t, cookie, "/login is told the session was signed out")
+		require.Equal(t, "signed_out", cookie.Value)
+		require.Equal(t, "/login", cookie.Path)
+		require.Equal(t, 300, cookie.MaxAge)
+		require.True(t, cookie.HttpOnly && cookie.Secure)
+		require.Equal(t, http.SameSiteLaxMode, cookie.SameSite)
+		return w
+	}
+
+	t.Run("ends the recorded session", func(t *testing.T) {
+		signOut(t, "tok-recorded", "uid-recorded")
+		require.Equal(t, []string{"sid-live"}, ender.ended)
+		require.Empty(t, signOutLogs(&logged))
+	})
+
+	t.Run("a failed delete still revokes, and is logged at error level", func(t *testing.T) {
+		signOut(t, "tok-down", "uid-down")
+		require.Equal(t, []string{"sid-live", "sid-down"}, ender.ended)
+		require.Equal(t, []signOutLog{{Level: "ERROR", Msg: "sign-out: zitadel session not ended", Subject: "uid-down"}},
+			signOutLogs(&logged))
+	})
+
+	t.Run("a session with nothing recorded skips the delete with a warning", func(t *testing.T) {
+		signOut(t, "tok-legacy", "uid-legacy")
+		require.Equal(t, []string{"sid-live", "sid-down"}, ender.ended, "no delete is attempted")
+		require.Equal(t, []signOutLog{{Level: "WARN", Msg: "sign-out: no zitadel session recorded, delete skipped", Subject: "uid-legacy"}},
+			signOutLogs(&logged))
+	})
 }
 
 // TestSignOutWorksForARevokedMember is spec T4's sign-out counterpart:

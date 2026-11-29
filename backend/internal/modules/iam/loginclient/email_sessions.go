@@ -126,11 +126,26 @@ func (c *Client) targetSession(ctx context.Context, target LoginTarget, password
 // best effort: callers have already decided not to use s, and an undeleted
 // session is unusable without its token, which only Helivanta holds and
 // whose login_attempt row expires. Failures are reported for logging only.
+//
+// A Session without a Token is deleted on the login-client PAT alone, which
+// #915 spike 1 proved Zitadel permits; the body is then `{}`, as the spike
+// sent it, rather than an empty sessionToken Zitadel would have to check.
 func (c *Client) DeleteSession(ctx context.Context, s Session) error {
 	if s.ID == "" || strings.ContainsAny(s.ID, "/?#") {
 		return fmt.Errorf("loginclient: refusing to delete session %q: %w", s.ID, ErrUnavailable)
 	}
 	ctx, cancel := context.WithTimeout(ctx, defaultTimeout)
 	defer cancel()
-	return c.do(ctx, http.MethodDelete, "/v2/sessions/"+url.PathEscape(s.ID), map[string]string{"sessionToken": s.Token}, nil, ErrUnavailable)
+	body := map[string]string{}
+	if s.Token != "" {
+		body["sessionToken"] = s.Token
+	}
+	return c.do(ctx, http.MethodDelete, "/v2/sessions/"+url.PathEscape(s.ID), body, nil, ErrUnavailable)
+}
+
+// EndZitadelSession ends the Zitadel session an OIDC sign-in created, by the
+// id_token's `sid` (#915 spec D4). Helivanta never held that session's
+// token, so the PAT alone deletes it.
+func (c *Client) EndZitadelSession(ctx context.Context, sessionID string) error {
+	return c.DeleteSession(ctx, Session{ID: sessionID})
 }

@@ -45,7 +45,8 @@ const (
 	sessionEndedMaxAge = 5 * 60
 )
 
-// signOut ends every session for the calling subject, on every device.
+// signOut ends every session for the calling subject, on every device, or
+// with ?scope=session only the calling session (idle teardown, #848 D6).
 //
 // Helivanta session tokens carry no session identifier, so revocation is
 // necessarily by subject — see the design spec's D5 (the #838 Zitadel
@@ -60,19 +61,35 @@ func (h *revocationHandlers) signOut(c *gin.Context) {
 		respond.Unauthenticated(c, "missing principal")
 		return
 	}
-	if err := h.revoke(c.Request.Context(), p.Subject, time.Now().UTC(), "sign_out", p.Subject); err != nil {
-		respond.InternalErr(c, err, "could not sign out")
+	ended := "signed_out"
+	switch c.Query("scope") {
+	case "":
+		if err := h.revoke(c.Request.Context(), p.Subject, time.Now().UTC(), "sign_out", p.Subject); err != nil {
+			respond.InternalErr(c, err, "could not sign out")
+			return
+		}
+		audit.Log(c.Request.Context(), requestid.Logger(c), slog.LevelInfo, "auth.session.signed_out", "signed out",
+			"subject", p.Subject, "tenant_id", p.TenantID)
+	case "session":
+		// Idle teardown (#848 D6): only this session ends, so no watermark;
+		// the person's other sessions stay valid. The idle token itself is
+		// already refused everywhere but here by its own deadline, and this
+		// mode only does less than a sign-out, so a caller choosing it can
+		// never gain access by it.
+		ended = "idle"
+		audit.Log(c.Request.Context(), requestid.Logger(c), slog.LevelInfo, "auth.session.ended", "session ended",
+			"subject", p.Subject, "tenant_id", p.TenantID, "scope", "session")
+	default:
+		respond.Error(c, http.StatusBadRequest, "invalid_request", "unknown sign-out scope")
 		return
 	}
-	audit.Log(c.Request.Context(), requestid.Logger(c), slog.LevelInfo, "auth.session.signed_out", "signed out",
-		"subject", p.Subject, "tenant_id", p.TenantID)
 	h.endZitadelSession(c, p)
 	authn.ClearAccountDiscovery(c)
 	authn.ClearPasswordRecovery(c)
 	// For a direct caller. The shell's POST /logout calls this route server
 	// to server and drops this Set-Cookie; it sets the browser's own.
 	http.SetCookie(c.Writer, &http.Cookie{
-		Name: sessionEndedCookie, Value: "signed_out", Path: "/login", MaxAge: sessionEndedMaxAge,
+		Name: sessionEndedCookie, Value: ended, Path: "/login", MaxAge: sessionEndedMaxAge,
 		HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode,
 	})
 	respond.OK(c, gin.H{"signed_out": true})

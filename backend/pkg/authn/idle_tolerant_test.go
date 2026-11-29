@@ -81,3 +81,21 @@ func TestIdleTolerantRouteStillRefusesAnExpiredToken(t *testing.T) {
 	r.ServeHTTP(w, req)
 	require.Equal(t, http.StatusUnauthorized, w.Code)
 }
+
+// #915: the shell's helivanta_signout_pending cookie holds a token only so
+// "Sign out again" can revoke it; it is never read as a session, here or on
+// the sign-out route.
+func TestThePendingSignOutCookieNeverAuthenticates(t *testing.T) {
+	signer, verifier := newSessionSignerVerifier(t)
+	token, err := signer.Mint("user-1", "tenant-1", time.Now(), time.Now().Add(time.Hour), "", "")
+	require.NoError(t, err)
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.POST("/v1/iam/me/sign-out", authn.Middleware(authn.NewSessionVerifier(verifier), neverRevoked{},
+		authn.IdleTolerantRoute(http.MethodPost, "/v1/iam/me/sign-out")), func(c *gin.Context) { c.Status(http.StatusOK) })
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/v1/iam/me/sign-out", nil)
+	req.AddCookie(&http.Cookie{Name: "helivanta_signout_pending", Value: token})
+	r.ServeHTTP(w, req)
+	require.Equal(t, http.StatusUnauthorized, w.Code)
+}

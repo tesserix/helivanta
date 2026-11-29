@@ -399,6 +399,49 @@ func TestAnIdleSessionStillSignsOut(t *testing.T) {
 	require.Equal(t, []string{"sid-idle"}, ender.ended, "and its Zitadel session ended")
 }
 
+// #848 D6 / #915: idle teardown ends only THIS session. It deletes this
+// token's Zitadel session and writes no watermark, so another session of
+// the same person stays valid; explicit sign-out (above) still revokes.
+func TestIdleTeardownEndsOnlyThisSession(t *testing.T) {
+	ender := &fakeSessionEnder{}
+	now := time.Now()
+	r, db, _, _ := newSignoutHarness(t, signoutHarnessConfig{
+		verifier: fixedVerifier{
+			"tok-idle":  {Subject: "uid-two", TenantID: signoutTestTenantA, AuthTime: now.Add(-time.Hour), IdleDeadline: now.Add(-time.Minute), ZitadelSessionID: "sid-idle"},
+			"tok-other": {Subject: "uid-two", TenantID: signoutTestTenantA, AuthTime: now.Add(-time.Hour), ZitadelSessionID: "sid-other"},
+		},
+		membership: fakeMembership{},
+		perms:      stubResolver{},
+		sessions:   ender,
+	})
+	w := doRequest(r, http.MethodPost, "/v1/iam/me/sign-out?scope=session", "tok-idle", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, []string{"sid-idle"}, ender.ended, "only this token's Zitadel session is ended")
+	require.True(t, watermarkFor(t, db, "uid-two").IsZero(), "no watermark: other sessions are not revoked")
+	ended := endedCookie(w)
+	require.NotNil(t, ended)
+	require.Equal(t, "idle", ended.Value)
+
+	// The same person's other session still authenticates: the watermark
+	// would refuse it before the handler ran.
+	other := doRequest(r, http.MethodPost, "/v1/iam/me/sign-out?scope=session", "tok-other", "")
+	require.Equal(t, http.StatusOK, other.Code, other.Body.String())
+}
+
+func TestSignOutRefusesAnUnknownScope(t *testing.T) {
+	ender := &fakeSessionEnder{}
+	r, db, _, _ := newSignoutHarness(t, signoutHarnessConfig{
+		verifier:   fixedVerifier{"tok": {Subject: "uid-scope", TenantID: signoutTestTenantA, AuthTime: time.Now(), ZitadelSessionID: "sid"}},
+		membership: fakeMembership{},
+		perms:      stubResolver{},
+		sessions:   ender,
+	})
+	w := doRequest(r, http.MethodPost, "/v1/iam/me/sign-out?scope=everywhere", "tok", "")
+	require.Equal(t, http.StatusBadRequest, w.Code)
+	require.True(t, watermarkFor(t, db, "uid-scope").IsZero())
+	require.Empty(t, ender.ended)
+}
+
 // TestSignOutWorksForARevokedMember is spec T4's sign-out counterpart:
 // someone whose tenant membership was just revoked must still be able to
 // end their own session. membership is false for every subject in this

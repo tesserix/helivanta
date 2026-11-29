@@ -4809,7 +4809,7 @@
           },
           {
             "path": "backend/internal/modules/iam/signout.go",
-            "sha256": "271c8298f391fc31854d4a0daea3747f7700e591f5e6e2503e481f4c70ec6b53",
+            "sha256": "5ae781cbdc57c786ba2557b15a6b1edd705391a3788dec1500c69161a2f46323",
             "symbol": "func (h *revocationHandlers) signOut("
           },
           {

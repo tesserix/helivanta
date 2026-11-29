@@ -68,7 +68,7 @@ The current canonical release contract distinguishes:
 
 Platform operators manage reviewed desired flags at
 [Console → Feature flags → Helivanta](https://console.tesserix.app), following
-[the runbook](../runbooks/feature-flags.md). A provider switch alone cannot extend
+[the runbook](../docs/runbooks/feature-flags.md). A provider switch alone cannot extend
 an expired pilot, grant outlet access or release a hard-locked clinical feature.
 This review does not authorise or perform a new pilot activation.
 

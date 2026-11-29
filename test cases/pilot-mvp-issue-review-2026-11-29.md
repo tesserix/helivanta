@@ -53,13 +53,13 @@ This ledger is an as-of review, not a new deployment or acceptance execution. A 
 
 ## Primary evidence to consult
 
-- [Current canonical release classifications](../../contracts/release-capabilities.json) and [feature-flag operations](../runbooks/feature-flags.md).
-- [R0 error-reference deployed evidence](../deployment/releases/2026-11-19-r0-safe-error-references.md) and [staff recovery rollout](../deployment/2026-11-19-staff-recovery-rollout.md).
-- [Low-stock activation record](../superpowers/specs/2026-11-24-low-stock-activation.md).
-- [Stocktake execution guide](pharmacy-stocktake-acceptance.md) and [supplier-return execution guide](pharmacy-supplier-return-acceptance.md).
-- [Tally independent acceptance guide](../testing/tally-acceptance.md).
-- [Retail-pilot restrictions](../design/1689-qa-retail-pilot.md): its candidate-status wording is historical; use current issue comments, actual policy and effective account snapshot for availability.
-- [Barcode implementation note](../delivery/2026-11-28-pharmacy-barcode-input.md): read the dated status correction, not the original pre-merge status as current truth.
-- [Clinical verification design/delivery boundary](../design/pharmacist-verification.md).
+- [Current canonical release classifications](../contracts/release-capabilities.json) and [feature-flag operations](../docs/runbooks/feature-flags.md).
+- [R0 error-reference deployed evidence](../docs/deployment/releases/2026-11-19-r0-safe-error-references.md) and [staff recovery rollout](../docs/deployment/2026-11-19-staff-recovery-rollout.md).
+- [Low-stock activation record](../docs/superpowers/specs/2026-11-24-low-stock-activation.md).
+- [Stocktake execution guide](../docs/qa/pharmacy-stocktake-acceptance.md) and [supplier-return execution guide](../docs/qa/pharmacy-supplier-return-acceptance.md).
+- [Tally independent acceptance guide](../docs/testing/tally-acceptance.md).
+- [Retail-pilot restrictions](../docs/design/1689-qa-retail-pilot.md): its candidate-status wording is historical; use current issue comments, actual policy and effective account snapshot for availability.
+- [Barcode implementation note](../docs/delivery/2026-11-28-pharmacy-barcode-input.md): read the dated status correction, not the original pre-merge status as current truth.
+- [Clinical verification design/delivery boundary](../docs/design/pharmacist-verification.md).
 
 The local issue snapshots used in this review were read from GitHub on 29 November 2026. No issue was closed, feature enabled, identity changed, real transaction posted or acceptance case executed by preparing this ledger.

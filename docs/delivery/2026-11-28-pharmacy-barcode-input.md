@@ -13,7 +13,7 @@ not tested in this review.
 
 The original notes below describe the pre-merge implementation session. Their
 “uncommitted” and “no commit, push or deployment” statements are historical,
-not current delivery status. Use the [current owner test guide](../qa/pilot-mvp-owner-testing-guide.md)
+not current delivery status. Use the [current owner test guide](<../../test cases/pilot-mvp-owner-testing-guide.md>)
 for the release boundary and next test steps.
 
 ## Original implementation-session record

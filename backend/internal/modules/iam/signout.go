@@ -31,6 +31,12 @@ type revocationHandlers struct {
 	sessions ZitadelSessionEnder
 }
 
+// SignOutIdleTolerance is the one authn.IdleTolerantRoute the /v1 chain
+// mounts (bootstrap.V1Chain): idle teardown must still be able to sign out,
+// or its Zitadel session survives (#915). See authn.IdleTolerantRoute for
+// why that can only end access, never grant it.
+var SignOutIdleTolerance = authn.IdleTolerantRoute(http.MethodPost, "/v1/iam/me/sign-out")
+
 const (
 	// sessionEndedCookie tells /login a session just ended here, so it shows
 	// the landing and its wording instead of starting a sign-in (#915 spec
@@ -63,6 +69,8 @@ func (h *revocationHandlers) signOut(c *gin.Context) {
 	h.endZitadelSession(c, p)
 	authn.ClearAccountDiscovery(c)
 	authn.ClearPasswordRecovery(c)
+	// For a direct caller. The shell's POST /logout calls this route server
+	// to server and drops this Set-Cookie; it sets the browser's own.
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name: sessionEndedCookie, Value: "signed_out", Path: "/login", MaxAge: sessionEndedMaxAge,
 		HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode,
@@ -91,7 +99,9 @@ func (h *revocationHandlers) endZitadelSession(c *gin.Context, p authn.Principal
 		return
 	}
 	if err := h.sessions.EndZitadelSession(ctx, p.ZitadelSessionID); err != nil {
-		log.ErrorContext(ctx, "sign-out: zitadel session not ended", "subject", p.Subject, "err", err)
+		// Subject and stage only: the error names the request path, which
+		// carries the Zitadel session id.
+		log.ErrorContext(ctx, "sign-out: zitadel session not ended", "subject", p.Subject, "stage", "zitadel_session_delete")
 	}
 }
 

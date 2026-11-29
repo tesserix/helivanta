@@ -158,7 +158,7 @@ func newSignoutHarness(t *testing.T, cfg signoutHarnessConfig) (*gin.Engine, *te
 	e := gin.New()
 	e.Use(requestid.Middleware())
 	api := platform.NewRouter(e.Group("/v1",
-		authn.Middleware(cfg.verifier, checker),
+		authn.Middleware(cfg.verifier, checker, SignOutIdleTolerance),
 		requestid.PrincipalMiddleware(),
 		authz.Middleware(cfg.perms),
 	), cfg.membership)
@@ -287,7 +287,8 @@ func (f *fakeSessionEnder) EndZitadelSession(_ context.Context, id string) error
 	defer f.mu.Unlock()
 	f.ended = append(f.ended, id)
 	if f.fail[id] {
-		return errors.New("zitadel unreachable")
+		// As loginclient reports it: the path, with the id in it.
+		return errors.New("DELETE /v2/sessions/" + id + ": zitadel unavailable")
 	}
 	return nil
 }
@@ -297,6 +298,7 @@ type signOutLog struct {
 	Level   string `json:"level"`
 	Msg     string `json:"msg"`
 	Subject string `json:"subject"`
+	Stage   string `json:"stage,omitempty"`
 }
 
 func signOutLogs(buf *bytes.Buffer) []signOutLog {
@@ -365,8 +367,9 @@ func TestSignOutEndsTheRecordedZitadelSession(t *testing.T) {
 	t.Run("a failed delete still revokes, and is logged at error level", func(t *testing.T) {
 		signOut(t, "tok-down", "uid-down")
 		require.Equal(t, []string{"sid-live", "sid-down"}, ender.ended)
-		require.Equal(t, []signOutLog{{Level: "ERROR", Msg: "sign-out: zitadel session not ended", Subject: "uid-down"}},
+		require.Equal(t, []signOutLog{{Level: "ERROR", Msg: "sign-out: zitadel session not ended", Subject: "uid-down", Stage: "zitadel_session_delete"}},
 			signOutLogs(&logged))
+		require.NotContains(t, logged.String(), "sid-down", "the Zitadel session id is never logged")
 	})
 
 	t.Run("a session with nothing recorded skips the delete with a warning", func(t *testing.T) {
@@ -375,6 +378,25 @@ func TestSignOutEndsTheRecordedZitadelSession(t *testing.T) {
 		require.Equal(t, []signOutLog{{Level: "WARN", Msg: "sign-out: no zitadel session recorded, delete skipped", Subject: "uid-legacy"}},
 			signOutLogs(&logged))
 	})
+}
+
+// #915 I1: idle teardown's sign-out must still revoke and end the Zitadel
+// session; an idle-expired session is admitted to this one route only.
+func TestAnIdleSessionStillSignsOut(t *testing.T) {
+	ender := &fakeSessionEnder{}
+	idle := time.Now().Add(-time.Minute)
+	r, db, _, _ := newSignoutHarness(t, signoutHarnessConfig{
+		verifier: fixedVerifier{
+			"tok-idle": {Subject: "uid-idle", TenantID: signoutTestTenantA, AuthTime: time.Now().Add(-time.Hour), IdleDeadline: idle, ZitadelSessionID: "sid-idle"},
+		},
+		membership: fakeMembership{},
+		perms:      stubResolver{},
+		sessions:   ender,
+	})
+	w := doRequest(r, http.MethodPost, "/v1/iam/me/sign-out", "tok-idle", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.False(t, watermarkFor(t, db, "uid-idle").IsZero(), "the idle session is revoked")
+	require.Equal(t, []string{"sid-idle"}, ender.ended, "and its Zitadel session ended")
 }
 
 // TestSignOutWorksForARevokedMember is spec T4's sign-out counterpart:

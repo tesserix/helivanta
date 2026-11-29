@@ -32,7 +32,9 @@ test("reopened verified email shows password setup without reusing its code", as
 });
 
 // #1763 D4: once the workspace is ready the page starts the pinned sign-in at
-// once, with prompt=login and max_age=0, instead of a seven-second countdown.
+// once, instead of a seven-second countdown. The API starts it (#915 D1):
+// prompt=login, with freshness enforced by the callback's auth_time check
+// rather than the browser flow's max_age=0.
 test("password setup starts its confirmed workspace's sign-in at once", async ({ page }) => {
   const tenantId = "11111111-1111-4111-8111-111111111111";
   let passwordSet = false;
@@ -82,6 +84,7 @@ test("password setup starts its confirmed workspace's sign-in at once", async ({
     };
   });
   await page.goto("/signup/verify#phase=password&userId=owner-synthetic&code=one-use-proof");
+  const origin = new URL(page.url()).origin;
   await page.getByLabel("New password", { exact: true }).fill("Synthetic-password-only-42!");
   await page.getByLabel("Confirm password", { exact: true }).fill("Synthetic-password-only-42!");
   const preparing = page.waitForResponse(
@@ -102,7 +105,9 @@ test("password setup starts its confirmed workspace's sign-in at once", async ({
     `urn:zitadel:iam:org:id:helivanta-${tenantId}`,
   );
   expect(url.searchParams.get("prompt")).toBe("login");
-  expect(url.searchParams.get("max_age")).toBe("0");
+  expect(url.searchParams.get("redirect_uri")).toBe(
+    new URL("/api/v1/auth/oidc/callback", origin).toString(),
+  );
   // #1778: the tab is marked so /login resumes the session the server parked.
   // Recorded as it is written: by now the page has left for the authorize URL.
   expect(resumeMarks).toEqual(["1"]);

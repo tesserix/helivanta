@@ -60,7 +60,7 @@ test("a sign-in started by the API reaches the dashboard without a browser token
 
 // #915 spec D3 and #1289: a visitor sent to sign in sees exactly one page,
 // the credential card. Every step before it, the /login decision included,
-// is a server 302, so no other page of this origin is ever committed.
+// is a server 302, so no other page of this origin is ever rendered.
 test("a protected page reaches the credential card with no intermediate page", async ({ page }) => {
   const login: number[] = [];
   page.on("response", (response) => {
@@ -74,9 +74,21 @@ test("a protected page reaches the credential card with no intermediate page", a
       login.push(response.status());
     }
   });
-  const committed: string[] = [];
-  page.on("framenavigated", (frame) => {
-    if (frame === page.mainFrame()) committed.push(frame.url());
+  // Every document this origin rendered: a navigation answered with a body.
+  // Not framenavigated, which also fires for the router's own same-document
+  // history.replaceState on hydration (Next's HistoryUpdater), a URL update
+  // the person never sees as a page.
+  const rendered: string[] = [];
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (
+      response.request().isNavigationRequest() &&
+      response.request().frame() === page.mainFrame() &&
+      url.hostname === WEB_HOST &&
+      response.status() < 300
+    ) {
+      rendered.push(url.pathname + (url.searchParams.has("authRequest") ? "?authRequest" : ""));
+    }
   });
 
   await page.goto("/dashboard");
@@ -85,9 +97,5 @@ test("a protected page reaches the credential card with no intermediate page", a
 
   // /login was asked, and answered with a redirect, not a page.
   expect(login).toEqual([302]);
-  const pages = committed
-    .map((url) => new URL(url))
-    .filter((url) => url.hostname === WEB_HOST)
-    .map((url) => url.pathname + (url.searchParams.has("authRequest") ? "?authRequest" : ""));
-  expect(pages).toEqual(["/login?authRequest"]);
+  expect(rendered).toEqual(["/login?authRequest"]);
 });

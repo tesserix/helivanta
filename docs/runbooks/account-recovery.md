@@ -73,6 +73,49 @@ The separate audited Staff MFA reset is still under development. Do not treat
 this screen as that capability or bypass authentication to complete acceptance.
 Owner access loss retains the verified support/JIT path from ADR-0044.
 
+## Locked account
+
+- **What locks an account.** 10 wrong passwords or authenticator codes in a row
+  (`maxPasswordAttempts` and `maxOtpAttempts` in the tesserix-k8s
+  `zitadel-bootstrap` policy). Both count toward one lock on the person, not
+  the factor. The lock never expires by time.
+- **Who unlocks it, and where.** A tenant administrator (`iam.member.manage`)
+  who signed in within the last five minutes. In Workforce, open the Staff
+  record's reviewed account link (hospital: **Account link for {name}**;
+  independent pharmacy or supplier: the Staff record's reviewed accounts) and
+  choose **Unlock account**. Administrators cannot unlock their own account.
+- **A reason is required.** 1 to 500 characters. It is recorded with the
+  administrator, the account and the time in Helivanta
+  (`iam_staff_account_unlocks`, audit action `staff_account_unlocked`) and in
+  the identity owner's command record. The clinician never sees it.
+- **What it does.** It clears the lock and the attempt counter. The password,
+  the authenticator and any security keys stay the same, and nobody is signed
+  in. A forgotten password still uses password recovery; a lost authenticator
+  still needs an authenticator reset.
+- **Outcomes.** "Account unlocked": the owner confirmed the account is active.
+  "This account is not locked": there was nothing to clear. "You can't unlock
+  this account": the account is outside your organisation, is an owner or
+  privileged account, or the identity service refused. "The unlock could not
+  be confirmed": choose **Unlock account** again; it resends the same command
+  and never unlocks twice. If you close the dialog instead, Helivanta reads the
+  identity service's record of that command within a few minutes and records
+  what happened. It never unlocks again on your behalf.
+- **For support: unsettled unlocks.** An unlock whose outcome could not be read
+  within seven days is recorded as unconfirmed (audit
+  `staff_account_unlock_unconfirmed`). Check the account's state in the
+  identity service and the command in its record. An unlock the identity
+  service never received is recorded as abandoned
+  (`staff_account_unlock_abandoned`); nothing changed, and the administrator
+  can unlock again.
+- **Owners and privileged accounts** (tenant owner, governance delegate,
+  pharmacy or supply owner, supply administrator) go to Helivanta support, as
+  for authenticator reset.
+- **What Workforce shows.** A **Locked** badge appears on the reviewed account
+  link only while the identity owner reports the account locked. **Unlock
+  account** appears beside it only for an ordinary member; a locked owner or
+  privileged account shows the badge alone. If the lock state cannot be read,
+  neither appears; refresh the Staff record or try again later.
+
 ## Release evidence
 
 The identity owner and its canonical Go/Zod models are onboarding-service.

@@ -37,6 +37,7 @@ import {
 } from "@helivanta/api";
 
 import { StaffMFARecoveryPanel } from "@/components/workforce/staff-mfa-recovery";
+import { StaffAccountUnlock } from "@/components/workforce/staff-account-unlock";
 
 import { StaffAccountInitiation } from "@/components/workforce/staff-account-initiation";
 
@@ -137,6 +138,21 @@ function LinkPanel({ hospital, staff, onClose, identity }: Props & { identity: I
             ? links.find((link) => link.status === "active")
             : undefined
         }
+      />
+      <StaffAccountUnlock
+        scope={{
+          tenantId: identity.tenant_id,
+          subject: identity.subject,
+          employerKind: "hospital",
+          employerId: hospital.id,
+          staffId: staff.id,
+        }}
+        link={
+          links.filter((link) => link.status === "active").length === 1
+            ? links.find((link) => link.status === "active")
+            : undefined
+        }
+        refresh={[loginLinksKey(scope)]}
       />
       {records.isPending ? (
         <p role="status">Loading account links…</p>

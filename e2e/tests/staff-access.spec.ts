@@ -257,6 +257,12 @@ test("native operating access opens qualified employer discovery without legacy 
   page,
 }) => {
   await login(page);
+  // login() lands on the dashboard, whose own requests (the organisation
+  // details prompt lists pharmacies, #1767) can still be in flight. Leave for
+  // the public home page, which starts none, so only operating access's own
+  // requests are recorded.
+  await page.goto("/");
+  await page.waitForLoadState("load");
   const legacy: string[] = [];
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;

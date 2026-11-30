@@ -191,7 +191,7 @@ and use the module's existing error mapping.
 
 1. Decode strictly into `BusinessProfileUpdate`. If `Validate` fails, return
    `400 invalid_request`. Also reject unknown fields. The head-office state is any
-   supported state. See "Decisions that need the user", item 1.
+   supported state (decision 5).
 2. Lock the row (`SELECT … FOR UPDATE`) with the same tenant, id and kind filter
    as the read. No row returns 404, never 403. Cross-tenant is 404 under RLS.
 3. Stored profile equal to the submitted one, and `version = expectedVersion`:
@@ -254,7 +254,7 @@ so there is no new flag.
   the same form, prefilled. **Cancel** returns to the details without saving.
 - The form uses `useZodForm` + `Field`, `noValidate` and inline errors. The schema
   is `CustomerOrganizationProfileContract`, extended only with field messages
-  (see "Copy for approval").
+  (see section 7, Copy).
 - `AddressFields` and the same-address checkbox move out of `signup-form.tsx` into
   this component. Signup no longer uses them, so this is a move, not a shared
   extraction. Prefixes become `headOffice` and `mainBranch.address`, and ids get a
@@ -296,7 +296,7 @@ so there is no new flag.
   complete. There is no dismiss control. D3 says the dashboard prompts "until
   complete", and the card is one quiet line that removes itself.
 - It covers every editable hospital or pharmacy with no profile, legacy ones
-  included. See "Decisions that need the user", item 2.
+  included (decision 6).
 
 ### 4. Two-step signup form
 
@@ -342,10 +342,27 @@ so there is no new flag.
     because the old form posts only on its final submit.
   - The v1 wire contract does not change for signup.
 
-### 5. Copy for approval
+### 5. Head-office state is asked again (decided by the user 2026-11-30)
 
-Unchanged copy is listed so that the whole screen can be reviewed. Items marked
-**new** or **changed** need approval.
+The panel asks for the head-office state, with any supported state allowed.
+Helivanta does not store `Setup.StateCode` and does not tie the head office to
+it. Reason: nothing in Helivanta uses the signup state, and storing it would add
+a column and an initializer change for no consumer. The intake rule
+(head office matches the signup state) still applies to profiles submitted at
+signup, because onboarding-service enforces it there.
+
+### 6. The prompt covers every editable resource without a profile (decided by the user 2026-11-30)
+
+Every hospital or pharmacy the viewer can edit that has no profile gets the
+prompt. That includes legacy profile-less tenants and hospitals added later
+through `PUT /hospitals/:hospital`. One rule, `business_profile IS NULL`,
+decides completeness, and no signup marker is needed on the list rows.
+
+### 7. Copy (approved by the user 2026-11-30)
+
+Unchanged copy is listed so that the whole screen can be reviewed. The user
+approved every **new** and **changed** line below exactly as written on
+2026-11-30. Any further change needs a new approval.
 
 **Signup page (both steps)**
 
@@ -400,7 +417,7 @@ Unchanged copy is listed so that the whole screen can be reviewed. Items marked
 - Conflict (**new**): "Someone else changed these details. Reload to see the latest version." with button "Reload details"
 - Save failure (**new**): "We could not save the details. Try again."
 
-### 6. Tests
+### 8. Tests
 
 Every new assertion is first run against code with the guarded behaviour removed,
 to prove it can fail.
@@ -496,20 +513,3 @@ to prove it can fail.
   not load organisation details." with a retry. The API and shell must be
   promoted from the same revision. The release record must confirm this; it is
   not verified here.
-
-## Decisions that need the user
-
-1. **Head-office state versus the state chosen at signup.** Helivanta never stores
-   the signup state, and with no profile it is discarded after onboarding-service's
-   intake check. Recommended: the panel asks for the head-office state again, with
-   any supported state allowed, because nothing in Helivanta uses the signup state.
-   Alternative: store `Setup.StateCode` on the owner row at initialization, then
-   preselect it, or require the head office to match it (the intake rule today).
-   That adds a column and an initializer change.
-2. **Who the prompt covers.** Recommended: every hospital or pharmacy the viewer
-   can edit that has no profile. That includes legacy profile-less tenants and
-   hospitals added later through `PUT /hospitals/:hospital`, so one rule decides
-   completeness. Alternative: prompt only for the resource created by signup
-   (`workspace_initialized` audit). That needs a signup marker on the list rows.
-3. **Copy.** Approve or change the **new** and **changed** lines in "Copy for
-   approval".

@@ -74,7 +74,7 @@ func registryRoutes(g *platform.Router, deps platform.Deps) {
 		c.Header("Cache-Control", "no-store")
 		respond.OK(c, countryprofile.Configuration())
 	})
-	platform.ListRoute(g, "/pharmacies", PermCatalogueRead, h.listOrganizations)
+	platform.QueryListRoute(g, "/pharmacies", PermCatalogueRead, []platform.QueryFilter{{Key: "business_profile"}}, h.listOrganizations)
 	g.PUT("/pharmacies/:pharmacy", PermAccessManage, h.putOrganization)
 	g.GET("/pharmacies/:pharmacy/business-profile", PermAccessManage, h.getBusinessProfile)
 	g.PUT("/pharmacies/:pharmacy/business-profile", PermAccessManage, h.putBusinessProfile)
@@ -125,9 +125,26 @@ func (h *catalogueHandlers) listOrganizations(c *gin.Context, params pagination.
 	if !ok {
 		return nil, nil
 	}
+	missing := false
+	switch c.Query("business_profile") {
+	case "":
+	case "missing":
+		missing = true
+	default:
+		respond.Error(c, 400, "invalid_request", "business_profile must be missing")
+		return nil, nil
+	}
 	var rows []pharmacyOrganization
+	// Only a registry manager can save details, so only a manager has pharmacies to complete (#1767).
+	if missing && !registryManager(c) {
+		return rows, nil
+	}
 	err := h.db.WithTenant(c.Request.Context(), p.TenantID, func(tx *gorm.DB) error {
-		return tenantdb.ApplyKeyset(tx, params).Select(organizationColumns+`,EXISTS (SELECT 1 FROM pharmacy_business_profiles b
+		q := tx
+		if missing {
+			q = tx.Where(`NOT EXISTS (SELECT 1 FROM pharmacy_business_profiles m WHERE m.tenant_id=pharmacy_organizations.tenant_id AND m.pharmacy_id=pharmacy_organizations.id)`)
+		}
+		return tenantdb.ApplyKeyset(q, params).Select(organizationColumns+`,EXISTS (SELECT 1 FROM pharmacy_business_profiles b
   WHERE b.tenant_id=pharmacy_organizations.tenant_id AND b.pharmacy_id=pharmacy_organizations.id) AS business_profile_complete`).Where(`tenant_id=? AND (? OR EXISTS (
   SELECT 1 FROM pharmacy_outlets o JOIN pharmacy_outlet_access a ON a.tenant_id=o.tenant_id AND a.outlet_id=o.id
   WHERE o.tenant_id=pharmacy_organizations.tenant_id AND o.pharmacy_id=pharmacy_organizations.id AND a.subject=?))`, p.TenantID, registryManager(c), p.Subject).Find(&rows).Error

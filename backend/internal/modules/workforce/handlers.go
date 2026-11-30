@@ -64,9 +64,24 @@ func (h *handlers) listHospitals(c *gin.Context, params pagination.Params) ([]ho
 	if !ok {
 		return nil, nil
 	}
+	missing := false
+	switch c.Query("business_profile") {
+	case "":
+	case "missing":
+		missing = true
+	default:
+		respond.Error(c, http.StatusBadRequest, "invalid_request", "business_profile must be missing")
+		return nil, nil
+	}
 	var rows []hospital
 	err := h.db.WithTenant(c.Request.Context(), p.TenantID, func(tx *gorm.DB) error {
-		return tenantdb.ApplyKeyset(tx, params).Select(`id, name, created_at,
+		q := tx
+		// The dashboard prompt's filter: hospitals this subject manages that have no details (#1767).
+		if missing {
+			q = tx.Where(`business_profile IS NULL AND EXISTS (SELECT 1 FROM workforce_hospital_access m
+		 WHERE m.tenant_id = workforce_hospitals.tenant_id AND m.hospital_id = workforce_hospitals.id AND m.subject = ? AND m.level = 'manager')`, p.Subject)
+		}
+		return tenantdb.ApplyKeyset(q, params).Select(`id, name, created_at,
 		 (SELECT level FROM workforce_hospital_access a WHERE a.tenant_id = workforce_hospitals.tenant_id
 		 AND a.hospital_id = workforce_hospitals.id AND a.subject = ?) AS access_level,
 		 business_profile IS NOT NULL AS business_profile_complete`, p.Subject).

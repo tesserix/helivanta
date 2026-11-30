@@ -182,3 +182,49 @@ func TestPharmacyListReportsProfileCompleteness(t *testing.T) {
 	require.Equal(t, 200, testutil.Do(r, "PUT", root+"/business-profile", "admin", profileUpdate(t, testProfile("10 Headquarters Road"), 0)).Code)
 	require.True(t, *complete())
 }
+
+// The dashboard prompt pages through the pharmacies with no details on the server (#1767 review I2).
+func TestPharmacyListFiltersMissingProfilesAcrossPages(t *testing.T) {
+	r, _ := newProfileHarness(t)
+	var missing []string
+	for range 3 {
+		id, _ := managedPharmacy(t, r)
+		missing = append(missing, id)
+	}
+	_, complete := managedPharmacy(t, r)
+	require.Equal(t, 200, testutil.Do(r, "PUT", complete+"/business-profile", "admin", profileUpdate(t, testProfile("10 Headquarters Road"), 0)).Code)
+	type page struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+		Page struct {
+			HasMore    bool    `json:"has_more"`
+			NextCursor *string `json:"next_cursor"`
+		} `json:"page"`
+	}
+	var seen []string
+	path := "/v1/pharmacy/pharmacies?business_profile=missing&limit=2"
+	for pages := 0; ; pages++ {
+		require.Less(t, pages, 3)
+		res := testutil.Do(r, "GET", path, "admin", "")
+		require.Equal(t, 200, res.Code, res.Body.String())
+		var got page
+		require.NoError(t, json.Unmarshal(res.Body.Bytes(), &got))
+		for _, row := range got.Data {
+			seen = append(seen, row.ID)
+		}
+		if !got.Page.HasMore {
+			break
+		}
+		require.Equal(t, 400, testutil.Do(r, "GET", "/v1/pharmacy/pharmacies?limit=2&cursor="+*got.Page.NextCursor, "admin", "").Code, "a filtered cursor is bound to its filter")
+		path = "/v1/pharmacy/pharmacies?business_profile=missing&limit=2&cursor=" + *got.Page.NextCursor
+	}
+	require.ElementsMatch(t, missing, seen)
+	require.Equal(t, 400, testutil.Do(r, "GET", "/v1/pharmacy/pharmacies?business_profile=present", "admin", "").Code)
+	// A reader without registry management sees no candidates to complete.
+	res := testutil.Do(r, "GET", "/v1/pharmacy/pharmacies?business_profile=missing", "reader", "")
+	require.Equal(t, 200, res.Code, res.Body.String())
+	var none page
+	require.NoError(t, json.Unmarshal(res.Body.Bytes(), &none))
+	require.Empty(t, none.Data)
+}

@@ -82,6 +82,37 @@ func HandlerScopedQueryListRoute[T Keyed](r *Router, path string, permission aut
 	r.handleHandlerScope("GET", path, permission, hospitalParam, true, listHandlersWithScope(path, h, scope, maxLimit)...)
 }
 
+// QueryListRoute is ListRoute with cursor-bound query filters: a cursor minted under one filter
+// value is refused under another. With every filter at its default the scope is empty, so the
+// unfiltered list keeps the cursors it issued before the filter existed.
+func QueryListRoute[T Keyed](r *Router, path string, perm authz.Permission, filters []QueryFilter, h ListHandler[T]) {
+	if len(filters) == 0 {
+		panic("platform: a query list requires a filter")
+	}
+	for _, filter := range filters {
+		if filter.Key == "" || filter.Key == "cursor" || filter.Key == "limit" {
+			panic("platform: a query list requires a domain filter")
+		}
+	}
+	scope := func(c *gin.Context, p authn.Principal) string {
+		key, filtered := p.Subject+"\x00"+c.FullPath(), false
+		for _, filter := range filters {
+			value := c.Query(filter.Key)
+			if value == "" {
+				value = filter.Default
+			}
+			filtered = filtered || value != filter.Default
+			key += "\x00" + value
+		}
+		if !filtered {
+			return ""
+		}
+		digest := sha256.Sum256([]byte(key))
+		return hex.EncodeToString(digest[:])
+	}
+	r.handle("GET", path, perm, true, listHandlersWithScope(path, h, scope, 0))
+}
+
 func queryCursorScope(scopeParam string, filters []QueryFilter, maxLimit int) func(*gin.Context, authn.Principal) string {
 	valid := scopeParam != "" && len(filters) > 0 && maxLimit >= 1 && maxLimit <= pagination.MaxLimit
 	for _, filter := range filters {

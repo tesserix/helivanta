@@ -220,3 +220,55 @@ func TestHospitalListReportsProfileCompleteness(t *testing.T) {
 	require.Equal(t, 200, testutil.Do(r, "PUT", root+"/business-profile", "admin", profileUpdate(t, testProfile("10 Headquarters Road"), 0)).Code)
 	require.True(t, complete())
 }
+
+type hospitalPage struct {
+	Data []struct {
+		ID          string `json:"id"`
+		AccessLevel string `json:"access_level"`
+	} `json:"data"`
+	Page struct {
+		HasMore    bool    `json:"has_more"`
+		NextCursor *string `json:"next_cursor"`
+	} `json:"page"`
+}
+
+// The dashboard prompt asks the server for every hospital the viewer manages that has
+// no details, page by page, instead of filtering one page in the browser (#1767 review I2).
+func TestHospitalListFiltersMissingProfilesAcrossPages(t *testing.T) {
+	r, _ := newProfileHarness(t)
+	var missing []string
+	for range 3 {
+		id, _ := managedHospital(t, r)
+		missing = append(missing, id)
+	}
+	_, complete := managedHospital(t, r)
+	require.Equal(t, 200, testutil.Do(r, "PUT", complete+"/business-profile", "admin", profileUpdate(t, testProfile("10 Headquarters Road"), 0)).Code)
+	readOnly, _ := managedHospital(t, r)
+	require.Equal(t, 200, testutil.Do(r, "PUT", "/v1/workforce/hospitals/"+readOnly+"/access/user-admin", "admin", `{"level":"reader"}`).Code)
+
+	var seen []string
+	path := "/v1/workforce/hospitals?business_profile=missing&limit=2"
+	for pages := 0; ; pages++ {
+		require.Less(t, pages, 3)
+		res := testutil.Do(r, "GET", path, "admin", "")
+		require.Equal(t, 200, res.Code, res.Body.String())
+		var page hospitalPage
+		require.NoError(t, json.Unmarshal(res.Body.Bytes(), &page))
+		for _, row := range page.Data {
+			require.Equal(t, "manager", row.AccessLevel)
+			seen = append(seen, row.ID)
+		}
+		if !page.Page.HasMore {
+			break
+		}
+		require.Equal(t, 400, testutil.Do(r, "GET", "/v1/workforce/hospitals?limit=2&cursor="+*page.Page.NextCursor, "admin", "").Code, "a filtered cursor is bound to its filter")
+		path = "/v1/workforce/hospitals?business_profile=missing&limit=2&cursor=" + *page.Page.NextCursor
+	}
+	require.ElementsMatch(t, missing, seen, "only managed hospitals without details, across pages")
+	require.Equal(t, 400, testutil.Do(r, "GET", "/v1/workforce/hospitals?business_profile=present", "admin", "").Code)
+	unfiltered := testutil.Do(r, "GET", "/v1/workforce/hospitals", "admin", "")
+	require.Equal(t, 200, unfiltered.Code)
+	var all hospitalPage
+	require.NoError(t, json.Unmarshal(unfiltered.Body.Bytes(), &all))
+	require.Len(t, all.Data, 5, "the unfiltered list is unchanged")
+}

@@ -48,7 +48,7 @@ await cp(resolve(root, "apps/shell/.next/static"), resolve(standalone, "apps/she
   recursive: true,
 });
 const server = spawn(process.execPath, [resolve(standalone, "apps/shell/server.js")], {
-  env: { ...process.env, HOSTNAME: "127.0.0.1", PORT: "4301" },
+  env: { ...process.env, API_URL: "http://127.0.0.1:8081", HOSTNAME: "127.0.0.1", PORT: "4301" },
   stdio: "inherit",
 });
 let browser;
@@ -59,7 +59,9 @@ try {
     try {
       const response = await fetch(url + "/docs", { redirect: "manual" });
       if (response.status === 307) break;
-    } catch {}
+    } catch (error) {
+      if (Date.now() > deadline) throw error;
+    }
     if (Date.now() > deadline || server.exitCode !== null)
       throw new Error("Built Shell did not become ready");
     await new Promise((done) => setTimeout(done, 250));
@@ -120,9 +122,11 @@ try {
   await expect(
     page.getByRole("navigation", { name: "Documentation topics" }).filter({ visible: true }),
   ).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
+  expect(
+    await page.evaluate(
+      () => globalThis.document.documentElement.scrollWidth <= globalThis.window.innerWidth,
+    ),
+  ).toBe(true);
   await page.screenshot({
     path: resolve(root, "artifacts/documentation/reader-mobile.png"),
     fullPage: true,

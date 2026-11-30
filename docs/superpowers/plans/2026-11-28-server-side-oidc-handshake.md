@@ -62,6 +62,7 @@ Each slice is its own PR, merged only when CI is green.
 
 - Remove the old redirect URIs (dev bootstrap, the claim file, and the live app as an operator step).
 - Remove `app/api/auth/callback` and the id_token body path of `POST /v1/auth/login`.
+- Done 2026-11-30, after slice 3 reached production: nothing but tests and `scripts/zitadel-verify-login.mjs` called the route, so it is removed entirely; the decision's tests drive `issueSession` directly; `ratelimit.spec.ts` and `support/id-token.ts` are deleted for the Go budget tests; the claim change is a separate `tesserix-k8s` commit. See the spec's slice 4 notes.
 
 ## Review focus
 

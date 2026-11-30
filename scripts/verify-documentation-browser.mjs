@@ -136,6 +136,13 @@ try {
     expect(result.headers()["content-type"]).toContain(type);
     expect((await result.body()).length).toBeGreaterThan(1000);
   }
+  await page.goto(url + "/docs/pharmacy/downloads");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Download pharmacy guide (PDF)" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("pharmacy-guide.pdf");
+  expect(await download.failure()).toBeNull();
   revoked = true;
   expect((await context.request.get(url + "/docs/downloads/pharmacy-guide.pdf")).status()).toBe(
     401,

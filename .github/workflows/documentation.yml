@@ -25,6 +25,10 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache: false
       - run: pnpm install --frozen-lockfile
       - name: Verify published content and generated release inventory
         run: |

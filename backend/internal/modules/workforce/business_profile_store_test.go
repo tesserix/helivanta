@@ -108,4 +108,17 @@ func TestBusinessProfilesMigrationBackfillsIntakeAndGuardsHistory(t *testing.T) 
 		return tx.Raw(`SELECT business_profile_version FROM workforce_hospitals WHERE id=?`, direct).Scan(&version).Error
 	}))
 	require.Equal(t, int64(1), version, "no writer chooses the first version")
+	// A pod still running the previous initializer writes intake only (rolling deploy, #1767 review M2).
+	intakeOnly := uuid.Must(uuid.NewV7())
+	require.NoError(t, exec(`INSERT INTO workforce_hospitals(tenant_id,id,name,onboarding_profile) VALUES(?,?,'TEST Intake Only',?::jsonb)`, testutil.TenantA, intakeOnly, intake))
+	var current struct {
+		Version int64
+		Profile *string
+	}
+	require.NoError(t, db.WithTenant(ctx, testutil.TenantA, func(tx *gorm.DB) error {
+		return tx.Raw(`SELECT business_profile_version AS version,business_profile::text AS profile FROM workforce_hospitals WHERE id=?`, intakeOnly).Scan(&current).Error
+	}))
+	require.Equal(t, int64(1), current.Version, "intake alone becomes the first current version")
+	require.NotNil(t, current.Profile)
+	require.JSONEq(t, intake, *current.Profile)
 }

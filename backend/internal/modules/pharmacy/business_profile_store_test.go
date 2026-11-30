@@ -73,6 +73,18 @@ func TestPharmacyBusinessProfilesMigrationBackfillsIntakeAndGuardsHistory(t *tes
 	require.Error(t, exec(`DELETE FROM pharmacy_business_profiles WHERE tenant_id=? AND pharmacy_id=?`, testutil.TenantA, withIntake), "current profiles are never deleted")
 	require.Error(t, exec(`INSERT INTO pharmacy_business_profiles(tenant_id,pharmacy_id,profile,version) VALUES(?,?,?::jsonb,2)`, testutil.TenantA, without, intake), "a first profile is version 1")
 	require.NoError(t, exec(`INSERT INTO pharmacy_business_profiles(tenant_id,pharmacy_id,profile,version) VALUES(?,?,?::jsonb,1)`, testutil.TenantA, without, intake))
+	// A pod still running the previous initializer writes intake only (rolling deploy, #1767 review M2).
+	intakeOnly := uuid.Must(uuid.NewV7())
+	require.NoError(t, exec(`INSERT INTO pharmacy_organizations(id,tenant_id,code,name,ownership_type,onboarding_profile) VALUES(?,?,'TEST-INTAKE-ONLY','TEST Intake Only','independent',?::jsonb)`, intakeOnly, testutil.TenantA, intake))
+	var created struct {
+		Version int64
+		Profile string
+	}
+	require.NoError(t, db.WithTenant(ctx, testutil.TenantA, func(tx *gorm.DB) error {
+		return tx.Raw(`SELECT version,profile::text AS profile FROM pharmacy_business_profiles WHERE pharmacy_id=?`, intakeOnly).Scan(&created).Error
+	}))
+	require.Equal(t, int64(1), created.Version, "intake alone becomes the first current version")
+	require.JSONEq(t, intake, created.Profile)
 	var foreign int64
 	require.NoError(t, db.WithTenant(ctx, testutil.TenantB, func(tx *gorm.DB) error {
 		return tx.Raw(`SELECT count(*) FROM pharmacy_business_profiles`).Scan(&foreign).Error

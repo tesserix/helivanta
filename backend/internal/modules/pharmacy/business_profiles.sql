@@ -49,6 +49,17 @@ CREATE TRIGGER pharmacy_business_profile_version BEFORE INSERT OR UPDATE ON phar
 CREATE TRIGGER pharmacy_business_profile_retained BEFORE DELETE OR TRUNCATE ON pharmacy_business_profiles
   FOR EACH STATEMENT EXECUTE FUNCTION pharmacy_catalogue_immutable();
 
+-- Signup intake is the first current profile, whoever inserts the organisation (an older initializer included).
+CREATE FUNCTION pharmacy_business_profile_from_intake() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.onboarding_profile IS NOT NULL THEN
+    INSERT INTO pharmacy_business_profiles (tenant_id, pharmacy_id, profile, version) VALUES (NEW.tenant_id, NEW.id, NEW.onboarding_profile, 1);
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER pharmacy_business_profile_from_intake AFTER INSERT ON pharmacy_organizations
+  FOR EACH ROW EXECUTE FUNCTION pharmacy_business_profile_from_intake();
+
 -- Existing intake becomes version 1. The owner is subject to forced RLS and sees no tenant here,
 -- so the backfill lifts it on the source for this one statement, before the new table's RLS exists.
 ALTER TABLE pharmacy_organizations NO FORCE ROW LEVEL SECURITY;

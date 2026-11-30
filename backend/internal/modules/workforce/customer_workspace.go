@@ -77,8 +77,8 @@ func NewCustomerWorkspaceInitializer(deps platform.Deps) func(context.Context, c
 				}
 				profile = string(raw)
 			}
-			// Signup details become version 1 of the current profile; onboarding_profile keeps them as write-once intake (#1767).
-			if err := tx.Exec(`INSERT INTO workforce_hospitals(tenant_id,id,name,establishment_kind,pharmacy_ownership_type,onboarding_profile,business_profile) VALUES(?,?,?,?,NULLIF(?,''),?::jsonb,?::jsonb)`, in.TenantID, resource, name, in.Kind, ownership, profile, profile).Error; err != nil {
+			// The insert trigger makes intake version 1 of the current profile (#1767).
+			if err := tx.Exec(`INSERT INTO workforce_hospitals(tenant_id,id,name,establishment_kind,pharmacy_ownership_type,onboarding_profile) VALUES(?,?,?,?,NULLIF(?,''),?::jsonb)`, in.TenantID, resource, name, in.Kind, ownership, profile).Error; err != nil {
 				return err
 			}
 			if err := tx.Exec(`INSERT INTO workforce_hospital_access(tenant_id,hospital_id,subject,level) VALUES(?,?,?,'manager')`, in.TenantID, resource, in.OwnerSubject).Error; err != nil {

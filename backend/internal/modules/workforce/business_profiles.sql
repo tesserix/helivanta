@@ -25,6 +25,10 @@ ALTER TABLE workforce_hospitals FORCE ROW LEVEL SECURITY;
 CREATE FUNCTION workforce_business_profile_version() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP = 'INSERT' THEN
+    -- Signup intake is the first current profile, whoever inserts it (an older initializer included).
+    IF NEW.business_profile IS NULL AND NEW.establishment_kind = 'hospital' THEN
+      NEW.business_profile := NEW.onboarding_profile;
+    END IF;
     NEW.business_profile_version := CASE WHEN NEW.business_profile IS NULL THEN 0 ELSE 1 END;
     RETURN NEW;
   END IF;

@@ -243,7 +243,8 @@ async function main() {
   }
 
   // Both callbacks stay registered until #915 slice 4 removes the first:
-  // /api/auth/callback is today's browser-side code exchange, and
+  // /api/auth/callback is the retired browser-side callback (it now only
+  // redirects to /login), and
   // /api/v1/auth/oidc/callback is the API's server-side one (#915, D7.1).
   // Order matters: provisionApp takes the login origin from the first entry.
   const callbacks = (port) => [
@@ -255,7 +256,7 @@ async function main() {
   // than idle-timeout.spec.ts signs in through.
   //
   // The real redirect URI #838 Task 7 (apps/shell) serves:
-  // app/api/auth/callback/page.tsx for the full redirect flow. There
+  // app/api/auth/callback/route.ts, now a redirect to /login. There
   // used to be a second one, app/api/auth/silent-renew/page.tsx, for a
   // hidden-iframe renewal flow (design spec D4a) — deleted by #916
   // (design spec D1): that flow depended on Zitadel's SameSite=Lax

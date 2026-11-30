@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   beginTenantTransition,
-  cancelTenantTransition,
   clearPermissionsCache,
   clearRenewAt,
   notifySessionChanged,
@@ -12,13 +11,7 @@ import {
   useApiQuery,
   accountProfileSchema,
 } from "@helivanta/api";
-import {
-  Button,
-  ConfirmDialog,
-  endZitadelSession,
-  SIGNED_OUT_MARK,
-  useConfirmLeave,
-} from "@helivanta/ui";
+import { Button, ConfirmDialog, useConfirmLeave } from "@helivanta/ui";
 
 export function TenantPicker() {
   const profileQuery = useApiQuery(["iam", "me", "profile"], "/iam/me/profile");
@@ -31,24 +24,23 @@ export function TenantPicker() {
   const switchAccount = useApiMutation(
     async () => {
       beginTenantTransition();
+      let confirmed = false;
       try {
         const result = await fetch("/logout", { method: "POST" });
-        if (!result.ok || (await result.json()).ok !== true) {
-          throw new Error(
-            "Account switching could not be confirmed. Your current account has not been replaced. Please try again.",
-          );
-        }
+        confirmed = result.ok && (await result.json()).ok === true;
       } catch {
-        cancelTenantTransition();
-        throw new Error(
-          "Account switching could not be confirmed. Your current account has not been replaced. Please try again.",
-        );
+        // Unconfirmed, below.
       }
       clearPermissionsCache();
       clearRenewAt();
       cache.clear();
       notifySessionChanged();
-      await endZitadelSession(SIGNED_OUT_MARK);
+      // POST /logout revoked the session, ended the Zitadel session and set
+      // the signed-out cookie (#915 spec D4/D5): /login shows the button. A
+      // sign-out it did not confirm has still dropped this browser's session
+      // cookie, so the current account is gone either way; the failure
+      // landing never resumes a session (#915 C1).
+      window.location.href = confirmed ? "/login" : "/login?signout=failed";
     },
     { suppressErrorToast: true },
   );
@@ -84,11 +76,6 @@ export function TenantPicker() {
           switchAccount.mutate();
         }}
       />
-      {switchAccount.error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {switchAccount.error.message}
-        </p>
-      ) : null}
     </div>
   );
 }

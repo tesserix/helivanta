@@ -39,6 +39,8 @@ func (*fakeUserStateChecker) MembershipEligible(context.Context, string, string)
 	return true, nil
 }
 
+func (*fakeUserStateChecker) EndZitadelSession(context.Context, string) error { return nil }
+
 func TestModulesReturnsIAMFirst(t *testing.T) {
 	mods := Modules(nil, nil)
 	require.NotEmpty(t, mods)
@@ -148,4 +150,7 @@ func TestNewRegistryGivesIAMTheExactUserStateCheckerPassedIn(t *testing.T) {
 	// Same login client for GET /me/profile (#1428): dropped, the account menu 503s for everyone.
 	require.Same(t, userState, found.UserProfileReaderForTest(),
 		"bootstrap.NewRegistry must hand the iam module the same identity provider as its profile reader")
+	// Dropped, sign-out leaves every Zitadel session alive (#915 D4), logged only.
+	require.Same(t, userState, found.ZitadelSessionEnderForTest(),
+		"bootstrap.NewRegistry must hand the iam module the same identity provider to end Zitadel sessions")
 }

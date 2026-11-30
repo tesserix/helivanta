@@ -27,9 +27,26 @@ type revocationHandlers struct {
 	bus     *events.Bus
 	checker *RevocationChecker
 	roles   platform.RoleLister
+	// sessions ends the Zitadel session sign-out leaves behind (#915 D4).
+	sessions ZitadelSessionEnder
 }
 
-// signOut ends every session for the calling subject, on every device.
+// SignOutIdleTolerance is the one authn.IdleTolerantRoute the /v1 chain
+// mounts (bootstrap.V1Chain): idle teardown must still be able to sign out,
+// or its Zitadel session survives (#915). See authn.IdleTolerantRoute for
+// why that can only end access, never grant it.
+var SignOutIdleTolerance = authn.IdleTolerantRoute(http.MethodPost, "/v1/iam/me/sign-out")
+
+const (
+	// sessionEndedCookie tells /login a session just ended here, so it shows
+	// the landing and its wording instead of starting a sign-in (#915 spec
+	// D5, #847). Read and cleared by the shell's /login.
+	sessionEndedCookie = "helivanta_ended"
+	sessionEndedMaxAge = 5 * 60
+)
+
+// signOut ends every session for the calling subject, on every device, or
+// with ?scope=session only the calling session (idle teardown, #848 D6).
 //
 // Helivanta session tokens carry no session identifier, so revocation is
 // necessarily by subject — see the design spec's D5 (the #838 Zitadel
@@ -44,15 +61,65 @@ func (h *revocationHandlers) signOut(c *gin.Context) {
 		respond.Unauthenticated(c, "missing principal")
 		return
 	}
-	if err := h.revoke(c.Request.Context(), p.Subject, time.Now().UTC(), "sign_out", p.Subject); err != nil {
-		respond.InternalErr(c, err, "could not sign out")
+	ended := "signed_out"
+	switch c.Query("scope") {
+	case "":
+		if err := h.revoke(c.Request.Context(), p.Subject, time.Now().UTC(), "sign_out", p.Subject); err != nil {
+			respond.InternalErr(c, err, "could not sign out")
+			return
+		}
+		audit.Log(c.Request.Context(), requestid.Logger(c), slog.LevelInfo, "auth.session.signed_out", "signed out",
+			"subject", p.Subject, "tenant_id", p.TenantID)
+	case "session":
+		// Idle teardown (#848 D6): only this session ends, so no watermark;
+		// the person's other sessions stay valid. The idle token itself is
+		// already refused everywhere but here by its own deadline, and this
+		// mode only does less than a sign-out, so a caller choosing it can
+		// never gain access by it.
+		ended = "idle"
+		audit.Log(c.Request.Context(), requestid.Logger(c), slog.LevelInfo, "auth.session.ended", "session ended",
+			"subject", p.Subject, "tenant_id", p.TenantID, "scope", "session")
+	default:
+		respond.Error(c, http.StatusBadRequest, "invalid_request", "unknown sign-out scope")
 		return
 	}
-	audit.Log(c.Request.Context(), requestid.Logger(c), slog.LevelInfo, "auth.session.signed_out", "signed out",
-		"subject", p.Subject, "tenant_id", p.TenantID)
+	h.endZitadelSession(c, p)
 	authn.ClearAccountDiscovery(c)
 	authn.ClearPasswordRecovery(c)
+	// For a direct caller. The shell's POST /logout calls this route server
+	// to server and drops this Set-Cookie; it sets the browser's own.
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name: sessionEndedCookie, Value: ended, Path: "/login", MaxAge: sessionEndedMaxAge,
+		HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode,
+	})
 	respond.OK(c, gin.H{"signed_out": true})
+}
+
+// endZitadelSession deletes the Zitadel session this Helivanta session
+// recorded (#915 spec D4). It runs after the watermark commits and never
+// fails the sign-out: the watermark is what refuses the next request (#781),
+// and every interactive start sends prompt=login and refuses an auth_time
+// from before it, so a surviving Zitadel session cannot sign the next person
+// in. A delete that fails is logged at error level, so one that never works
+// is visible rather than silently leaving sessions alive.
+func (h *revocationHandlers) endZitadelSession(c *gin.Context, p authn.Principal) {
+	log := requestid.Logger(c)
+	ctx := c.Request.Context()
+	if p.ZitadelSessionID == "" {
+		// Minted before the server-side handshake, or by POST /v1/auth/login
+		// from an id_token without `sid`: there is no session id to end.
+		log.WarnContext(ctx, "sign-out: no zitadel session recorded, delete skipped", "subject", p.Subject)
+		return
+	}
+	if h.sessions == nil {
+		log.ErrorContext(ctx, "sign-out: zitadel session not ended, no session ender wired", "subject", p.Subject)
+		return
+	}
+	if err := h.sessions.EndZitadelSession(ctx, p.ZitadelSessionID); err != nil {
+		// Subject and stage only: the error names the request path, which
+		// carries the Zitadel session id.
+		log.ErrorContext(ctx, "sign-out: zitadel session not ended", "subject", p.Subject, "stage", "zitadel_session_delete")
+	}
 }
 
 // adminRevoke lets a tenant admin cut off a compromised account

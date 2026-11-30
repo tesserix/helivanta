@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { readStoredIdToken } from "./support/stored-session";
-import { login } from "./support/login";
+import { signInForIdToken } from "./support/id-token";
+import { specAdmin } from "./support/login";
 
 // #841: the login-exchange limiter must actually refuse, and the client
 // must be told when to come back — and the answer must be true, not
@@ -61,15 +61,9 @@ test("draining the login budget is refused with a Retry-After that is honest", a
   // and the flood below is bounded at MAX_ATTEMPTS round trips on top.
   test.setTimeout(180_000);
 
-  await login(page);
-  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
-
-  // readStoredIdToken (support/stored-session.ts, #976 — replaced the
-  // dev-only window.__hmsUserManager hook production builds never expose)
-  // is the same technique e2e/tests/signout.spec.ts uses to get at the raw
-  // id_token oidc-client-ts holds in sessionStorage — there is no bundler
-  // inside page.evaluate to import getUserManager() through directly.
-  const idToken = await readStoredIdToken(page);
+  // The browser holds no id_token any more (#915); the spec obtains one
+  // itself, for the route that still takes one (support/id-token.ts).
+  const idToken = await signInForIdToken(page, specAdmin());
   expect(idToken, "precondition: a live Zitadel ID token was captured after login").toBeTruthy();
 
   const flood = await page.evaluate(

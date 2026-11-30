@@ -75,6 +75,7 @@ func newChainHarness(t *testing.T, guards ...gin.HandlerFunc) (*gin.Engine, *ses
 		identity = guards[0]
 	}
 	v1 := e.Group("/v1", bootstrap.V1Chain(requestVerifier, chainNeverRevoked{}, limiter, cfg, chainAllowResolver{}, identity)...)
+	v1.POST("/iam/me/sign-out", func(c *gin.Context) { c.Status(http.StatusOK) })
 	v1.GET("/whoami", func(c *gin.Context) {
 		p, _ := authn.PrincipalFrom(c)
 		c.JSON(http.StatusOK, gin.H{"subject": p.Subject, "tenant_id": p.TenantID})
@@ -178,4 +179,21 @@ func forgeRS256Token(t *testing.T) string {
 	// refuses to hand back a key at all for a non-Ed25519 method, so no
 	// signature could ever pass regardless of what bytes fill it in.
 	return base64.RawURLEncoding.EncodeToString(h) + "." + base64.RawURLEncoding.EncodeToString(p) + "."
+}
+
+// #915 I1: the production chain admits an idle session to sign-out only,
+// so idle teardown can end it; every other route still refuses it.
+func TestV1ChainLetsOnlySignOutAdmitAnIdleSession(t *testing.T) {
+	e, signer := newChainHarness(t)
+	token, err := signer.Mint("user-1", "11111111-1111-1111-1111-111111111111", time.Now(), time.Now().Add(-time.Minute), "", "")
+	require.NoError(t, err)
+	do := func(method, path string) int {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(method, path, nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		e.ServeHTTP(w, req)
+		return w.Code
+	}
+	require.Equal(t, http.StatusOK, do(http.MethodPost, "/v1/iam/me/sign-out"))
+	require.Equal(t, http.StatusUnauthorized, do(http.MethodGet, "/v1/whoami"))
 }

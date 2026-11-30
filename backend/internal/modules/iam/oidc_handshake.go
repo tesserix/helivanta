@@ -42,7 +42,7 @@ const (
 	// reaches the API under /api, as every /v1 route.
 	oidcCallbackPath = "/api/v1/auth/oidc/callback"
 	// maxLoginHint mirrors the credential card, which takes at most 320
-	// characters of a login hint (apps/shell/app/login/page.tsx).
+	// characters of a login hint (apps/shell/app/login/login-card.tsx).
 	maxLoginHint = 320
 	// orgScopePrefix pins an authorize request to one tenant's Zitadel
 	// organisation, built exactly as workspaceSigninScope builds it

@@ -5,6 +5,7 @@ import {
   RenewalFailedError,
   RenewalUnavailableError,
   FALLBACK_RENEWAL_INTERVAL_MS,
+  FIRST_RENEWAL_DELAY_MS,
 } from "@/lib/renew";
 import {
   PERMISSIONS_CACHE_KEY,
@@ -57,7 +58,7 @@ describe("SessionRenewal", () => {
     renderWithProviders(<SessionRenewal />);
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(findScheduledCall(setTimeoutSpy, FALLBACK_RENEWAL_INTERVAL_MS)).toBeUndefined();
+    expect(findScheduledCall(setTimeoutSpy, FIRST_RENEWAL_DELAY_MS)).toBeUndefined();
     expect(renewSession).not.toHaveBeenCalled();
     setTimeoutSpy.mockRestore();
   });
@@ -72,7 +73,7 @@ describe("SessionRenewal", () => {
       renderWithProviders(<SessionRenewal />);
       await new Promise((resolve) => setTimeout(resolve, 0));
 
-      expect(findScheduledCall(setTimeoutSpy, FALLBACK_RENEWAL_INTERVAL_MS)).toBeUndefined();
+      expect(findScheduledCall(setTimeoutSpy, FIRST_RENEWAL_DELAY_MS)).toBeUndefined();
       expect(renewSession).not.toHaveBeenCalled();
       setTimeoutSpy.mockRestore();
     },
@@ -85,7 +86,7 @@ describe("SessionRenewal", () => {
     renderWithProviders(<SessionRenewal />);
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(findScheduledCall(setTimeoutSpy, FALLBACK_RENEWAL_INTERVAL_MS)).toBeUndefined();
+    expect(findScheduledCall(setTimeoutSpy, FIRST_RENEWAL_DELAY_MS)).toBeUndefined();
     expect(renewSession).not.toHaveBeenCalled();
     setTimeoutSpy.mockRestore();
   });
@@ -103,7 +104,7 @@ describe("SessionRenewal", () => {
 
       renderWithProviders(<SessionRenewal />);
       await waitFor(() =>
-        expect(findScheduledCall(setTimeoutSpy, FALLBACK_RENEWAL_INTERVAL_MS)).toBeDefined(),
+        expect(findScheduledCall(setTimeoutSpy, FIRST_RENEWAL_DELAY_MS)).toBeDefined(),
       );
       setTimeoutSpy.mockRestore();
     },
@@ -115,16 +116,16 @@ describe("SessionRenewal", () => {
   // "SessionRenewal's FIRST renewal" block below). This case is the
   // no-stored-schedule one, which beforeEach's sessionStorage.clear()
   // establishes.
-  it("schedules the first renewal at the bounded fallback interval when nothing was stored", async () => {
+  it("schedules the first renewal at the floor when nothing was stored", async () => {
     const setTimeoutSpy = vi.spyOn(window, "setTimeout");
     renewSession.mockResolvedValue({ renewAt: undefined });
 
     renderWithProviders(<SessionRenewal />);
     await waitFor(() =>
-      expect(findScheduledCall(setTimeoutSpy, FALLBACK_RENEWAL_INTERVAL_MS)).toBeDefined(),
+      expect(findScheduledCall(setTimeoutSpy, FIRST_RENEWAL_DELAY_MS)).toBeDefined(),
     );
 
-    const [callback] = findScheduledCall(setTimeoutSpy, FALLBACK_RENEWAL_INTERVAL_MS)!;
+    const [callback] = findScheduledCall(setTimeoutSpy, FIRST_RENEWAL_DELAY_MS)!;
     callback();
     await waitFor(() => expect(renewSession).toHaveBeenCalledTimes(1));
 
@@ -140,7 +141,7 @@ describe("SessionRenewal", () => {
 
     renderWithProviders(<SessionRenewal />);
     const [firstCallback] = await waitFor(() => {
-      const call = findScheduledCall(setTimeoutSpy, FALLBACK_RENEWAL_INTERVAL_MS);
+      const call = findScheduledCall(setTimeoutSpy, FIRST_RENEWAL_DELAY_MS);
       expect(call).toBeDefined();
       return call!;
     });
@@ -173,7 +174,7 @@ describe("SessionRenewal", () => {
 
     renderWithProviders(<SessionRenewal />);
     const [callback] = await waitFor(() => {
-      const call = findScheduledCall(setTimeoutSpy, FALLBACK_RENEWAL_INTERVAL_MS);
+      const call = findScheduledCall(setTimeoutSpy, FIRST_RENEWAL_DELAY_MS);
       expect(call).toBeDefined();
       return call!;
     });
@@ -245,7 +246,7 @@ describe("SessionRenewal", () => {
 
     renderWithProviders(<SessionRenewal />);
     const [callback] = await waitFor(() => {
-      const call = findScheduledCall(setTimeoutSpy, FALLBACK_RENEWAL_INTERVAL_MS);
+      const call = findScheduledCall(setTimeoutSpy, FIRST_RENEWAL_DELAY_MS);
       expect(call).toBeDefined();
       return call!;
     });
@@ -280,7 +281,7 @@ describe("SessionRenewal", () => {
 
     renderWithProviders(<SessionRenewal />);
     const [callback] = await waitFor(() => {
-      const call = findScheduledCall(setTimeoutSpy, FALLBACK_RENEWAL_INTERVAL_MS);
+      const call = findScheduledCall(setTimeoutSpy, FIRST_RENEWAL_DELAY_MS);
       expect(call).toBeDefined();
       return call!;
     });
@@ -307,7 +308,7 @@ describe("SessionRenewal", () => {
 
     renderWithProviders(<SessionRenewal />);
     const [callback] = await waitFor(() => {
-      const call = findScheduledCall(setTimeoutSpy, FALLBACK_RENEWAL_INTERVAL_MS);
+      const call = findScheduledCall(setTimeoutSpy, FIRST_RENEWAL_DELAY_MS);
       expect(call).toBeDefined();
       return call!;
     });
@@ -364,18 +365,20 @@ describe("SessionRenewal's FIRST renewal", () => {
     setTimeoutSpy.mockRestore();
   });
 
-  // The other direction, and the reason FALLBACK_RENEWAL_INTERVAL_MS is
-  // kept rather than deleted: with nothing stored (a browser that blocks
-  // sessionStorage, a tab opened straight onto a deep link with a session
-  // cookie already present), behaviour is byte-for-byte what it was
-  // before F3 — not an error, and not a zero-delay retry.
-  it("falls back to the bounded interval when no schedule was stored", async () => {
+  // The other direction (#915): with nothing stored, which is every tab
+  // right after a sign-in now that the API's callback cannot hand the
+  // browser `renew_at`, the first renewal is at the floor, so even the
+  // shortest valid SESSION_TTL (90s) is renewed in time. Never the
+  // five-minute fallback (that lost every short session before its first
+  // renewal), and never a zero delay.
+  it("renews at the floor, not the five-minute fallback, when no schedule was stored", async () => {
     const setTimeoutSpy = vi.spyOn(window, "setTimeout");
 
     renderWithProviders(<SessionRenewal />);
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(findScheduledCall(setTimeoutSpy, FALLBACK_RENEWAL_INTERVAL_MS)).toBeDefined();
+    expect(findScheduledCall(setTimeoutSpy, FIRST_RENEWAL_DELAY_MS)).toBeDefined();
+    expect(findScheduledCall(setTimeoutSpy, FALLBACK_RENEWAL_INTERVAL_MS)).toBeUndefined();
     setTimeoutSpy.mockRestore();
   });
 

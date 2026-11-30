@@ -70,11 +70,11 @@ export interface RenewalResult {
   expiresAt: Date | undefined;
 }
 
-// FALLBACK_RENEWAL_INTERVAL_MS is used in three cases: (1) the very
-// first renewal after mount, before any server response exists to
-// derive a cadence from, (2) a 200 OK response whose `renew_at` (or
+// FALLBACK_RENEWAL_INTERVAL_MS is used in two cases (the first renewal
+// with no stored schedule is FIRST_RENEWAL_DELAY_MS, below, #915): (1) a
+// 200 OK response whose `renew_at` (or
 // whose body entirely — see the res.json() try/catch below) is
-// missing/unparseable, and (3) the UPPER bound of every
+// missing/unparseable, and (2) the UPPER bound of every
 // RenewalUnavailableError retry, which retryDelayMs below shortens when the
 // session has less than three of these intervals left (#941) — see
 // session-renewal.tsx's retry-cadence comment. It mirrors the value this file's own comment
@@ -108,6 +108,15 @@ export const FALLBACK_RENEWAL_INTERVAL_MS = 5 * 60 * 1000;
 //   window instead of the "within one TTL" bound spec D3 promises.
 export const MIN_RENEWAL_DELAY_MS = 30 * 1000;
 export const MAX_RENEWAL_DELAY_MS = 30 * 60 * 1000;
+
+// FIRST_RENEWAL_DELAY_MS is the first renewal when this tab holds no
+// schedule: after every sign-in, since the API's callback 302s straight to
+// the app and cannot hand the browser its `renew_at` (#915; the removed
+// browser callback page stored it), and for a tab opened onto a deep link.
+// The floor, not FALLBACK_RENEWAL_INTERVAL_MS: SESSION_TTL may be as short as
+// 90s (config.RequireSessionTTL), and a first renewal at five minutes lost
+// every such session. The server's answer schedules every renewal after it.
+export const FIRST_RENEWAL_DELAY_MS = MIN_RENEWAL_DELAY_MS;
 
 // nextRenewalDelayMs turns a (possibly absent) server-provided renewAt
 // into a setTimeout-safe delay, clamped to the bounds above. `now` is

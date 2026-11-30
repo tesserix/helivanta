@@ -573,3 +573,34 @@ func flipSignatureByte(tok string) string {
 	}
 	return string(b)
 }
+
+// #915: an expired token is told apart from every other refusal, so a
+// sign-out can know the token is dead everywhere; a tampered one is not.
+func TestVerify_TellsAnExpiredTokenApart(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(nil)
+	require.NoError(t, err)
+	signer, err := session.NewSigner(priv, testKID, testIssuer, time.Nanosecond)
+	require.NoError(t, err)
+	verifier, err := session.NewVerifier(pub, testKID, testIssuer)
+	require.NoError(t, err)
+	token, err := signer.Mint("user-123", "tenant-abc", fixedAuthTime(), fixedIdleDeadline(), "", "")
+	require.NoError(t, err)
+	time.Sleep(10 * time.Millisecond)
+
+	_, err = verifier.Verify(token)
+	require.ErrorIs(t, err, session.ErrTokenExpired)
+	require.ErrorIs(t, err, session.ErrInvalidToken, "still an invalid token to every other caller")
+
+	// The same expired token re-signed by another key: the signature fails
+	// first, so it is never reported as merely expired.
+	_, otherPriv, err := ed25519.GenerateKey(nil)
+	require.NoError(t, err)
+	other, err := session.NewSigner(otherPriv, testKID, testIssuer, time.Nanosecond)
+	require.NoError(t, err)
+	forged, err := other.Mint("user-123", "tenant-abc", fixedAuthTime(), fixedIdleDeadline(), "", "")
+	require.NoError(t, err)
+	time.Sleep(10 * time.Millisecond)
+	_, err = verifier.Verify(forged)
+	require.ErrorIs(t, err, session.ErrInvalidToken)
+	require.NotErrorIs(t, err, session.ErrTokenExpired)
+}

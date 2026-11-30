@@ -42,12 +42,20 @@ type AssignmentIdentityReader interface {
 	AssignmentCandidateIdentity(context.Context, string, string) (*customercontract.AssignmentCandidateIdentity, error)
 }
 
-// IdentityProvider is the shared Zitadel client for identity reads.
+// IdentityProvider is the shared Zitadel client for identity reads, and for
+// ending the Zitadel session behind a Helivanta sign-out.
 type IdentityProvider interface {
 	UserStateChecker
 	UserProfileReader
 	MembershipIdentityReader
 	AssignmentIdentityReader
+	ZitadelSessionEnder
+}
+
+// ZitadelSessionEnder ends a Zitadel session by id on the login-client PAT
+// (loginclient.Client.EndZitadelSession, #915 spec D4).
+type ZitadelSessionEnder interface {
+	EndZitadelSession(ctx context.Context, sessionID string) error
 }
 
 // renewalFraction renews short sessions after a third of their lifetime.

@@ -374,3 +374,19 @@ it("treats a pending sign-out cookie alone as no session", () => {
   expect(pendingOnly("/api/v1/iam/me/permissions").status).toBe(401);
   expect(pendingOnly("/login").headers.get("location")).toContain("/api/v1/auth/oidc/start");
 });
+
+it("keeps docs and RSC admissions private and refuses anonymous downloads", () => {
+  for (const path of ["/docs", "/docs/search", "/docs/pharmacy/tests/PH-COUNT-08"]) {
+    for (const headers of [new Headers(), new Headers({ rsc: "1", "next-router-prefetch": "1" })]) {
+      const response = middleware(new NextRequest(`https://helivanta.app${path}`, { headers }));
+      expect(response.status).toBe(307);
+      expect(response.headers.get("cache-control")).toContain("private, no-store");
+      expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    }
+  }
+  const response = middleware(
+    new NextRequest("https://helivanta.app/docs/downloads/pharmacy-guide.pdf"),
+  );
+  expect(response.status).toBe(401);
+  expect(response.headers.get("cache-control")).toContain("no-store");
+});

@@ -95,6 +95,23 @@ async function signOut(user: ReturnType<typeof renderWithProviders>["user"]) {
 }
 
 describe("HmsShell", () => {
+  it("keeps the account and session in a dedicated documentation reader", async () => {
+    pathname.current = "/docs/pharmacy/stock";
+    grantPharmacyPages();
+    renderWithProviders(
+      <HmsShell>
+        <p>Protected stock guide</p>
+      </HmsShell>,
+    );
+    expect(screen.getByText("Protected stock guide")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to workspace" })).toHaveAttribute(
+      "href",
+      "/dashboard",
+    );
+    expect(screen.queryByRole("navigation", { name: "Zones" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Account/ })).toBeInTheDocument();
+    expect(createdTrackers.length).toBeGreaterThan(0);
+  });
   it("notifies other tabs before waiting for remote logout", async () => {
     let complete: () => void = () => {};
     const pending = new Promise<Response>((resolve) => {

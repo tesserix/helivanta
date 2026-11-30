@@ -1,0 +1,97 @@
+import { randomUUID } from "node:crypto";
+
+import { expect, test, type Page } from "@playwright/test";
+
+import { login, specPharmacist } from "./support/login";
+
+// #1767 D3: signup no longer collects the organisation's contacts and
+// addresses, so the dashboard asks a hospital manager for them until they are
+// saved, and never asks someone who cannot save them.
+
+async function account(page: Page) {
+  const permissions = await page.request.get("/api/v1/iam/me/permissions");
+  expect(permissions.status()).toBe(200);
+  return (await permissions.json()) as { tenant_id: string; subject: string };
+}
+
+test("a hospital manager is prompted for missing details until they are saved", async ({
+  page,
+}) => {
+  await login(page);
+  const { tenant_id, subject } = await account(page);
+  const headers = {
+    "X-Helivanta-Expected-Tenant": tenant_id,
+    "X-Helivanta-Expected-Subject": subject,
+  };
+  const hospital = randomUUID();
+  const name = `TEST Profile hospital ${hospital.slice(0, 8)}`;
+  const root = `/api/v1/workforce/hospitals/${hospital}`;
+  expect((await page.request.put(root, { headers, data: { name } })).status()).toBe(200);
+  expect(
+    (
+      await page.request.put(`${root}/access/${encodeURIComponent(subject)}`, {
+        headers,
+        data: { level: "manager" },
+      })
+    ).status(),
+  ).toBe(200);
+
+  await page.goto("/dashboard");
+  const prompt = page
+    .getByRole("navigation", { name: "Finish setting up" })
+    .getByRole("link", { name: new RegExp(`Add organisation details for ${name}`) });
+  await expect(prompt).toBeVisible();
+  await prompt.click();
+  await expect(page).toHaveURL(new RegExp(`/workforce\\?hospital=${hospital}&details=edit$`));
+  await expect(
+    page.getByText("Add your organisation's contact details and addresses."),
+  ).toBeVisible();
+
+  await page.getByLabel("Organisation phone").fill("+919876543210");
+  await page.getByLabel("Organisation email").fill("office@example.test");
+  await page.getByLabel("Head office address line 1").fill("10 Headquarters Road");
+  await page.getByLabel("Head office city").fill("Pune");
+  await page.getByLabel("Head office district").fill("Pune");
+  await page.getByLabel("Head office PIN code").fill("411001");
+  const saved = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === `${root}/business-profile` &&
+      response.request().method() === "PUT",
+  );
+  await page.getByRole("button", { name: "Save details" }).click();
+  expect((await saved).status()).toBe(200);
+  await expect(page.getByText("Organisation details saved.")).toBeVisible();
+
+  // The bytes the owner stored, read back through the audited owner endpoint.
+  const stored = await page.request.get(`${root}/business-profile`, { headers });
+  expect(stored.status()).toBe(200);
+  expect(await stored.json()).toMatchObject({
+    version: 1,
+    profile: {
+      contact: { phone: "+919876543210", email: "office@example.test" },
+      headOffice: { line1: "10 Headquarters Road", postalCode: "411001", stateCode: "MH" },
+      mainBranch: { name: "Main branch", address: { line1: "10 Headquarters Road" } },
+    },
+  });
+
+  // Wait for the list the prompt reads, so "no prompt" is the settled answer.
+  const listed = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/v1/workforce/hospitals" && response.ok(),
+  );
+  await page.goto("/dashboard");
+  const rows = (await (await listed).json()) as {
+    data: Array<{ id: string; business_profile_complete: boolean }>;
+  };
+  expect(rows.data.find((row) => row.id === hospital)?.business_profile_complete).toBe(true);
+  await expect(
+    page.getByRole("link", { name: new RegExp(`Add organisation details for ${name}`) }),
+  ).toHaveCount(0);
+});
+
+test("someone who cannot edit organisation details is never prompted", async ({ page }) => {
+  await login(page, specPharmacist());
+  await page.goto("/dashboard");
+  await expect(page.getByRole("navigation", { name: "Department shortcuts" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Finish setting up" })).toHaveCount(0);
+});

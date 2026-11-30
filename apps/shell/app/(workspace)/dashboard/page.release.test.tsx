@@ -28,6 +28,7 @@ const mvp = [
   "pharmacy_staff",
 ];
 const mvpCards = [
+  "/docs",
   "/pharmacy/stocktake-recovery",
   "/pharmacy/staff",
   "/pharmacy/setup",
@@ -141,6 +142,7 @@ it("shows only enabled MVP cards when recovery is eligible and the owner has eve
   await screen.findByText("Test availability settled");
   await waitFor(() => expect(cardPaths()).toEqual(mvpCards));
   expect(screen.queryByText("Hospital overview")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /Documentation/ })).toHaveAttribute("href", "/docs");
   expect(
     screen.getByText("Check saved stocktake outcomes and cancel unfinished counts"),
   ).toBeVisible();
@@ -168,7 +170,7 @@ it("updates existing cards when a refreshed effective flag changes", async () =>
   await waitFor(() => expect(cardPaths()).toEqual(mvpCards));
   enabled = effectiveWithout("team_accounts");
   await user.click(screen.getByRole("button", { name: "Refresh test availability" }));
-  await waitFor(() => expect(cardPaths()).toEqual(["/settings/security"]));
+  await waitFor(() => expect(cardPaths()).toEqual(["/docs", "/settings/security"]));
   enabled = mvp;
   await user.click(screen.getByRole("button", { name: "Refresh test availability" }));
   await waitFor(() => expect(cardPaths()).toEqual(mvpCards));
@@ -184,7 +186,7 @@ it.each(["unavailable", "wrong account"])(
     );
     mountReleaseDashboard();
     await screen.findByText("Test availability refused");
-    await waitFor(() => expect(cardPaths()).toEqual(["/settings/security"]));
+    await waitFor(() => expect(cardPaths()).toEqual(["/docs", "/settings/security"]));
   },
 );
 
@@ -193,7 +195,7 @@ it("immediately removes the previous tenant's cards during account switching", a
   mountReleaseDashboard();
   await waitFor(() => expect(cardPaths()).toEqual(mvpCards));
   act(() => beginTenantTransition());
-  expect(cardPaths()).toEqual(["/settings/security"]);
+  expect(cardPaths()).toEqual(["/docs", "/settings/security"]);
 });
 
 // #1767: the organisation-details prompt follows its destination page's flag,

@@ -635,7 +635,8 @@ export function HmsShell({
   }
 
   const currentPage = activePage(activeZone(pathname), pathname);
-  const hasPagePanel = zone.pages.length > 1;
+  const isDocumentation = activeZone(pathname).key === "docs";
+  const hasPagePanel = !isDocumentation && zone.pages.length > 1;
 
   return (
     <NavigationGuardProvider>
@@ -644,101 +645,107 @@ export function HmsShell({
           <IdleCountdown deadline={warningDeadline} onStay={handleStayLoggedIn} />
         )}
         <div data-brand-theme={branding.theme} className="flex h-screen overflow-hidden">
-          <PhoneMenu
-            open={menuOpen}
-            onClose={() => setMenuOpen(false)}
-            zones={zones}
-            zone={zone}
-            currentHref={currentPage?.href}
-            isLoading={isLoading}
-            returnFocusTo={menuButtonRef}
-          />
-          <aside
-            // A flat, full-height ink column from md (#1836 D1). The rail is
-            // never a card; below md it is not rendered (the phone menu is).
-            className={`hms-rail hidden shrink-0 flex-col bg-(--sidebar-rail) md:flex md:h-full ${navigationOpen ? "absolute inset-y-0 left-0 z-40 w-52 shadow-xl md:relative md:inset-auto md:shadow-none" : "w-16 md:w-20"}`}
-          >
-            <div className={`flex h-16 items-center ${navigationOpen ? "px-4" : "justify-center"}`}>
-              <GuardedLink
-                href="/dashboard"
-                aria-label="Helivanta home"
-                className="flex h-9 items-center gap-2 rounded-lg text-lg font-semibold text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--sidebar-ring)"
+          {!isDocumentation && (
+            <>
+              <PhoneMenu
+                open={menuOpen}
+                onClose={() => setMenuOpen(false)}
+                zones={zones}
+                zone={zone}
+                currentHref={currentPage?.href}
+                isLoading={isLoading}
+                returnFocusTo={menuButtonRef}
+              />
+              <aside
+                // A flat, full-height ink column from md (#1836 D1). The rail is
+                // never a card; below md it is not rendered (the phone menu is).
+                className={`hms-rail hidden shrink-0 flex-col bg-(--sidebar-rail) md:flex md:h-full ${navigationOpen ? "absolute inset-y-0 left-0 z-40 w-52 shadow-xl md:relative md:inset-auto md:shadow-none" : "w-16 md:w-20"}`}
               >
-                {/* The platform's own mark, alone (#1835 D4); a tenant logo is
+                <div
+                  className={`flex h-16 items-center ${navigationOpen ? "px-4" : "justify-center"}`}
+                >
+                  <GuardedLink
+                    href="/dashboard"
+                    aria-label="Helivanta home"
+                    className="flex h-9 items-center gap-2 rounded-lg text-lg font-semibold text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--sidebar-ring)"
+                  >
+                    {/* The platform's own mark, alone (#1835 D4); a tenant logo is
                     designed for a light surface and goes in the header row
                     (#1836 D1). */}
-                <span className="flex h-9 w-9 items-center justify-center">
-                  <HelivantaMark onInk className="size-7" />
-                </span>
-                {navigationOpen && (
-                  <span className="text-sm text-sidebar-foreground">Helivanta</span>
-                )}
-              </GuardedLink>
-            </div>
-            <div className="hms-sidebar-border mx-2 border-t" />
-            <nav
-              id="hms-zone-navigation"
-              aria-label="Zones"
-              aria-busy={isLoading || undefined}
-              className={`flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-4 ${navigationOpen ? "px-3" : "items-center"}`}
-            >
-              {isLoading
-                ? ZONES.filter((z) => z.group !== "admin").map((z) => (
-                    <NavPlaceholder key={z.key} wide={navigationOpen} />
-                  ))
-                : zones
-                    .filter((z) => z.group !== "admin")
-                    .map((z, index, list) => (
-                      <Fragment key={z.key}>
-                        {index > 0 && list[index - 1].group !== z.group && (
-                          <div
-                            aria-hidden="true"
-                            className="hms-sidebar-border my-2 w-8 self-center border-t"
-                          />
-                        )}
+                    <span className="flex h-9 w-9 items-center justify-center">
+                      <HelivantaMark onInk className="size-7" />
+                    </span>
+                    {navigationOpen && (
+                      <span className="text-sm text-sidebar-foreground">Helivanta</span>
+                    )}
+                  </GuardedLink>
+                </div>
+                <div className="hms-sidebar-border mx-2 border-t" />
+                <nav
+                  id="hms-zone-navigation"
+                  aria-label="Zones"
+                  aria-busy={isLoading || undefined}
+                  className={`flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-4 ${navigationOpen ? "px-3" : "items-center"}`}
+                >
+                  {isLoading
+                    ? ZONES.filter((z) => z.group !== "admin").map((z) => (
+                        <NavPlaceholder key={z.key} wide={navigationOpen} />
+                      ))
+                    : zones
+                        .filter((z) => z.group !== "admin")
+                        .map((z, index, list) => (
+                          <Fragment key={z.key}>
+                            {index > 0 && list[index - 1].group !== z.group && (
+                              <div
+                                aria-hidden="true"
+                                className="hms-sidebar-border my-2 w-8 self-center border-t"
+                              />
+                            )}
+                            <ZoneLink
+                              zone={z}
+                              active={z.key === zone.key}
+                              expanded={navigationOpen}
+                              onNavigate={closeOverlays}
+                            />
+                          </Fragment>
+                        ))}
+                </nav>
+                {/* The foot of the rail: admin zones, then the collapse control, which
+              is chrome rather than a destination (#1270 D1, D3). */}
+                <div
+                  className={`hms-sidebar-border mx-2 flex flex-col gap-1 border-t py-3 ${navigationOpen ? "px-1" : "items-center"}`}
+                >
+                  {!isLoading &&
+                    zones
+                      .filter((z) => z.group === "admin")
+                      .map((z) => (
                         <ZoneLink
+                          key={z.key}
                           zone={z}
                           active={z.key === zone.key}
                           expanded={navigationOpen}
                           onNavigate={closeOverlays}
                         />
-                      </Fragment>
-                    ))}
-            </nav>
-            {/* The foot of the rail: admin zones, then the collapse control, which
-              is chrome rather than a destination (#1270 D1, D3). */}
-            <div
-              className={`hms-sidebar-border mx-2 flex flex-col gap-1 border-t py-3 ${navigationOpen ? "px-1" : "items-center"}`}
-            >
-              {!isLoading &&
-                zones
-                  .filter((z) => z.group === "admin")
-                  .map((z) => (
-                    <ZoneLink
-                      key={z.key}
-                      zone={z}
-                      active={z.key === zone.key}
-                      expanded={navigationOpen}
-                      onNavigate={closeOverlays}
-                    />
-                  ))}
-              <button
-                type="button"
-                aria-controls="hms-zone-navigation"
-                aria-expanded={navigationOpen}
-                aria-label={navigationOpen ? "Collapse navigation" : "Expand navigation"}
-                title={navigationOpen ? "Collapse navigation" : "Expand navigation"}
-                onClick={() => setNavigationOpen(!navigationOpen)}
-                className={`flex h-9 w-9 items-center justify-center rounded-lg text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--sidebar-ring) ${navigationOpen ? "ml-2" : ""}`}
-              >
-                {navigationOpen ? (
-                  <ChevronsLeft className="size-4" aria-hidden="true" />
-                ) : (
-                  <ChevronsRight className="size-4" aria-hidden="true" />
-                )}
-              </button>
-            </div>
-          </aside>
+                      ))}
+                  <button
+                    type="button"
+                    aria-controls="hms-zone-navigation"
+                    aria-expanded={navigationOpen}
+                    aria-label={navigationOpen ? "Collapse navigation" : "Expand navigation"}
+                    title={navigationOpen ? "Collapse navigation" : "Expand navigation"}
+                    onClick={() => setNavigationOpen(!navigationOpen)}
+                    className={`flex h-9 w-9 items-center justify-center rounded-lg text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--sidebar-ring) ${navigationOpen ? "ml-2" : ""}`}
+                  >
+                    {navigationOpen ? (
+                      <ChevronsLeft className="size-4" aria-hidden="true" />
+                    ) : (
+                      <ChevronsRight className="size-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </aside>
+            </>
+          )}
 
           {/* Right of the rail: the header row spans the panel and the page, and
             the panel and page sit below it (#1836 D2, D3). The header is outside
@@ -747,17 +754,19 @@ export function HmsShell({
             <header className="z-30 shrink-0 border-b border-border bg-background">
               <div className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
                 <div className="flex min-w-0 items-center gap-2">
-                  <button
-                    ref={menuButtonRef}
-                    type="button"
-                    onClick={() => setMenuOpen(true)}
-                    aria-label="Open menu"
-                    aria-expanded={menuOpen}
-                    aria-controls="hms-phone-menu"
-                    className="mr-1 flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:hidden"
-                  >
-                    <Menu className="h-5 w-5" aria-hidden="true" />
-                  </button>
+                  {!isDocumentation && (
+                    <button
+                      ref={menuButtonRef}
+                      type="button"
+                      onClick={() => setMenuOpen(true)}
+                      aria-label="Open menu"
+                      aria-expanded={menuOpen}
+                      aria-controls="hms-phone-menu"
+                      className="mr-1 flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:hidden"
+                    >
+                      <Menu className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                  )}
                   <HeaderLogo key={branding.logo_url} branding={branding} />
                   {/* The header names the hospital on every page, so the tenant is
                       never off screen. */}
@@ -775,6 +784,22 @@ export function HmsShell({
                   </h1>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
+                  {!isDocumentation && (
+                    <GuardedLink
+                      href={activeZone(pathname).key === "pharmacy" ? "/docs/pharmacy" : "/docs"}
+                      className="text-sm font-medium underline underline-offset-4"
+                    >
+                      Help and documentation
+                    </GuardedLink>
+                  )}
+                  {isDocumentation && (
+                    <GuardedLink
+                      href="/dashboard"
+                      className="text-sm font-medium underline underline-offset-4"
+                    >
+                      Back to workspace
+                    </GuardedLink>
+                  )}
                   {tenantPicker}
                   <AccountMenu hospitalName={branding.display_name} onSignOut={handleSignOut} />
                 </div>

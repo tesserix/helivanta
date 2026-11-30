@@ -8,6 +8,7 @@ const API_URL = globalApiURL(process.env.API_URL, process.env.NODE_ENV === "prod
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  outputFileTracingIncludes: { "/docs/downloads/*": ["./content/docs/downloads/**/*"] },
   transpilePackages: [
     "@helivanta/ui",
     "@helivanta/api",
@@ -18,6 +19,13 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: [...SECURITY_HEADERS] },
+      {
+        source: "/docs/:path*",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store, max-age=0" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
       { source: "/signup/verify", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/staff/accept", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
       {

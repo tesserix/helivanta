@@ -48,6 +48,10 @@ export function middleware(req: NextRequest) {
   const policy = contentSecurityPolicy(nonce, { dev: process.env.NODE_ENV === "development" });
   const withPolicy = (response: NextResponse) => {
     response.headers.set("Content-Security-Policy", policy);
+    if (req.nextUrl.pathname === "/docs" || req.nextUrl.pathname.startsWith("/docs/")) {
+      response.headers.set("Cache-Control", "private, no-store, max-age=0");
+      response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    }
     return response;
   };
   const next = (edit?: (headers: Headers) => void) => {
@@ -109,7 +113,7 @@ export function middleware(req: NextRequest) {
     return next();
   }
   if (!req.cookies.get("helivanta_session")?.value) {
-    if (pathname.startsWith("/api/")) {
+    if (pathname.startsWith("/api/") || pathname.startsWith("/docs/downloads/")) {
       return withPolicy(
         NextResponse.json(
           { error: "unauthenticated", message: "missing credentials" },

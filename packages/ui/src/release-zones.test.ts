@@ -46,6 +46,7 @@ describe("released navigation", () => {
     );
     expect(zones.flatMap((zone) => zone.pages.map((page) => page.href))).toEqual([
       "/dashboard",
+      "/docs",
       "/settings/security",
     ]);
   });

@@ -314,11 +314,6 @@
     },
     {
       "method": "POST",
-      "path": "/v1/auth/login",
-      "capability": "baseline"
-    },
-    {
-      "method": "POST",
       "path": "/v1/auth/login/enroll",
       "capability": "baseline"
     },

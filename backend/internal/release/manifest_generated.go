@@ -57,7 +57,6 @@ var routeCapabilities = map[string]string{"POST /v1/workforce/hospitals/:hospita
 	"POST /v1/auth/accounts":                                                  "baseline",
 	"POST /v1/auth/accounts/verify":                                           "baseline",
 	"GET /v1/auth/branding/:tenant":                                           "baseline",
-	"POST /v1/auth/login":                                                     "baseline",
 	"POST /v1/auth/login/enroll":                                              "baseline",
 	"POST /v1/auth/login/account":                                             "baseline",
 	"POST /v1/auth/login/factor":                                              "baseline",

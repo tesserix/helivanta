@@ -1,10 +1,10 @@
 {
   "format_version": 1,
-  "registry_sha256": "4012b58ea5e65c45dff5c0fc933094c306d8e7cb16a679b2bf4f311499ee0dac",
+  "registry_sha256": "0c52ff6c219836e4f0f62796c17da1cc721e747ec6c516f0582bf3a12cfe38f9",
   "scope": "Registered HTTP routes, unauthenticated allowlist entries, async consumers and broadcasts only. This is a source-review ledger, not proof of runtime cutoff or a complete inventory of timers, external integrations and unregistered background work.",
   "summary": {
-    "total": 1349,
-    "unclassified": 1186
+    "total": 1348,
+    "unclassified": 1185
   },
   "entries": [
     {
@@ -28112,16 +28112,6 @@
           "Complete ordered schema/identity-owner/consumer rollout and user-operated destination MFA; source classification does not establish clinical authority or full workforce lifecycle acceptance."
         ]
       }
-    },
-    {
-      "id": "unauthenticated_http platform POST /v1/auth/login",
-      "kind": "unauthenticated_http",
-      "module": "platform",
-      "registration": {
-        "route": "POST /v1/auth/login",
-        "rationale": "creates the Helivanta session and therefore cannot require one"
-      },
-      "review": null
     },
     {
       "id": "unauthenticated_http platform POST /v1/auth/login/account",

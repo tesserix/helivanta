@@ -3,6 +3,7 @@ package bootstrap_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -17,28 +18,27 @@ func stubHandler(c *gin.Context) { c.Status(http.StatusOK) }
 // 4 proof for Finding 3, extended by #867 Task 4 to the factor
 // position: a route named in bootstrap.UnauthenticatedRoutes must
 // actually be servable, never silently un-registered because a caller
-// passed nil. Each of the seven positions (#948 added enroll, #856 passwordChange, #1751 account) is exercised separately — a
+// passed nil. Each of the six positions (#948 added enroll, #856 passwordChange, #1751 account) is exercised separately — a
 // single passing case would not prove EVERY argument is checked, only
 // that at least one is.
 func TestMountUnauthenticatedPanicsOnNilHandler(t *testing.T) {
 	cases := []struct {
-		name                                                                  string
-		login, authRequest, password, account, factor, enroll, passwordChange gin.HandlerFunc
+		name                                                           string
+		authRequest, password, account, factor, enroll, passwordChange gin.HandlerFunc
 	}{
-		{"login", nil, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler},
-		{"authRequest", stubHandler, nil, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler},
-		{"password", stubHandler, stubHandler, nil, stubHandler, stubHandler, stubHandler, stubHandler},
-		{"account", stubHandler, stubHandler, stubHandler, nil, stubHandler, stubHandler, stubHandler},
-		{"factor", stubHandler, stubHandler, stubHandler, stubHandler, nil, stubHandler, stubHandler},
-		{"enroll", stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, nil, stubHandler},
-		{"passwordChange", stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, nil},
+		{"authRequest", nil, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler},
+		{"password", stubHandler, nil, stubHandler, stubHandler, stubHandler, stubHandler},
+		{"account", stubHandler, stubHandler, nil, stubHandler, stubHandler, stubHandler},
+		{"factor", stubHandler, stubHandler, stubHandler, nil, stubHandler, stubHandler},
+		{"enroll", stubHandler, stubHandler, stubHandler, stubHandler, nil, stubHandler},
+		{"passwordChange", stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			gin.SetMode(gin.TestMode)
 			e := gin.New()
 			require.Panics(t, func() {
-				bootstrap.MountUnauthenticated(e, tc.login, tc.authRequest, tc.password, tc.account, tc.factor, tc.enroll, tc.passwordChange, stubHandler, stubHandler)
+				bootstrap.MountUnauthenticated(e, tc.authRequest, tc.password, tc.account, tc.factor, tc.enroll, tc.passwordChange, stubHandler, stubHandler)
 			}, "a nil %s handler must panic at boot, not silently leave the route unregistered", tc.name)
 		})
 	}
@@ -55,13 +55,12 @@ func TestMountUnauthenticatedRegistersAllFiveRoutesWhenGivenRealHandlers(t *test
 	gin.SetMode(gin.TestMode)
 	e := gin.New()
 	require.NotPanics(t, func() {
-		bootstrap.MountUnauthenticated(e, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler)
+		bootstrap.MountUnauthenticated(e, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler)
 	})
 
 	for _, tc := range []struct {
 		method, path string
 	}{
-		{http.MethodPost, "/v1/auth/login"},
 		{http.MethodGet, "/v1/auth/login/request/abc"},
 		{http.MethodGet, "/v1/auth/branding/abc"},
 		{http.MethodPost, "/v1/auth/login/password"},
@@ -82,13 +81,28 @@ func TestMountUnauthenticatedRegistersAllFiveRoutesWhenGivenRealHandlers(t *test
 func TestHostedLoginHandoffRouteIsGone(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	e := gin.New()
-	bootstrap.MountUnauthenticated(e, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler)
+	bootstrap.MountUnauthenticated(e, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler)
 
 	w := httptest.NewRecorder()
 	e.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/v1/auth/login/handoff/abc", nil))
 	require.Equal(t, http.StatusNotFound, w.Code)
 	_, declared := bootstrap.UnauthenticatedRoutes["POST /v1/auth/login/handoff/:id"]
 	require.False(t, declared, "the handoff route must not be allowlisted either")
+}
+
+// TestIDTokenLoginRouteIsGone pins #915 slice 4: the browser-era id_token
+// exchange is not merely unused but absent, so the server-side OIDC callback
+// is the only way a Zitadel sign-in becomes a Helivanta session.
+func TestIDTokenLoginRouteIsGone(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	e := gin.New()
+	bootstrap.MountUnauthenticated(e, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler, stubHandler)
+
+	w := httptest.NewRecorder()
+	e.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/v1/auth/login", strings.NewReader(`{"id_token":"x"}`)))
+	require.Equal(t, http.StatusNotFound, w.Code)
+	_, declared := bootstrap.UnauthenticatedRoutes["POST /v1/auth/login"]
+	require.False(t, declared, "the id_token exchange must not be allowlisted either")
 }
 
 func TestCustomerSignupRoutesAreExplicitlyMounted(t *testing.T) {

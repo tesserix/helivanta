@@ -105,7 +105,7 @@ func TestLoginIdleWindowSeparatesRecoveryGenerationsWithinTheSameSecond(t *testi
 		t.Run(tc.name, func(t *testing.T) {
 			raw, err := env.signer.Mint("user-1", renewTestTenantA, authenticated, lapsed, tc.prior, "")
 			require.NoError(t, err)
-			request := httptest.NewRequest(http.MethodPost, "/v1/auth/login", nil)
+			request := httptest.NewRequest(http.MethodGet, "/v1/auth/oidc/callback", nil)
 			request.AddCookie(&http.Cookie{Name: authn.SessionCookie, Value: raw})
 			c, _ := gin.CreateTestContext(httptest.NewRecorder())
 			c.Request = request

@@ -48,14 +48,9 @@ var UnauthenticatedRoutes = map[string]string{
 	// secret (HMAC over the raw body) is the credential, and a verified
 	// delivery only triggers a provider API read; it settles nothing itself.
 	"POST /v1/payments/webhooks/razorpay/:tenant/:account": "provider callback authenticated by its HMAC signature, not a session",
-	// Creates the Helivanta session, so it cannot require one: it verifies a
-	// caller-presented Zitadel ID token, not the Helivanta session the /v1
-	// chain checks (#838, spec D1).
-	"POST /v1/auth/login": "creates the Helivanta session and therefore cannot require one",
-
 	// #854 Task 4: Helivanta's own login form drives these directly
 	// against Zitadel's login-client API, all before any Helivanta session
-	// exists — the same reason POST /v1/auth/login above is here.
+	// exists.
 	"GET /v1/auth/login/request/:id": "renders the login form before any Helivanta session exists",
 	"POST /v1/auth/login/password":   "checks the credential that creates the session, so it cannot require one",
 	// #1751 spec D3: picks one of the accounts whose password Password just
@@ -87,8 +82,9 @@ var UnauthenticatedRoutes = map[string]string{
 	"POST /v1/auth/login/resume": "continues a sign-in right after password setup, so it cannot require a session",
 	// #915 spec D1: the server-side OIDC handshake. Start runs before any
 	// identity is known and only sets a sealed, path-scoped cookie and
-	// redirects to Zitadel; the callback creates the Helivanta session the
-	// same way POST /v1/auth/login does, so neither can require one.
+	// redirects to Zitadel; the callback creates the Helivanta session, so
+	// neither can require one. It replaced POST /v1/auth/login, the
+	// browser-era id_token exchange, which slice 4 removed.
 	"GET /v1/auth/oidc/start":    "starts a sign-in before any session exists; seals its own state and redirects to the identity provider",
 	"GET /v1/auth/oidc/callback": "completes the sign-in that creates the Helivanta session, so it cannot require one",
 
@@ -139,8 +135,8 @@ func MountStaffSetup(e *gin.Engine, handler gin.HandlerFunc) {
 // authRequest, password, factor, enroll and passwordChange (#854 Task 4 /
 // #867 Task 4 / #948 / #856, iam.LoginUIHandlers' five methods) are
 // accepted as plain
-// gin.HandlerFunc rather than a concrete *iam.LoginUIHandlers, the same
-// way login is — this package stays agnostic of any one module's types.
+// gin.HandlerFunc rather than a concrete *iam.LoginUIHandlers — this
+// package stays agnostic of any one module's types.
 // cmd/api/main.go constructs the real loginclient.Client and wires all
 // four from there.
 //
@@ -159,10 +155,9 @@ func MountStaffSetup(e *gin.Engine, handler gin.HandlerFunc) {
 // instead, which per this repo's enforcement ladder (compile error >
 // boot failure > CI failure > documented convention) is the correct
 // rung: loud and at start-up, not silent and per-request.
-func MountUnauthenticated(e *gin.Engine, login, authRequest, password, account, factor, enroll, passwordChange, branding, paymentsWebhook gin.HandlerFunc) {
+func MountUnauthenticated(e *gin.Engine, authRequest, password, account, factor, enroll, passwordChange, branding, paymentsWebhook gin.HandlerFunc) {
 	mustHandler("GET /v1/auth/branding/:tenant", branding)
 	mustHandler("POST /v1/payments/webhooks/razorpay/:tenant/:account", paymentsWebhook)
-	mustHandler("POST /v1/auth/login", login)
 	mustHandler("GET /v1/auth/login/request/:id", authRequest)
 	mustHandler("POST /v1/auth/login/password", password)
 	mustHandler("POST /v1/auth/login/account", account)
@@ -172,7 +167,6 @@ func MountUnauthenticated(e *gin.Engine, login, authRequest, password, account, 
 
 	e.GET("/v1/auth/branding/:tenant", branding)
 	e.POST("/v1/payments/webhooks/razorpay/:tenant/:account", paymentsWebhook)
-	e.POST("/v1/auth/login", login)
 	e.GET("/v1/auth/login/request/:id", authRequest)
 	e.POST("/v1/auth/login/password", password)
 	e.POST("/v1/auth/login/account", account)

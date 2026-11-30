@@ -61,7 +61,7 @@ func (z *keyZitadel) client(t *testing.T) *Client {
 			_, _ = w.Write([]byte(z.readyKeys))
 		case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/v2/oidc/auth_requests/"):
 			z.finalized.Store(true)
-			_, _ = w.Write([]byte(`{"callbackUrl":"http://localhost:4301/api/auth/callback?code=c&state=s"}`))
+			_, _ = w.Write([]byte(`{"callbackUrl":"http://localhost:4301/api/v1/auth/oidc/callback?code=c&state=s"}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}

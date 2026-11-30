@@ -77,7 +77,7 @@ func countingZitadelWithFactors(t *testing.T, policyJSON, authMethodTypesJSON st
 			w.Write([]byte(`{"authMethodTypes":` + authMethodTypesJSON + `}`))
 		case r.Method == http.MethodPost && len(r.URL.Path) > len("/v2/oidc/auth_requests/"):
 			finalized.Store(true)
-			w.Write([]byte(`{"callbackUrl":"http://localhost:4301/api/auth/callback?code=c&state=s"}`))
+			w.Write([]byte(`{"callbackUrl":"http://localhost:4301/api/v1/auth/oidc/callback?code=c&state=s"}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -230,7 +230,7 @@ func TestCompleteAfterFactor_FinalizesOnlyWhenSessionFactorsReportTOTP(t *testin
 		case strings.HasPrefix(r.URL.Path, "/v2/users/") && strings.HasSuffix(r.URL.Path, "/authentication_methods"):
 			w.Write([]byte(`{"authMethodTypes":["AUTHENTICATION_METHOD_TYPE_PASSWORD","AUTHENTICATION_METHOD_TYPE_TOTP"]}`))
 		case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/v2/oidc/auth_requests/"):
-			w.Write([]byte(`{"callbackUrl":"http://localhost:4301/api/auth/callback?code=c&state=s"}`))
+			w.Write([]byte(`{"callbackUrl":"http://localhost:4301/api/v1/auth/oidc/callback?code=c&state=s"}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -724,7 +724,7 @@ func TestCompleteIfSufficientScopesThePolicyReadToTheSessionsOrg(t *testing.T) {
 		case strings.HasPrefix(r.URL.Path, "/v2/users/") && strings.HasSuffix(r.URL.Path, "/authentication_methods"):
 			w.Write([]byte(`{"authMethodTypes":["AUTHENTICATION_METHOD_TYPE_PASSWORD"]}`))
 		default:
-			w.Write([]byte(`{"callbackUrl":"http://localhost:4301/api/auth/callback?code=c&state=s"}`))
+			w.Write([]byte(`{"callbackUrl":"http://localhost:4301/api/v1/auth/oidc/callback?code=c&state=s"}`))
 		}
 	}))
 	t.Cleanup(srv.Close)
@@ -800,7 +800,7 @@ func afterFactorZitadel(t *testing.T, authMethodTypesJSON string) (*Client, *ato
 			w.Write([]byte(`{"authMethodTypes":` + authMethodTypesJSON + `}`))
 		case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/v2/oidc/auth_requests/"):
 			finalized.Store(true)
-			w.Write([]byte(`{"callbackUrl":"http://localhost:4301/api/auth/callback?code=c&state=s"}`))
+			w.Write([]byte(`{"callbackUrl":"http://localhost:4301/api/v1/auth/oidc/callback?code=c&state=s"}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}

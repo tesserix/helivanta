@@ -464,8 +464,8 @@ type passwordRequest struct {
 
 // passwordSuccessResponse is OutcomeComplete's shape: the callback URL
 // Zitadel computed, which the login form redirects the browser to
-// verbatim (spike §1) — the SAME callback
-// apps/shell/app/api/auth/callback/page.tsx already handles.
+// verbatim (spike §1): the API's own OIDC callback,
+// GET /v1/auth/oidc/callback (#915).
 type passwordSuccessResponse struct {
 	CallbackURL string `json:"callback_url"`
 }

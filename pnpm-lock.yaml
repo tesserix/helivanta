@@ -277,8 +277,8 @@ importers:
         specifier: ^5.107.1
         version: 5.107.1(@types/react@19.3.0)(react@19.3.1)
       '@tesserix/onboarding-contracts':
-        specifier: https://codeload.github.com/tesserix/onboarding-service/tar.gz/bb318925fcfff30e87508f866f6db13f6351110f
-        version: https://codeload.github.com/tesserix/onboarding-service/tar.gz/bb318925fcfff30e87508f866f6db13f6351110f(zod@4.6.7)
+        specifier: https://codeload.github.com/tesserix/onboarding-service/tar.gz/4e623d67da2e0a79feb78ef1054feeb5c7b1618f
+        version: https://codeload.github.com/tesserix/onboarding-service/tar.gz/4e623d67da2e0a79feb78ef1054feeb5c7b1618f(zod@4.6.7)
       sonner:
         specifier: ^2.0.8
         version: 2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2995,8 +2995,8 @@ packages:
       react-native-svg:
         optional: true
 
-  '@tesserix/onboarding-contracts@https://codeload.github.com/tesserix/onboarding-service/tar.gz/bb318925fcfff30e87508f866f6db13f6351110f':
-    resolution: {tarball: https://codeload.github.com/tesserix/onboarding-service/tar.gz/bb318925fcfff30e87508f866f6db13f6351110f}
+  '@tesserix/onboarding-contracts@https://codeload.github.com/tesserix/onboarding-service/tar.gz/4e623d67da2e0a79feb78ef1054feeb5c7b1618f':
+    resolution: {tarball: https://codeload.github.com/tesserix/onboarding-service/tar.gz/4e623d67da2e0a79feb78ef1054feeb5c7b1618f}
     version: 0.0.0
     peerDependencies:
       zod: ^4.0.0
@@ -10324,7 +10324,7 @@ snapshots:
       lucide-react: 1.74.0(@types/react@19.3.0)(react@19.3.1)
       react-native: 0.88.1(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.0)(react@19.3.1)
 
-  '@tesserix/onboarding-contracts@https://codeload.github.com/tesserix/onboarding-service/tar.gz/bb318925fcfff30e87508f866f6db13f6351110f(zod@4.6.7)':
+  '@tesserix/onboarding-contracts@https://codeload.github.com/tesserix/onboarding-service/tar.gz/4e623d67da2e0a79feb78ef1054feeb5c7b1618f(zod@4.6.7)':
     dependencies:
       zod: 4.6.7
 

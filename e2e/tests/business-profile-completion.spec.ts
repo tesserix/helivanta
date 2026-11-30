@@ -74,16 +74,16 @@ test("a hospital manager is prompted for missing details until they are saved", 
     },
   });
 
-  // Wait for the list the prompt reads, so "no prompt" is the settled answer.
+  // Wait for the filtered list the prompt reads, so "no prompt" is the settled answer.
   const listed = page.waitForResponse(
     (response) =>
-      new URL(response.url()).pathname === "/api/v1/workforce/hospitals" && response.ok(),
+      new URL(response.url()).pathname === "/api/v1/workforce/hospitals" &&
+      new URL(response.url()).searchParams.get("business_profile") === "missing" &&
+      response.ok(),
   );
   await page.goto("/dashboard");
-  const rows = (await (await listed).json()) as {
-    data: Array<{ id: string; business_profile_complete: boolean }>;
-  };
-  expect(rows.data.find((row) => row.id === hospital)?.business_profile_complete).toBe(true);
+  const rows = (await (await listed).json()) as { data: Array<{ id: string }> };
+  expect(rows.data.map((row) => row.id)).not.toContain(hospital);
   await expect(
     page.getByRole("link", { name: new RegExp(`Add organisation details for ${name}`) }),
   ).toHaveCount(0);
@@ -91,7 +91,28 @@ test("a hospital manager is prompted for missing details until they are saved", 
 
 test("someone who cannot edit organisation details is never prompted", async ({ page }) => {
   await login(page, specPharmacist());
+  // The prompt's inputs: the account's permissions, the release snapshot and, only
+  // for someone who may edit, the two filtered lists. Wait for each before
+  // asserting absence, so "no prompt" is the settled answer.
+  const listRequests: Array<Promise<unknown>> = [];
+  page.on("request", (request) => {
+    if (
+      /\/api\/v1\/(workforce\/hospitals|pharmacy\/pharmacies)\?business_profile=missing/.test(
+        request.url(),
+      )
+    )
+      listRequests.push(request.response());
+  });
+  const permissions = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/api/v1/iam/me/permissions",
+  );
+  const release = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/api/v1/workspace/release-capabilities",
+  );
   await page.goto("/dashboard");
+  await permissions;
+  await release;
   await expect(page.getByRole("navigation", { name: "Department shortcuts" })).toBeVisible();
+  await Promise.all(listRequests);
   await expect(page.getByRole("navigation", { name: "Finish setting up" })).toHaveCount(0);
 });

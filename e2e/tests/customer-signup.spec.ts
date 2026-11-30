@@ -175,7 +175,7 @@ test("ready workspace sign-in pins the native organisation with PKCE", async ({ 
 test("new owners can reach signup and choose their own independent pharmacy", async ({ page }) => {
   await page.goto("/signup");
   await expect(page.getByText("Step 1 of 2")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Your organisation" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your organisation", exact: true })).toBeVisible();
   await page.getByRole("combobox", { name: "Workspace type" }).click();
   await page.getByRole("option", { name: "Independent pharmacy" }).click();
   await page.getByRole("combobox", { name: "State" }).click();
@@ -225,7 +225,7 @@ for (const kind of ["hospital", "pharmacy"] as const) {
     await page.getByRole("combobox", { name: "State" }).click();
     await page.getByRole("option", { name: "Odisha" }).click();
     await page.getByRole("button", { name: "Continue" }).click();
-    await expect(page.getByRole("heading", { name: "You" })).toBeFocused();
+    await expect(page.getByRole("heading", { name: "You", exact: true })).toBeFocused();
     await expect(page.getByText("Step 2 of 2")).toBeVisible();
     await page.getByLabel("Given name").fill("Test");
     await page.getByRole("button", { name: "Back" }).click();
@@ -318,7 +318,7 @@ test("another workspace opens a blank signup without provisioning or deleting th
   });
   await page.goto("/signup");
   await page.getByRole("button", { name: "Create another workspace" }).click();
-  await expect(page.getByRole("heading", { name: "Your organisation" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Your organisation", exact: true })).toBeFocused();
   await expect(page.getByLabel("Organisation name")).toHaveValue("");
   expect(commands).toEqual(["/api/v1/auth/signup/new"]);
 });

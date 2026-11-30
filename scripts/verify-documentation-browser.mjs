@@ -99,8 +99,9 @@ try {
   await expect(page.getByRole("link", { name: "Back to workspace" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Zones" })).toHaveCount(0);
   await page
-    .getByRole("link", { name: "Search documentation", exact: true })
+    .getByRole("navigation", { name: "Documentation topics" })
     .filter({ visible: true })
+    .getByRole("link", { name: "Search documentation", exact: true })
     .click();
   await page.getByRole("searchbox", { name: "Search documentation" }).fill("PH-COUNT-08");
   await page.getByRole("link", { name: "Independent review", exact: false }).click();

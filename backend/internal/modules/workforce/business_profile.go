@@ -12,7 +12,6 @@ import (
 	"github.com/tesserix/helivanta/internal/platform/respond"
 	"github.com/tesserix/onboarding-service/api/customercontract"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 //go:embed business_profile.sql
@@ -34,14 +33,12 @@ type currentProfileRow struct {
 var errBusinessProfileVersion = errors.New("business profile version changed")
 
 // currentHospitalProfile reads the hospital's current details (version 0 when none); a missing or
-// pharmacy-kind row is not found. Writers lock the row, so their version check and write are one step.
-func currentHospitalProfile(tx *gorm.DB, tenant string, hospital uuid.UUID, lock bool) (customercontract.BusinessProfileView, error) {
-	q := tx.Table("workforce_hospitals").Select("business_profile,business_profile_version").Where("tenant_id=? AND id=? AND establishment_kind='hospital'", tenant, hospital)
-	if lock {
-		q = q.Clauses(clause.Locking{Strength: "NO KEY UPDATE"})
-	}
+// pharmacy-kind row is not found. It takes no row lock: writers rely on the version-guarded UPDATE,
+// whose statement trigger takes the tenant topology lock before any row lock, as governance
+// sources do, so a save can never hold the row while waiting for the topology (#1767 review I1).
+func currentHospitalProfile(tx *gorm.DB, tenant string, hospital uuid.UUID) (customercontract.BusinessProfileView, error) {
 	var row currentProfileRow
-	if err := q.Take(&row).Error; err != nil {
+	if err := tx.Table("workforce_hospitals").Select("business_profile,business_profile_version").Where("tenant_id=? AND id=? AND establishment_kind='hospital'", tenant, hospital).Take(&row).Error; err != nil {
 		return customercontract.BusinessProfileView{}, err
 	}
 	view := customercontract.BusinessProfileView{Profile: row.Profile, Version: row.Version}
@@ -62,7 +59,7 @@ func (h *handlers) getBusinessProfile(c *gin.Context) {
 			return err
 		}
 		var err error
-		if view, err = currentHospitalProfile(tx, p.TenantID, id, false); err != nil {
+		if view, err = currentHospitalProfile(tx, p.TenantID, id); err != nil {
 			return err
 		}
 		return tx.Exec(`INSERT INTO audit_events(tenant_id,actor_subject,action,resource_type,resource_id) VALUES(?,?,'business_profile_read','workforce_hospital',?)`, p.TenantID, p.Subject, id).Error
@@ -92,7 +89,7 @@ func (h *handlers) putBusinessProfile(c *gin.Context) {
 		if err := requireStaffAccess(tx, p.TenantID, id, true); err != nil {
 			return err
 		}
-		current, err := currentHospitalProfile(tx, p.TenantID, id, true)
+		current, err := currentHospitalProfile(tx, p.TenantID, id)
 		if err != nil {
 			return err
 		}
@@ -110,7 +107,17 @@ func (h *handlers) putBusinessProfile(c *gin.Context) {
 			return res.Error
 		}
 		if res.RowsAffected != 1 {
-			return errBusinessProfileVersion
+			// Another save committed between the read and the UPDATE. Re-read under the topology
+			// lock the UPDATE took: the committed first attempt of this very save is a replay.
+			latest, err := currentHospitalProfile(tx, p.TenantID, id)
+			if err != nil {
+				return err
+			}
+			if write, err := businessProfileDecision(latest, in); err != nil || write {
+				return errBusinessProfileVersion
+			}
+			view = latest
+			return nil
 		}
 		view = customercontract.BusinessProfileView{Profile: &in.Profile, Version: in.ExpectedVersion + 1}
 		// Field names only: the values are commercial contact data and never enter the audit store.

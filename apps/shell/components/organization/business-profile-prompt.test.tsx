@@ -56,7 +56,13 @@ function serve({
     if (url.endsWith("/pharmacy/pharmacies?business_profile=missing&limit=6"))
       return pharmacies === "error"
         ? Response.json({ error: "unavailable" }, { status: 503 })
-        : Response.json(page(pharmacies));
+        : Response.json({
+            ...page(pharmacies.slice(0, 6)),
+            page: {
+              has_more: pharmacies.length > 6,
+              next_cursor: pharmacies.length > 6 ? "next" : null,
+            },
+          });
     throw new Error(`Unexpected request: ${url}`);
   });
   return requested;
@@ -200,3 +206,54 @@ it("shows no overflow line when every prompt fits", async () => {
   await within(region).findByRole("link", { name: /Add organisation details for TEST Hospital/ });
   expect(within(region).queryByRole("link", { name: "See all" })).not.toBeInTheDocument();
 });
+
+const many = (kind: "hospital" | "pharmacy", count: number) =>
+  Array.from({ length: count }, (_, i) =>
+    kind === "hospital"
+      ? {
+          id: `0199e000-0000-7000-8000-00000000011${i}`,
+          name: `TEST Overflow hospital ${i}`,
+          access_level: "manager",
+          business_profile_complete: false,
+        }
+      : {
+          id: `0199e000-0000-7000-8000-00000000021${i}`,
+          name: `TEST Overflow pharmacy ${i}`,
+          business_profile_complete: false,
+        },
+  );
+
+it.each([
+  ["only pharmacies overflow", all, 0, 7, "/pharmacy/setup?business_profile=missing"],
+  ["only hospitals overflow", all, 7, 0, "/workforce?business_profile=missing"],
+  ["both overflow", all, 7, 7, "/workforce?business_profile=missing"],
+  [
+    "hospitals fill the cards so only pharmacies are left over",
+    all,
+    4,
+    4,
+    "/pharmacy/setup?business_profile=missing",
+  ],
+  [
+    "both overflow but Staff is out of reach",
+    ["pharmacy.access.manage", "pharmacy.catalogue.read"],
+    7,
+    7,
+    "/pharmacy/setup?business_profile=missing",
+  ],
+] as const)(
+  "See all follows what overflowed: %s",
+  async (_, permissions, hospitals, pharmacies, href) => {
+    serve({
+      permissions: [...permissions],
+      hospitals: many("hospital", hospitals),
+      pharmacies: many("pharmacy", pharmacies),
+    });
+    renderWithProviders(<BusinessProfilePrompt />);
+    const region = await screen.findByRole("navigation", { name: "Finish setting up" });
+    expect(await within(region).findByRole("link", { name: "See all" })).toHaveAttribute(
+      "href",
+      href,
+    );
+  },
+);

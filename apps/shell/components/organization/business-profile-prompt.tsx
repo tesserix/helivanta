@@ -61,23 +61,26 @@ export function BusinessProfilePrompt() {
     !query.error && !query.isFetching && query.data ? query.data : undefined;
   const hospitalPage = hospitalsAllowed ? settled(hospitals) : undefined;
   const pharmacyPage = pharmaciesAllowed ? settled(pharmacies) : undefined;
-  const prompts: Prompt[] = [
-    ...(hospitalPage?.data ?? [])
-      // A reader cannot save, and a missing flag (an older API) is not "incomplete".
-      .filter((row) => row.access_level === "manager" && row.business_profile_complete === false)
-      .map((row) => ({
-        href: `/workforce?hospital=${row.id}&details=edit`,
-        name: row.name,
-      })),
-    ...(pharmacyPage?.data ?? [])
-      .filter((row) => row.business_profile_complete === false)
-      .map((row) => ({
-        href: `/pharmacy/setup?pharmacy=${row.id}&details=edit`,
-        name: row.name,
-      })),
-  ];
-  const more =
-    prompts.length > LIMIT || !!hospitalPage?.page.has_more || !!pharmacyPage?.page.has_more;
+  const hospitalPrompts: Prompt[] = (hospitalPage?.data ?? [])
+    // A reader cannot save, and a missing flag (an older API) is not "incomplete".
+    .filter((row) => row.access_level === "manager" && row.business_profile_complete === false)
+    .map((row) => ({ href: `/workforce?hospital=${row.id}&details=edit`, name: row.name }));
+  const pharmacyPrompts: Prompt[] = (pharmacyPage?.data ?? [])
+    .filter((row) => row.business_profile_complete === false)
+    .map((row) => ({ href: `/pharmacy/setup?pharmacy=${row.id}&details=edit`, name: row.name }));
+  const prompts = [...hospitalPrompts, ...pharmacyPrompts];
+  const shownHospitals = Math.min(hospitalPrompts.length, LIMIT);
+  const shownPharmacies = Math.min(pharmacyPrompts.length, LIMIT - shownHospitals);
+  const hospitalsLeft = hospitalPrompts.length > shownHospitals || !!hospitalPage?.page.has_more;
+  const pharmaciesLeft = pharmacyPrompts.length > shownPharmacies || !!pharmacyPage?.page.has_more;
+  // "See all" opens the list of what is left over, on a page the viewer can reach:
+  // Staff for hospitals, pharmacy setup for pharmacies only (#1767).
+  const seeAll =
+    hospitalsLeft && hospitalsAllowed
+      ? "/workforce?business_profile=missing"
+      : pharmaciesLeft && pharmaciesAllowed
+        ? "/pharmacy/setup?business_profile=missing"
+        : null;
   if (prompts.length === 0) return null;
   return (
     <nav aria-label="Finish setting up" className="mb-6 grid gap-3">
@@ -89,10 +92,10 @@ export function BusinessProfilePrompt() {
           </p>
         </PanelLink>
       ))}
-      {more && (
+      {seeAll && (
         <p className="text-sm text-muted-foreground">
           More hospitals and pharmacies need organisation details.{" "}
-          <Link href="/workforce?business_profile=missing" className="underline underline-offset-4">
+          <Link href={seeAll} className="underline underline-offset-4">
             See all
           </Link>
         </p>

@@ -263,9 +263,13 @@ subject manages with no profile. Pharmacy restricts it to organisations without 
 `pharmacy_business_profiles` row, and only for a registry manager; anyone else
 gets an empty page. Keyset paging is unchanged. The dashboard prompt requests six
 rows of each, shows at most five cards, and then shows "More hospitals and
-pharmacies need organisation details." with "See all", which links to
-`/workforce?business_profile=missing`. The Workforce page passes the filter to its
-hospital list and opens the details panel.
+pharmacies need organisation details." with "See all". The link follows what is
+left over: hospitals (alone or with pharmacies) go to
+`/workforce?business_profile=missing`, and pharmacies alone go to
+`/pharmacy/setup?business_profile=missing`. When both are left over but the viewer
+cannot reach Staff, the link goes to pharmacy setup. Each destination passes the
+filter to its list, shows only the rows missing details, opens the details panel,
+and keeps its existing permission gate.
 
 **No side effects.** Saving a profile does not rename the hospital: `name`
 belongs to `PUT /hospitals/:hospital`, which is versioned and announced. It also
@@ -441,7 +445,7 @@ approved every **new** and **changed** line below exactly as written on
 - Card title (**new**): "Add organisation details for {name}"
 - Card text (**new**): "Add a contact phone, organisation email and the head office and main branch addresses."
 - Overflow line (**new**, approved by the user 2026-11-30 in the review fix pass): "More hospitals and pharmacies need organisation details."
-- Overflow link (**new**, approved by the user 2026-11-30 in the review fix pass): "See all", to `/workforce?business_profile=missing`
+- Overflow link (**new**, approved by the user 2026-11-30 in the review fix pass): "See all", to the list of what is left over (see section 2)
 
 **Business profile panel**
 

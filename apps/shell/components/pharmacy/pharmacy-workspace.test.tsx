@@ -1352,3 +1352,27 @@ it("opens supplier fulfilment from the selected outlet without requiring its pri
   );
   expect(fetcher.mock.calls.some(([url]) => url.endsWith("/access"))).toBe(false);
 });
+
+// #1767: the dashboard's "See all" for pharmacies opens setup listing only the
+// pharmacies still missing organisation details, with those details open.
+it("lists only pharmacies missing details when setup opens from the dashboard prompt", async () => {
+  nav.search = "business_profile=missing";
+  const base = mockPharmacy("editor", 0, "IN", ["pharmacy.access.manage"]);
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/pharmacy/pharmacies?business_profile=missing"))
+      return base(url.replace("?business_profile=missing", ""), init);
+    if (url.endsWith(`/pharmacies/${pharmacy}/business-profile`))
+      return Response.json({ profile: null, version: 0 });
+    return base(url, init);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  renderWorkspace("setup");
+  expect(await screen.findByLabelText("Organisation phone")).toBeVisible();
+  const lists = fetcher.mock.calls
+    .map(([url]) => String(url))
+    .filter((url) => /\/pharmacy\/pharmacies(\?|$)/.test(url));
+  expect(lists.length).toBeGreaterThan(0);
+  expect(lists.every((url) => url.endsWith("/pharmacy/pharmacies?business_profile=missing"))).toBe(
+    true,
+  );
+});

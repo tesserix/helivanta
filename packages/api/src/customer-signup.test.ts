@@ -8,6 +8,7 @@ import {
   CustomerBusinessAddressContract,
   CustomerOrganizationProfileContract,
 } from "./customer-signup";
+import { ApiError } from "./client";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -156,4 +157,62 @@ it("submits native signup authentication through the receipt-bound Global API", 
     continueCustomerSignup({ idToken: "native-proof", subject: "foreign" } as never),
   ).toThrow();
   expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+// #1767 review M3: a read tolerates fields a newer API adds, and a view without a
+// version (an older API mid-rollout) reads as temporarily unavailable, not malformed.
+it("reads business profile views tolerantly across a rolling deploy", async () => {
+  const tenant = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const id = "0199e000-0000-7000-8000-000000000010";
+  const address = {
+    line1: "10 Test Road",
+    line2: "",
+    city: "Pune",
+    district: "Pune",
+    postalCode: "411001",
+    stateCode: "MH",
+    countryCode: "IN",
+  };
+  const profile = {
+    contact: { phone: "+919876543210", email: "office@example.test" },
+    headOffice: address,
+    mainBranch: { name: "Main branch", address },
+  };
+  const fetcher = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  fetcher.mockResolvedValueOnce(
+    Response.json({
+      profile: { ...profile, contact: { ...profile.contact, fax: "x" }, website: "x" },
+      version: 2,
+      updatedAt: "later",
+    }),
+  );
+  expect(await getCustomerBusinessProfile(tenant, "hospital", id)).toEqual({ profile, version: 2 });
+  fetcher.mockResolvedValueOnce(Response.json({ profile }));
+  const unavailable = await getCustomerBusinessProfile(tenant, "hospital", id).catch((e) => e);
+  expect(unavailable).toBeInstanceOf(ApiError);
+  expect(unavailable.status).toBe(503);
+  fetcher.mockResolvedValueOnce(
+    Response.json({ profile: { ...profile, contact: {} }, version: 1 }),
+  );
+  await expect(getCustomerBusinessProfile(tenant, "hospital", id)).rejects.not.toBeInstanceOf(
+    ApiError,
+  );
+});
+
+// #1767 CI: the e2e seed tenant 11111111-… is not an RFC 4122 UUID. Tenant ids are
+// matched as GUIDs everywhere else (account-scoped requests), so the panel must not
+// refuse them before asking the API.
+it("addresses the business profile of a tenant whose id is a GUID but not an RFC 4122 UUID", async () => {
+  const fetcher = vi.fn().mockResolvedValue(Response.json({ profile: null, version: 0 }));
+  vi.stubGlobal("fetch", fetcher);
+  const tenant = "11111111-1111-1111-1111-111111111111";
+  const id = "1087acfd-8104-46a0-acdf-e9d3dbcab185";
+  expect(await getCustomerBusinessProfile(tenant, "hospital", id)).toEqual({
+    profile: null,
+    version: 0,
+  });
+  expect(new Headers(fetcher.mock.calls[0][1].headers).get("X-Helivanta-Expected-Tenant")).toBe(
+    tenant,
+  );
 });

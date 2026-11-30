@@ -2318,6 +2318,11 @@
       "capability": "pharmacy_setup"
     },
     {
+      "method": "PUT",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/business-profile",
+      "capability": "pharmacy_setup"
+    },
+    {
       "method": "GET",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/hospital-affiliations",
       "capability": "pharmacy_setup"
@@ -3854,6 +3859,11 @@
     },
     {
       "method": "GET",
+      "path": "/v1/workforce/hospitals/:hospital/business-profile",
+      "capability": "staff_core"
+    },
+    {
+      "method": "PUT",
       "path": "/v1/workforce/hospitals/:hospital/business-profile",
       "capability": "staff_core"
     },

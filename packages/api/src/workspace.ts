@@ -23,7 +23,13 @@ export type Staff = StaffInput & {
   created_at: string;
   updated_at: string;
 };
-export type Hospital = { id: string; name: string; access_level: "reader" | "manager" };
+export type Hospital = {
+  id: string;
+  name: string;
+  access_level: "reader" | "manager";
+  // Whether current organisation details exist (#1767); the dashboard prompts while false.
+  business_profile_complete?: boolean;
+};
 export const JOB_LABELS: Record<StaffInput["job_category"], string> = {
   doctor: "Doctor",
   nurse: "Nurse",

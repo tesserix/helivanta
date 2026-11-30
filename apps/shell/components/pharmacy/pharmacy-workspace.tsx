@@ -173,9 +173,12 @@ function TenantPharmacy({ identity, view }: { identity: PharmacyIdentity; view: 
       rememberPharmacySelection(storageKey, value);
     });
   }
+  // The dashboard's "See all" opens setup on only the pharmacies missing
+  // organisation details (#1767); the API applies the filter for a registry manager.
+  const missingDetails = view === "setup" && params.get("business_profile") === "missing";
   const pharmacies = useApiPagedQuery<PharmacyOrganization>(
-    ["pharmacy", identity.tenant_id, "organizations"],
-    "/pharmacy/pharmacies",
+    ["pharmacy", identity.tenant_id, "organizations", missingDetails],
+    missingDetails ? "/pharmacy/pharmacies?business_profile=missing" : "/pharmacy/pharmacies",
   );
   const pharmacy = selection.pharmacyId
     ? pharmacies.items.find((row) => row.id === selection.pharmacyId)
@@ -289,6 +292,11 @@ function TenantPharmacy({ identity, view }: { identity: PharmacyIdentity; view: 
               tenantId={identity.tenant_id}
               kind="pharmacy"
               resourceId={pharmacy.id}
+              // The dashboard prompt opens the details it asks for (#1767).
+              defaultOpen={
+                missingDetails ||
+                (params.get("details") === "edit" && inAddress("pharmacy") === pharmacy.id)
+              }
             />
           )}
           <OutletsSetup

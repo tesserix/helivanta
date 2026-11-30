@@ -143,10 +143,32 @@ and main-branch name/address on the hospital owner. Migration
 column to `workforce_hospitals`. The canonical Go/Zod profile is published by
 onboarding-service's `customercontract` package.
 
+Since #1767 `onboarding_profile` is write-once signup intake (a trigger refuses any
+change) and migration `0124_workforce_business_profiles` adds the hospital's
+current details beside it as `business_profile` and `business_profile_version`.
+A trigger allows only the next version and never clears a profile.
+Existing intake was backfilled as version 1, and the initializer writes version 1
+when a signup carries a profile. The two-step signup sends none, so a new
+hospital starts without current details.
+
 `GET /v1/workforce/hospitals/:hospital/business-profile` requires
 `workforce.hospital.manage` and current hospital manager access under the verified
-tenant and hospital kind. It returns `{profile: object | null}`, enforces the
-optional expected-tenant precondition, disables caching and audits the read.
-Existing profiles with no captured details return null. The full signup,
+tenant and hospital kind. It returns `{profile: object | null, version}` (version
+0 when there is no profile), enforces the optional expected-tenant precondition,
+disables caching and audits the read.
+
+`PUT /v1/workforce/hospitals/:hospital/business-profile` takes
+`{profile, expectedVersion}` with the same permission and scope. The rules:
+
+- Equal content at the expected or the next version returns 200 with no write.
+- Any other version mismatch returns 409.
+- An invalid profile or an unknown field returns 400.
+- Each write increments the version and audits `business_profile_updated` with
+  changed field names only.
+- A save never renames the hospital.
+
+`GET /v1/workforce/hospitals` rows carry `business_profile_complete`. With
+`?business_profile=missing` the list returns only hospitals the subject manages
+that have no profile; its cursors are bound to the filter. The full signup,
 retry and consumer behavior is specified in the automated onboarding design.
 [Automated onboarding](../../design/automated-customer-onboarding.md)

@@ -1176,11 +1176,25 @@ Migration `0044_pharmacy_business_profile` adds the nullable bounded
 the initial outlet in `pending_review`, using the organisation UUIDv7 in its own
 outlet scope and the branch's supplied name.
 
+Since #1767 the organisation row's `onboarding_profile` is signup intake only:
+`pharmacy_organizations` refuses every update. Migration
+`0078_pharmacy_business_profiles` holds the current details in
+`pharmacy_business_profiles`, one versioned row per pharmacy, with existing intake
+backfilled as version 1. A signup without a profile creates no initial outlet;
+the owner registers it in Outlets setup.
+
 `GET /v1/pharmacy/pharmacies/:pharmacy/business-profile` requires
 `pharmacy.access.manage`, verified tenant membership and pharmacy visibility. It
-returns `{profile: object | null}`, enforces the optional expected-tenant
-precondition, disables caching and audits the read. Historical records can return
-null. The read schema is generated from the onboarding-service owner contract.
+returns `{profile: object | null, version}`, enforces the optional expected-tenant
+precondition, disables caching and audits the read.
+
+`PUT` on the same path takes `{profile, expectedVersion}` with the same scope. It
+applies the hospital rules: equal content at the expected or next version is a
+no-op, any other mismatch is 409, and the audit records changed field names only.
+It never creates or changes an outlet. `GET /v1/pharmacy/pharmacies` rows carry
+`business_profile_complete`. With `?business_profile=missing` a registry manager
+gets only organisations with no profile, and anyone else gets an empty page.
+Cursors are bound to the filter. The read schema is generated from the onboarding-service owner contract.
 [Automated onboarding](../../design/automated-customer-onboarding.md)
 
 ## Add an outlet product from the medicine master (#1683)

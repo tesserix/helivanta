@@ -1,6 +1,7 @@
 "use client";
 import { z } from "zod";
 import { useState, useEffect, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@tesserix/web";
 import {
   apiFetch,
@@ -111,13 +112,23 @@ type HospitalChoice =
       capabilities: HrIntakeScope;
     };
 
+function listQuery(values: Record<string, string>) {
+  const query = new URLSearchParams(values).toString();
+  return query ? `?${query}` : "";
+}
+
 function WorkforceWorkspace({ scope, permissions, onContextChanged }: WorkspaceProps) {
   const confirmLeave = useConfirmLeave();
+  // The dashboard's "See all" lists only the hospitals still missing organisation details (#1767).
+  const missingDetails = useSearchParams()?.get("business_profile") === "missing";
   const [cursor, setCursor] = useState<string | null>(null);
   const [intakeCursor, setIntakeCursor] = useState<string | null>(null);
   const hospitals = useApiQuery<Page<Hospital>>(
-    ["workforce", "hospitals", scope.tenantId, scope.subject, cursor],
-    `/workforce/hospitals${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+    ["workforce", "hospitals", scope.tenantId, scope.subject, missingDetails, cursor],
+    `/workforce/hospitals${listQuery({
+      ...(missingDetails ? { business_profile: "missing" } : {}),
+      ...(cursor ? { cursor } : {}),
+    })}`,
     { gcTime: 0, request: enrollmentRequestOptions(scope) },
   );
   const intake = useStaffIntakeScopes(scope, intakeCursor);
@@ -137,7 +148,7 @@ function WorkforceWorkspace({ scope, permissions, onContextChanged }: WorkspaceP
     })),
     // Onboarding hospitals the server now hides (404) don't stay selectable (#1595);
     // its other refusals already replace the workspace through onContextChanged.
-    ...(isRefusal(intake.error) ? [] : (intake.data?.data ?? [])).map(
+    ...(isRefusal(intake.error) || missingDetails ? [] : (intake.data?.data ?? [])).map(
       (capabilities): HospitalChoice => ({
         key: `hr-intake:${capabilities.hospital_id}`,
         kind: "intake",
@@ -247,7 +258,16 @@ function HospitalStaffWorkspace({
   onContextChanged,
 }: WorkspaceProps & { choices: HospitalChoice[] }) {
   const confirmLeave = useConfirmLeave();
-  const [selected, setSelected] = useState(() => choices[0]!.key);
+  const params = useSearchParams();
+  // A dashboard link names its hospital; an address naming one the viewer
+  // cannot choose falls back to the first choice and grants nothing (#1767).
+  const [selected, setSelected] = useState(() => {
+    const addressed = params?.get("hospital");
+    return (
+      choices.find((item) => item.kind === "legacy" && item.key === addressed)?.key ??
+      choices[0]!.key
+    );
+  });
   const choice = choices.find((item) => item.key === selected);
   useEffect(() => {
     if (!choice) onContextChanged();
@@ -296,6 +316,7 @@ function Directory({
   onContextChanged,
 }: { choice: HospitalChoice } & WorkspaceProps) {
   const hospital = choice.hospital;
+  const params = useSearchParams();
   const confirmLeave = useConfirmLeave();
   const can = (permission: string) => permissions.includes(permission);
   const opener = useRef<HTMLButtonElement>(null);
@@ -342,7 +363,15 @@ function Directory({
   return (
     <>
       {manager && can("workforce.hospital.manage") && (
-        <BusinessProfilePanel tenantId={scope.tenantId} kind="hospital" resourceId={hospital.id} />
+        <BusinessProfilePanel
+          tenantId={scope.tenantId}
+          kind="hospital"
+          resourceId={hospital.id}
+          defaultOpen={
+            (params?.get("details") === "edit" && params.get("hospital") === hospital.id) ||
+            params?.get("business_profile") === "missing"
+          }
+        />
       )}
       <StaffDirectory
         title={hospital.name}

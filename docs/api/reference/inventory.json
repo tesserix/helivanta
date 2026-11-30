@@ -4587,6 +4587,15 @@
           "counted": false
         },
         {
+          "method": "PUT",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/business-profile",
+          "permission": "pharmacy.access.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
           "method": "POST",
           "path": "/v1/pharmacy/pharmacies/:pharmacy/hospital-affiliations/:id/verification-requests/:request/withdraw",
           "permission": "pharmacy.access.manage",
@@ -7905,6 +7914,13 @@
           "sql_sha256": "06d4ce6fb0e5e0f063ad32d4b497b302d18723aea82dbe388ac7944c48ee5463",
           "creates_tables": [
             "pharmacy_product_barcodes"
+          ]
+        },
+        {
+          "id": "0078_pharmacy_business_profiles",
+          "sql_sha256": "d06fb66dbe90f22f4cbf70c82f84a8be123aa3e31f48bbc9d9e175b68493c301",
+          "creates_tables": [
+            "pharmacy_business_profiles"
           ]
         }
       ]
@@ -11448,6 +11464,15 @@
         },
         {
           "method": "GET",
+          "path": "/v1/workforce/hospitals/:hospital/business-profile",
+          "permission": "workforce.hospital.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
           "path": "/v1/workforce/hospitals/:hospital/business-profile",
           "permission": "workforce.hospital.manage",
           "authentication_required": true,
@@ -16483,6 +16508,11 @@
               ]
             }
           ]
+        },
+        {
+          "id": "0124_workforce_business_profiles",
+          "sql_sha256": "c004716281ceb75eefaab9198f5d8e1cfd37610c4267368541ce2ff9f5955feb",
+          "creates_tables": []
         }
       ]
     },

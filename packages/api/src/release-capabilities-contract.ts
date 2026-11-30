@@ -270,6 +270,14 @@ export const releasePages = [
   { path: "/workforce/shared-shipments", capability: "supplier_collaboration" },
   { path: "/pharmacy/working-stocktakes", capability: "pharmacy_setup" },
   { path: "/pharmacy/low-stock", capability: "pharmacy_low_stock" },
+  { path: "/docs", capability: "baseline" },
+  { path: "/docs/:module", capability: "baseline" },
+  { path: "/docs/:module/:article", capability: "baseline" },
+  { path: "/docs/:module/tests", capability: "baseline" },
+  { path: "/docs/:module/tests/:caseId", capability: "baseline" },
+  { path: "/docs/:module/downloads", capability: "baseline" },
+  { path: "/docs/search", capability: "baseline" },
+  { path: "/docs/glossary", capability: "baseline" },
 ] as const;
 export const releasePanels = [
   { key: "staff.posting_drafts", capability: "department_teams" },

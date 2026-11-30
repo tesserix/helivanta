@@ -6848,6 +6848,38 @@
     {
       "path": "/pharmacy/low-stock",
       "capability": "pharmacy_low_stock"
+    },
+    {
+      "path": "/docs",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/:module",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/:module/:article",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/:module/tests",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/:module/tests/:caseId",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/:module/downloads",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/search",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/glossary",
+      "capability": "baseline"
     }
   ],
   "panels": [

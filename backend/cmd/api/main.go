@@ -720,7 +720,13 @@ func run() error {
 		Signup:      signupHandlers.ContinueSignedIn(signupSigninDeps),
 		DB:          db,
 		Limiter:     limiter,
-		Limit:       bootstrap.LoginRateLimitRule(cfg),
+		// Start and callback are keyed on client IP before anyone is
+		// verified, so they take the building-sized sign-in budget (#1278),
+		// not the per-subject login rule: everyone behind one hospital
+		// address shares these buckets. The per-subject "login:" budget
+		// still applies inside issueSession once Zitadel has verified who
+		// it is.
+		Limit: bootstrap.SignInIPRateLimitRule(cfg),
 	})
 	if err != nil {
 		return err

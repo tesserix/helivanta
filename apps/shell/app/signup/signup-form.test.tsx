@@ -3,7 +3,6 @@ import { afterEach, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@helivanta/api/testing";
-import type { CustomerSignupInput } from "@helivanta/api";
 import { SignupForm } from "./signup-form";
 
 function publicRelease(onboarding = true) {
@@ -29,6 +28,11 @@ function stubSignupApi(
   );
 }
 
+// The sign-in card's branding provider reads the URL (#1853).
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
 const signinRedirect = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/oidc", () => ({ getUserManager: () => ({ signinRedirect }) }));
 
@@ -37,31 +41,37 @@ afterEach(() => {
   signinRedirect.mockReset();
 });
 
-it("submits an independent pharmacy with its owner and waits for verified provisioning", async () => {
-  const calls: Array<{ path: string; body: unknown }> = [];
-  stubSignupApi(
-    "fetch",
-    vi.fn(async (path: string, init?: RequestInit) => {
-      if (init?.method === "POST") calls.push({ path, body: JSON.parse(String(init.body)) });
-      return new Response(
-        JSON.stringify({ state: init?.method === "POST" ? "provisioning" : "not_started" }),
-        { status: 200 },
-      );
-    }),
-  );
-  renderWithProviders(<SignupForm />);
-  const user = userEvent.setup();
+async function fillOrganisation(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText("Organisation name"), "TEST Pharmacy");
   await user.click(screen.getByRole("combobox", { name: "Workspace type" }));
   await user.click(screen.getByRole("option", { name: "Independent pharmacy" }));
   await user.click(screen.getByRole("combobox", { name: "State" }));
   await user.click(screen.getByRole("option", { name: "Odisha" }));
-  await user.type(screen.getByLabelText("Organisation phone"), "+919876543210");
-  await user.type(screen.getByLabelText("Organisation email"), "office@example.test");
-  await user.type(screen.getByLabelText("Head office address line 1"), "10 Test Road");
-  await user.type(screen.getByLabelText("Head office city"), "Bhubaneswar");
-  await user.type(screen.getByLabelText("Head office district"), "Khordha");
-  await user.type(screen.getByLabelText("Head office PIN code"), "751001");
+}
+
+function notStartedApi(calls: Array<{ path: string; body: unknown }> = []) {
+  return vi.fn(async (path: string, init?: RequestInit) => {
+    if (init?.method === "POST") calls.push({ path, body: JSON.parse(String(init.body)) });
+    return new Response(
+      JSON.stringify({ state: init?.method === "POST" ? "provisioning" : "not_started" }),
+      { status: 200 },
+    );
+  });
+}
+
+it("submits an independent pharmacy in two steps with no profile and waits for provisioning", async () => {
+  const calls: Array<{ path: string; body: unknown }> = [];
+  stubSignupApi("fetch", notStartedApi(calls));
+  renderWithProviders(<SignupForm />);
+  const user = userEvent.setup();
+  expect(await screen.findByText("Step 1 of 2")).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Your organisation" })).toBeVisible();
+  expect(screen.queryByLabelText("Owner email")).not.toBeInTheDocument();
+  await fillOrganisation(user);
+  await user.click(screen.getByRole("button", { name: "Continue" }));
+  expect(await screen.findByRole("heading", { name: "You" })).toHaveFocus();
+  expect(screen.getByText("Step 2 of 2")).toBeVisible();
+  expect(screen.queryByLabelText("Organisation name")).not.toBeInTheDocument();
   await user.type(screen.getByLabelText("Given name"), "Test");
   await user.type(screen.getByLabelText("Family name"), "Owner");
   await user.type(screen.getByLabelText("Owner email"), "owner@example.test");
@@ -76,36 +86,84 @@ it("submits an independent pharmacy with its owner and waits for verified provis
           countryCode: "IN",
           stateCode: "OD",
           owner: { givenName: "Test", familyName: "Owner", email: "owner@example.test" },
-          profile: {
-            contact: { phone: "+919876543210", email: "office@example.test" },
-            headOffice: {
-              line1: "10 Test Road",
-              line2: "",
-              city: "Bhubaneswar",
-              district: "Khordha",
-              postalCode: "751001",
-              stateCode: "OD",
-              countryCode: "IN",
-            },
-            mainBranch: {
-              name: "Main branch",
-              address: {
-                line1: "10 Test Road",
-                line2: "",
-                city: "Bhubaneswar",
-                district: "Khordha",
-                postalCode: "751001",
-                stateCode: "OD",
-                countryCode: "IN",
-              },
-            },
-          },
         },
       },
     ]),
   );
   expect(await screen.findByRole("heading", { name: "Setting up your workspace" })).toHaveFocus();
   expect(screen.queryByText(/is ready$/)).not.toBeInTheDocument();
+});
+
+it("keeps every entry when the owner goes back and forward between the steps", async () => {
+  stubSignupApi("fetch", notStartedApi());
+  renderWithProviders(<SignupForm />);
+  const user = userEvent.setup();
+  await fillOrganisation(user);
+  await user.click(screen.getByRole("button", { name: "Continue" }));
+  await user.type(await screen.findByLabelText("Given name"), "Test");
+  await user.type(screen.getByLabelText("Owner email"), "owner@example.test");
+  await user.click(screen.getByRole("button", { name: "Back" }));
+  expect(await screen.findByRole("heading", { name: "Your organisation" })).toHaveFocus();
+  expect(screen.getByLabelText("Organisation name")).toHaveValue("TEST Pharmacy");
+  expect(screen.getByRole("combobox", { name: "Workspace type" })).toHaveTextContent(
+    "Independent pharmacy",
+  );
+  expect(screen.getByRole("combobox", { name: "State" })).toHaveTextContent("Odisha");
+  await user.click(screen.getByRole("button", { name: "Continue" }));
+  expect(await screen.findByLabelText("Given name")).toHaveValue("Test");
+  expect(screen.getByLabelText("Owner email")).toHaveValue("owner@example.test");
+});
+
+it("does not leave the first step without an organisation name", async () => {
+  const fetcher = notStartedApi();
+  stubSignupApi("fetch", fetcher);
+  renderWithProviders(<SignupForm />);
+  const user = userEvent.setup();
+  await screen.findByLabelText("Organisation name");
+  await user.click(screen.getByRole("button", { name: "Continue" }));
+  const name = screen.getByLabelText("Organisation name");
+  await waitFor(() => expect(name).toHaveAttribute("aria-invalid", "true"));
+  expect(document.getElementById("signup-name-error")).toHaveTextContent(
+    "Enter your organisation's name.",
+  );
+  expect(name).toHaveFocus();
+  expect(screen.getByRole("heading", { name: "Your organisation" })).toBeVisible();
+  expect(fetcher.mock.calls.every((call) => !(call[1] as RequestInit | undefined)?.method)).toBe(
+    true,
+  );
+});
+
+it("requires the owner's names before submitting", async () => {
+  const fetcher = notStartedApi();
+  stubSignupApi("fetch", fetcher);
+  renderWithProviders(<SignupForm />);
+  const user = userEvent.setup();
+  await fillOrganisation(user);
+  await user.click(screen.getByRole("button", { name: "Continue" }));
+  await user.type(await screen.findByLabelText("Owner email"), "owner@example.test");
+  await user.click(screen.getByRole("button", { name: "Create workspace" }));
+  expect(await screen.findByText("Enter your given name.")).toBeVisible();
+  expect(screen.getByText("Enter your family name.")).toBeVisible();
+  expect(fetcher.mock.calls.every((call) => !(call[1] as RequestInit | undefined)?.method)).toBe(
+    true,
+  );
+});
+
+// #1767 D1/D2: entry chrome (the story panel, or the footer when the layout is
+// centred) belongs to the first step only.
+it("shows entry chrome on the first step only, with no eyebrow or numbered list", async () => {
+  stubSignupApi("fetch", notStartedApi());
+  const { container } = renderWithProviders(<SignupForm />);
+  const user = userEvent.setup();
+  await fillOrganisation(user);
+  expect(screen.getByText(/Powered by/)).toBeVisible();
+  expect(screen.queryByText(/a workspace of your own/i)).not.toBeInTheDocument();
+  expect(container.querySelector("ol")).toBeNull();
+  expect(screen.queryByText(/^0[1-3]$/)).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Continue" }));
+  await screen.findByRole("heading", { name: "You" });
+  expect(screen.queryByText(/Powered by/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Sign in to an existing workspace" })).toBeNull();
 });
 
 it("does not offer another signup or show readiness when progress is malformed", async () => {
@@ -158,24 +216,6 @@ it("tells the email limits only when a resend is refused", async () => {
   );
 });
 
-it("requires business contact and headquarters details before submitting", async () => {
-  const fetcher = vi
-    .fn<(path: string, init?: RequestInit) => Promise<Response>>()
-    .mockResolvedValue(new Response(JSON.stringify({ state: "not_started" }), { status: 200 }));
-  stubSignupApi("fetch", fetcher);
-  renderWithProviders(<SignupForm />);
-  const user = userEvent.setup();
-  await user.type(await screen.findByLabelText("Organisation name"), "TEST Hospital");
-  await user.type(screen.getByLabelText("Given name"), "Test");
-  await user.type(screen.getByLabelText("Family name"), "Owner");
-  await user.type(screen.getByLabelText("Owner email"), "owner@example.test");
-  await user.click(screen.getByRole("button", { name: "Create workspace" }));
-  expect((await screen.findAllByRole("alert")).length).toBeGreaterThan(0);
-  expect(fetcher.mock.calls.every((call) => !(call[1] as RequestInit | undefined)?.method)).toBe(
-    true,
-  );
-});
-
 // The contract leaves the owner email a bare string; the form checks its shape
 // in zod, as type="email" did natively before #1855.
 it("refuses a malformed owner email inline without a request", async () => {
@@ -185,7 +225,11 @@ it("refuses a malformed owner email inline without a request", async () => {
   stubSignupApi("fetch", fetcher);
   renderWithProviders(<SignupForm />);
   const user = userEvent.setup();
-  const email = await screen.findByLabelText("Owner email");
+  await user.type(await screen.findByLabelText("Organisation name"), "TEST Hospital");
+  await user.click(screen.getByRole("button", { name: "Continue" }));
+  await user.type(await screen.findByLabelText("Given name"), "Test");
+  await user.type(screen.getByLabelText("Family name"), "Owner");
+  const email = screen.getByLabelText("Owner email");
   expect(email).toHaveAttribute("type", "text");
   await user.type(email, "not-an-email");
   await user.click(screen.getByRole("button", { name: "Create workspace" }));
@@ -196,51 +240,6 @@ it("refuses a malformed owner email inline without a request", async () => {
   );
   expect(fetcher.mock.calls.every((call) => !(call[1] as RequestInit | undefined)?.method)).toBe(
     true,
-  );
-});
-
-it("preserves a branch address in a different supported state", async () => {
-  let submitted: CustomerSignupInput | undefined;
-  stubSignupApi(
-    "fetch",
-    vi.fn(async (_path: string, init?: RequestInit) => {
-      if (init?.method === "POST") submitted = JSON.parse(String(init.body));
-      return new Response(
-        JSON.stringify({ state: init?.method === "POST" ? "provisioning" : "not_started" }),
-        { status: 200 },
-      );
-    }),
-  );
-  renderWithProviders(<SignupForm />);
-  const user = userEvent.setup();
-  await user.type(await screen.findByLabelText("Organisation name"), "TEST Hospital");
-  await user.type(screen.getByLabelText("Organisation phone"), "+919876543210");
-  await user.type(screen.getByLabelText("Organisation email"), "office@example.test");
-  await user.type(screen.getByLabelText("Head office address line 1"), "10 Test Road");
-  await user.type(screen.getByLabelText("Head office city"), "Pune");
-  await user.type(screen.getByLabelText("Head office district"), "Pune");
-  await user.type(screen.getByLabelText("Head office PIN code"), "411001");
-  await user.click(
-    screen.getByRole("checkbox", { name: "Main branch uses the head office address" }),
-  );
-  await user.type(screen.getByLabelText("Main branch address line 1"), "20 Test Road");
-  await user.type(screen.getByLabelText("Main branch city"), "Bhubaneswar");
-  await user.type(screen.getByLabelText("Main branch district"), "Khordha");
-  await user.type(screen.getByLabelText("Main branch PIN code"), "751001");
-  await user.click(screen.getByRole("combobox", { name: "Main branch state" }));
-  await user.click(screen.getByRole("option", { name: "Odisha" }));
-  await user.type(screen.getByLabelText("Given name"), "Test");
-  await user.type(screen.getByLabelText("Family name"), "Owner");
-  await user.type(screen.getByLabelText("Owner email"), "owner@example.test");
-  await user.click(screen.getByRole("button", { name: "Create workspace" }));
-  await waitFor(() =>
-    expect(submitted).toMatchObject({
-      stateCode: "MH",
-      profile: {
-        headOffice: { line1: "10 Test Road", stateCode: "MH" },
-        mainBranch: { address: { line1: "20 Test Road", stateCode: "OD" } },
-      },
-    }),
   );
 });
 
@@ -320,8 +319,7 @@ it("starts a separate blank signup without deleting the existing workspace", asy
   await userEvent
     .setup()
     .click(await screen.findByRole("button", { name: "Create another workspace" }));
-  expect(await screen.findByRole("heading", { name: "Create your workspace" })).toBeVisible();
-  expect(screen.getByLabelText("Owner email")).toHaveValue("");
+  expect(await screen.findByRole("heading", { name: "Your organisation" })).toBeVisible();
   expect(screen.getByLabelText("Organisation name")).toHaveValue("");
   expect(posts).toEqual(["/api/v1/auth/signup/new"]);
 });
@@ -337,7 +335,7 @@ it("a disabled signup flag prevents new registration", async () => {
   );
   renderWithProviders(<SignupForm />);
   expect(await screen.findByText(/New workspace registration is not available/)).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Create workspace" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
 });
 
 it("unavailable signup decisions do not show a registration form", async () => {
@@ -353,7 +351,7 @@ it("unavailable signup decisions do not show a registration form", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Registration availability could not be verified",
   );
-  expect(screen.queryByLabelText("Owner email")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Organisation name")).not.toBeInTheDocument();
 });
 
 it.each([
@@ -398,7 +396,7 @@ it("focuses a new signup after a delayed availability decision permits the form"
   expect(await screen.findByRole("status")).toHaveTextContent("Loading");
   allow(publicRelease());
   await waitFor(() =>
-    expect(screen.getByRole("heading", { name: "Create your workspace" })).toHaveFocus(),
+    expect(screen.getByRole("heading", { name: "Your organisation" })).toHaveFocus(),
   );
 });
 

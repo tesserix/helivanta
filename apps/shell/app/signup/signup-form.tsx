@@ -8,72 +8,114 @@ import type { FormEvent } from "react";
 import {
   ApiError,
   CustomerSignupInputContract,
-  CustomerOrganizationProfileContract,
   CustomerSignupReceiptContract,
   usePublicReleaseCapabilities,
   useCustomerSignup,
   type CustomerSignupReceipt,
 } from "@helivanta/api";
 import { Button, Field, FormSelectField, RequestFailure, useZodForm } from "@helivanta/ui";
+import { TenantLoginCard } from "@/components/login-branding";
 import { signinForCustomerSignup } from "@/lib/signup-signin";
 
-// The wire contract leaves the owner email a bare string; the form checks its
-// shape, as the native type="email" input did before #1855.
-const signupFormSchema = CustomerSignupInputContract.extend({
-  profile: CustomerOrganizationProfileContract,
+// The wire contract leaves these fields bare strings; the form checks them, as
+// native validation did before #1855. Signup sends no profile: the
+// organisation's contact and addresses are entered after sign-in (#1767 D3).
+const signupFormSchema = CustomerSignupInputContract.omit({ profile: true }).extend({
+  name: z.string().trim().min(1, "Enter your organisation's name."),
   owner: CustomerSignupInputContract.shape.owner.extend({
+    givenName: z.string().trim().min(1, "Enter your given name."),
+    familyName: z.string().trim().min(1, "Enter your family name."),
     email: z.email("Enter a valid email address."),
   }),
 });
-const emptyAddress = {
-  line1: "",
-  line2: "",
-  city: "",
-  district: "",
-  postalCode: "",
-  stateCode: "MH" as const,
-  countryCode: "IN" as const,
-};
-type SignupFormMethods = ReturnType<typeof useZodForm<typeof signupFormSchema>>;
+const organisationFields = ["name", "kind", "stateCode"] as const;
+const inputClass = "h-10 rounded-md border bg-background px-3";
 
 export function SignupForm() {
-  const [sameAddress, setSameAddress] = useState(true);
   const { progress, create, resend, begin } = useCustomerSignup();
+  const parsed = CustomerSignupReceiptContract.safeParse(progress.data);
+  const [step, setStep] = useState<1 | 2>(1);
+  // Only the first step is an entry page with the branding story beside it (#1767 D1).
+  const entry = parsed.success && parsed.data.state === "not_started" && step === 1;
+  return (
+    <TenantLoginCard entry={entry} label="Workspace registration">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Bring your organisation into Helivanta.
+        </h1>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          Start with your hospital or independent pharmacy. You can add your team after you sign in.
+        </p>
+      </div>
+      <SignupSteps
+        progress={progress}
+        parsed={parsed}
+        create={create}
+        resend={resend}
+        begin={begin}
+        step={step}
+        setStep={setStep}
+      />
+    </TenantLoginCard>
+  );
+}
+
+type Signup = ReturnType<typeof useCustomerSignup>;
+
+function SignupSteps({
+  progress,
+  parsed,
+  create,
+  resend,
+  begin,
+  step,
+  setStep,
+}: Signup & {
+  parsed: ReturnType<typeof CustomerSignupReceiptContract.safeParse>;
+  step: 1 | 2;
+  setStep: (step: 1 | 2) => void;
+}) {
   const formHeading = useRef<HTMLHeadingElement>(null);
+  // A step change moves focus to the new step's heading; the first paint does not.
+  const stepChanged = useRef(false);
+  // One form across both steps: leaving a step unmounts its inputs but keeps
+  // their values, so Back shows every entry again.
   const form = useZodForm(signupFormSchema, {
     name: "",
     kind: "hospital",
     countryCode: "IN",
     stateCode: "MH",
     owner: { givenName: "", familyName: "", email: "" },
-    profile: {
-      contact: { phone: "", email: "" },
-      headOffice: { ...emptyAddress },
-      mainBranch: { name: "Main branch", address: { ...emptyAddress } },
-    },
   });
-  const parsed = CustomerSignupReceiptContract.safeParse(progress.data);
-  const release = usePublicReleaseCapabilities(
-    parsed.success && parsed.data.state === "not_started",
-  );
+  const notStarted = parsed.success && parsed.data.state === "not_started";
+  const release = usePublicReleaseCapabilities(notStarted);
   useEffect(() => {
     if (
       begin.isSuccess &&
       release.available &&
       !release.isPending &&
       !release.isError &&
-      parsed.success &&
-      parsed.data.state === "not_started"
+      notStarted
     ) {
       formHeading.current?.focus({ preventScroll: true });
       formHeading.current?.scrollIntoView({ block: "start", behavior: "instant" });
     }
-  }, [begin.isSuccess, progress.data, release.available, release.isPending, release.isError]);
+  }, [begin.isSuccess, notStarted, release.available, release.isPending, release.isError]);
+  useEffect(() => {
+    if (!stepChanged.current) return;
+    formHeading.current?.focus({ preventScroll: true });
+    formHeading.current?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [step]);
+  function goTo(next: 1 | 2) {
+    stepChanged.current = true;
+    setStep(next);
+  }
   function beginAnother() {
     begin.mutate(undefined, {
       onSuccess: () => {
         form.reset();
-        setSameAddress(true);
+        stepChanged.current = false;
+        setStep(1);
         create.reset();
         resend.reset();
       },
@@ -112,99 +154,83 @@ export function SignupForm() {
       </p>
     );
   }
-  function submit(event: FormEvent<HTMLFormElement>) {
-    form.setValue("stateCode", form.getValues("profile.headOffice.stateCode"));
-    if (sameAddress)
-      form.setValue("profile.mainBranch.address", { ...form.getValues("profile.headOffice") });
-    void form.handleSubmit((values) => create.mutate(values))(event);
+  async function next(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (await form.trigger([...organisationFields], { shouldFocus: true })) goTo(2);
   }
-  return (
-    <form noValidate onSubmit={submit} className="space-y-5">
-      <h2 ref={formHeading} tabIndex={-1} className="text-2xl font-medium outline-none">
-        Create your workspace
+  const heading = (title: string) => (
+    <div className="space-y-1">
+      <p id="signup-progress" className="text-sm text-muted-foreground">
+        Step {step} of 2
+      </p>
+      <h2
+        ref={formHeading}
+        tabIndex={-1}
+        aria-describedby="signup-progress"
+        className="text-2xl font-medium outline-none"
+      >
+        {title}
       </h2>
-      <Field id="signup-name" label="Organisation name" error={errors.name?.message}>
-        <input
-          className="h-10 rounded-md border bg-background px-3"
-          id="signup-name"
-          autoComplete="organization"
-          {...form.register("name")}
+    </div>
+  );
+  if (step === 1)
+    return (
+      // Distinct keys: without them React would reuse one step's uncontrolled
+      // inputs for the other's and show the wrong entries after Back.
+      <form
+        key="organisation"
+        noValidate
+        onSubmit={(event) => void next(event)}
+        className="space-y-5"
+      >
+        {heading("Your organisation")}
+        <Field id="signup-name" label="Organisation name" error={errors.name?.message}>
+          <input
+            className={inputClass}
+            id="signup-name"
+            autoComplete="organization"
+            {...form.register("name")}
+          />
+        </Field>
+        <FormSelectField
+          control={form.control}
+          name="kind"
+          id="signup-kind"
+          label="Workspace type"
+          options={[
+            { value: "hospital", label: "Hospital" },
+            { value: "pharmacy", label: "Independent pharmacy" },
+          ]}
         />
-      </Field>
-      <FormSelectField
-        control={form.control}
-        name="kind"
-        id="signup-kind"
-        label="Workspace type"
-        options={[
-          { value: "hospital", label: "Hospital" },
-          { value: "pharmacy", label: "Independent pharmacy" },
-        ]}
-      />
-      <fieldset className="space-y-4">
-        <legend className="text-base font-semibold">Organisation contact</legend>
-        <Field
-          id="signup-phone"
-          label="Organisation phone"
-          error={errors.profile?.contact?.phone?.message}
-        >
-          <input
-            className="h-10 rounded-md border bg-background px-3"
-            id="signup-phone"
-            type="tel"
-            autoComplete="section-business tel"
-            placeholder="+919876543210"
-            {...form.register("profile.contact.phone")}
-          />
-        </Field>
-        <p className="text-xs text-muted-foreground">
-          Include the country code, for example +91 followed by the phone number.
-        </p>
-        <Field
-          id="signup-contact-email"
-          label="Organisation email"
-          error={errors.profile?.contact?.email?.message}
-        >
-          <input
-            className="h-10 rounded-md border bg-background px-3"
-            id="signup-contact-email"
-            type="text"
-            inputMode="email"
-            autoComplete="section-business email"
-            {...form.register("profile.contact.email")}
-          />
-        </Field>
-      </fieldset>
-      <AddressFields form={form} prefix="profile.headOffice" label="Head office" />
-      <fieldset className="space-y-4">
-        <legend className="text-base font-semibold">Main branch</legend>
-        <Field
-          id="signup-branch-name"
-          label="Main branch name"
-          error={errors.profile?.mainBranch?.name?.message}
-        >
-          <input
-            className="h-10 rounded-md border bg-background px-3"
-            id="signup-branch-name"
-            {...form.register("profile.mainBranch.name")}
-          />
-        </Field>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={sameAddress}
-            onChange={(event) => setSameAddress(event.target.checked)}
-          />
-          Main branch uses the head office address
-        </label>
-        {!sameAddress && (
-          <AddressFields form={form} prefix="profile.mainBranch.address" label="Main branch" />
-        )}
-      </fieldset>
-      <h3 className="text-base font-semibold">Owner login</h3>
+        <FormSelectField
+          control={form.control}
+          name="stateCode"
+          id="signup-state"
+          label="State"
+          options={[
+            { value: "MH", label: "Maharashtra" },
+            { value: "OD", label: "Odisha" },
+          ]}
+        />
+        <Button type="submit" className="w-full">
+          Continue
+        </Button>
+        <a href="/login?start=1" className="block text-center text-sm underline underline-offset-4">
+          Sign in to an existing workspace
+        </a>
+      </form>
+    );
+  return (
+    <form
+      key="owner"
+      noValidate
+      onSubmit={(event) => void form.handleSubmit((values) => create.mutate(values))(event)}
+      className="space-y-5"
+    >
+      {heading("You")}
       <Field id="signup-given" label="Given name" error={errors.owner?.givenName?.message}>
         <input
-          className="h-10 rounded-md border bg-background px-3"
+          className={inputClass}
           id="signup-given"
           autoComplete="given-name"
           {...form.register("owner.givenName")}
@@ -212,7 +238,7 @@ export function SignupForm() {
       </Field>
       <Field id="signup-family" label="Family name" error={errors.owner?.familyName?.message}>
         <input
-          className="h-10 rounded-md border bg-background px-3"
+          className={inputClass}
           id="signup-family"
           autoComplete="family-name"
           {...form.register("owner.familyName")}
@@ -220,7 +246,7 @@ export function SignupForm() {
       </Field>
       <Field id="signup-email" label="Owner email" error={errors.owner?.email?.message}>
         <input
-          className="h-10 rounded-md border bg-background px-3"
+          className={inputClass}
           id="signup-email"
           type="text"
           inputMode="email"
@@ -241,9 +267,15 @@ export function SignupForm() {
       <Button type="submit" disabled={create.isPending} className="w-full">
         {create.isPending ? "Submitting…" : "Create workspace"}
       </Button>
-      <a href="/login?start=1" className="block text-center text-sm underline underline-offset-4">
-        Sign in to an existing workspace
-      </a>
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full"
+        disabled={create.isPending}
+        onClick={() => goTo(1)}
+      >
+        Back
+      </Button>
     </form>
   );
 }
@@ -383,60 +415,6 @@ function SignupStatus({
         </a>
       </div>
     </div>
-  );
-}
-
-function AddressFields({
-  form,
-  prefix,
-  label,
-}: {
-  form: SignupFormMethods;
-  prefix: "profile.headOffice" | "profile.mainBranch.address";
-  label: "Head office" | "Main branch";
-}) {
-  const fields = [
-    ["line1", "address line 1", "address-line1"],
-    ["line2", "address line 2 (optional)", "address-line2"],
-    ["city", "city", "address-level2"],
-    ["district", "district", "address-level3"],
-    ["postalCode", "PIN code", "postal-code"],
-  ] as const;
-  return (
-    <fieldset className="space-y-4">
-      <legend className="text-base font-semibold">{label} address</legend>
-      {fields.map(([field, text, autocomplete]) => {
-        const name = `${prefix}.${field}` as const;
-        const id = `signup-${prefix.replaceAll(".", "-")}-${field}`;
-        return (
-          <Field
-            key={field}
-            id={id}
-            label={`${label} ${text}`}
-            error={form.getFieldState(name, form.formState).error?.message}
-          >
-            <input
-              className="h-10 rounded-md border bg-background px-3"
-              id={id}
-              autoComplete={autocomplete}
-              inputMode={field === "postalCode" ? "numeric" : "text"}
-              {...form.register(name)}
-            />
-          </Field>
-        );
-      })}
-      <FormSelectField
-        control={form.control}
-        name={`${prefix}.stateCode`}
-        id={`signup-${prefix}-state`}
-        label={label === "Head office" ? "State" : "Main branch state"}
-        options={[
-          { value: "MH", label: "Maharashtra" },
-          { value: "OD", label: "Odisha" },
-        ]}
-      />
-      <p className="text-sm text-muted-foreground">Country: India</p>
-    </fieldset>
   );
 }
 

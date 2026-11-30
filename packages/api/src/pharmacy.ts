@@ -373,6 +373,8 @@ export type PharmacyOrganization = {
   ownership_type: "independent" | "chain" | "hospital_owned";
   onboarding_status: "draft";
   created_at: string;
+  // Present on list rows only (#1767); the dashboard prompts while false.
+  business_profile_complete?: boolean;
 };
 export type PharmacyOutlet = {
   id: string;

@@ -3,6 +3,7 @@ import {
   getCustomerSignup,
   startCustomerSignup,
   getCustomerBusinessProfile,
+  saveCustomerBusinessProfile,
   continueCustomerSignup,
   CustomerBusinessAddressContract,
   CustomerOrganizationProfileContract,
@@ -43,11 +44,16 @@ it("refuses a ready receipt that has no completed tenant and business resource",
 it("loads owner business details through a tenant-bound Global API request", async () => {
   const fetcher = vi
     .fn()
-    .mockResolvedValue(new Response(JSON.stringify({ profile: null }), { status: 200 }));
+    .mockResolvedValue(
+      new Response(JSON.stringify({ profile: null, version: 0 }), { status: 200 }),
+    );
   vi.stubGlobal("fetch", fetcher);
   const tenant = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const id = "0199e000-0000-7000-8000-000000000010";
-  expect(await getCustomerBusinessProfile(tenant, "pharmacy", id)).toEqual({ profile: null });
+  expect(await getCustomerBusinessProfile(tenant, "pharmacy", id)).toEqual({
+    profile: null,
+    version: 0,
+  });
   expect(fetcher).toHaveBeenCalledWith(
     `/api/v1/pharmacy/pharmacies/${id}/business-profile`,
     expect.objectContaining({
@@ -59,6 +65,44 @@ it("loads owner business details through a tenant-bound Global API request", asy
   );
   fetcher.mockResolvedValue(new Response(JSON.stringify({}), { status: 200 }));
   await expect(getCustomerBusinessProfile(tenant, "hospital", id)).rejects.toThrow();
+});
+
+it("saves owner business details with their expected version through a tenant-bound PUT", async () => {
+  const address = {
+    line1: "10 Test Road",
+    line2: "",
+    city: "Pune",
+    district: "Pune",
+    postalCode: "411001",
+    stateCode: "MH" as const,
+    countryCode: "IN" as const,
+  };
+  const profile = {
+    contact: { phone: "+919876543210", email: "office@example.test" },
+    headOffice: address,
+    mainBranch: { name: "Main branch", address },
+  };
+  const fetcher = vi
+    .fn()
+    .mockResolvedValue(new Response(JSON.stringify({ profile, version: 1 }), { status: 200 }));
+  vi.stubGlobal("fetch", fetcher);
+  const tenant = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const id = "0199e000-0000-7000-8000-000000000010";
+  expect(
+    await saveCustomerBusinessProfile(tenant, "hospital", id, { profile, expectedVersion: 0 }),
+  ).toEqual({ profile, version: 1 });
+  const [path, init] = fetcher.mock.calls[0];
+  expect(path).toBe(`/api/v1/workforce/hospitals/${id}/business-profile`);
+  expect(init.method).toBe("PUT");
+  expect(JSON.parse(init.body)).toEqual({ profile, expectedVersion: 0 });
+  expect(new Headers(init.headers).get("X-Helivanta-Expected-Tenant")).toBe(tenant);
+  await expect(
+    saveCustomerBusinessProfile(tenant, "hospital", id, {
+      profile: { ...profile, contact: { ...profile.contact, phone: "98765" } },
+      expectedVersion: 0,
+    }),
+  ).rejects.toThrow();
+  expect(fetcher).toHaveBeenCalledTimes(1);
 });
 
 it("counts address lengths in Unicode code points and rejects unclean contacts", () => {

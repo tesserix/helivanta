@@ -63,13 +63,27 @@ function effectiveWithout(key: string) {
   return [...enabled];
 }
 
-function mockOwner(read: () => Response) {
+const incompleteHospital = {
+  id: "0199e000-0000-7000-8000-000000000010",
+  name: "TEST Hospital",
+  access_level: "manager",
+  business_profile_complete: false,
+};
+
+function mockOwner(read: () => Response, hospitals: unknown[] = []) {
+  // The prompt needs the hospital manager permission no page declares.
+  const granted = hospitals.length ? [...permissions, "workforce.hospital.manage"] : permissions;
   vi.stubGlobal("fetch", async (url: string) => {
+    if (url.endsWith("/workforce/hospitals") || url.endsWith("/pharmacy/pharmacies"))
+      return Response.json({
+        data: url.endsWith("/workforce/hospitals") ? hospitals : [],
+        page: { next_cursor: null, has_more: false },
+      });
     if (url.endsWith("/iam/me/permissions"))
       return Response.json({
         tenant_id: scope.tenantId,
         subject: scope.subject,
-        data: permissions,
+        data: granted,
       });
     if (url.endsWith("/workspace/release-capabilities")) return read();
     if (url.includes("/iam/me/pharmacy-stocktake-locations?"))
@@ -181,3 +195,28 @@ it("immediately removes the previous tenant's cards during account switching", a
   act(() => beginTenantTransition());
   expect(cardPaths()).toEqual(["/settings/security"]);
 });
+
+// #1767: the organisation-details prompt follows its destination page's flag,
+// like every dashboard card.
+it.each([
+  [mvp, true],
+  [effectiveWithout("staff_core"), false],
+])(
+  "prompts for missing organisation details only while Staff is released",
+  async (enabled, shown) => {
+    mockOwner(() => Response.json(releaseSnapshotForTest(scope, enabled)), [incompleteHospital]);
+    mountReleaseDashboard();
+    await screen.findByText("Test availability settled");
+    await waitFor(() => expect(cardPaths().length).toBeGreaterThan(0));
+    if (shown)
+      expect(
+        await screen.findByRole("link", { name: /Add organisation details for TEST Hospital/ }),
+      ).toHaveAttribute("href", `/workforce?hospital=${incompleteHospital.id}&details=edit`);
+    else {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(
+        screen.queryByRole("navigation", { name: "Finish setting up" }),
+      ).not.toBeInTheDocument();
+    }
+  },
+);

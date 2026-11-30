@@ -289,6 +289,10 @@ function TenantPharmacy({ identity, view }: { identity: PharmacyIdentity; view: 
               tenantId={identity.tenant_id}
               kind="pharmacy"
               resourceId={pharmacy.id}
+              // The dashboard prompt opens the details it asks for (#1767).
+              defaultOpen={
+                params.get("details") === "edit" && inAddress("pharmacy") === pharmacy.id
+              }
             />
           )}
           <OutletsSetup

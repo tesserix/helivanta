@@ -1,6 +1,7 @@
 "use client";
 import { z } from "zod";
 import { useState, useEffect, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@tesserix/web";
 import {
   apiFetch,
@@ -247,7 +248,16 @@ function HospitalStaffWorkspace({
   onContextChanged,
 }: WorkspaceProps & { choices: HospitalChoice[] }) {
   const confirmLeave = useConfirmLeave();
-  const [selected, setSelected] = useState(() => choices[0]!.key);
+  const params = useSearchParams();
+  // A dashboard link names its hospital; an address naming one the viewer
+  // cannot choose falls back to the first choice and grants nothing (#1767).
+  const [selected, setSelected] = useState(() => {
+    const addressed = params?.get("hospital");
+    return (
+      choices.find((item) => item.kind === "legacy" && item.key === addressed)?.key ??
+      choices[0]!.key
+    );
+  });
   const choice = choices.find((item) => item.key === selected);
   useEffect(() => {
     if (!choice) onContextChanged();
@@ -296,6 +306,7 @@ function Directory({
   onContextChanged,
 }: { choice: HospitalChoice } & WorkspaceProps) {
   const hospital = choice.hospital;
+  const params = useSearchParams();
   const confirmLeave = useConfirmLeave();
   const can = (permission: string) => permissions.includes(permission);
   const opener = useRef<HTMLButtonElement>(null);
@@ -342,7 +353,12 @@ function Directory({
   return (
     <>
       {manager && can("workforce.hospital.manage") && (
-        <BusinessProfilePanel tenantId={scope.tenantId} kind="hospital" resourceId={hospital.id} />
+        <BusinessProfilePanel
+          tenantId={scope.tenantId}
+          kind="hospital"
+          resourceId={hospital.id}
+          defaultOpen={params?.get("details") === "edit" && params.get("hospital") === hospital.id}
+        />
       )}
       <StaffDirectory
         title={hospital.name}

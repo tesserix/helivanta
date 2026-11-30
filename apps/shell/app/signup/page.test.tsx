@@ -25,8 +25,11 @@ it("offers real tenant signup for a new owner and keeps the existing sign-in pat
     }),
   );
   renderWithProviders(<SignupPage />);
-  expect(await screen.findByRole("heading", { name: "Create your workspace" })).toBeVisible();
-  expect(screen.getByRole("textbox", { name: "Owner email" })).toBeVisible();
+  expect(
+    await screen.findByRole("heading", { name: "Bring your organisation into Helivanta." }),
+  ).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Your organisation" })).toBeVisible();
+  expect(screen.getByRole("textbox", { name: "Organisation name" })).toBeVisible();
   expect(screen.getByRole("link", { name: "Sign in to an existing workspace" })).toHaveAttribute(
     "href",
     "/login?start=1",

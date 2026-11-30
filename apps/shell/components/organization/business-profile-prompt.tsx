@@ -12,9 +12,11 @@ import {
   type PermissionsResponse,
   type PharmacyOrganization,
 } from "@helivanta/api";
+import Link from "next/link";
 import { PanelLink } from "@helivanta/ui";
 
 type Prompt = { href: string; name: string };
+const LIMIT = 5;
 
 // #1767 D3: signup no longer asks for contacts and addresses, so the dashboard
 // asks for them, only of a viewer who can save them, until they are saved. It
@@ -40,11 +42,10 @@ export function BusinessProfilePrompt() {
     ready &&
     can("pharmacy.access.manage") &&
     release.available(capabilityForPage("/pharmacy/setup"));
-  // shortcut: reads the first page of each list (the hospitals or pharmacies a
-  // tenant starts with); upgrade to paging if tenants manage more than a page.
+  // The server filters to what is missing (#1767 review I2); one row past the five shown says more remain.
   const hospitals = useApiQuery<Page<Hospital>>(
     ["workforce", "hospitals", scope?.tenantId, scope?.subject, "profile-prompt"],
-    "/workforce/hospitals",
+    `/workforce/hospitals?business_profile=missing&limit=${LIMIT + 1}`,
     {
       enabled: hospitalsAllowed,
       gcTime: 0,
@@ -53,30 +54,34 @@ export function BusinessProfilePrompt() {
   );
   const pharmacies = useApiQuery<Page<PharmacyOrganization>>(
     ["pharmacy", scope?.tenantId, "organizations", "profile-prompt"],
-    "/pharmacy/pharmacies",
+    `/pharmacy/pharmacies?business_profile=missing&limit=${LIMIT + 1}`,
     { enabled: pharmaciesAllowed, gcTime: 0, request: { cache: "no-store" } },
   );
   const settled = <T,>(query: { data?: Page<T>; error: unknown; isFetching: boolean }) =>
-    !query.error && !query.isFetching ? (query.data?.data ?? []) : [];
+    !query.error && !query.isFetching && query.data ? query.data : undefined;
+  const hospitalPage = hospitalsAllowed ? settled(hospitals) : undefined;
+  const pharmacyPage = pharmaciesAllowed ? settled(pharmacies) : undefined;
   const prompts: Prompt[] = [
-    ...(hospitalsAllowed ? settled(hospitals) : [])
+    ...(hospitalPage?.data ?? [])
       // A reader cannot save, and a missing flag (an older API) is not "incomplete".
       .filter((row) => row.access_level === "manager" && row.business_profile_complete === false)
       .map((row) => ({
         href: `/workforce?hospital=${row.id}&details=edit`,
         name: row.name,
       })),
-    ...(pharmaciesAllowed ? settled(pharmacies) : [])
+    ...(pharmacyPage?.data ?? [])
       .filter((row) => row.business_profile_complete === false)
       .map((row) => ({
         href: `/pharmacy/setup?pharmacy=${row.id}&details=edit`,
         name: row.name,
       })),
   ];
+  const more =
+    prompts.length > LIMIT || !!hospitalPage?.page.has_more || !!pharmacyPage?.page.has_more;
   if (prompts.length === 0) return null;
   return (
     <nav aria-label="Finish setting up" className="mb-6 grid gap-3">
-      {prompts.map((prompt) => (
+      {prompts.slice(0, LIMIT).map((prompt) => (
         <PanelLink key={prompt.href} href={prompt.href}>
           <div className="font-medium">Add organisation details for {prompt.name}</div>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -84,6 +89,14 @@ export function BusinessProfilePrompt() {
           </p>
         </PanelLink>
       ))}
+      {more && (
+        <p className="text-sm text-muted-foreground">
+          More hospitals and pharmacies need organisation details.{" "}
+          <Link href="/workforce?business_profile=missing" className="underline underline-offset-4">
+            See all
+          </Link>
+        </p>
+      )}
     </nav>
   );
 }

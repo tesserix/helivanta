@@ -145,8 +145,10 @@ function ProfileEditor({
   const [same, setSame] = useState(() => sameAddress(initial));
   const form = useZodForm(CustomerOrganizationProfileContract, initial);
   const save = useSaveCustomerBusinessProfile(tenantId, kind, resourceId);
-  // A stale version is someone else's newer save: offer it, never overwrite it.
-  const conflict = save.error instanceof ApiError && save.error.status === 409;
+  // A stale version is someone else's newer save: offer it, never overwrite it. A changed
+  // account or workspace (session_changed, workspace_changed) is also a 409 but no conflict.
+  const conflict =
+    save.error instanceof ApiError && save.error.status === 409 && save.error.code === "conflict";
   const errors = form.formState.errors;
   function submit(event: FormEvent<HTMLFormElement>) {
     if (same) form.setValue("mainBranch.address", { ...form.getValues("headOffice") });

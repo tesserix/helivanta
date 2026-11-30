@@ -74,9 +74,9 @@ function mockOwner(read: () => Response, hospitals: unknown[] = []) {
   // The prompt needs the hospital manager permission no page declares.
   const granted = hospitals.length ? [...permissions, "workforce.hospital.manage"] : permissions;
   vi.stubGlobal("fetch", async (url: string) => {
-    if (url.endsWith("/workforce/hospitals") || url.endsWith("/pharmacy/pharmacies"))
+    if (url.includes("/workforce/hospitals?") || url.includes("/pharmacy/pharmacies?"))
       return Response.json({
-        data: url.endsWith("/workforce/hospitals") ? hospitals : [],
+        data: url.includes("/workforce/hospitals?") ? hospitals : [],
         page: { next_cursor: null, has_more: false },
       });
     if (url.endsWith("/iam/me/permissions"))

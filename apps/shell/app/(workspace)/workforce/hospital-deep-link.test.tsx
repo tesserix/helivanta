@@ -28,7 +28,7 @@ function serve() {
           subject: "basic-manager",
           data: ["workforce.hospital.manage"],
         });
-      if (url.endsWith("/hospitals"))
+      if (url.endsWith("/hospitals") || url.endsWith("/hospitals?business_profile=missing"))
         return Response.json(
           page([
             { id: first, name: "TEST First Hospital", access_level: "manager" },
@@ -71,4 +71,15 @@ it("falls back to the first hospital for an address naming one the viewer cannot
   expect(await screen.findByRole("heading", { name: "TEST First Hospital" })).toBeVisible();
   expect(screen.getByRole("button", { name: "View contact and addresses" })).toBeVisible();
   expect(requested.some((url) => url.includes("/business-profile"))).toBe(false);
+});
+
+it("lists only hospitals missing details for the dashboard's See all link", async () => {
+  search.value = "business_profile=missing";
+  const requested = serve();
+  renderWorkforce();
+  expect(await screen.findByLabelText("Organisation phone")).toBeVisible();
+  expect(
+    requested.some((url) => url.endsWith("/workforce/hospitals?business_profile=missing")),
+  ).toBe(true);
+  expect(requested.some((url) => url.endsWith("/workforce/hospitals"))).toBe(false);
 });

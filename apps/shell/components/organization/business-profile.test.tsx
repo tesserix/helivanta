@@ -197,3 +197,16 @@ it("keeps the entries and says so when a save fails", async () => {
   expect(await screen.findByText("We could not save the details. Try again.")).toBeVisible();
   expect(screen.getByLabelText("Organisation phone")).toHaveValue("+919876543210");
 });
+
+it("does not offer newer details when the account or workspace changed", async () => {
+  api([
+    { status: 200, body: { profile, version: 1 } },
+    { status: 409, body: { error: "session_changed", message: "Your workspace changed." } },
+  ]);
+  renderPanel(true);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Edit details" }));
+  await user.click(screen.getByRole("button", { name: "Save details" }));
+  expect(await screen.findByText("We could not save the details. Try again.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Reload details" })).not.toBeInTheDocument();
+});

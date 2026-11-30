@@ -112,13 +112,23 @@ type HospitalChoice =
       capabilities: HrIntakeScope;
     };
 
+function listQuery(values: Record<string, string>) {
+  const query = new URLSearchParams(values).toString();
+  return query ? `?${query}` : "";
+}
+
 function WorkforceWorkspace({ scope, permissions, onContextChanged }: WorkspaceProps) {
   const confirmLeave = useConfirmLeave();
+  // The dashboard's "See all" lists only the hospitals still missing organisation details (#1767).
+  const missingDetails = useSearchParams()?.get("business_profile") === "missing";
   const [cursor, setCursor] = useState<string | null>(null);
   const [intakeCursor, setIntakeCursor] = useState<string | null>(null);
   const hospitals = useApiQuery<Page<Hospital>>(
-    ["workforce", "hospitals", scope.tenantId, scope.subject, cursor],
-    `/workforce/hospitals${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+    ["workforce", "hospitals", scope.tenantId, scope.subject, missingDetails, cursor],
+    `/workforce/hospitals${listQuery({
+      ...(missingDetails ? { business_profile: "missing" } : {}),
+      ...(cursor ? { cursor } : {}),
+    })}`,
     { gcTime: 0, request: enrollmentRequestOptions(scope) },
   );
   const intake = useStaffIntakeScopes(scope, intakeCursor);
@@ -138,7 +148,7 @@ function WorkforceWorkspace({ scope, permissions, onContextChanged }: WorkspaceP
     })),
     // Onboarding hospitals the server now hides (404) don't stay selectable (#1595);
     // its other refusals already replace the workspace through onContextChanged.
-    ...(isRefusal(intake.error) ? [] : (intake.data?.data ?? [])).map(
+    ...(isRefusal(intake.error) || missingDetails ? [] : (intake.data?.data ?? [])).map(
       (capabilities): HospitalChoice => ({
         key: `hr-intake:${capabilities.hospital_id}`,
         kind: "intake",
@@ -357,7 +367,10 @@ function Directory({
           tenantId={scope.tenantId}
           kind="hospital"
           resourceId={hospital.id}
-          defaultOpen={params?.get("details") === "edit" && params.get("hospital") === hospital.id}
+          defaultOpen={
+            (params?.get("details") === "edit" && params.get("hospital") === hospital.id) ||
+            params?.get("business_profile") === "missing"
+          }
         />
       )}
       <StaffDirectory

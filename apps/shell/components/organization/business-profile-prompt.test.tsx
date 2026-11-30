@@ -43,11 +43,17 @@ function serve({
       });
     if (url.endsWith("/workspace/release-capabilities"))
       return Response.json(releaseSnapshotForTest(scope, enabled));
-    if (url.endsWith("/workforce/hospitals"))
+    if (url.endsWith("/workforce/hospitals?business_profile=missing&limit=6"))
       return hospitals === "error"
         ? Response.json({ error: "unavailable" }, { status: 503 })
-        : Response.json(page(hospitals));
-    if (url.endsWith("/pharmacy/pharmacies"))
+        : Response.json({
+            ...page(hospitals.slice(0, 6)),
+            page: {
+              has_more: hospitals.length > 6,
+              next_cursor: hospitals.length > 6 ? "next" : null,
+            },
+          });
+    if (url.endsWith("/pharmacy/pharmacies?business_profile=missing&limit=6"))
       return pharmacies === "error"
         ? Response.json({ error: "unavailable" }, { status: 503 })
         : Response.json(page(pharmacies));
@@ -119,7 +125,7 @@ it("never prompts for a hospital the viewer only reads", async () => {
     ],
   });
   renderWithProviders(<BusinessProfilePrompt />);
-  await settled(requested, "/workforce/hospitals");
+  await settled(requested, "/workforce/hospitals?business_profile=missing&limit=6");
   expect(screen.queryByRole("navigation", { name: "Finish setting up" })).not.toBeInTheDocument();
 });
 
@@ -136,14 +142,14 @@ it("stops prompting once details exist, and when completeness is not reported", 
     ],
   });
   renderWithProviders(<BusinessProfilePrompt />);
-  await settled(requested, "/workforce/hospitals");
+  await settled(requested, "/workforce/hospitals?business_profile=missing&limit=6");
   expect(screen.queryByRole("navigation", { name: "Finish setting up" })).not.toBeInTheDocument();
 });
 
 it("shows nothing when the list fails or the destination is not released", async () => {
   const failed = serve({ hospitals: "error" });
   const { unmount } = renderWithProviders(<BusinessProfilePrompt />);
-  await settled(failed, "/workforce/hospitals");
+  await settled(failed, "/workforce/hospitals?business_profile=missing&limit=6");
   expect(screen.queryByRole("navigation", { name: "Finish setting up" })).not.toBeInTheDocument();
   unmount();
   vi.unstubAllGlobals();
@@ -151,7 +157,7 @@ it("shows nothing when the list fails or the destination is not released", async
   renderWithProviders(<BusinessProfilePrompt />);
   await settled(unreleased, "/workspace/release-capabilities");
   expect(screen.queryByRole("navigation", { name: "Finish setting up" })).not.toBeInTheDocument();
-  expect(unreleased.some((url) => url.endsWith("/workforce/hospitals"))).toBe(false);
+  expect(unreleased.some((url) => url.includes("/workforce/hospitals"))).toBe(false);
 });
 
 it("withdraws the prompt during an account switch", async () => {
@@ -160,4 +166,37 @@ it("withdraws the prompt during an account switch", async () => {
   await screen.findByRole("navigation", { name: "Finish setting up" });
   act(() => beginTenantTransition());
   expect(screen.queryByRole("navigation", { name: "Finish setting up" })).not.toBeInTheDocument();
+});
+
+it("shows five prompts and one line linking to the rest when more need details", async () => {
+  serve({
+    hospitals: Array.from({ length: 7 }, (_, i) => ({
+      id: `0199e000-0000-7000-8000-00000000010${i}`,
+      name: `TEST Hospital ${i}`,
+      access_level: "manager",
+      business_profile_complete: false,
+    })),
+  });
+  renderWithProviders(<BusinessProfilePrompt />);
+  const region = await screen.findByRole("navigation", { name: "Finish setting up" });
+  await waitFor(() =>
+    expect(
+      within(region).getAllByRole("link", { name: /Add organisation details for/ }),
+    ).toHaveLength(5),
+  );
+  expect(
+    within(region).getByText("More hospitals and pharmacies need organisation details."),
+  ).toBeVisible();
+  expect(within(region).getByRole("link", { name: "See all" })).toHaveAttribute(
+    "href",
+    "/workforce?business_profile=missing",
+  );
+});
+
+it("shows no overflow line when every prompt fits", async () => {
+  serve();
+  renderWithProviders(<BusinessProfilePrompt />);
+  const region = await screen.findByRole("navigation", { name: "Finish setting up" });
+  await within(region).findByRole("link", { name: /Add organisation details for TEST Hospital/ });
+  expect(within(region).queryByRole("link", { name: "See all" })).not.toBeInTheDocument();
 });

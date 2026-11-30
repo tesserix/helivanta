@@ -78,18 +78,19 @@ already carries both memberships, and `POST /v1/iam/me/tenant` re-mints the
 session for either without an IdP round trip (spec D3).
 
 Sign in at http://helivanta.localhost:4301/login (**not** `localhost:4301` —
-see "Hosts" below). The shell redirects to Zitadel's
-hosted login (authorization code + PKCE), and the callback exchanges the ID
-token for a Helivanta session via `POST /v1/auth/login` — the API mints and
-sets the cookie, so the browser never holds an IdP token as its session.
+see "Hosts" below). The API starts the sign-in (`GET /v1/auth/oidc/start`,
+authorization code + PKCE sealed in a server-set cookie), Helivanta's own
+login card checks the credential, and the API's callback
+(`GET /v1/auth/oidc/callback`) exchanges the code and mints the Helivanta
+session cookie — the browser never holds an IdP token (#915).
 
 The login page you land on is Zitadel's **stock** UI. Branding comes later
 from a design-system component consumed by the org's `zitadel-login` build
 (spec D5a); the redirect target does not change when it lands.
 
 To check auth without a browser: `make verify-local` drives the real
-API-level exchange (a Zitadel token through the hosted login UI →
-`POST /v1/auth/login` → an authenticated `/v1` call), or run
+API-level sign-in (the API's start → a Zitadel password sign-in → the
+API's callback → an authenticated `/v1` call), or run
 `node scripts/zitadel-verify-login.mjs` directly.
 
 Stop everything with `make down`.

@@ -176,10 +176,9 @@ export function retryDelayMs(expiresAt: Date | undefined, now: () => number = Da
 // SameSite=Lax session cookie travelling on a cross-site iframe
 // request — it never does, which is #916's whole defect.
 //
-// Raw fetch, not `apiFetch` from @helivanta/api: this is the renewal
-// counterpart to auth-exchange.ts's exchangeIdToken — both are
-// auth-lifecycle calls (POST /v1/auth/login, POST /v1/auth/renew) that
-// sit outside the ordinary `/api/v1` panel-data pattern
+// Raw fetch, not `apiFetch` from @helivanta/api: renewal is an
+// auth-lifecycle call (POST /v1/auth/renew) that sits outside the
+// ordinary `/api/v1` panel-data pattern
 // docs/standards/frontend.md §3 sanctions for exactly this reason (see
 // that section's own text after Review Round 1: the exception is no
 // longer just "install the session cookie", it explicitly names
@@ -188,8 +187,8 @@ export function retryDelayMs(expiresAt: Date | undefined, now: () => number = Da
 // timer (components/session-renewal.tsx), not data a component reads.
 //
 // credentials: "same-origin" is required, not fetch's default-by-luck:
-// see auth-exchange.ts's identical note on why this is asserted rather
-// than assumed.
+// the session cookie is the credential, so it is asserted rather than
+// assumed.
 export async function renewSession(): Promise<RenewalResult> {
   let res: Response;
   try {

@@ -13,16 +13,15 @@
 // fired, silently. The API now refuses to boot below 90s
 // (backend/internal/config/sessionttl.go, #921), but 90s..5m is a valid
 // configuration, and it is the range this module protects.
-// POST /v1/auth/login now answers with `renew_at` too, from the same
-// server-side helper the renewal endpoint uses, and this module is how
-// that first answer reaches the component that acts on it.
+// Since #915 sign-in completes at the API's server-side callback, which
+// cannot hand the browser a `renew_at`, so the first renewal after a
+// sign-in runs at FIRST_RENEWAL_DELAY_MS (the 30s floor). This module
+// carries every LATER answer across a full page load.
 //
-// sessionStorage rather than a module-level variable: apps/shell's
-// app/api/auth/callback/page.tsx hands off to the dashboard, and while
-// today that is a client-side router.replace() that would preserve a module
-// variable, a hard reload (F5, a restored tab, a crashed renderer) would
-// not — and on a short SESSION_TTL the fallback that reload lands on is
-// exactly the defect above, reintroduced. Per-tab scope is correct here:
+// sessionStorage rather than a module-level variable: a hard reload (F5,
+// a restored tab, a crashed renderer) would lose a module variable, and on
+// a short SESSION_TTL the fallback that reload lands on is exactly the
+// defect above, reintroduced. Per-tab scope is correct here:
 // each tab runs its own renewal loop by design (see session-renewal.tsx's
 // note on why no cross-tab coordination exists).
 //
@@ -34,8 +33,7 @@
 // paths. The `typeof window === "undefined"` guards match that file's, so
 // these are safe to reference from a server-rendered module.
 //
-// The stored value is REWRITTEN after every successful renewal, not just
-// at login, so a reload at any point in a session resumes from the most
+// The stored value is REWRITTEN after every successful renewal, so a reload at any point in a session resumes from the most
 // recent thing the server actually said rather than from a stale one.
 //
 // Everything here fails soft to `undefined`, which is not laxity: an

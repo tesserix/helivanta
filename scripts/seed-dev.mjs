@@ -155,7 +155,7 @@ function specSlugs() {
 
 // Each user and the tenant memberships iam_members should hold for them.
 // Unlike the old GIP-based version, no membership is "home" anymore —
-// there is no tenant_id claim to seed; POST /v1/auth/login picks the
+// there is no tenant_id claim to seed; an unscoped sign-in takes the
 // first tenant ListRoles returns and the picker/switchTenant handle the
 // rest (spec D1/D3).
 const USERS = [

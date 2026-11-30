@@ -78,7 +78,7 @@ function authRequestOkResponse() {
   return jsonResponse(200, {
     id: AUTH_REQUEST_ID,
     client_id: "helivanta-web",
-    redirect_uri: "http://localhost:4301/api/auth/callback",
+    redirect_uri: "http://localhost:4301/api/v1/auth/oidc/callback",
     scope: ["openid", "profile", "email"],
     policies: {
       allow_password: true,
@@ -112,7 +112,8 @@ function stubAuthFlow(
       return Promise.resolve(
         (
           opts.account ??
-          (() => jsonResponse(200, { callback_url: "https://hms.example/api/auth/callback" }))
+          (() =>
+            jsonResponse(200, { callback_url: "https://hms.example/api/v1/auth/oidc/callback" }))
         )(),
       );
     }
@@ -125,7 +126,8 @@ function stubAuthFlow(
       return Promise.resolve(
         (
           opts.enroll ??
-          (() => jsonResponse(200, { callback_url: "https://hms.example/api/auth/callback" }))
+          (() =>
+            jsonResponse(200, { callback_url: "https://hms.example/api/v1/auth/oidc/callback" }))
         )(),
       );
     }
@@ -133,7 +135,8 @@ function stubAuthFlow(
       return Promise.resolve(
         (
           opts.factor ??
-          (() => jsonResponse(200, { callback_url: "https://hms.example/api/auth/callback" }))
+          (() =>
+            jsonResponse(200, { callback_url: "https://hms.example/api/v1/auth/oidc/callback" }))
         )(),
       );
     }
@@ -143,7 +146,8 @@ function stubAuthFlow(
       return Promise.resolve(
         (
           opts.passwordChange ??
-          (() => jsonResponse(200, { callback_url: "https://hms.example/api/auth/callback" }))
+          (() =>
+            jsonResponse(200, { callback_url: "https://hms.example/api/v1/auth/oidc/callback" }))
         )(),
       );
     }
@@ -151,7 +155,8 @@ function stubAuthFlow(
       return Promise.resolve(
         (
           opts.password ??
-          (() => jsonResponse(200, { callback_url: "https://hms.example/api/auth/callback" }))
+          (() =>
+            jsonResponse(200, { callback_url: "https://hms.example/api/v1/auth/oidc/callback" }))
         )(),
       );
     }
@@ -462,7 +467,7 @@ describe("LoginPage", () => {
           jsonResponse(200, {
             id: AUTH_REQUEST_ID,
             client_id: "helivanta-web",
-            redirect_uri: "http://localhost:4301/api/auth/callback",
+            redirect_uri: "http://localhost:4301/api/v1/auth/oidc/callback",
             scope: [
               "openid",
               "urn:zitadel:iam:org:id:helivanta-11111111-1111-4111-8111-111111111111",
@@ -541,7 +546,7 @@ describe("LoginPage", () => {
 
       await waitFor(() =>
         expect(window.location.assign).toHaveBeenCalledWith(
-          "https://hms.example/api/auth/callback",
+          "https://hms.example/api/v1/auth/oidc/callback",
         ),
       );
       const accountCall = fetchMock.mock.calls.find(([url]) => url.includes("/auth/login/account"));
@@ -712,7 +717,7 @@ describe("LoginPage", () => {
           jsonResponse(200, {
             id: AUTH_REQUEST_ID,
             client_id: "helivanta-web",
-            redirect_uri: "http://localhost:4301/api/auth/callback",
+            redirect_uri: "http://localhost:4301/api/v1/auth/oidc/callback",
             scope: [
               "openid",
               "profile",
@@ -753,7 +758,7 @@ describe("LoginPage", () => {
             jsonResponse(200, {
               id: AUTH_REQUEST_ID,
               client_id: "helivanta-web",
-              redirect_uri: "http://localhost:4301/api/auth/callback",
+              redirect_uri: "http://localhost:4301/api/v1/auth/oidc/callback",
               scope: ["openid", "profile", "email", `urn:zitadel:iam:org:id:${pinned}`],
               policies: {
                 allow_password: true,
@@ -790,7 +795,7 @@ describe("LoginPage", () => {
           jsonResponse(200, {
             id: AUTH_REQUEST_ID,
             client_id: "helivanta-web",
-            redirect_uri: "http://localhost:4301/api/auth/callback",
+            redirect_uri: "http://localhost:4301/api/v1/auth/oidc/callback",
             scope: ["openid", "profile", "email", `urn:zitadel:iam:org:id:${pinned}`],
             policies: {
               allow_password: true,
@@ -974,7 +979,7 @@ describe("LoginPage", () => {
       stubAuthFlow({
         password: () =>
           jsonResponse(200, {
-            callback_url: "https://hms.example/api/auth/callback?code=abc&state=xyz",
+            callback_url: "https://hms.example/api/v1/auth/oidc/callback?code=abc&state=xyz",
           }),
       });
       const assignSpy = vi.fn();
@@ -987,7 +992,7 @@ describe("LoginPage", () => {
 
       await waitFor(() =>
         expect(assignSpy).toHaveBeenCalledWith(
-          "https://hms.example/api/auth/callback?code=abc&state=xyz",
+          "https://hms.example/api/v1/auth/oidc/callback?code=abc&state=xyz",
         ),
       );
     });
@@ -1220,7 +1225,9 @@ describe("LoginPage", () => {
         const fetchMock = stubAuthFlow({
           password: () => jsonResponse(200, { factor_required: ["totp"] }),
           factor: () =>
-            jsonResponse(200, { callback_url: "https://hms.example/api/auth/callback?code=abc" }),
+            jsonResponse(200, {
+              callback_url: "https://hms.example/api/v1/auth/oidc/callback?code=abc",
+            }),
         });
         const assignSpy = vi.fn();
         vi.stubGlobal("location", { ...window.location, assign: assignSpy });
@@ -1245,7 +1252,9 @@ describe("LoginPage", () => {
           ),
         );
         await waitFor(() =>
-          expect(assignSpy).toHaveBeenCalledWith("https://hms.example/api/auth/callback?code=abc"),
+          expect(assignSpy).toHaveBeenCalledWith(
+            "https://hms.example/api/v1/auth/oidc/callback?code=abc",
+          ),
         );
       });
 
@@ -1407,7 +1416,9 @@ describe("LoginPage", () => {
         const fetchMock = stubAuthFlow({
           password: changeRequired(),
           passwordChange: () =>
-            jsonResponse(200, { callback_url: "https://hms.example/api/auth/callback?code=pc" }),
+            jsonResponse(200, {
+              callback_url: "https://hms.example/api/v1/auth/oidc/callback?code=pc",
+            }),
         });
         const assignSpy = vi.fn();
         vi.stubGlobal("location", { ...window.location, assign: assignSpy });
@@ -1430,7 +1441,9 @@ describe("LoginPage", () => {
           ),
         );
         await waitFor(() =>
-          expect(assignSpy).toHaveBeenCalledWith("https://hms.example/api/auth/callback?code=pc"),
+          expect(assignSpy).toHaveBeenCalledWith(
+            "https://hms.example/api/v1/auth/oidc/callback?code=pc",
+          ),
         );
       });
 
@@ -1633,7 +1646,7 @@ describe("LoginPage", () => {
         password: enrollmentRequired,
         enroll: () =>
           jsonResponse(200, {
-            callback_url: "https://hms.example/api/auth/callback?code=enrolled&state=xyz",
+            callback_url: "https://hms.example/api/v1/auth/oidc/callback?code=enrolled&state=xyz",
           }),
       });
       const assignSpy = vi.fn();
@@ -1644,7 +1657,7 @@ describe("LoginPage", () => {
 
       await waitFor(() =>
         expect(assignSpy).toHaveBeenCalledWith(
-          "https://hms.example/api/auth/callback?code=enrolled&state=xyz",
+          "https://hms.example/api/v1/auth/oidc/callback?code=enrolled&state=xyz",
         ),
       );
       const enrollCalls = fetchMock.mock.calls.filter(([url]) =>
@@ -1736,7 +1749,7 @@ describe("native security key (#1898)", () => {
   const NOT_REGISTERED =
     "The security key wasn't registered. Try again, or use the authenticator app.";
   const NOT_ACCEPTED = "The security key wasn't accepted. Try again.";
-  const CALLBACK = "https://hms.example/api/auth/callback?code=key&state=xyz";
+  const CALLBACK = "https://hms.example/api/v1/auth/oidc/callback?code=key&state=xyz";
   const creationOptions = {
     publicKey: {
       challenge: "q83vEjRWeJA",

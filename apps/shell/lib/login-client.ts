@@ -51,9 +51,8 @@ export interface AuthRequestInfo {
 // (backend/internal/modules/iam/loginui.go), the credential check that
 // drives Zitadel's login-client API on Helivanta's behalf (spec D2, #854). This
 // is NOT the raw-fetch exception documented in
-// docs/standards/frontend.md §3 (that one is exchangeIdToken in
-// lib/auth-exchange.ts, which posts to POST /v1/auth/login and installs
-// the session cookie): this endpoint never touches a cookie, it only
+// docs/standards/frontend.md §3 (that one is renewSession in lib/renew.ts):
+// this endpoint never touches a cookie, it only
 // answers with a URL to go to next, so it is an ordinary `/api/v1` call
 // through `apiFetch` like any other mutation in this codebase.
 //

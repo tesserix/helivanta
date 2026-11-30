@@ -28,19 +28,15 @@ import {
 // much history sits beneath it. It is only simultaneous creation that
 // displaces another spec's row.
 //
-// ratelimit.spec.ts (#689) joins bulk for the same reason under a different
-// shared resource: it deliberately floods POST /v1/iam/me/tenant until the
-// limiter refuses. The principal bucket it drains is keyed by its own
-// subject and route, but the TENANT bucket is shared by every spec running
-// against the same hospital, so a flood running alongside the others could
-// refuse a request they depend on and fail them for a reason that has
-// nothing to do with what they test.
+// (ratelimit.spec.ts, which flooded POST /v1/auth/login, was deleted with
+// that route by #915 slice 4; its claim is a Go test in
+// backend/internal/modules/iam/login_test.go.)
 //
 // One regex, referenced twice, so the include and the exclude cannot drift:
 // a spec listed in bulk's testMatch but absent from specs' testIgnore runs
 // in BOTH projects — twice, once of them concurrently with everything else,
-// which is precisely the arrangement both comments above exist to prevent.
-const BULK_SPECS = /(pagination|ratelimit)\.spec\.ts/;
+// which is precisely the arrangement the comment above exists to prevent.
+const BULK_SPECS = /pagination\.spec\.ts/;
 const NATIVE_RECOVERY_SPECS =
   /(?:account-lockout-native|staff-mfa-recovery-native|staff-mfa-pharmacy-native)\.spec\.ts/;
 

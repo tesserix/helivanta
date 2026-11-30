@@ -1,10 +1,22 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { test, expect, type Page } from "@playwright/test";
 
-import { webClientId } from "./support/id-token";
 import { SHELL_PORT, ZITADEL_ORIGIN, webOrigin } from "./support/hosts";
 import { login, specAdmin, specPharmacist } from "./support/login";
 import { signOut } from "./support/sign-out";
 import { recordedZitadelSession, zitadelSessionStatus } from "./support/zitadel-session";
+
+// The OIDC client the shell's Zitadel app is, as scripts/zitadel-bootstrap.mjs
+// wrote it. Read at run time: make's -include of this file is parsed before
+// dev-infra creates it on a fresh clone.
+function webClientId(): string {
+  const env = readFileSync(resolve(process.cwd(), "../dev/zitadel/secrets/zitadel.env"), "utf8");
+  const id = /^ZITADEL_CLIENT_ID=(.+)$/m.exec(env)?.[1]?.trim();
+  if (!id) throw new Error("dev/zitadel/secrets/zitadel.env sets no ZITADEL_CLIENT_ID");
+  return id;
+}
 
 // The IdP's origin and the app's, read from tests/support/hosts.ts. They are
 // different REGISTRABLE DOMAINS on purpose — see

@@ -12,10 +12,12 @@ import {
 } from "./support/hosts";
 
 // #915 slice 1 (D7.1): every dev OIDC app accepts the API's server-side
-// callback. Asked of Zitadel itself rather than read back from the app
-// config: an authorize with a registered redirect_uri is sent on to
-// Helivanta's login page with an auth request, and an unregistered one is
-// not. The unregistered control is what lets the registered case fail.
+// callback. Slice 4 (D7.3): none accepts the retired browser callback any
+// more. Asked of Zitadel itself rather than read back from the app config:
+// an authorize with a registered redirect_uri is sent on to Helivanta's
+// login page with an auth request, and an unregistered one is not. The
+// unregistered control is what lets the registered case fail, and the
+// registered case is what lets the retired one's refusal mean something.
 const APPS = [
   { env: "zitadel.env", port: SHELL_PORT },
   { env: "zitadel-idle-timeout.env", port: IDLE_TIMEOUT_WEB_PORT },
@@ -39,7 +41,7 @@ function authorize(client: string, redirectUri: string): string {
 }
 
 for (const { env, port } of APPS) {
-  test(`${env}: Zitadel accepts the server-side callback and refuses an unregistered one`, async ({
+  test(`${env}: Zitadel accepts the server-side callback and refuses the retired and an unregistered one`, async ({
     request,
   }) => {
     const origin = webOrigin(port);
@@ -52,10 +54,12 @@ for (const { env, port } of APPS) {
     expect(registered.status()).toBe(302);
     expect(registered.headers()["location"] ?? "").toContain(toLogin);
 
-    const unregistered = await request.get(
-      authorize(client, `${origin}/api/v1/auth/oidc/unregistered`),
-      { maxRedirects: 0 },
-    );
-    expect(unregistered.headers()["location"] ?? "").not.toContain(toLogin);
+    for (const refused of [
+      `${origin}/api/auth/callback`,
+      `${origin}/api/v1/auth/oidc/unregistered`,
+    ]) {
+      const response = await request.get(authorize(client, refused), { maxRedirects: 0 });
+      expect(response.headers()["location"] ?? "", refused).not.toContain(toLogin);
+    }
   });
 }

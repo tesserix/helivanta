@@ -407,11 +407,11 @@ dev-web-idle-timeout:
 #
 # This was six minutes until #916 Task 4's F3 fix, because apps/shell
 # scheduled its FIRST renewal from a hardcoded five-minute client constant
-# rather than from the server: POST /v1/auth/login returned no `renew_at`,
-# so anything under five minutes killed the session before the first
-# renewal fired. Login now returns `renew_at` from the same helper the
-# renewal endpoint uses, so the cadence is server-driven from the first
-# tick and the TTL can be far shorter.
+# rather than from the server, so anything under five minutes killed the
+# session before the first renewal fired. The first renewal is now at the
+# 30s floor (FIRST_RENEWAL_DELAY_MS: the server-side OIDC callback, #915,
+# cannot hand the browser a `renew_at`), and every later one at the
+# `renew_at` POST /v1/auth/renew answers, so the TTL can be far shorter.
 #
 # THREE MINUTES, not the 90s this was briefly set to. The margin that
 # matters is X, the gap between the login mint and SessionRenewal

@@ -111,21 +111,23 @@ check "shell (4301)"  "http://$WEB_HOST:4301/login"    10 20
 # It goes straight against the API rather than through the shell: the
 # browser path is exercised end to end by the Playwright suite, and
 # duplicating it here would make this script depend on four Next dev
-# servers being warm to answer "is auth wired up". This verifies: a real
-# Zitadel token (via a genuine authorization-code-plus-PKCE exchange
-# against Zitadel's own v2 APIs, not a shortcut — see
-# scripts/zitadel-verify-login.mjs's own comment on why driving the token
-# exchange itself, not just generating a callback_url, is the entire point)
-# → POST /v1/auth/login → a Helivanta session that resolves a real permission on
+# servers being warm to answer "is auth wired up". This verifies: the API's
+# own GET /v1/auth/oidc/start, a real Zitadel password sign-in through
+# Zitadel's own v2 APIs, and the API's GET /v1/auth/oidc/callback
+# exchanging that real code (see scripts/zitadel-verify-login.mjs's own
+# comment on why finishing the token exchange, not just generating a
+# callback_url, is the entire point) → a Helivanta session that resolves a
+# real permission on
 # /v1/iam/me/permissions. Each hop is still reported separately by
 # scripts/zitadel-verify-login.mjs, because "the stack is broken" is not
-# actionable but "the token exchange failed" is — #854 Task 7 found a real
+# actionable but "the callback refused" is — #854 Task 7 found a real
 # defect (Zitadel's oidc_config PUT silently resetting authMethodType) that
 # only broke at exactly that hop, invisible to every check that stopped
 # earlier.
 #
 # Deliberately NOT re-verified here: the browser redirect flow
-# (/login -> Zitadel -> /api/auth/callback) and session renewal (POST
+# (/login -> Zitadel -> /api/v1/auth/oidc/callback through the shell's
+# proxy, and its cookies) and session renewal (POST
 # /v1/auth/renew, #916 — no longer a browser-side silent-renew flow at all).
 # Those are the Playwright suite's job — `make e2e`, which runs all three
 # phases; `pnpm --filter e2e exec playwright test` runs only the first.

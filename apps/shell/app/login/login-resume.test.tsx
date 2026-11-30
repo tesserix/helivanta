@@ -25,7 +25,7 @@ function stub(resume: () => Response) {
         return json(200, {
           id: AUTH_REQUEST_ID,
           client_id: "helivanta-web",
-          redirect_uri: "http://localhost:4301/api/auth/callback",
+          redirect_uri: "http://localhost:4301/api/v1/auth/oidc/callback",
           scope: ["openid"],
           policies: {
             allow_password: true,

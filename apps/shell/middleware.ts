@@ -3,32 +3,23 @@ import { CSP_REPORT_PATH, contentSecurityPolicy, createNonce } from "@/lib/csp";
 import { CLIENT_ERROR_PATH } from "@/lib/frontend-errors-contract";
 import { LOGIN_ENDED_HEADER, SESSION_ENDED_COOKIE, decideLogin } from "@/lib/login-decision";
 
-// "/api/auth" covers app/api/auth/callback/route.ts, the retired browser
-// redirect target Zitadel may still send an in-flight sign-in back to (#915
-// D7); it only redirects to /login, and never has a session yet.
 // "/api/session" (the old Firebase-era route that set the cookie from a
 // raw ID token) is gone; the API sets the cookie itself now (design spec
-// D1). There used to be a second route here,
-// app/api/auth/silent-renew/page.tsx, loaded in a hidden iframe by
-// lib/renew.ts for Zitadel-driven silent renewal — deleted by #916
-// (design spec D1): that mechanism depended on Zitadel's SameSite=Lax
-// session cookie travelling on a cross-site iframe request, which it
-// never did. Renewal is now POST /v1/auth/renew, a same-origin call that
-// carries the EXISTING helivanta_session cookie and is therefore covered
-// by this middleware's normal, cookie-required path below, not by
+// D1), from the server-side OIDC callback (#915), listed below. The
+// browser-era callback, app/api/auth/callback, and POST
+// /v1/auth/login, which took the id_token it produced, were removed in
+// #915 slice 4. There used to be a silent-renew page too, deleted by #916
+// (design spec D1). Renewal is now POST /v1/auth/renew, a same-origin call
+// that carries the EXISTING helivanta_session cookie and is therefore
+// covered by this middleware's normal, cookie-required path below, not by
 // PUBLIC_PATHS.
 //
-// "/api/v1/auth/login" is the one exception carved out of the otherwise
-// protected "/api/v1/*" surface: it is the exchange endpoint itself
-// (backend/internal/modules/iam/login.go, mounted outside the API's own
-// authenticated chain for the identical reason — see main.go's comment
-// on bootstrap.MountUnauthenticated). Its id_token path stays until #915
-// slice 4; a caller presents a Zitadel ID token,
-// never an helivanta_session, so this middleware must not demand one
-// either — the exact bug that produced a `role="alert"` reading "missing
-// credentials" on every login attempt before this exemption existed
-// (login was calling the very route that is supposed to hand out the
-// credential middleware was demanding).
+// "/api/v1/auth/login" is a prefix: Helivanta's own login form
+// (GET /api/v1/auth/login/request/:id and the POST /api/v1/auth/login/*
+// credential steps, backend/internal/modules/iam/loginui.go) runs before
+// any helivanta_session exists, so this middleware must not demand one —
+// the exact bug that produced a `role="alert"` reading "missing
+// credentials" on every login attempt before this exemption existed.
 const BRAND_FILES = new Set([
   "/apple-icon.png",
   "/opengraph-image.png",
@@ -39,7 +30,7 @@ const BRAND_FILES = new Set([
   // The email header's lockup (#1857): mail clients fetch it without a session.
   "/email/helivanta-lockup.png",
 ]);
-const PUBLIC_PATHS = ["/login", "/api/auth", "/api/v1/auth/login", "/api/v1/auth/branding/"];
+const PUBLIC_PATHS = ["/login", "/api/v1/auth/login/", "/api/v1/auth/branding/"];
 
 export function middleware(req: NextRequest) {
   // A fresh nonce per request (#1113). Next.js reads it from the forwarded

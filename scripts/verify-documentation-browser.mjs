@@ -9,6 +9,9 @@ const root = resolve(import.meta.dirname, "..");
 const contract = JSON.parse(
   await readFile(resolve(root, "contracts/release-capabilities.json"), "utf8"),
 );
+const corpus = JSON.parse(
+  await readFile(resolve(root, "apps/shell/content/docs/pharmacy.json"), "utf8"),
+);
 const tenant = "550e8400-e29b-41d4-a716-446655440000";
 let revoked = false;
 let outage = false;
@@ -95,6 +98,12 @@ try {
     if (req.url().includes("PH-COUNT-08") && !req.url().includes("/tests/PH-COUNT-08"))
       searchRequests.push(req.url());
   });
+  for (const article of corpus.articles) {
+    await page.goto(url + "/docs/pharmacy/" + article.slug);
+    await expect(
+      page.getByRole("heading", { level: 2, name: article.title, exact: true }),
+    ).toBeVisible();
+  }
   await page.goto(url + "/docs");
   await expect(page.getByRole("link", { name: "Back to workspace" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Zones" })).toHaveCount(0);
@@ -104,7 +113,13 @@ try {
     .getByRole("link", { name: "Search documentation", exact: true })
     .click();
   await page.getByRole("searchbox", { name: "Search documentation" }).fill("PH-COUNT-08");
-  await page.getByRole("link", { name: "Independent review", exact: false }).click();
+  await page
+    .getByRole("region", { name: "Documentation search" })
+    .getByRole("link", {
+      name: "Independent reviewer posts shortage and quarantines surplus",
+      exact: true,
+    })
+    .click();
   await expect(page.getByRole("heading", { level: 2 })).toContainText("PH-COUNT-08");
   await expect(page.getByText(/This procedure is NOT RUN/)).toBeVisible();
   await page.reload();

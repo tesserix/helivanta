@@ -35,6 +35,12 @@ export default async function DocumentationTestIndex({
         Actor labels: O owner · M manager · C stocktake counter · R reviewer · S receiver · P
         pharmacist · F finance · V operator. These describe responsibility, not permission grants.
       </p>
+      <Link
+        href="/docs/pharmacy/manual-testing"
+        className="inline-block underline underline-offset-4"
+      >
+        Read the safe fixtures and manual testing guide
+      </Link>
       <DocumentationCases cases={cases} />
     </div>
   );

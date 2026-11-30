@@ -560,7 +560,7 @@
       "jurisdiction": "India where tax or regulated workflows apply",
       "models": ["Hospital-owned", "Independent or chain"],
       "appHref": "/pharmacy/counter",
-      "related": ["counter", "returns", "tests"],
+      "related": ["counter", "returns", "manual-testing"],
       "sections": [
         {
           "id": "tenders",
@@ -729,7 +729,7 @@
       "jurisdiction": "India where tax or regulated workflows apply",
       "models": ["Hospital-owned", "Independent or chain"],
       "appHref": null,
-      "related": ["roles", "limitations", "tests"],
+      "related": ["roles", "limitations", "manual-testing"],
       "sections": [
         {
           "id": "layers",
@@ -765,7 +765,7 @@
       "jurisdiction": "India where tax or regulated workflows apply",
       "models": ["Hospital-owned", "Independent or chain"],
       "appHref": null,
-      "related": ["availability", "tests", "overview"],
+      "related": ["availability", "manual-testing", "overview"],
       "sections": [
         {
           "id": "observed",
@@ -793,7 +793,7 @@
       ]
     },
     {
-      "slug": "tests",
+      "slug": "manual-testing",
       "title": "Manual testing and safe fixtures",
       "summary": "Use the complete 79-case library with distinct prerequisites and observable results.",
       "reviewedOn": "2026-11-30",

@@ -22,6 +22,10 @@ const release = JSON.parse(
 );
 for (const article of corpus.articles) {
   assert.match(article.slug, /^[a-z][a-z-]{1,60}$/);
+  assert.ok(
+    !["tests", "downloads"].includes(article.slug),
+    "Article collides with a reserved reader route",
+  );
   assert.match(article.reviewedOn, /^\d{4}-\d{2}-\d{2}$/);
   assert.equal(article.contentVersion, corpus.version);
   assert.ok(article.title && article.summary && article.owner && article.jurisdiction);

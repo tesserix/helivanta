@@ -694,8 +694,54 @@ stage is logged. A ledger that cannot be written refuses.
 
 Renewal, activity and tenant switching carry the recorded Zitadel session
 forward. `POST /v1/auth/login` records the `sid` of the ID token it is given
-too, and refuses one over 128 bytes with 503 `session_unavailable`. Sign-out does not yet use it, and the browser flow is unchanged
-(#915 slices 3-4).
+too, and refuses one over 128 bytes with 503 `session_unavailable`.
+
+The shell's `/login` decides on the server (D3, `apps/shell/lib/login-decision.ts`,
+applied by `middleware.ts` as real 302s): `?authRequest=` renders the card,
+`?find=accounts` the finder, `?workspace=<tenant>&start=1` starts
+`workspace-login` for a tenant start accepts (anything else renders the
+landing, never a guess), `?workspace=` renders the landing, `?again=1` starts
+`email-login`, a `helivanta_ended` cookie renders the landing with its
+wording, a `helivanta_session` cookie renders the client session check, and
+anything else starts `email-login`. `?signout=failed` comes first and renders
+the failed sign-out landing, never the session check. Only a document
+navigation (`sec-fetch-dest: document`, or no Fetch Metadata) reaches a start
+row or `/api/v1/auth/oidc/start`; a prefetch, RSC or other fetch is answered
+204, and both `/login` answers are `Cache-Control: no-store`. The
+browser holds no ID token, PKCE verifier or state, and runs no code exchange.
+
+`POST /v1/iam/me/sign-out` (D4, D5) admits a session past its idle deadline
+(that route only; signature, `exp` and watermark still apply), writes the
+revocation watermark, then
+deletes the recorded Zitadel session with `DELETE /v2/sessions/{sid}` on the
+login-client PAT. A failed delete is logged at error level and a session
+with no recorded `sid` skips it with a warning; neither fails the sign-out,
+which still revokes and clears its cookies. It sets
+`helivanta_ended=signed_out` (`HttpOnly; Secure; SameSite=Lax; Path=/login;
+Max-Age=300`). The shell's `POST /logout`, which answers the browser, sets the
+same cookie: `signed_out` after a confirmed revoke, `idle` for
+`?ended=idle` (whether or not the revoke answered), none for `?ended=none`
+or a failed sign-out. A sign-out the API did not confirm answers 502 without
+`ok`, clears the session cookie and holds the token in
+`helivanta_signout_pending` (`HttpOnly; Secure; SameSite=Strict;
+Path=/logout`, at most 15 minutes and never past the token's `exp`), which is
+never read as a session; the browser goes to `/login?signout=failed`, whose
+"Sign out again" posts `/logout` to revoke the held token. A 401 counts as
+nothing left to revoke only for `unauthenticated`/"credential revoked",
+`session_expired`, or `session_idle` during idle teardown; any other 401 is a
+failure. Every `/v1` route now answers a session past its `exp` with 401
+`session_expired` ("your session has expired") instead of
+`unauthenticated`/"invalid credentials", which stays the answer for a token
+that cannot be verified. `/login` reads the session-end cookie once and expires
+it.
+
+`?scope=session` ends only the calling session (idle teardown, #848 D6): it
+deletes that token's Zitadel session, writes no revocation watermark, and sets
+`helivanta_ended=idle`; any other `scope` is 400. The shell's
+`POST /logout?ended=idle` uses it. The old
+`/api/auth/callback` redirect URI stays registered until slice 4 and now only
+redirects to `/login?again=1`; `POST /v1/auth/login`'s ID-token path also
+stays until then.
 
 ### Explicit security-key continuation
 

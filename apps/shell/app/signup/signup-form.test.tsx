@@ -33,8 +33,9 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
+// The start URL each helper navigates to is pinned in lib/signup-signin.test.ts.
 const signinRedirect = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/oidc", () => ({ getUserManager: () => ({ signinRedirect }) }));
+vi.mock("@/lib/signup-signin", () => ({ signinForCustomerSignup: signinRedirect }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -280,12 +281,7 @@ it("opens the newly created workspace using its exact tenant", async () => {
   );
   renderWithProviders(<SignupForm />);
   await userEvent.setup().click(await screen.findByRole("button", { name: "Open workspace" }));
-  expect(signinRedirect).toHaveBeenCalledWith({
-    state: { purpose: "customer-signup-login", tenantId },
-    scope: `openid profile email urn:zitadel:iam:org:id:helivanta-${tenantId}`,
-    prompt: "login",
-    max_age: 0,
-  });
+  expect(signinRedirect).toHaveBeenCalledWith(tenantId);
 });
 
 it("starts a separate blank signup without deleting the existing workspace", async () => {

@@ -58,7 +58,6 @@ export { PageTabs, type PageTab } from "./page-tabs";
 export { formatDateTime, formatTime } from "./format";
 export { sanitizeHtml } from "./sanitize";
 export { CHROME_INIT_SCRIPT } from "./chrome-flags";
-export { SIGNED_OUT_MARK, IDLE_ENDED_MARK, endZitadelSession } from "./zitadel-session";
 export {
   ACTIVITY_DEBOUNCE_MS,
   WARNING_LEAD_MS,

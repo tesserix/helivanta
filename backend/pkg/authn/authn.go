@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"github.com/tesserix/helivanta/pkg/session"
 	"github.com/tesserix/helivanta/pkg/tenantdb"
 )
 
@@ -80,8 +81,13 @@ type TokenVerifier interface {
 // that subject. Failures are 401 (bad/missing/revoked credential) or 503
 // (revocation state could not be read) with a JSON envelope; no handler
 // runs unauthenticated or with an unevaluated revocation state.
-func Middleware(v TokenVerifier, rev RevocationChecker) gin.HandlerFunc {
+func Middleware(v TokenVerifier, rev RevocationChecker, opts ...Option) gin.HandlerFunc {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
 	return func(c *gin.Context) {
+		idleTolerant := o.idleTolerant[c.Request.Method+" "+c.FullPath()]
 		raw := ""
 		if h := c.GetHeader("Authorization"); strings.HasPrefix(h, "Bearer ") {
 			raw = strings.TrimPrefix(h, "Bearer ")
@@ -93,7 +99,7 @@ func Middleware(v TokenVerifier, rev RevocationChecker) gin.HandlerFunc {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated", "message": "missing credentials"})
 			return
 		}
-		p, ok := verifyCredential(c, v, rev, raw)
+		p, ok := verifyCredential(c, v, rev, raw, idleTolerant)
 		if !ok {
 			return
 		}
@@ -103,7 +109,7 @@ func Middleware(v TokenVerifier, rev RevocationChecker) gin.HandlerFunc {
 				rejectChangedCredential(c)
 				return false
 			}
-			fresh, ok := verifyCredential(c, v, rev, raw)
+			fresh, ok := verifyCredential(c, v, rev, raw, idleTolerant)
 			if !ok {
 				return false
 			}
@@ -116,6 +122,29 @@ func Middleware(v TokenVerifier, rev RevocationChecker) gin.HandlerFunc {
 		c.Set(principalKey, p)
 		c.Request = c.Request.WithContext(tenantdb.WithActor(c.Request.Context(), p.Subject))
 		c.Next()
+	}
+}
+
+// Option adjusts Middleware.
+type Option func(*options)
+
+type options struct{ idleTolerant map[string]bool }
+
+// IdleTolerantRoute admits a session past its idle deadline on exactly one
+// route (method and gin full path), and nowhere else. Signature, exp and the
+// revocation watermark are still enforced there.
+//
+// Only POST /v1/iam/me/sign-out uses it (#915): idle teardown must still be
+// able to revoke and end the Zitadel session. Ending a session never gains
+// privilege, so admitting an idle session to that one route can only make
+// the system more signed-out, never less; refusing it is what left the
+// Zitadel session alive.
+func IdleTolerantRoute(method, fullPath string) Option {
+	return func(o *options) {
+		if o.idleTolerant == nil {
+			o.idleTolerant = map[string]bool{}
+		}
+		o.idleTolerant[method+" "+fullPath] = true
 	}
 }
 
@@ -145,8 +174,14 @@ func TenantPrincipal(c *gin.Context) (Principal, uuid.UUID, bool) {
 	return p, tenantID, true
 }
 
-func verifyCredential(c *gin.Context, v TokenVerifier, rev RevocationChecker, raw string) (Principal, bool) {
+func verifyCredential(c *gin.Context, v TokenVerifier, rev RevocationChecker, raw string, idleTolerant bool) (Principal, bool) {
 	p, err := v.Verify(c.Request.Context(), raw)
+	if errors.Is(err, session.ErrTokenExpired) {
+		// Its own code: an expired session is dead everywhere, which a
+		// sign-out needs to tell apart from a credential it cannot read (#915).
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "session_expired", "message": "your session has expired"})
+		return Principal{}, false
+	}
 	if err != nil {
 		slog.Warn("auth verification failed", "err", err, "path", c.Request.URL.Path)
 		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthenticated", "message": "invalid credentials"})
@@ -189,7 +224,7 @@ func verifyCredential(c *gin.Context, v TokenVerifier, rev RevocationChecker, ra
 	// check's not-after: exactly-now is refused. Distinct error code
 	// (session_idle) so the frontend can tell "went idle" from "bad
 	// credentials" apart (spec D6).
-	if !time.Now().Before(p.IdleDeadline) {
+	if !idleTolerant && !time.Now().Before(p.IdleDeadline) {
 		slog.InfoContext(c.Request.Context(), "refused an idle session",
 			"subject", p.Subject, "idle_deadline", p.IdleDeadline, "path", c.Request.URL.Path)
 		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{

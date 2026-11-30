@@ -1,5 +1,3 @@
-import { AUTH_CALLBACK_PATH } from "@/lib/oidc";
-
 // PUBLIC_PATHS mirrors middleware.ts's own list, minus "/login" (which
 // this component also skips, for the same "no session yet" reason) — kept
 // as a literal here rather than imported, since middleware.ts runs in the
@@ -15,6 +13,7 @@ export function isPublicPath(pathname: string): boolean {
     pathname === "/staff/accept" ||
     pathname === "/ambulance" ||
     pathname.startsWith("/login") ||
-    pathname.startsWith(AUTH_CALLBACK_PATH)
+    // The retired browser callback, which only redirects to /login (#915).
+    pathname.startsWith("/api/auth/callback")
   );
 }

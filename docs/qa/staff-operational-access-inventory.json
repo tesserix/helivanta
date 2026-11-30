@@ -3187,7 +3187,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -3236,7 +3236,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -4269,7 +4269,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "m.registerPartnerGrantDrafts(g, deps)"
           },
           {
@@ -4316,7 +4316,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "m.registerPartnerGrantDrafts(g, deps)"
           },
           {
@@ -4619,17 +4619,17 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "func (m *Module) Routes("
           },
           {
             "path": "backend/pkg/authn/authn.go",
-            "sha256": "0acc3945e36c7eeb937f2a684563030f0a7fa8b02579f34968d202f39771fec2",
+            "sha256": "1a097218462aff1cbef58f329d97a4a89f991337004d0e4088c7f297f06197e9",
             "symbol": "func verifyCredential("
           },
           {
             "path": "backend/internal/modules/iam/renew.go",
-            "sha256": "6664feee06d4f54a681e2c514f6d4041cc45735eb2bda49a0937b4db7eddecf2",
+            "sha256": "b3562991b7d50ad550b2704ab8f5f3e986e8b0935329283868f988b02a65f96f",
             "symbol": "func (h *renewalHandlers) renew("
           }
         ],
@@ -4664,12 +4664,12 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "func (m *Module) Routes("
           },
           {
             "path": "backend/pkg/authn/authn.go",
-            "sha256": "0acc3945e36c7eeb937f2a684563030f0a7fa8b02579f34968d202f39771fec2",
+            "sha256": "1a097218462aff1cbef58f329d97a4a89f991337004d0e4088c7f297f06197e9",
             "symbol": "func verifyCredential("
           },
           {
@@ -4799,17 +4799,17 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "func (m *Module) Routes("
           },
           {
             "path": "backend/pkg/authn/authn.go",
-            "sha256": "0acc3945e36c7eeb937f2a684563030f0a7fa8b02579f34968d202f39771fec2",
+            "sha256": "1a097218462aff1cbef58f329d97a4a89f991337004d0e4088c7f297f06197e9",
             "symbol": "func verifyCredential("
           },
           {
             "path": "backend/internal/modules/iam/signout.go",
-            "sha256": "e6f8cd63fdbb15c8a6ebacb7d7bd1c5b77fbe5a154fa75a62aef01f9fb550bef",
+            "sha256": "5ae781cbdc57c786ba2557b15a6b1edd705391a3788dec1500c69161a2f46323",
             "symbol": "func (h *revocationHandlers) signOut("
           },
           {
@@ -4977,7 +4977,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -5021,7 +5021,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -5373,7 +5373,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "c8922a4aa9cc138e45d766a4d8ea50f5738f9b10f3a603aec5f0b008d31fc0f7",
+            "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
             "symbol": "m.registerPartnerGrantDrafts(g, deps)"
           },
           {

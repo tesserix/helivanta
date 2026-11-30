@@ -154,7 +154,10 @@ export function StaffAcceptance() {
           confirm your staff access.
         </p>
         <Button asChild>
-          <Link href="/login">Sign in</Link>
+          {/* Never prefetched: plain /login starts a sign-in (#915 I3). */}
+          <Link href="/login" prefetch={false}>
+            Sign in
+          </Link>
         </Button>
       </div>
     );

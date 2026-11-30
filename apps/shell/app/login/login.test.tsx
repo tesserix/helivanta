@@ -3,14 +3,31 @@ import { StrictMode } from "react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { renderWithProviders } from "@helivanta/api/testing";
-import { SIGNED_OUT_MARK, IDLE_ENDED_MARK } from "@helivanta/ui";
 
-import LoginPage from "./page";
+import type { SessionEnded } from "@/lib/login-decision";
+import { LoginCard } from "./login-card";
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
-const signinRedirect = vi.hoisted(() => vi.fn());
-const getUserManager = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/oidc", () => ({ getUserManager }));
+
+// The client card as app/login/page.tsx renders it after the server decided
+// (#915 spec D3): "page" unless a test is about the session check.
+function LoginPage({
+  view = "page",
+  ended,
+}: {
+  view?: "session" | "page" | "signoutFailed";
+  ended?: SessionEnded;
+}) {
+  return <LoginCard view={view} ended={ended} />;
+}
+
+// Every sign-in starts at the API by navigation; nothing else may navigate.
+function stubNavigation() {
+  const assign = vi.fn();
+  vi.stubGlobal("location", { ...window.location, assign });
+  return assign;
+}
+const EMAIL_START = "/api/v1/auth/oidc/start?purpose=email-login";
 
 // LoginPageContent reads `authRequest` off useSearchParams(). Rather than
 // mocking next/navigation to return a hoisted, hand-poked object (review
@@ -147,8 +164,6 @@ function stubAuthFlow(
 describe("LoginPage", () => {
   beforeEach(() => {
     router.replace.mockReset();
-    signinRedirect.mockReset();
-    getUserManager.mockReturnValue({ signinRedirect });
     window.sessionStorage.clear();
     window.localStorage.clear();
     window.history.pushState({}, "", "/login");
@@ -160,66 +175,40 @@ describe("LoginPage", () => {
       }),
     );
   });
-
-  it.each(["/login", "/login?start=1"])(
-    "resumes a server-verified session without another email or MFA request: %s",
-    async (path) => {
-      window.history.pushState({}, "", path);
-      const request = vi.fn().mockResolvedValue(
-        jsonResponse(200, {
-          renew_at: "2030-01-01T00:05:00Z",
-          expires_at: "2030-01-03T00:00:00Z",
-        }),
-      );
-      vi.stubGlobal("fetch", request);
-      renderWithProviders(<LoginPage />);
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/dashboard"));
-      expect(signinRedirect).not.toHaveBeenCalled();
-      expect(request).toHaveBeenCalledTimes(1);
-      expect(request).toHaveBeenCalledWith(
-        "/api/v1/auth/renew",
-        expect.objectContaining({ method: "POST" }),
-      );
-    },
-  );
-
-  // #1820 slice 2 D2: "Sign in again" is a new sign-in, so a live session in
-  // this browser is never asked and cannot answer for it.
-  it("starts a new unscoped sign-in for Sign in again without consulting the live session", async () => {
-    window.history.pushState({}, "", "/login?again=1");
-    const request = vi.fn().mockResolvedValue(jsonResponse(200, {}));
-    vi.stubGlobal("fetch", request);
-    signinRedirect.mockResolvedValue(undefined);
-    renderWithProviders(<LoginPage />);
-    await waitFor(() => expect(signinRedirect).toHaveBeenCalledTimes(1));
-    expect(signinRedirect.mock.calls[0][0]).not.toHaveProperty("scope");
-    expect(signinRedirect.mock.calls[0][0]).toMatchObject({ state: { purpose: "email-login" } });
-    expect(request).not.toHaveBeenCalled();
-    expect(router.replace).not.toHaveBeenCalled();
-    expect(window.location.search).toBe("");
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
-  it("still shows the button for Sign in again right after a sign-out", async () => {
-    window.history.pushState({}, "", "/login?again=1");
-    window.sessionStorage.setItem(SIGNED_OUT_MARK, "1");
-    const request = vi.fn();
+  it("resumes a server-verified session without another email or MFA request", async () => {
+    const assign = stubNavigation();
+    const request = vi.fn().mockResolvedValue(
+      jsonResponse(200, {
+        renew_at: "2030-01-01T00:05:00Z",
+        expires_at: "2030-01-03T00:00:00Z",
+      }),
+    );
     vi.stubGlobal("fetch", request);
-    renderWithProviders(<LoginPage />);
-    expect(await screen.findByRole("button", { name: "Sign in" })).toBeInTheDocument();
-    expect(signinRedirect).not.toHaveBeenCalled();
-    expect(request).not.toHaveBeenCalled();
+    renderWithProviders(<LoginPage view="session" />);
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/dashboard"));
+    expect(assign).not.toHaveBeenCalled();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith(
+      "/api/v1/auth/renew",
+      expect.objectContaining({ method: "POST" }),
+    );
   });
 
   it("retries an unavailable session check without requesting credentials or email codes", async () => {
+    const assign = stubNavigation();
     const request = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse(503, { error: "identity_unavailable" }))
       .mockResolvedValueOnce(jsonResponse(200, { renew_at: "2030-01-01T00:05:00Z" }));
     vi.stubGlobal("fetch", request);
-    const { user } = renderWithProviders(<LoginPage />);
+    const { user } = renderWithProviders(<LoginPage view="session" />);
     await user.click(await screen.findByRole("button", { name: "Retry session check" }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/dashboard"));
-    expect(signinRedirect).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
     expect(request.mock.calls.map(([url]) => url)).toEqual([
       "/api/v1/auth/renew",
       "/api/v1/auth/renew",
@@ -231,7 +220,7 @@ describe("LoginPage", () => {
     vi.stubGlobal("fetch", request);
     renderWithProviders(
       <StrictMode>
-        <LoginPage />
+        <LoginPage view="session" />
       </StrictMode>,
     );
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/dashboard"));
@@ -239,43 +228,23 @@ describe("LoginPage", () => {
     expect(router.replace).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    [SIGNED_OUT_MARK, /you are signed out/i],
-    [IDLE_ENDED_MARK, /ended after a period of inactivity/i],
-  ])("preserves an explicit session end instead of resuming: %s", async (mark, message) => {
-    window.sessionStorage.setItem(mark, "1");
-    const request = vi.fn().mockResolvedValue(jsonResponse(200, {}));
-    vi.stubGlobal("fetch", request);
-    renderWithProviders(
-      <StrictMode>
-        <LoginPage />
-      </StrictMode>,
-    );
-    expect(await screen.findByText(message)).toBeInTheDocument();
-    expect(request).not.toHaveBeenCalled();
-    expect(router.replace).not.toHaveBeenCalled();
-  });
-
-  // #1751 spec D1: with no session and no workspace, the single email and
-  // password card starts on its own, unscoped; the API finds the account.
+  // #1751 spec D1: a session the server refuses is the "None of the above"
+  // row of D3, reached after the check: the single email card starts, once.
   it.each([401, 404])(
-    "starts the single sign-in card when the server refuses the session: %s",
+    "starts the single sign-in card at the API when the server refuses the session: %s",
     async (status) => {
+      const assign = stubNavigation();
       vi.stubGlobal(
         "fetch",
         vi.fn().mockResolvedValue(jsonResponse(status, { error: "unauthenticated" })),
       );
-      signinRedirect.mockResolvedValue(undefined);
       renderWithProviders(
         <StrictMode>
-          <LoginPage />
+          <LoginPage view="session" />
         </StrictMode>,
       );
-      await waitFor(() => expect(signinRedirect).toHaveBeenCalledTimes(1));
-      expect(signinRedirect).toHaveBeenCalledWith({
-        prompt: "login",
-        state: { purpose: "email-login" },
-      });
+      await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
+      expect(assign).toHaveBeenCalledWith(EMAIL_START);
       expect(router.replace).not.toHaveBeenCalled();
     },
   );
@@ -290,7 +259,7 @@ describe("LoginPage", () => {
         }),
       ),
     );
-    const view = renderWithProviders(<LoginPage />);
+    const view = renderWithProviders(<LoginPage view="session" />);
     view.unmount();
     await act(async () => {
       finish(jsonResponse(200, {}));
@@ -301,13 +270,13 @@ describe("LoginPage", () => {
   it("pins a workspace link to its exact native organisation", async () => {
     const tenant = "11111111-1111-4111-8111-111111111111";
     window.history.pushState({}, "", `/login?workspace=${tenant}`);
+    const assign = stubNavigation();
     renderWithProviders(<LoginPage />);
+    // The landing waits for the button: only start=1 starts, on the server.
+    expect(assign).not.toHaveBeenCalled();
     await userEvent.setup().click(screen.getByRole("button", { name: "Sign in" }));
-    expect(signinRedirect).toHaveBeenCalledWith(
-      expect.objectContaining({
-        prompt: "login",
-        scope: `openid profile email urn:zitadel:iam:org:id:helivanta-${tenant}`,
-      }),
+    expect(assign).toHaveBeenCalledWith(
+      `/api/v1/auth/oidc/start?purpose=workspace-login&tenant=${tenant}`,
     );
     // The link pins this sign-in only; nothing routes the next one (#1820 spec D2).
     expect(window.localStorage.getItem("helivanta.login.workspace.v1")).toBeNull();
@@ -321,130 +290,130 @@ describe("LoginPage", () => {
       "helivanta.login.workspace.v1",
       JSON.stringify({ tenantId: tenant, expiresAt: Date.now() + 60_000 }),
     );
-    signinRedirect.mockResolvedValue(undefined);
-    renderWithProviders(<LoginPage />);
-    await waitFor(() => expect(signinRedirect).toHaveBeenCalledTimes(1));
-    expect(signinRedirect.mock.calls[0][0]).not.toHaveProperty("scope");
-    expect(signinRedirect.mock.calls[0][0]).toMatchObject({ state: { purpose: "email-login" } });
+    const assign = stubNavigation();
+    renderWithProviders(<LoginPage view="session" />);
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
+    expect(assign).toHaveBeenCalledWith(EMAIL_START);
     expect(window.sessionStorage.getItem("helivanta.login.branding-tenant")).toBeNull();
   });
 
-  // The session check and the redirect start are one pending card: the same
-  // line and a spinner, never step-by-step wording.
+  // The session check and the start are one pending card: the same line and
+  // a spinner, never step-by-step wording.
   it("shows one pending card while it checks the session and starts sign-in", async () => {
-    signinRedirect.mockReturnValue(new Promise(() => {}));
-    renderWithProviders(<LoginPage />);
-    await waitFor(() => expect(signinRedirect).toHaveBeenCalledTimes(1));
+    const assign = stubNavigation();
+    renderWithProviders(<LoginPage view="session" />);
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
     expect(screen.getByRole("status")).toHaveTextContent("Loading");
     expect(screen.getByText("Sign in to continue.")).toBeInTheDocument();
     expect(screen.queryByText(/Redirecting/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Sign in" })).not.toBeInTheDocument();
   });
 
-  describe("with no auth request (landing page)", () => {
-    // Arriving here unauthenticated is the COMMON case — middleware.ts
-    // redirects any unauthenticated request to /login — so the default
-    // wording must not claim a sign-out happened. Saying "You are signed
-    // out" to someone who was never signed in is untrue, and on a shared
-    // terminal it implies the previous clinician's session was ended when
-    // nothing of the sort occurred.
-    it("does not claim the user signed out when they simply arrived here", async () => {
-      renderWithProviders(<LoginPage />);
-      expect(screen.queryByText(/you are signed out/i)).not.toBeInTheDocument();
-      // The session check and the redirect start show the same pending card,
-      // remounted between them, so wait for the text rather than hold a node.
-      await waitFor(() => expect(screen.getByText(/sign in to continue/i)).toBeInTheDocument());
-    });
-
-    it("confirms the sign-out when the user actually signed out", async () => {
-      window.sessionStorage.setItem(SIGNED_OUT_MARK, "1");
-      renderWithProviders(<LoginPage />);
-      expect(await screen.findByText(/you are signed out/i)).toBeInTheDocument();
-    });
-
-    // #848 D6: the idle-timeout teardown is a THIRD, distinct outcome from
-    // a deliberate sign-out — #850 exists precisely because claiming
-    // someone signed out when they did not is untrue, and telling an
-    // idle-ended session "you are signed out" is the same class of lie.
-    it("says the session ended through inactivity, not that the user signed out", async () => {
-      window.sessionStorage.setItem(IDLE_ENDED_MARK, "1");
-      renderWithProviders(<LoginPage />);
-      expect(await screen.findByText(/ended after a period of inactivity/i)).toBeInTheDocument();
-      expect(screen.queryByText(/you are signed out/i)).not.toBeInTheDocument();
-    });
-
-    // Consumed on read, same as SIGNED_OUT_MARK — a reload or navigating
-    // back here later in the same tab is no longer "you just idled out".
-    it("only shows the idle-ended wording once", async () => {
-      window.sessionStorage.setItem(IDLE_ENDED_MARK, "1");
-      const first = renderWithProviders(<LoginPage />);
-      expect(await screen.findByText(/ended after a period of inactivity/i)).toBeInTheDocument();
-      first.unmount();
-
-      renderWithProviders(<LoginPage />);
-      // The session check and the redirect start show the same pending card,
-      // remounted between them, so wait for the text rather than hold a node.
-      await waitFor(() => expect(screen.getByText(/sign in to continue/i)).toBeInTheDocument());
-    });
-
-    // CRITICAL review finding: a stale SIGNED_OUT_MARK from an earlier,
-    // uncompleted sign-out (the redirect to /login never completed in
-    // this tab) can coexist with a LATER idle teardown's IDLE_ENDED_MARK
-    // — they are not mutually exclusive, and the previous implementation
-    // (endZitadelSession() setting SIGNED_OUT_MARK unconditionally on
-    // every call) made it the NORMAL case rather than a rare edge case.
-    // Idle wins the first render (correct), but the stale SIGNED_OUT_MARK
-    // must not survive to lie on the SECOND: a clinician who was idled
-    // out and then reloads /login must see the neutral greeting, never
-    // "You are signed out" for a sign-out that did not happen this time.
-    it("does not let a stale signed-out mark survive an idle-ended render and lie on the next one", async () => {
-      window.sessionStorage.setItem(IDLE_ENDED_MARK, "1");
-      window.sessionStorage.setItem(SIGNED_OUT_MARK, "1");
-      const first = renderWithProviders(<LoginPage />);
-      expect(await screen.findByText(/ended after a period of inactivity/i)).toBeInTheDocument();
-      expect(screen.queryByText(/you are signed out/i)).not.toBeInTheDocument();
-      first.unmount();
-
-      renderWithProviders(<LoginPage />);
-      // The session check and the redirect start show the same pending card,
-      // remounted between them, so wait for the text rather than hold a node.
-      await waitFor(() => expect(screen.getByText(/sign in to continue/i)).toBeInTheDocument());
-      expect(screen.queryByText(/you are signed out/i)).not.toBeInTheDocument();
-      expect(screen.queryByText(/ended after a period of inactivity/i)).not.toBeInTheDocument();
-    });
-
-    // Consumed on read: a reload, or navigating back here later in the same
-    // tab, is no longer "you just signed out".
-    it("only confirms it once", async () => {
-      window.sessionStorage.setItem(SIGNED_OUT_MARK, "1");
-      const first = renderWithProviders(<LoginPage />);
-      expect(await screen.findByText(/you are signed out/i)).toBeInTheDocument();
-      first.unmount();
-
-      renderWithProviders(<LoginPage />);
-      // The session check and the redirect start show the same pending card,
-      // remounted between them, so wait for the text rather than hold a node.
-      await waitFor(() => expect(screen.getByText(/sign in to continue/i)).toBeInTheDocument());
-    });
-
-    // #847: the redirect must NOT fire on the arrival a sign-out causes.
-    // Sign-out lands on this page (it is the registered
-    // post_logout_redirect_uri), and an authorization request started then
-    // raced Zitadel's session teardown — after which signing in as a
-    // different user failed with "User not found in the system". #1751 D1
-    // starts on its own only when no sign-out or idle mark is present.
-    it("shows the button instead of starting after a sign-out", async () => {
-      window.sessionStorage.setItem(SIGNED_OUT_MARK, "1");
-      renderWithProviders(<LoginPage />);
-      // Give any stray effect a chance to run before asserting absence.
-      await waitFor(() =>
-        expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument(),
+  // #915 C1: a sign-out that did not finish says so, never checks or
+  // resumes a session, and offers only to sign out again.
+  describe("after a sign-out that did not finish", () => {
+    it("says so and never runs the session check", async () => {
+      const assign = stubNavigation();
+      const request = vi.fn();
+      vi.stubGlobal("fetch", request);
+      renderWithProviders(
+        <StrictMode>
+          <LoginPage view="signoutFailed" />
+        </StrictMode>,
       );
-      expect(signinRedirect).not.toHaveBeenCalled();
+      expect(screen.getByRole("heading", { name: "Sign-out didn't finish" })).toBeInTheDocument();
+      expect(
+        screen.getByText("Sign out again before you leave this computer."),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Sign out again" })).toBeEnabled();
+      expect(screen.queryByRole("button", { name: "Sign in" })).not.toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(request).not.toHaveBeenCalled();
+      expect(assign).not.toHaveBeenCalled();
+      expect(router.replace).not.toHaveBeenCalled();
+    });
+
+    it("lands on the signed-out landing once a retry is confirmed", async () => {
+      const assign = stubNavigation();
+      const request = vi.fn().mockResolvedValue(jsonResponse(200, { ok: true }));
+      vi.stubGlobal("fetch", request);
+      const { user } = renderWithProviders(<LoginPage view="signoutFailed" />);
+      await user.click(screen.getByRole("button", { name: "Sign out again" }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith("/login"));
+      expect(request).toHaveBeenCalledWith("/logout", { method: "POST" });
+      expect(request).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [
+        "a refused retry",
+        () => vi.fn().mockResolvedValue(jsonResponse(502, { error: "sign_out_failed" })),
+      ],
+      ["an unconfirmed 200", () => vi.fn().mockResolvedValue(jsonResponse(200, {}))],
+      ["an unreachable retry", () => vi.fn().mockRejectedValue(new TypeError("Failed to fetch"))],
+    ])("stays on this landing after %s", async (_name, fetcher) => {
+      const assign = stubNavigation();
+      vi.stubGlobal("fetch", fetcher());
+      const { user } = renderWithProviders(<LoginPage view="signoutFailed" />);
+      await user.click(screen.getByRole("button", { name: "Sign out again" }));
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Sign out again" })).toBeEnabled(),
+      );
+      expect(assign).not.toHaveBeenCalled();
+      expect(screen.getByRole("heading", { name: "Sign-out didn't finish" })).toBeInTheDocument();
+    });
+  });
+
+  describe("with no auth request (landing page)", () => {
+    // The default wording must not claim a sign-out happened: saying "You are
+    // signed out" to someone who was never signed in is untrue, and on a
+    // shared terminal it implies the previous clinician's session was ended.
+    it("does not claim the user signed out when nothing ended", () => {
+      renderWithProviders(<LoginPage />);
+      expect(screen.getByText("Sign in to continue.")).toBeInTheDocument();
+      expect(screen.queryByText(/you are signed out/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/inactivity/i)).not.toBeInTheDocument();
+    });
+
+    // #848 D6 and #850: a deliberate sign-out and an idle teardown are
+    // different events and say so; the server reads which from the
+    // helivanta_ended cookie (#915 spec D5).
+    it.each([
+      ["signed_out", "You are signed out."],
+      ["idle", "Your session ended after a period of inactivity."],
+    ] as const)("words a session that ended (%s) and starts nothing", async (ended, wording) => {
+      const assign = stubNavigation();
+      const request = vi.fn();
+      vi.stubGlobal("fetch", request);
+      renderWithProviders(
+        <StrictMode>
+          <LoginPage ended={ended} />
+        </StrictMode>,
+      );
+      expect(screen.getByText(wording)).toBeInTheDocument();
+      // #847: the button, never a start on arrival; and no session check.
+      await waitFor(() => expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled());
+      expect(assign).not.toHaveBeenCalled();
+      expect(request).not.toHaveBeenCalled();
       expect(screen.getByRole("link", { name: "Find my accounts by email" })).toHaveAttribute(
         "href",
         "/login?find=accounts",
       );
+    });
+
+    it("never says signed out for an idle end", () => {
+      renderWithProviders(<LoginPage ended="idle" />);
+      expect(screen.queryByText(/you are signed out/i)).not.toBeInTheDocument();
+    });
+
+    it("starts the single email sign-in from its button after a sign-out", async () => {
+      const assign = stubNavigation();
+      const { user } = renderWithProviders(<LoginPage ended="signed_out" />);
+      await user.click(screen.getByRole("button", { name: "Sign in" }));
+      expect(assign).toHaveBeenCalledTimes(1);
+      expect(assign).toHaveBeenCalledWith(EMAIL_START);
+      // Starting replaces the landing with the pending card.
+      expect(screen.getByRole("status")).toHaveTextContent("Loading");
     });
 
     // Design spec D6 (formerly D5a): no auth request yet, so the emailed-code
@@ -452,50 +421,28 @@ describe("LoginPage", () => {
     // starts nothing.
     it("renders the email finder without a credential form when asked for it", async () => {
       window.history.pushState({}, "", "/login?find=accounts");
+      const assign = stubNavigation();
       renderWithProviders(<LoginPage />);
       expect(await screen.findByLabelText("Email")).toBeInTheDocument();
       expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
-      expect(signinRedirect).not.toHaveBeenCalled();
+      expect(assign).not.toHaveBeenCalled();
     });
 
-    it("starts a scoped-link redirect when the user asks for it", async () => {
-      window.history.pushState({}, "", "/login?workspace=11111111-1111-4111-8111-111111111111");
-      signinRedirect.mockResolvedValue(undefined);
-      renderWithProviders(<LoginPage />);
-
-      await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
-      await waitFor(() => expect(signinRedirect).toHaveBeenCalledTimes(1));
-    });
-
-    // prompt=login belongs on THIS request and nowhere else. Silent renewal
-    // (lib/renew.ts) uses prompt=none; forcing re-authentication there would
-    // make every background refresh demand a password mid-consultation. And
-    // omitting it here would let a live Zitadel session answer silently for
-    // whoever is now at the keyboard, which is the whole point of the button.
-    it("forces re-authentication rather than accepting a live IdP session", async () => {
-      window.history.pushState({}, "", "/login?workspace=11111111-1111-4111-8111-111111111111");
-      signinRedirect.mockResolvedValue(undefined);
-      renderWithProviders(<LoginPage />);
-
-      await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
-      await waitFor(() =>
-        expect(signinRedirect).toHaveBeenCalledWith(expect.objectContaining({ prompt: "login" })),
-      );
-    });
-
-    it("shows an error instead of a dead button when the redirect cannot start", async () => {
-      window.history.pushState({}, "", "/login?workspace=11111111-1111-4111-8111-111111111111");
-      signinRedirect.mockRejectedValue(new Error("Zitadel unreachable"));
-      renderWithProviders(<LoginPage />);
-
-      await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
-      // A library or network error is never ours to show (#1856 D2).
+    // #915 spec D3: a workspace start would refuse is never guessed, and the
+    // person is told why rather than sent to a refusal.
+    it.each([
+      "11111111-1111-4111-8111-11111111111A",
+      "other-org",
+      "00000000-0000-0000-0000-000000000000",
+    ])("refuses a workspace link the API would refuse, without navigating: %s", async (tenant) => {
+      window.history.pushState({}, "", `/login?workspace=${encodeURIComponent(tenant)}&start=1`);
+      const assign = stubNavigation();
+      const { user } = renderWithProviders(<LoginPage />);
+      await user.click(screen.getByRole("button", { name: "Sign in" }));
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Check your connection and try again.",
+        "Enter a valid workspace ID from your workspace link.",
       );
-      expect(screen.queryByText(/Zitadel unreachable/)).not.toBeInTheDocument();
-      // Re-enabled, so a transient failure does not strand the user on a page
-      // whose only control is dead.
+      expect(assign).not.toHaveBeenCalled();
       expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
     });
 
@@ -505,54 +452,6 @@ describe("LoginPage", () => {
       renderWithProviders(<LoginPage />);
       expect(screen.getByRole("link", { name: "Helivanta home" })).toHaveAttribute("href", "/");
       expect(screen.getByRole("heading", { level: 1, name: "Helivanta" })).toBeInTheDocument();
-    });
-
-    // #1431 D1: a "Sign in" link the user just clicked carries start=1, so
-    // the page goes straight to the credential form instead of asking again.
-    describe("arriving from a Sign in link (start=1)", () => {
-      beforeEach(() => {
-        window.history.pushState(
-          {},
-          "",
-          "/login?start=1&workspace=11111111-1111-4111-8111-111111111111",
-        );
-      });
-
-      it("starts sign-in once, forcing re-authentication", async () => {
-        signinRedirect.mockResolvedValue(undefined);
-        renderWithProviders(<LoginPage />);
-        await waitFor(() => expect(signinRedirect).toHaveBeenCalledTimes(1));
-        expect(signinRedirect).toHaveBeenCalledWith(expect.objectContaining({ prompt: "login" }));
-      });
-
-      // Back from the credential form must land on the landing, not start again.
-      it("drops start from its own history entry before leaving", async () => {
-        signinRedirect.mockResolvedValue(undefined);
-        renderWithProviders(<LoginPage />);
-        await waitFor(() => expect(signinRedirect).toHaveBeenCalled());
-        expect(window.location.search).toBe("?workspace=11111111-1111-4111-8111-111111111111");
-      });
-
-      // #847 still wins: right after a session ends, nothing starts on arrival.
-      it.each([
-        ["signed out", SIGNED_OUT_MARK],
-        ["idle-ended", IDLE_ENDED_MARK],
-      ])("shows the landing instead when the session just %s", async (_name, mark) => {
-        window.sessionStorage.setItem(mark, "1");
-        renderWithProviders(<LoginPage />);
-        expect(await screen.findByRole("button", { name: "Sign in" })).toBeEnabled();
-        expect(signinRedirect).not.toHaveBeenCalled();
-      });
-
-      it("shows the error and a working button when the redirect cannot start", async () => {
-        signinRedirect.mockRejectedValue(new TypeError("Failed to fetch"));
-        renderWithProviders(<LoginPage />);
-        expect(await screen.findByRole("alert")).toHaveTextContent(
-          "Check your connection and try again.",
-        );
-        expect(screen.queryByText(/Failed to fetch/)).not.toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
-      });
     });
   });
 
@@ -1232,20 +1131,15 @@ describe("LoginPage", () => {
               message: "this sign-in attempt has expired; start again",
             }),
         });
-        signinRedirect.mockResolvedValue(undefined);
+        const assign = stubNavigation();
 
         const { user } = renderWithProviders(<LoginPage />);
         const button = await screen.findByRole("button", { name: "Sign in" });
-        expect(signinRedirect).not.toHaveBeenCalled();
+        expect(assign).not.toHaveBeenCalled();
         expect(screen.getByRole("link", { name: "Find my accounts by email" })).toBeInTheDocument();
         await user.click(button);
 
-        await waitFor(() =>
-          expect(signinRedirect).toHaveBeenCalledWith({
-            prompt: "login",
-            state: { purpose: "email-login" },
-          }),
-        );
+        await waitFor(() => expect(assign).toHaveBeenCalledWith(EMAIL_START));
         // Starting the redirect replaces the landing with the pending card.
         expect(screen.getByRole("status")).toHaveTextContent("Loading");
       });
@@ -1254,7 +1148,6 @@ describe("LoginPage", () => {
       // mix — RedirectLanding's message prop is meant to override the
       // sign-out greeting entirely, not append to it.
       it("does not also claim the user signed out", async () => {
-        window.sessionStorage.setItem(SIGNED_OUT_MARK, "1");
         stubAuthFlow({
           authRequest: () =>
             jsonResponse(400, {
@@ -1263,7 +1156,7 @@ describe("LoginPage", () => {
             }),
         });
 
-        renderWithProviders(<LoginPage />);
+        renderWithProviders(<LoginPage ended="signed_out" />);
 
         await screen.findByText(/this sign-in attempt has expired; start again/i);
         expect(screen.queryByText(/you are signed out/i)).not.toBeInTheDocument();
@@ -2244,6 +2137,7 @@ describe("sign-in steps (#1854)", () => {
   });
 
   async function signIn(password: unknown) {
+    stubNavigation();
     const fetchMock = stubAuthFlow({ password: () => jsonResponse(200, password) });
     const { user } = renderWithProviders(<LoginPage />);
     await user.type(await screen.findByLabelText("Email or username"), "a@x.test");
@@ -2270,7 +2164,7 @@ describe("sign-in steps (#1854)", () => {
       // The way back is focused too: its heading, not <body>.
       expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
       expect(fetchMock.mock.calls.length).toBe(calls);
-      expect(signinRedirect).not.toHaveBeenCalled();
+      expect(window.location.assign).not.toHaveBeenCalled();
     },
   );
 

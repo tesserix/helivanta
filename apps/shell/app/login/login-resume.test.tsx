@@ -2,9 +2,10 @@ import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@helivanta/api/testing";
 
-import LoginPage from "./page";
+import { LoginCard } from "./login-card";
 
-vi.mock("@/lib/oidc", () => ({ getUserManager: () => ({ signinRedirect: vi.fn() }) }));
+// The ?authRequest= card, as app/login/page.tsx renders it (#915 spec D3).
+const LoginPage = () => <LoginCard view="page" />;
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
   useRouter: () => ({ replace: vi.fn() }),

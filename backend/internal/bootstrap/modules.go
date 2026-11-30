@@ -49,10 +49,11 @@ import (
 // /v1/auth/renew (#916, design spec D3) re-checks the SAME Zitadel
 // login-client PAT identity cmd/api constructs once, rather than a
 // second client. cmd/migrate, which never serves a request, passes nil.
-// The same client reads profiles for GET /v1/iam/me/profile (#1428).
+// The same client reads profiles for GET /v1/iam/me/profile (#1428), and
+// ends the Zitadel session on sign-out (#915 spec D4).
 func Modules(revocationChecker *iam.RevocationChecker, userState iam.IdentityProvider) []platform.Module {
 	return []platform.Module{
-		iam.New(revocationChecker).SetUserStateChecker(userState).SetUserProfileReader(userState).SetMembershipIdentityReader(userState).SetAssignmentIdentityReader(userState),
+		iam.New(revocationChecker).SetUserStateChecker(userState).SetUserProfileReader(userState).SetMembershipIdentityReader(userState).SetAssignmentIdentityReader(userState).SetZitadelSessionEnder(userState),
 		reference.New(),
 		emergency.New(),
 		drugmaster.New(),

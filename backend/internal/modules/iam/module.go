@@ -57,6 +57,9 @@ type Module struct {
 	profiles           UserProfileReader
 	assignmentIdentity AssignmentIdentityReader
 	membershipIdentity MembershipIdentityReader
+	// sessions ends the Zitadel session on sign-out (#915 spec D4). See
+	// SetZitadelSessionEnder.
+	sessions ZitadelSessionEnder
 }
 
 func New(checker *RevocationChecker) *Module { return &Module{checker: checker} }
@@ -75,6 +78,17 @@ func (m *Module) SetUserStateChecker(u UserStateChecker) *Module {
 	m.userState = u
 	return m
 }
+
+// SetZitadelSessionEnder wires sign-out's Zitadel session delete (#915 spec
+// D4). Unset, sign-out still revokes and logs the skipped delete at error
+// level, the same direction as a failed one.
+func (m *Module) SetZitadelSessionEnder(e ZitadelSessionEnder) *Module {
+	m.sessions = e
+	return m
+}
+
+// ZitadelSessionEnderForTest exposes bootstrap's sign-out dependency.
+func (m *Module) ZitadelSessionEnderForTest() ZitadelSessionEnder { return m.sessions }
 
 // SetUserProfileReader wires GET /me/profile's Zitadel read; unset, the route answers 503.
 func (m *Module) SetAssignmentIdentityReader(r AssignmentIdentityReader) *Module {
@@ -600,7 +614,7 @@ func (m *Module) Routes(r *platform.Router, deps platform.Deps) {
 	m.registerMembershipEnrollments(g, deps)
 	registerStaffAccounts(g, deps)
 
-	rev := &revocationHandlers{db: deps.DB, bus: deps.Bus, checker: m.checker, roles: deps.Roles}
+	rev := &revocationHandlers{db: deps.DB, bus: deps.Bus, checker: m.checker, roles: deps.Roles, sessions: m.sessions}
 	// NoTenantMembership: a member whose membership was just revoked must
 	// still be able to end their own session (#781). adminRevoke is the
 	// opposite — it requires both PermCredentialRevoke (membership

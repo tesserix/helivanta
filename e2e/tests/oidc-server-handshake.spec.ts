@@ -3,10 +3,10 @@ import { expect, test } from "@playwright/test";
 import { WEB_HOST } from "./support/hosts";
 import { specAdmin } from "./support/login";
 
-// #915 slice 2 (docs/superpowers/specs/2026-11-20-server-side-oidc-handshake-design.md,
+// #915 (docs/superpowers/specs/2026-11-20-server-side-oidc-handshake-design.md,
 // D1/D2): a sign-in started by the API, against the real Zitadel, reaches the
-// dashboard with the code exchanged server-side. The browser flow is
-// untouched; this spec enters through the new start route directly.
+// dashboard with the code exchanged server-side. This spec enters through
+// the start route directly; the test below it enters as a visitor does.
 test("a sign-in started by the API reaches the dashboard without a browser token", async ({
   page,
 }) => {
@@ -56,4 +56,46 @@ test("a sign-in started by the API reaches the dashboard without a browser token
   const cookies = await page.context().cookies();
   expect(cookies.map((cookie) => cookie.name)).not.toContain("helivanta_oidc");
   expect(cookies.find((cookie) => cookie.name === "helivanta_session")?.httpOnly).toBe(true);
+});
+
+// #915 spec D3 and #1289: a visitor sent to sign in sees exactly one page,
+// the credential card. Every step before it, the /login decision included,
+// is a server 302, so no other page of this origin is ever rendered.
+test("a protected page reaches the credential card with no intermediate page", async ({ page }) => {
+  const login: number[] = [];
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (
+      response.request().isNavigationRequest() &&
+      url.hostname === WEB_HOST &&
+      url.pathname === "/login" &&
+      !url.searchParams.has("authRequest")
+    ) {
+      login.push(response.status());
+    }
+  });
+  // Every document this origin rendered: a navigation answered with a body.
+  // Not framenavigated, which also fires for the router's own same-document
+  // history.replaceState on hydration (Next's HistoryUpdater), a URL update
+  // the person never sees as a page.
+  const rendered: string[] = [];
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (
+      response.request().isNavigationRequest() &&
+      response.request().frame() === page.mainFrame() &&
+      url.hostname === WEB_HOST &&
+      response.status() < 300
+    ) {
+      rendered.push(url.pathname + (url.searchParams.has("authRequest") ? "?authRequest" : ""));
+    }
+  });
+
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login\?authRequest=/, { timeout: 20_000 });
+  await expect(page.getByLabel("Email or username", { exact: true })).toBeVisible();
+
+  // /login was asked, and answered with a redirect, not a page.
+  expect(login).toEqual([302]);
+  expect(rendered).toEqual(["/login?authRequest"]);
 });

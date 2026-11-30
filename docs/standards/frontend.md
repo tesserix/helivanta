@@ -92,13 +92,11 @@ routes that sit outside the `/api/v1` envelope's ordinary contract —
 each installs or renews the `helivanta_session` cookie itself via the
 backend's own `Set-Cookie`, rather than reading or mutating panel data,
 so wrapping them in TanStack Query's cache/retry machinery would be
-wrong, not just unnecessary. Today that set is exactly two functions,
-both in `apps/shell/lib/`, both documented at their own definition:
+wrong, not just unnecessary. Today that set is exactly one function, in
+`apps/shell/lib/`, documented at its definition (the first sign-in needs
+none: the API's `GET /v1/auth/oidc/start` and callback run the whole
+handshake and set the cookie, #915):
 
-- `exchangeIdToken` (`lib/auth-exchange.ts`) — `POST /v1/auth/login`,
-  called once, by the login callback
-  (`app/api/auth/callback/page.tsx`), to exchange a fresh Zitadel ID
-  token for a Helivanta session on first login.
 - `renewSession` (`lib/renew.ts`) — `POST /v1/auth/renew`, called on a
   timer by `components/session-renewal.tsx` (#916, design spec D1) to
   re-mint the existing session from its own cookie; no ID token, no
@@ -118,8 +116,8 @@ Nothing else in any app may schedule its own timer this way.
 re-mints the session via its own `Set-Cookie` response — but does so
 through `apiFetch`/`useApiMutation` like an ordinary `/api/v1` mutation,
 since `POST /iam/me/tenant` IS inside the standard envelope; it is not
-part of this raw-fetch exception.) Anything that is not one of these two
-auth-lifecycle exchanges goes through `@helivanta/api`.
+part of this raw-fetch exception.) Anything that is not this
+auth-lifecycle exchange goes through `@helivanta/api`.
 
 `useApiQuery<T>(key, path, opts?)` takes a TanStack query key, the
 API path (appended to the fixed `/api/v1` prefix), and an optional
@@ -192,7 +190,7 @@ const form = useZodForm(visitSchema, { patient_name: "" });
 `Field` renders the error paragraph with `role="alert"` so assistive
 technology announces it as soon as it appears (section 10). Reference
 implementations: `apps/shell/components/medicore/visit-panel.tsx` for a
-data-mutation form, and `apps/shell/app/login/page.tsx` for a form with
+data-mutation form, and `apps/shell/app/login/login-card.tsx` for a form with
 non-field-level failure (bad credentials) shown as a separate
 `role="alert"` paragraph below the fields rather than attached to one
 input.
@@ -580,7 +578,7 @@ sentence case ("Create visit", not "Create Visit" or "CREATE VISIT").
 Buttons are verbs describing the action they perform ("Create visit",
 "Dispense", "Sign in"), never generic labels like "Submit" or "OK".
 Error messages say what happened and how to recover, not just that
-something failed — `apps/shell/app/login/page.tsx`'s sign-in failure
+something failed — `apps/shell/app/login/login-card.tsx`'s sign-in failure
 reads "Sign-in failed. Check your email and password.", not just "Error"
 or "Failed". No apologies ("Sorry, something went wrong") — state the
 problem and, where possible, the fix; `apps/shell/app/error.tsx`'s

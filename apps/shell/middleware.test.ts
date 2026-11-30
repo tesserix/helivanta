@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { middleware } from "./middleware";
 it("allows only the exact diagnostic collector before login", () => {
@@ -128,7 +128,8 @@ function signedIn(path: string): NextRequest {
 it("sets the policy on every exit path", () => {
   const cases: [NextRequest, number][] = [
     [new NextRequest("https://helivanta.app/"), 200],
-    [new NextRequest("https://helivanta.app/login"), 200],
+    [new NextRequest("https://helivanta.app/login?authRequest=V2_x"), 200],
+    [new NextRequest("https://helivanta.app/login"), 302],
     [new NextRequest("https://helivanta.app/api/csp-report", { method: "POST" }), 200],
     [signedIn("/dashboard"), 200],
     [new NextRequest("https://helivanta.app/dashboard"), 307],
@@ -151,7 +152,7 @@ it("mints a fresh nonce per request", () => {
 // root layout reads x-nonce; NextResponse.next forwards both as
 // x-middleware-request-* headers.
 it("forwards the nonce to rendering", () => {
-  for (const request of [signedIn("/dashboard"), new NextRequest("https://helivanta.app/login")]) {
+  for (const request of [signedIn("/dashboard"), signedIn("/login")]) {
     const response = middleware(request);
     expect(response.headers.get("x-middleware-request-x-nonce")).toBe(nonceOf(response));
     expect(response.headers.get("x-middleware-request-content-security-policy")).toBe(
@@ -215,4 +216,161 @@ it("allows only exact password recovery pages and browser endpoints before login
       path.startsWith("/api/") ? 401 : 307,
     );
   }
+});
+
+// #915 spec D3: /login answers every start row with a real 302 before
+// anything renders (#1289: one step from a protected page to the card).
+describe("/login", () => {
+  const login = (path: string, cookie?: string) =>
+    middleware(
+      new NextRequest(`https://helivanta.app${path}`, cookie ? { headers: { cookie } } : undefined),
+    );
+  const ended = (response: Response) =>
+    response.headers.getSetCookie().find((cookie) => cookie.startsWith("helivanta_ended="));
+
+  it("302s a fresh visitor straight to the API's start, with the policy set", () => {
+    const response = login("/login");
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      "https://helivanta.app/api/v1/auth/oidc/start?purpose=email-login",
+    );
+    expect(nonceOf(response)).toBeDefined();
+    expect(response.headers.get("x-middleware-next")).toBeNull();
+  });
+
+  it("is where a protected page sends a visitor with no session", () => {
+    expect(
+      middleware(new NextRequest("https://helivanta.app/dashboard")).headers.get("location"),
+    ).toBe("https://helivanta.app/login");
+  });
+
+  it("starts a pinned workspace for the signup hand-off and Sign in again", () => {
+    const tenant = "11111111-1111-4111-8111-111111111111";
+    const response = login(`/login?workspace=${tenant}&start=1`);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      `https://helivanta.app/api/v1/auth/oidc/start?purpose=workspace-login&tenant=${tenant}`,
+    );
+  });
+
+  it("renders, and hands the page the session-end value once, expiring the cookie", () => {
+    const response = login("/login", "helivanta_ended=idle; helivanta_session=s");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-middleware-request-x-helivanta-ended")).toBe("idle");
+    const cleared = ended(response);
+    expect(cleared).toMatch(/^helivanta_ended=;/);
+    expect(cleared).toMatch(/Path=\/login(;|$)/);
+    expect(cleared).toMatch(/Max-Age=0(;|$)/);
+  });
+
+  it("expires the cookie on a redirect too, so it never outlives one visit", () => {
+    const response = login("/login?again=1", "helivanta_ended=signed_out");
+    expect(response.status).toBe(302);
+    expect(ended(response)).toMatch(/Max-Age=0(;|$)/);
+  });
+
+  // #915 I3: a prefetch must never start a sign-in (it would mint a
+  // handshake cookie the real navigation then overwrites).
+  it.each([
+    { "next-router-prefetch": "1" },
+    { purpose: "prefetch" },
+    { "sec-purpose": "prefetch" },
+    { "sec-purpose": "prefetch;prerender" },
+  ] as Record<string, string>[])("answers a prefetch of a start row with 204: %j", (headers) => {
+    const response = middleware(new NextRequest("https://helivanta.app/login", { headers }));
+    expect(response.status).toBe(204);
+    expect(response.headers.get("location")).toBeNull();
+    expect(nonceOf(response)).toBeDefined();
+  });
+
+  // #915: what Next 16 actually lets middleware see of a router prefetch or
+  // RSC fetch. It strips rsc, next-router-prefetch, next-router-state-tree
+  // and the other flight headers (and _rsc) before middleware runs
+  // (next/dist/server/web/adapter.js), so only Fetch Metadata and next-url
+  // survive. Such a fetch followed the 302 into the API's start three times
+  // after a sign-out (signout.spec #847), each minting a handshake cookie.
+  const nextPrefetch = {
+    "sec-fetch-dest": "empty",
+    "sec-fetch-mode": "cors",
+    "sec-fetch-site": "same-origin",
+    "next-url": "/dashboard",
+  };
+  it.each([
+    ["a stripped Next prefetch", nextPrefetch],
+    ["a fetch", { "sec-fetch-dest": "empty", "sec-fetch-mode": "cors" }],
+    ["a no-cors subresource", { "sec-fetch-dest": "image", "sec-fetch-mode": "no-cors" }],
+    ["an iframe", { "sec-fetch-dest": "iframe", "sec-fetch-mode": "navigate" }],
+    ["an unstripped RSC fetch", { rsc: "1" }],
+  ] as [string, Record<string, string>][])(
+    "never starts a sign-in for %s, at /login or at the start itself",
+    (_name, headers) => {
+      for (const path of [
+        "/login",
+        "/login?again=1",
+        "/api/v1/auth/oidc/start?purpose=email-login",
+      ]) {
+        const response = middleware(new NextRequest(`https://helivanta.app${path}`, { headers }));
+        expect(response.status, path).toBe(204);
+        expect(response.headers.get("location"), path).toBeNull();
+        expect(response.headers.get("x-middleware-next"), path).toBeNull();
+      }
+    },
+  );
+
+  it.each([
+    ["a document navigation", { "sec-fetch-dest": "document", "sec-fetch-mode": "navigate" }],
+    ["a browser without Fetch Metadata", {}],
+  ] as [string, Record<string, string>][])("still starts for %s", (_name, headers) => {
+    const login = middleware(new NextRequest("https://helivanta.app/login", { headers }));
+    expect(login.status).toBe(302);
+    const start = middleware(
+      new NextRequest("https://helivanta.app/api/v1/auth/oidc/start?purpose=email-login", {
+        headers,
+      }),
+    );
+    expect(start.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("still renders a prefetched page row", () => {
+    const response = middleware(
+      new NextRequest("https://helivanta.app/login?find=accounts", {
+        headers: { "next-router-prefetch": "1" },
+      }),
+    );
+    expect(response.status).toBe(200);
+  });
+
+  // #915 M2: neither answer is cacheable; both depend on cookies.
+  it.each(["/login", "/login?authRequest=V2_x"])("never lets %s be cached", (path) => {
+    expect(login(path).headers.get("cache-control")).toBe("no-store");
+  });
+
+  // #915 C1: a failed sign-out lands on its own page, never a start.
+  it("renders the failed sign-out landing rather than starting", () => {
+    expect(login("/login?signout=failed").status).toBe(200);
+  });
+
+  it("never passes a session-end value the browser supplied itself", () => {
+    const response = middleware(
+      new NextRequest("https://helivanta.app/login", {
+        headers: { cookie: "helivanta_session=s", "x-helivanta-ended": "signed_out" },
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-middleware-request-x-helivanta-ended")).toBeNull();
+    expect(ended(response)).toBeUndefined();
+  });
+});
+
+// #915: the pending sign-out cookie is never a session, here or at the API.
+it("treats a pending sign-out cookie alone as no session", () => {
+  const pendingOnly = (path: string) =>
+    middleware(
+      new NextRequest(`https://helivanta.app${path}`, {
+        headers: { cookie: "helivanta_signout_pending=a-token" },
+      }),
+    );
+  expect(pendingOnly("/dashboard").status).toBe(307);
+  expect(pendingOnly("/api/v1/iam/me/permissions").status).toBe(401);
+  expect(pendingOnly("/login").headers.get("location")).toContain("/api/v1/auth/oidc/start");
 });

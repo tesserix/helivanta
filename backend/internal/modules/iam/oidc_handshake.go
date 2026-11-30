@@ -94,7 +94,9 @@ type OIDCHandshakeDeps struct {
 	Signup    SignupContinuation
 	DB        *tenantdb.DB
 	// Limiter is the process's one shared limiter; each route keys its own
-	// bucket under it, per client IP, like the login form's routes.
+	// bucket under it, per client IP, like the login form's routes. Limit
+	// is bootstrap.SignInIPRateLimitRule: a per-IP budget sized for a
+	// building, since everyone behind one hospital address shares it.
 	Limiter ratelimit.Limiter
 	Limit   ratelimit.Rule
 	// HTTPClient makes the token exchange; nil uses a client bounded by

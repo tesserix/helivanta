@@ -1192,7 +1192,9 @@ precondition, disables caching and audits the read.
 applies the hospital rules: equal content at the expected or next version is a
 no-op, any other mismatch is 409, and the audit records changed field names only.
 It never creates or changes an outlet. `GET /v1/pharmacy/pharmacies` rows carry
-`business_profile_complete`. The read schema is generated from the onboarding-service owner contract.
+`business_profile_complete`. With `?business_profile=missing` a registry manager
+gets only organisations with no profile, and anyone else gets an empty page.
+Cursors are bound to the filter. The read schema is generated from the onboarding-service owner contract.
 [Automated onboarding](../../design/automated-customer-onboarding.md)
 
 ## Add an outlet product from the medicine master (#1683)

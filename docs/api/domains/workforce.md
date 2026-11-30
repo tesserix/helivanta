@@ -167,6 +167,8 @@ disables caching and audits the read.
   changed field names only.
 - A save never renames the hospital.
 
-`GET /v1/workforce/hospitals` rows carry `business_profile_complete`. The full signup,
+`GET /v1/workforce/hospitals` rows carry `business_profile_complete`. With
+`?business_profile=missing` the list returns only hospitals the subject manages
+that have no profile; its cursors are bound to the filter. The full signup,
 retry and consumer behavior is specified in the automated onboarding design.
 [Automated onboarding](../../design/automated-customer-onboarding.md)

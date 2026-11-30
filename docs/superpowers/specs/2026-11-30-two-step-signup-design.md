@@ -246,15 +246,26 @@ and use the module's existing error mapping.
 **The GET handlers** read the current profile. None means `{profile: null, version: 0}`. They keep
 validating the stored JSON and keep auditing `business_profile_read`.
 
-**List rows** gain `business_profile_complete: boolean`, set to
-whether a current profile exists:
+**List rows** gain `business_profile_complete: boolean`, set to whether a current
+profile exists, on the workforce hospital list (`GET /v1/workforce/hospitals`) and
+the pharmacy organisation list (`GET /v1/pharmacy/pharmacies`). Neither row is in a
+`contracts/*.json` input: the Go structs (`hospital` in `workforce/handlers.go`,
+`pharmacyOrganization` in `pharmacy/registry.go`) and the hand-written SDK types
+(`Hospital` in `packages/api/src/workspace.ts`, `PharmacyOrganization` in
+`packages/api/src/pharmacy.ts`) are the definitions, so the field is optional in
+the SDK types and no generator runs. The field carries no personal data, so the
+dashboard learns completeness without an audited profile disclosure on every load.
 
-- the workforce hospital list (`GET /v1/workforce/hospitals`, canonical in
-  `contracts/workforce-establishments.json`);
-- the pharmacy organisation list (`GET /v1/pharmacy/pharmacies`, `contracts/pharmacy.json`).
-
-Run each one's generator. The field carries no personal data, so the dashboard
-learns completeness without an audited profile disclosure on every load.
+Both lists also take `?business_profile=missing`, registered through
+`platform.QueryListRoute` so a cursor is bound to the filter value (an unfiltered
+list keeps unscoped cursors). Workforce restricts it in SQL to hospitals the
+subject manages with no profile. Pharmacy restricts it to organisations without a
+`pharmacy_business_profiles` row, and only for a registry manager; anyone else
+gets an empty page. Keyset paging is unchanged. The dashboard prompt requests six
+rows of each, shows at most five cards, and then shows "More hospitals and
+pharmacies need organisation details." with "See all", which links to
+`/workforce?business_profile=missing`. The Workforce page passes the filter to its
+hospital list and opens the details panel.
 
 **No side effects.** Saving a profile does not rename the hospital: `name`
 belongs to `PUT /hospitals/:hospital`, which is versioned and announced. It also
@@ -429,6 +440,8 @@ approved every **new** and **changed** line below exactly as written on
 - Region label (**new**): "Finish setting up"
 - Card title (**new**): "Add organisation details for {name}"
 - Card text (**new**): "Add a contact phone, organisation email and the head office and main branch addresses."
+- Overflow line (**new**, approved by the user 2026-11-30 in the review fix pass): "More hospitals and pharmacies need organisation details."
+- Overflow link (**new**, approved by the user 2026-11-30 in the review fix pass): "See all", to `/workforce?business_profile=missing`
 
 **Business profile panel**
 
@@ -540,8 +553,18 @@ to prove it can fail.
 - States other than Maharashtra and Odisha, or countries other than India.
 - The umbrella's "5 screens, 1 email" journey count test.
 - Mobile layout beyond no-regression.
-- **Rollout risk.** The view gains `version` and the generated Zod is `.strict()`.
-  A shell older than the API would refuse the new GET response and show "Could
-  not load organisation details." with a retry. The API and shell must be
-  promoted from the same revision. The release record must confirm this; it is
-  not verified here.
+- **Rollout.** See the Rollout section below.
+
+## Rollout
+
+Release checklist:
+
+- [ ] Promote the API and the shell from the same revision, and record that revision
+      in the release. The shell deployed before this change parses the profile view
+      strictly, so it shows "Could not load organisation details." against the new
+      API until it is replaced.
+- [ ] From this change on, the shell parses read views tolerantly (unknown keys
+      stripped), and a view without `version` reads as temporarily unavailable, so
+      later additive changes do not need a lock-step promotion.
+- [ ] An older API pod still inserting signup intake only gets its current profile
+      from the insert triggers (version 1), so signups during the roll are not lost.

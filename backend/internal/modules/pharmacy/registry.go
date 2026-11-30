@@ -27,6 +27,8 @@ type pharmacyOrganization struct {
 	OrganizationFields `gorm:"embedded"`
 	OnboardingStatus   string    `json:"onboarding_status"`
 	CreatedAt          time.Time `json:"created_at" gorm:"autoCreateTime:false;default:now()"`
+	// Set only by the list, so the dashboard can prompt without an audited profile read (#1767).
+	BusinessProfileComplete *bool `json:"business_profile_complete,omitempty" gorm:"->"`
 }
 
 func (pharmacyOrganization) TableName() string                 { return "pharmacy_organizations" }
@@ -75,6 +77,7 @@ func registryRoutes(g *platform.Router, deps platform.Deps) {
 	platform.ListRoute(g, "/pharmacies", PermCatalogueRead, h.listOrganizations)
 	g.PUT("/pharmacies/:pharmacy", PermAccessManage, h.putOrganization)
 	g.GET("/pharmacies/:pharmacy/business-profile", PermAccessManage, h.getBusinessProfile)
+	g.PUT("/pharmacies/:pharmacy/business-profile", PermAccessManage, h.putBusinessProfile)
 	platform.ListRoute(g, "/pharmacies/:pharmacy/outlets", PermCatalogueRead, h.listOutlets)
 	g.GET("/pharmacies/:pharmacy/outlets/:outlet", PermCatalogueRead, h.getOutlet)
 	g.PUT("/pharmacies/:pharmacy/outlets/:outlet", PermAccessManage, h.putOutlet)
@@ -124,7 +127,8 @@ func (h *catalogueHandlers) listOrganizations(c *gin.Context, params pagination.
 	}
 	var rows []pharmacyOrganization
 	err := h.db.WithTenant(c.Request.Context(), p.TenantID, func(tx *gorm.DB) error {
-		return tenantdb.ApplyKeyset(tx, params).Select(organizationColumns).Where(`tenant_id=? AND (? OR EXISTS (
+		return tenantdb.ApplyKeyset(tx, params).Select(organizationColumns+`,EXISTS (SELECT 1 FROM pharmacy_business_profiles b
+  WHERE b.tenant_id=pharmacy_organizations.tenant_id AND b.pharmacy_id=pharmacy_organizations.id) AS business_profile_complete`).Where(`tenant_id=? AND (? OR EXISTS (
   SELECT 1 FROM pharmacy_outlets o JOIN pharmacy_outlet_access a ON a.tenant_id=o.tenant_id AND a.outlet_id=o.id
   WHERE o.tenant_id=pharmacy_organizations.tenant_id AND o.pharmacy_id=pharmacy_organizations.id AND a.subject=?))`, p.TenantID, registryManager(c), p.Subject).Find(&rows).Error
 	})

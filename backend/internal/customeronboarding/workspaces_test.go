@@ -119,6 +119,29 @@ func verifyCustomerWorkspaceOwnership(t *testing.T, existingOwner bool) {
 			var profile customercontract.OrganizationProfile
 			require.NoError(t, json.Unmarshal(stored, &profile))
 			require.Equal(t, *in.Profile, profile, "business owner lost the submitted contact or address")
+			read, edit := currentProfileSQL(kind)
+			var current struct {
+				Profile []byte
+				Version int64
+			}
+			if err := tx.Raw(read, tenant, in.ResourceID).Scan(&current).Error; err != nil {
+				return err
+			}
+			require.Equal(t, int64(1), current.Version, "signup details did not become the current profile")
+			require.JSONEq(t, string(stored), string(current.Profile))
+			// The owner edits its details before the provisioner's replay (#1767): the replay compares intake, not this.
+			edited := *in.Profile
+			edited.Contact.Phone = "+919812345678"
+			raw, err := json.Marshal(edited)
+			require.NoError(t, err)
+			if kind == customercontract.Hospital {
+				if err := tx.Exec(`SELECT set_config('app.workforce_subject','synthetic-profile-editor',true)`).Error; err != nil {
+					return err
+				}
+			}
+			if err := tx.Exec(edit, string(raw), tenant, in.ResourceID).Error; err != nil {
+				return err
+			}
 			if kind == customercontract.Pharmacy {
 				var branch struct {
 					Name             string
@@ -154,17 +177,37 @@ func verifyCustomerWorkspaceOwnership(t *testing.T, existingOwner bool) {
 			}
 			return tx.Exec(`DELETE FROM workforce_hospital_access WHERE tenant_id=? AND hospital_id=? AND subject=?`, tenant, in.ResourceID, subject).Error
 		}))
-		require.Equal(t, 200, submit(in).Code)
+		require.Equal(t, 200, submit(in).Code, "a replay after the owner edited its details still succeeds")
 		require.NoError(t, db.WithTenant(ctx, tenant, func(tx *gorm.DB) error {
 			var count int64
 			if err := tx.Table("workforce_hospital_access").Where("tenant_id=? AND hospital_id=? AND subject=?", tenant, in.ResourceID, subject).Count(&count).Error; err != nil {
 				return err
 			}
 			require.Zero(t, count, "replayed signup restored deliberately revoked access")
+			read, _ := currentProfileSQL(kind)
+			var current struct {
+				Profile []byte
+				Version int64
+			}
+			if err := tx.Raw(read, tenant, in.ResourceID).Scan(&current).Error; err != nil {
+				return err
+			}
+			require.Equal(t, int64(2), current.Version, "a replay must not reset edited details")
 			return tx.Exec(`DELETE FROM iam_members WHERE tenant_id=? AND subject=?`, tenant, subject).Error
 		}))
 		require.Equal(t, 403, submit(in).Code, "revoked tenant owner still provisioned resources")
 	}
+}
+
+// currentProfileSQL reads and edits each owner's current profile (#1767): a hospital's beside its
+// intake columns, a pharmacy's in its own table.
+func currentProfileSQL(kind customercontract.Kind) (read, edit string) {
+	if kind == customercontract.Hospital {
+		return "SELECT business_profile AS profile,business_profile_version AS version FROM workforce_hospitals WHERE tenant_id=? AND id=?",
+			"UPDATE workforce_hospitals SET business_profile=?::jsonb,business_profile_version=business_profile_version+1 WHERE tenant_id=? AND id=?"
+	}
+	return "SELECT profile,version FROM pharmacy_business_profiles WHERE tenant_id=? AND pharmacy_id=?",
+		"UPDATE pharmacy_business_profiles SET profile=?::jsonb,version=version+1 WHERE tenant_id=? AND pharmacy_id=?"
 }
 
 type provisioningCaller struct{}

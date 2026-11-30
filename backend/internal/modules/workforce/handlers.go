@@ -51,6 +51,8 @@ type hospital struct {
 	Name        string    `json:"name"`
 	AccessLevel string    `json:"access_level"`
 	CreatedAt   time.Time `json:"created_at"`
+	// Whether current organisation details exist, so the dashboard can prompt without an audited profile read (#1767).
+	BusinessProfileComplete bool `json:"business_profile_complete"`
 }
 
 func (hospital) TableName() string                 { return "workforce_hospitals" }
@@ -66,7 +68,8 @@ func (h *handlers) listHospitals(c *gin.Context, params pagination.Params) ([]ho
 	err := h.db.WithTenant(c.Request.Context(), p.TenantID, func(tx *gorm.DB) error {
 		return tenantdb.ApplyKeyset(tx, params).Select(`id, name, created_at,
 		 (SELECT level FROM workforce_hospital_access a WHERE a.tenant_id = workforce_hospitals.tenant_id
-		 AND a.hospital_id = workforce_hospitals.id AND a.subject = ?) AS access_level`, p.Subject).
+		 AND a.hospital_id = workforce_hospitals.id AND a.subject = ?) AS access_level,
+		 business_profile IS NOT NULL AS business_profile_complete`, p.Subject).
 			Where(`tenant_id = ? AND establishment_kind = 'hospital' AND EXISTS (SELECT 1 FROM workforce_hospital_access a
 		 WHERE a.tenant_id = workforce_hospitals.tenant_id AND a.hospital_id = workforce_hospitals.id AND a.subject = ?)`, p.TenantID, p.Subject).
 			Find(&rows).Error

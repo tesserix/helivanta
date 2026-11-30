@@ -131,6 +131,12 @@ func TestAnnouncerCoversSignupHospitals(t *testing.T) {
 	require.NoError(t, workforce.AnnounceHospitalNamesOnce(ctx, db))
 	h := &establishmentHarness{db: db}
 	require.Equal(t, []workforcecontract.HospitalNamedData{{HospitalID: resource, Name: "TEST Signup Hospital", NameVersion: 1}}, h.announced(t, resource))
+	// A two-step signup carries no profile (#1767): the hospital starts without current details, so the dashboard prompts.
+	var profiles int64
+	require.NoError(t, db.WithTenant(ctx, testutil.TenantA, func(tx *gorm.DB) error {
+		return tx.Raw(`SELECT count(*) FROM workforce_hospitals WHERE tenant_id=? AND id=? AND (business_profile IS NOT NULL OR business_profile_version<>0)`, testutil.TenantA, resource).Scan(&profiles).Error
+	}))
+	require.Zero(t, profiles)
 }
 
 func TestHospitalNameVersionIsForcedOnInsert(t *testing.T) {

@@ -2,6 +2,7 @@ package pharmacy
 
 import (
 	"context"
+	"encoding/json"
 	"github.com/google/uuid"
 	"github.com/tesserix/helivanta/internal/platform"
 	"github.com/tesserix/helivanta/pkg/authz"
@@ -60,6 +61,14 @@ func NewCustomerWorkspaceInitializer(deps platform.Deps) func(context.Context, c
 				return err
 			}
 			if in.Profile != nil {
+				// Signup details become the current profile; onboarding_profile keeps them as write-once intake (#1767).
+				raw, err := json.Marshal(in.Profile)
+				if err != nil {
+					return err
+				}
+				if err := tx.Exec(`INSERT INTO pharmacy_business_profiles(tenant_id,pharmacy_id,profile,version) VALUES(?,?,?::jsonb,1)`, in.TenantID, resource, string(raw)).Error; err != nil {
+					return err
+				}
 				outlet := pharmacyOutlet{ID: resource, TenantID: uuid.MustParse(in.TenantID), PharmacyID: resource, OutletFields: OutletFields{Code: "MAIN", Name: in.Profile.MainBranch.Name, CountryCode: string(in.Profile.MainBranch.Address.CountryCode), Timezone: "Asia/Kolkata"}, RegulatoryStatus: "pending_review"}
 				if err := tx.Create(&outlet).Error; err != nil {
 					return err

@@ -87,6 +87,7 @@ organisation profile.
 
   It fetches only when opened, so that each read is a deliberate, audited
   disclosure.
+
 - The "A WORKSPACE OF YOUR OWN" eyebrow and the static "01 — 02 — 03" list were
   already removed from the auth flow by `40805872` ("strip the task screens to
   one card"). The only remaining "A workspace of your own" is a product-preview
@@ -126,8 +127,8 @@ is not a command to onboarding-service that Helivanta then projects.
   would retry for ever as `provisioning_unavailable`. That can happen when the
   owner edits during the window between Helivanta's commit and onboarding-service
   recording `ready`. So **`onboarding_profile` becomes immutable intake** and the
-  current value moves to a separate current-profile table (see 2). The cost is a second table per
-  owner. It is still one owner: the immutable original and the current value of
+  current value is stored beside it (see 2). The cost is a second copy of the
+  initial values per owner. It is still one owner: the immutable original and the current value of
   the same record. A trigger enforces the immutability, not a convention.
 - **The schema lives in another repository.** The profile's canonical schema stays
   in onboarding-service's `customercontract`, which already hosts the Helivanta
@@ -143,44 +144,53 @@ is not a command to onboarding-service that Helivanta then projects.
 PRs on 2026-11-30, and must be re-checked at merge, since Codex works pharmacy in
 parallel):
 
-- `0124_workforce_business_profiles`
-- `0078_pharmacy_business_profiles`
+- `0124_workforce_business_profiles` adds the current profile as columns on
+  `workforce_hospitals`:
+  - `business_profile jsonb`, with the same object and 8192-octet `CHECK` as
+    `onboarding_profile`;
+  - `business_profile_version bigint NOT NULL DEFAULT 0`;
+  - a `CHECK` that the profile is null exactly at version 0, and a `CHECK` that
+    only a hospital-kind row has a profile;
+  - a row trigger that sets the first version on insert (0 or 1), refuses any
+    change to `onboarding_profile` (write-once intake), requires every profile
+    change to take exactly the next version, and refuses clearing a profile or
+    moving the version without it.
 
-Each one creates the owner's **current-profile table**, `workforce_business_profiles`
-(keyed `tenant_id, hospital_id`) or `pharmacy_business_profiles` (keyed
-`tenant_id, pharmacy_id`):
+  The backfill copies existing intake as version 1. It lifts forced RLS and the
+  user triggers for that one owner-run statement, then restores both, and a test
+  checks they are back on.
 
-- `profile jsonb NOT NULL`, with the same object and 8192-octet `CHECK` as
-  `onboarding_profile`;
-- `version bigint NOT NULL CHECK (version >= 1)`, plus a trigger that forces
-  `version = 1` on insert and `version = OLD.version + 1` on update, so no writer
-  can skip or reuse a version. A resource without a row has version 0;
-- `updated_at`, a foreign key to the owner row, and a trigger refusing `DELETE`
-  and `TRUNCATE`. The workforce table also uses the existing
-  `workforce_require_hospital_establishment` trigger, so a pharmacy-kind
-  workforce row can never gain a profile;
-- forced RLS with the standard `tenant_isolation` policy;
-- a backfill of one version-1 row per owner row whose `onboarding_profile` is not
-  null. The migration lifts forced RLS for that one statement, as
-  `hospital_name_receipts.sql` does.
+- `0078_pharmacy_business_profiles` creates `pharmacy_business_profiles`, keyed
+  `(tenant_id, pharmacy_id)`:
+  - `profile jsonb NOT NULL` and `version bigint NOT NULL >= 1`, with a trigger
+    forcing 1 on insert and `OLD + 1` on update;
+  - a delete/truncate refusal;
+  - forced RLS with the `tenant_isolation` policy, and a backfill of one
+    version-1 row per organisation with intake;
+  - a seal extension that copies 0077 (`barcodes.sql`) step for step: check the
+    operating-choice and hospital-stocktake seals, add the same four restrictive
+    purpose policies, re-fingerprint `pharmacy_operating_choice_integrity()`, and
+    refresh both hospital seals.
 
-The workforce migration also adds a `BEFORE UPDATE OF onboarding_profile` trigger
-on `workforce_hospitals` that refuses any change to the column. Intake is never
-rewritten. `pharmacy_organizations` already refuses every `UPDATE` through
-`pharmacy_organization_immutable`, so its intake is already write-once.
+  `pharmacy_organizations` already refuses every `UPDATE`, so pharmacy intake
+  is already write-once.
 
-Ruling: put the current profile in a separate table, not in new columns on the
-owner row. Why: `pharmacy_organizations` is statement-level immutable, and the
-designed columns would have meant relaxing that guard. On `workforce_hospitals`,
-every `UPDATE` also takes the tenant's exclusive governance-topology lock,
-re-runs the name-version and identity triggers and writes a generic audit row,
-which a contact edit should not do. Cost if wrong: one more table per owner and
-an `EXISTS` subquery on the lists.
+Ruling: hospitals keep the current profile in columns, pharmacies in a table.
+Why: every `workforce_` tenant table is sealed into the assignment-selection and
+operating-selection policy inventories, so a new workforce table would have to
+re-fingerprint both seals for data that needs no policy of its own. Columns
+change no policy. `pharmacy_organizations` is statement-level immutable, so the
+pharmacy profile needs its own table, and pharmacy has a reviewed template for
+sealing one. Cost if wrong: a hospital contact edit takes the tenant's
+governance-topology lock that every `workforce_hospitals` write takes, and the
+two owners store the same contract differently.
 
-**Initializers** insert the version-1 profile row in the same transaction as the
-owner row, when the command carries a profile. Replay keeps comparing
-`onboarding_profile` only, so an edit made after initialization cannot break a
-replay. A Go test pins this (see Tests).
+**Initializers** write the current profile in the same transaction as the owner
+row, when the command carries a profile. The workforce insert sets
+`business_profile`, and the trigger makes it version 1. Pharmacy inserts the
+version-1 row. Replay keeps comparing `onboarding_profile` only, so an edit made
+before the provisioner records `ready` cannot fail a replay. A Go test pins this
+(see Tests).
 
 **Contract (onboarding-service `customercontract`):**
 
@@ -194,10 +204,10 @@ replay. A Go test pins this (see Tests).
 
 **Routes:**
 
-| Route                                                    | Permission                                     | Scope (inside the transaction)                                                              |
-| -------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `PUT /v1/workforce/hospitals/:hospital/business-profile` | `PermHospitalManage` (`workforce.hospital.manage`) | `h.transaction` + `requireStaffAccess(writing=true)` + `establishment_kind='hospital'`       |
-| `PUT /v1/pharmacy/pharmacies/:pharmacy/business-profile` | `PermAccessManage` (`pharmacy.access.manage`)    | `WithTenant` + `pharmacyVisible(p, id, registryManager(c))`                                  |
+| Route                                                    | Permission                                         | Scope (inside the transaction)                                                         |
+| -------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `PUT /v1/workforce/hospitals/:hospital/business-profile` | `PermHospitalManage` (`workforce.hospital.manage`) | `h.transaction` + `requireStaffAccess(writing=true)` + `establishment_kind='hospital'` |
+| `PUT /v1/pharmacy/pharmacies/:pharmacy/business-profile` | `PermAccessManage` (`pharmacy.access.manage`)      | `WithTenant` + `pharmacyVisible(p, id, registryManager(c))`                            |
 
 The routes reuse the read permissions. They are correct here: these are the
 permissions that already manage the hospital (`PUT /hospitals/:hospital`, access
@@ -210,8 +220,8 @@ and use the module's existing error mapping.
 1. Decode strictly into `BusinessProfileUpdate`. If `Validate` fails, return
    `400 invalid_request`. Also reject unknown fields. The head-office state is any
    supported state (decision 5).
-2. Take the per-resource advisory lock. Check scope with the same tenant, id and
-   kind filter as the read. No row returns 404, never 403. Cross-tenant is 404 under RLS.
+2. Serialise writers (see step 6). Check scope with the same tenant, id and kind
+   filter as the read. No row returns 404, never 403. Cross-tenant is 404 under RLS.
 3. Stored profile equal to the submitted one, and `version = expectedVersion`:
    return `200` with the current view. No version bump and no audit row, because
    nothing changed.
@@ -220,11 +230,12 @@ and use the module's existing error mapping.
    whose first attempt committed.
 5. `version != expectedVersion` otherwise: return `409 conflict`. Nothing is
    written.
-6. Otherwise write. With `expectedVersion` 0 this is an `INSERT`. Otherwise it is
-   the version-guarded
-   `UPDATE … SET profile=?, version=version+1 WHERE tenant_id=? AND <owner>_id=? AND version=?`,
-   which must affect exactly one row. A per-resource advisory lock serialises
-   writers, and the database version trigger backs up the guard. Insert
+6. Otherwise write. For a hospital this is the version-guarded
+   `UPDATE workforce_hospitals … WHERE … AND business_profile_version=?`, after
+   a `FOR NO KEY UPDATE` read of the row. For a pharmacy it is an `INSERT` at
+   version 0 and a version-guarded `UPDATE` otherwise, after a per-pharmacy
+   advisory lock. The write must affect exactly one row, and the database
+   version trigger backs up the guard. Insert
    `audit_events(action='business_profile_updated', resource_type='workforce_hospital'|'pharmacy_organization', changed_fields=…)`
    in the same transaction, then return `200` with `{profile, version}`.
    `changed_fields` holds only the paths that changed, from the set `contact.phone`,
@@ -232,11 +243,11 @@ and use the module's existing error mapping.
    Values never enter the audit, the logs or an event. Phone and email are
    commercial personal data.
 
-**The GET handlers** read the current-profile row. No row means `{profile: null, version: 0}`. They keep
+**The GET handlers** read the current profile. None means `{profile: null, version: 0}`. They keep
 validating the stored JSON and keep auditing `business_profile_read`.
 
 **List rows** gain `business_profile_complete: boolean`, set to
-whether a current-profile row exists:
+whether a current profile exists:
 
 - the workforce hospital list (`GET /v1/workforce/hospitals`, canonical in
   `contracts/workforce-establishments.json`);
@@ -312,6 +323,7 @@ so there is no new flag.
 
   `details=edit` passes `defaultOpen` to the panel, which then opens and shows
   the form, because the profile is null.
+
 - **When it stops:** when the profile is saved, because the list reports it
   complete. There is no dismiss control. D3 says the dashboard prompts "until
   complete", and the card is one quiet line that removes itself.
@@ -375,7 +387,7 @@ signup, because onboarding-service enforces it there.
 
 Every hospital or pharmacy the viewer can edit that has no profile gets the
 prompt. That includes legacy profile-less tenants and hospitals added later
-through `PUT /hospitals/:hospital`. One rule, "no current-profile row",
+through `PUT /hospitals/:hospital`. One rule, "no current profile",
 decides completeness, and no signup marker is needed on the list rows.
 
 ### 7. Copy (approved by the user 2026-11-30)
@@ -459,8 +471,8 @@ to prove it can fail.
     and no profile value appears in the audit, log or outbox rows;
   - concurrent saves at the same version: exactly one is 200 and the other is 409.
     This needs real Postgres, not a mock.
-- **Initializers:** without a profile they write no current row. With a profile
-  they write the version-1 row. A replay of the original workspace command
+- **Initializers:** without a profile they write no current profile. With a
+  profile they write version 1. A replay of the original workspace command
   **after** a profile edit still succeeds (the regression this design exists to
   prevent). Removing the split between intake and the current profile must make this test fail.
 - **Migrations:** the backfill sets version 1 only where intake exists. The trigger

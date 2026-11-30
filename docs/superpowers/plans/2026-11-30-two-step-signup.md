@@ -29,6 +29,7 @@ The user approved the spec's decisions 5 and 6 and all of its copy on 2026-11-30
   - invalid body or unknown fields: 400.
 
   `respond.*` writes every response.
+
 - **Data in audit and logs.** Audit rows carry action and changed-field names
   only. No profile value enters an audit row, a log or an event.
 - **Frontend:**
@@ -61,6 +62,11 @@ The user approved the spec's decisions 5 and 6 and all of its copy on 2026-11-30
 
 ### T2. Workforce storage (`0124_workforce_business_profiles`)
 
+> Revised during implementation: the current profile is stored as columns on
+> `workforce_hospitals`, not in a new table (spec section 2 ruling). A new
+> `workforce_` table broke `workforce_assignment_selection_integrity()`, which
+> `business_profile_seal_test.go` now pins.
+
 - **Files:** new `backend/internal/modules/workforce/business_profiles.sql`;
   `module.go` (embed it and append the migration).
 - **Schema:** `workforce_business_profiles`:
@@ -88,6 +94,10 @@ The user approved the spec's decisions 5 and 6 and all of its copy on 2026-11-30
   - a pharmacy-kind row cannot get a profile.
 
 ### T3. Pharmacy storage (`0078_pharmacy_business_profiles`)
+
+> Revised during implementation: the migration also extends the operating-choice
+> and hospital-stocktake seals as 0077 does. Without that, five existing pharmacy
+> seal tests failed.
 
 - **Files:** new `backend/internal/modules/pharmacy/business_profiles.sql`;
   `module.go`.
@@ -262,6 +272,7 @@ The user approved the spec's decisions 5 and 6 and all of its copy on 2026-11-30
 
   A second test logs in as a pharmacist without the permission and checks that
   no prompt appears.
+
 - **Check:** `pnpm --filter e2e lint type-check format:check`.
 
 ## Gates before handing back

@@ -33,14 +33,16 @@ import { login } from "./support/login";
 // WHY THREE MINUTES IS ENOUGH — and why it used to have to be six
 // minutes. This spec originally ran a 6-minute SESSION_TTL because
 // apps/shell scheduled its FIRST renewal from a hardcoded 5-minute client
-// constant (FALLBACK_RENEWAL_INTERVAL_MS, apps/shell/lib/renew.ts): POST
-// /v1/auth/login returned no `renew_at`, so the server's schedule governed
+// constant (FALLBACK_RENEWAL_INTERVAL_MS, apps/shell/lib/renew.ts): the
+// sign-in answered no `renew_at`, so the server's schedule governed
 // every renewal EXCEPT the first, and any SESSION_TTL under five minutes
 // killed every session before the first renewal fired. That was a real
 // production defect — any TTL from config.RequireSessionTTL's 90s minimum
-// (#921) up to five minutes is a valid configuration — and it was fixed rather than worked around (#916 Task 4, F3): login now returns
-// `renew_at` from renewAtFor, the SAME helper the renewal endpoint uses,
-// and the shell seeds its first timer from it.
+// (#921) up to five minutes is a valid configuration — and it was fixed
+// rather than worked around (#916 Task 4, F3). Since #915 the server-side
+// callback cannot hand the browser a `renew_at`, so the first renewal runs
+// at the 30s floor (FIRST_RENEWAL_DELAY_MS) and every later one at the
+// `renew_at` POST /v1/auth/renew answers.
 //
 // With the cadence genuinely server-driven from the first tick the TTL can
 // be far shorter than six minutes. renewAtFor answers TTL/3 = 60s here, so

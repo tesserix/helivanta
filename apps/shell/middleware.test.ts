@@ -197,6 +197,18 @@ it("allows only the exact server-side OIDC handshake endpoints before login", ()
   }
 });
 
+// #915 slice 4: the browser callback and the id_token exchange it fed are
+// gone, so neither path is public; the login form's own steps still are.
+it("keeps the login form's steps public but not the retired sign-in paths", () => {
+  for (const path of ["/api/v1/auth/login/request/V2_x", "/api/v1/auth/login/password"]) {
+    const response = middleware(new NextRequest(`https://helivanta.app${path}`));
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  }
+  for (const path of ["/api/auth/callback?code=c&state=s", "/api/v1/auth/login"]) {
+    expect(middleware(new NextRequest(`https://helivanta.app${path}`)).status).toBe(401);
+  }
+});
+
 it("allows only exact password recovery pages and browser endpoints before login", () => {
   for (const path of [
     "/recover-password",

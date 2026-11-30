@@ -27,7 +27,7 @@ func managedRecoveryClient(t *testing.T, requirement *customercontract.StaffMFAR
 			_, _ = w.Write([]byte(nonForceMFAPolicy))
 		case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/v2/oidc/auth_requests/"):
 			finalized.Add(1)
-			_, _ = w.Write([]byte(`{"callbackUrl":"http://localhost:4301/api/auth/callback?code=c&state=s"}`))
+			_, _ = w.Write([]byte(`{"callbackUrl":"http://localhost:4301/api/v1/auth/oidc/callback?code=c&state=s"}`))
 		default:
 			t.Errorf("unexpected native request %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(500)

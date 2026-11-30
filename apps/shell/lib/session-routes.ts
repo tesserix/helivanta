@@ -12,8 +12,6 @@ export function isPublicPath(pathname: string): boolean {
     pathname === "/signup/verify" ||
     pathname === "/staff/accept" ||
     pathname === "/ambulance" ||
-    pathname.startsWith("/login") ||
-    // The retired browser callback, which only redirects to /login (#915).
-    pathname.startsWith("/api/auth/callback")
+    pathname.startsWith("/login")
   );
 }

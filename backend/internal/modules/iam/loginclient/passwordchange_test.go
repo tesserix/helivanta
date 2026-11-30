@@ -146,7 +146,7 @@ func (z *pcZitadel) client(t *testing.T, now time.Time) *Client {
 			z.mu.Lock()
 			z.finalized = true
 			z.mu.Unlock()
-			_, _ = w.Write([]byte(`{"callbackUrl":"https://hms.test/api/auth/callback?code=c&state=s"}`))
+			_, _ = w.Write([]byte(`{"callbackUrl":"https://hms.test/api/v1/auth/oidc/callback?code=c&state=s"}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}

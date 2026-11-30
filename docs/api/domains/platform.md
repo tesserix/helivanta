@@ -682,8 +682,9 @@ public client, verifies the ID token with the existing Zitadel verifier and
 compares its `nonce`. It also refuses an `auth_time` from before the start
 (less one minute of clock skew), more than one `helivanta_oidc` cookie, and
 an over-budget request, each with the same start-again redirect. The ledger
-row lives until the seal's lifetime plus that skew. Login purposes then run the same decision as
-`POST /v1/auth/login` (tenant from `workspace-login`/`customer-signup-login`,
+row lives until the seal's lifetime plus that skew. Login purposes then run
+the sign-in decision (per-subject budget, OpenFGA membership, native
+credential evidence; tenant from `workspace-login`/`customer-signup-login`,
 the first binding for `email-login`), set `helivanta_session` recording the
 ID token's `sid` as the session's Zitadel session, and answer 302
 `/dashboard`. `customer-signup` runs the `POST /v1/auth/signup/sign-in`
@@ -693,8 +694,8 @@ refusal mints nothing and answers 302 `/login?again=1`, or
 stage is logged. A ledger that cannot be written refuses.
 
 Renewal, activity and tenant switching carry the recorded Zitadel session
-forward. `POST /v1/auth/login` records the `sid` of the ID token it is given
-too, and refuses one over 128 bytes with 503 `session_unavailable`.
+forward. An ID token whose `sid` exceeds 128 bytes is refused
+(`session_unavailable`).
 
 The shell's `/login` decides on the server (D3, `apps/shell/lib/login-decision.ts`,
 applied by `middleware.ts` as real 302s): `?authRequest=` renders the card,
@@ -738,10 +739,14 @@ it.
 `?scope=session` ends only the calling session (idle teardown, #848 D6): it
 deletes that token's Zitadel session, writes no revocation watermark, and sets
 `helivanta_ended=idle`; any other `scope` is 400. The shell's
-`POST /logout?ended=idle` uses it. The old
-`/api/auth/callback` redirect URI stays registered until slice 4 and now only
-redirects to `/login?again=1`; `POST /v1/auth/login`'s ID-token path also
-stays until then.
+`POST /logout?ended=idle` uses it.
+
+Slice 4 (D7.3) removed the browser-era path: the `/api/auth/callback` redirect
+URI is no longer registered on any Helivanta OIDC app (dev bootstrap and the
+production claim), the shell's `app/api/auth/callback` route is gone, and
+`POST /v1/auth/login`, which exchanged a browser-held ID token for a session,
+is no longer mounted (404). The server-side callback is the only way a
+Zitadel sign-in becomes a Helivanta session.
 
 ### Explicit security-key continuation
 

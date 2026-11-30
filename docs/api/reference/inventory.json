@@ -16857,7 +16857,6 @@
     "GET /v1/auth/signup": "receipt-bound setup progress before a tenant session exists",
     "POST /v1/auth/accounts": "same-origin mailbox proof before private separate-account discovery",
     "POST /v1/auth/accounts/verify": "browser-bound one-use mailbox proof; no application access",
-    "POST /v1/auth/login": "creates the Helivanta session and therefore cannot require one",
     "POST /v1/auth/login/account": "continues a password already verified for several accounts with the one the person picked",
     "POST /v1/auth/login/enroll": "confirms the newly enrolled second factor that creates the session, so it cannot require one",
     "POST /v1/auth/login/factor": "checks the second factor that creates the session, so it cannot require one",

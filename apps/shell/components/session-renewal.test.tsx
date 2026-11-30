@@ -79,18 +79,6 @@ describe("SessionRenewal", () => {
     },
   );
 
-  it("does not schedule a renewal on the auth callback route", async () => {
-    usePathname.mockReturnValue("/api/auth/callback");
-    const setTimeoutSpy = vi.spyOn(window, "setTimeout");
-
-    renderWithProviders(<SessionRenewal />);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    expect(findScheduledCall(setTimeoutSpy, FIRST_RENEWAL_DELAY_MS)).toBeUndefined();
-    expect(renewSession).not.toHaveBeenCalled();
-    setTimeoutSpy.mockRestore();
-  });
-
   // #933: MediCore, Pharmacy and Lab are routes of this app now, so the one
   // root-layout mount must renew on them. When they were separate Next apps
   // they never ran this loop and a clinician who stayed on one longer than
@@ -110,12 +98,11 @@ describe("SessionRenewal", () => {
     },
   );
 
-  // Renamed for accuracy by #916 Task 4 (F3): the first renewal is no
-  // longer UNCONDITIONALLY at the fallback interval — it uses the
-  // schedule POST /v1/auth/login stored when one exists (see the
-  // "SessionRenewal's FIRST renewal" block below). This case is the
-  // no-stored-schedule one, which beforeEach's sessionStorage.clear()
-  // establishes.
+  // The first renewal uses a stored schedule when one exists (see the
+  // "SessionRenewal's FIRST renewal" block below); sign-in through the
+  // server-side callback stores none (#915), so this no-stored-schedule
+  // case, which beforeEach's sessionStorage.clear() establishes, is what
+  // every fresh sign-in runs.
   it("schedules the first renewal at the floor when nothing was stored", async () => {
     const setTimeoutSpy = vi.spyOn(window, "setTimeout");
     renewSession.mockResolvedValue({ renewAt: undefined });

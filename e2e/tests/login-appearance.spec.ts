@@ -33,7 +33,7 @@ for (const { theme, accent } of palettes) {
           json: {
             id: "V2_appearance",
             client_id: "synthetic-appearance-client",
-            redirect_uri: "http://localhost/api/auth/callback",
+            redirect_uri: "http://localhost/api/v1/auth/oidc/callback",
             scope: ["openid"],
             policies: { allow_password: true, second_factors: [], ignore_unknown_usernames: false },
           },

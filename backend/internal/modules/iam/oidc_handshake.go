@@ -78,13 +78,13 @@ type SignupContinuation func(*gin.Context, authn.Principal) error
 // required; NewOIDCHandshakeHandlers refuses to build without one, so a
 // missing wire is a boot failure rather than a route that fails per request.
 type OIDCHandshakeDeps struct {
-	// Login supplies the Zitadel verifier and the Login decision the
-	// callback shares with POST /v1/auth/login.
+	// Login supplies the Zitadel verifier and the sign-in decision
+	// (issueSession) the callback runs.
 	Login *LoginHandlers
 	// SigningSeed is the session signing key's seed; the handshake key is
 	// derived from it (oidchandshake.NewSealer).
 	SigningSeed []byte
-	// ClientID is the same OIDC client the browser flow uses
+	// ClientID is the shell's registered OIDC client
 	// (NEXT_PUBLIC_ZITADEL_CLIENT_ID = ZITADEL_CLIENT_ID).
 	ClientID string
 	// Endpoint is the issuer's discovered authorize and token endpoints.
@@ -349,18 +349,16 @@ func (h *OIDCHandshakeHandlers) Callback(c *gin.Context) {
 		c.Redirect(http.StatusFound, "/signup")
 		return
 	}
-	// email-login pins no tenant: the subject's only binding answers, as
-	// for POST /v1/auth/login without tenant_id.
-	if _, refusal := h.login.issueSession(c, principal, againTenant); refusal != nil {
+	// email-login pins no tenant: the subject's first binding answers.
+	if refusal := h.login.issueSession(c, principal, againTenant); refusal != nil {
 		h.refuse(c, refusal.stage, againTenant)
 		return
 	}
 	c.Redirect(http.StatusFound, "/dashboard")
 }
 
-// refuse sends the browser where the browser flow's "Sign in again" did
-// (apps/shell/lib/callback-error.ts signInAgainHref): the pinned workspace
-// for a tenant purpose, otherwise a fresh unscoped sign-in.
+// refuse sends the browser to start again: the pinned workspace for a
+// tenant purpose, otherwise a fresh unscoped sign-in.
 func (h *OIDCHandshakeHandlers) refuse(c *gin.Context, stage, tenant string) {
 	requestid.Logger(c).WarnContext(c.Request.Context(), "oidc callback refused", "stage", stage)
 	target := "/login?again=1"

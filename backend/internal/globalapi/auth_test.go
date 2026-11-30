@@ -84,7 +84,7 @@ func TestLoginCookieAndNoWriteRetry(t *testing.T) {
 	gateway, err := New(Config{Development: true, Timeout: time.Second, Upstreams: map[string]string{"platform": upstream.URL}})
 	require.NoError(t, err)
 	res := httptest.NewRecorder()
-	gateway.ServeHTTP(res, httptest.NewRequest(http.MethodPost, "/v1/auth/login", nil))
+	gateway.ServeHTTP(res, httptest.NewRequest(http.MethodPost, "/v1/auth/login/password", nil))
 	require.Equal(t, 201, res.Code)
 	cookies := res.Result().Cookies()
 	require.Len(t, cookies, 1)

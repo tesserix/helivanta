@@ -1621,6 +1621,9 @@ describe("LoginPage", () => {
       expect(
         screen.getByRole("heading", { level: 2, name: "Set up two-step verification" }),
       ).toHaveAttribute("tabindex", "-1");
+      // An existing account newly asked for a factor is not new (#1937 D4).
+      expect(screen.queryByRole("heading", { name: "Your account is ready" })).toBeNull();
+      expect(screen.queryByRole("list", { name: "Signup progress" })).toBeNull();
     });
 
     it("renders the QR code and the secret, and neither a refusal nor a redirect", async () => {

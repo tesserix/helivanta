@@ -1,6 +1,15 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useRef, useState, type Ref } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type Ref,
+} from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -33,7 +42,8 @@ import {
   TenantLoginHeading,
   retainLoginBrandingTenant,
 } from "@/components/login-branding";
-import { peekSetupResume, takeSetupResume } from "@/lib/setup-resume";
+import { peekSetupResume, takeSetupResume, type SetupJourney } from "@/lib/setup-resume";
+import { SignupProgress } from "@/components/signup-progress";
 import { oidcStartHref } from "@/lib/oidc-start";
 import type { SessionEnded } from "@/lib/login-decision";
 import { AccountDiscovery } from "@/components/account-discovery";
@@ -207,13 +217,29 @@ function SessionLanding() {
 // and validating the auth request it returns with. Same heading and line as
 // the landing, and a spinner instead of step-by-step wording, so the steps
 // read as one card filling in rather than three pages.
+//
+// Right after a setup page set the password the same card says "Signing you
+// in" instead (#1937 D3), so the handoff reads as one message. The note is
+// read after hydration: the server has no storage, and this card is the
+// prerendered Suspense fallback.
+const subscribeNever = () => () => {};
 function AuthChromeLoading() {
+  const resume = useSyncExternalStore(subscribeNever, peekSetupResume, () => null);
+  return <AuthLoadingCard resume={resume} />;
+}
+
+function AuthLoadingCard({ resume }: { resume: SetupJourney | null }) {
   return (
     <TenantLoginLayout>
       <AuthCardCentered>
+        {resume === "signup" && <SignupProgress current="secure" />}
         <div className="space-y-2 text-center">
           <TenantLoginHeading />
-          <p className="text-sm text-muted-foreground">Sign in to continue.</p>
+          {resume ? (
+            <h2 className="text-lg font-semibold tracking-tight">Signing you in</h2>
+          ) : (
+            <p className="text-sm text-muted-foreground">Sign in to continue.</p>
+          )}
         </div>
         <div role="status" className="flex justify-center py-2">
           <Loader2 aria-hidden className="size-5 animate-spin text-muted-foreground" />
@@ -366,8 +392,9 @@ function LoginFlow({
   const [endedMessage, setEndedMessage] = useState<string | null>(null);
   // #1778: right after a setup page set the password, ask the server to
   // continue with the session it parked. Until it answers, show progress;
-  // any refusal shows the ordinary card. The marker is consumed either way.
-  const [resumePending] = useState(peekSetupResume);
+  // any refusal shows the ordinary card. The marker is consumed either way;
+  // its journey is kept for the page's life (#1937 D2, D4).
+  const [setupJourney] = useState(peekSetupResume);
   const [resumeSettled, setResumeSettled] = useState(false);
   const resumeAsked = useRef(false);
   useEffect(() => {
@@ -381,7 +408,7 @@ function LoginFlow({
     // advance only calls state setters and navigates.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authRequestId]);
-  const resuming = resumePending && !resumeSettled;
+  const resuming = setupJourney !== null && !resumeSettled;
 
   // Focus follows the step (#1854 D2): the pressed control unmounts with its
   // step, so the new step's heading takes focus. Keyed on what is shown, not
@@ -462,7 +489,7 @@ function LoginFlow({
     }
   }
 
-  if (resuming) return <p role="status">Opening sign-in…</p>;
+  if (resuming) return <AuthLoadingCard resume={setupJourney} />;
 
   if (endedMessage) {
     return <RedirectLanding message={endedMessage} headingRef={heading} />;
@@ -534,6 +561,7 @@ function LoginFlow({
         authRequestId={authRequestId}
         totp={step.totp}
         securityKey={step.securityKey}
+        setupJourney={setupJourney}
         headingRef={heading}
         onEnded={end}
         onPasswordChangeRequired={toPasswordChange}
@@ -1021,6 +1049,7 @@ function EnrollStep({
   authRequestId,
   totp,
   securityKey,
+  setupJourney,
   headingRef,
   onEnded,
   onPasswordChangeRequired,
@@ -1028,6 +1057,7 @@ function EnrollStep({
   authRequestId: string;
   totp: TotpEnrollment;
   securityKey?: { creationOptions: unknown };
+  setupJourney: SetupJourney | null;
   headingRef: Ref<HTMLHeadingElement>;
   onEnded: (message: string) => void;
   onPasswordChangeRequired: (change: PasswordChangeRequired) => void;
@@ -1038,6 +1068,7 @@ function EnrollStep({
       <SecurityKeyChoice
         authRequestId={authRequestId}
         creationOptions={securityKey.creationOptions}
+        setupJourney={setupJourney}
         headingRef={headingRef}
         onEnded={onEnded}
         onPasswordChangeRequired={onPasswordChangeRequired}
@@ -1049,6 +1080,7 @@ function EnrollStep({
     <TotpEnrollStep
       authRequestId={authRequestId}
       totp={totp}
+      setupJourney={setupJourney}
       headingRef={headingRef}
       onEnded={onEnded}
       onPasswordChangeRequired={onPasswordChangeRequired}
@@ -1056,15 +1088,60 @@ function EnrollStep({
   );
 }
 
+// The first security setup after a setup journey (signup or a staff
+// invitation) says the account now exists (#1937 D4); signup also shows its
+// progress. An existing user whose organisation newly requires a factor has
+// no journey and keeps the plain wording. With a journey the ready heading
+// takes the step's focus, so it is announced first.
+function EnrollHeader({
+  setupJourney,
+  headingRef,
+  children,
+}: {
+  setupJourney: SetupJourney | null;
+  headingRef: Ref<HTMLHeadingElement>;
+  children?: ReactNode;
+}) {
+  return (
+    <>
+      {setupJourney === "signup" && <SignupProgress current="secure" />}
+      <div className="space-y-2 text-center">
+        <TenantLoginHeading />
+        {setupJourney && (
+          <>
+            <h2 ref={headingRef} tabIndex={-1} className="text-lg font-semibold tracking-tight">
+              Your account is ready
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Now secure it. Add a passkey or an authenticator app. You&apos;ll use it each time you
+              sign in.
+            </p>
+          </>
+        )}
+        <h2
+          ref={setupJourney ? undefined : headingRef}
+          tabIndex={setupJourney ? undefined : -1}
+          className="text-lg font-semibold tracking-tight"
+        >
+          Set up two-step verification
+        </h2>
+        {children}
+      </div>
+    </>
+  );
+}
+
 function TotpEnrollStep({
   authRequestId,
   totp,
+  setupJourney,
   headingRef,
   onEnded,
   onPasswordChangeRequired,
 }: {
   authRequestId: string;
   totp: TotpEnrollment;
+  setupJourney: SetupJourney | null;
   headingRef: Ref<HTMLHeadingElement>;
   onEnded: (message: string) => void;
   onPasswordChangeRequired: (change: PasswordChangeRequired) => void;
@@ -1104,15 +1181,11 @@ function TotpEnrollStep({
   return (
     <TenantLoginLayout>
       <AuthCardCentered>
-        <div className="space-y-2 text-center">
-          <TenantLoginHeading />
-          <h2 ref={headingRef} tabIndex={-1} className="text-lg font-semibold tracking-tight">
-            Set up two-step verification
-          </h2>
+        <EnrollHeader setupJourney={setupJourney} headingRef={headingRef}>
           <p className="text-sm text-muted-foreground">
             Scan with your authenticator app, then enter the code.
           </p>
-        </div>
+        </EnrollHeader>
 
         <div className="flex flex-col items-center gap-3">
           {/* role="img" + aria-label give the QR an accessible name; the
@@ -1247,6 +1320,7 @@ const keyNameSchema = z.object({
 function SecurityKeyChoice({
   authRequestId,
   creationOptions,
+  setupJourney,
   headingRef,
   onEnded,
   onPasswordChangeRequired,
@@ -1254,6 +1328,7 @@ function SecurityKeyChoice({
 }: {
   authRequestId: string;
   creationOptions: unknown;
+  setupJourney: SetupJourney | null;
   headingRef: Ref<HTMLHeadingElement>;
   onEnded: (message: string) => void;
   onPasswordChangeRequired: (change: PasswordChangeRequired) => void;
@@ -1310,12 +1385,7 @@ function SecurityKeyChoice({
   return (
     <TenantLoginLayout>
       <AuthCardCentered>
-        <div className="space-y-2 text-center">
-          <TenantLoginHeading />
-          <h2 ref={headingRef} tabIndex={-1} className="text-lg font-semibold tracking-tight">
-            Set up two-step verification
-          </h2>
-        </div>
+        <EnrollHeader setupJourney={setupJourney} headingRef={headingRef} />
         <Button variant="outline" className="w-full" disabled={busy} onClick={onUseAuthenticator}>
           Authenticator app
         </Button>

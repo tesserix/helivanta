@@ -22,8 +22,8 @@ const KEY_NAME = "E2E virtual key";
 const WEB_ORIGIN = webOrigin(SHELL_PORT);
 
 async function signIn(page: Page) {
+  // A workspace link starts the scoped sign-in on arrival (#1947 D5).
   await page.goto(`/login?workspace=${TENANT}`);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.getByLabel("Email or username", { exact: true }).fill(EMAIL);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();

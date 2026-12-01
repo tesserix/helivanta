@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-test("the finder stays a separate link from forgotten password on unscoped sign-in", async ({
+// #1947 D3/D4: the unscoped card offers Sign in and Forgot password? only, and
+// an old finder bookmark is decided like plain /login, so it lands on the card.
+test("the unscoped card has one recovery link and old finder bookmarks reach it", async ({
   page,
 }) => {
   await page.goto("/login");
@@ -10,10 +12,11 @@ test("the finder stays a separate link from forgotten password on unscoped sign-
     "href",
     /^\/recover-password\?authRequest=/,
   );
-  await page.getByRole("link", { name: "Find my accounts by email" }).click();
-  await expect(page).toHaveURL(/\/login\?find=accounts$/);
-  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Find my accounts by email" })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Remember my username" })).toHaveCount(0);
+  await page.goto("/login?find=accounts");
+  await expect(page.getByLabel("Email or username", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Email", { exact: true })).toHaveCount(0);
 });
 
 // Browser consumer-contract tests: the mailbox/identity owner is stubbed here.
@@ -43,8 +46,22 @@ test("email discovery keeps choices private until proof and shows named accounts
   await page.route("**/api/v1/auth/accounts/verify", (route) =>
     route.fulfill({ status: 200, json: { state: "verified" } }),
   );
-  // The emailed-code finder is the fallback to the single card (#1751 D7).
-  await page.goto("/login?find=accounts");
+  // The emailed code is now only the unscoped recovery step (#1939, #1947 D4).
+  await page.route("**/api/v1/auth/login/request/*", (route) =>
+    route.fulfill({
+      json: {
+        id: "V2_recovery",
+        client_id: "synthetic-recovery-client",
+        redirect_uri: "http://localhost/api/v1/auth/oidc/callback",
+        scope: ["openid"],
+        policies: { allow_password: true, second_factors: [], ignore_unknown_usernames: false },
+      },
+    }),
+  );
+  await page.route("**/api/v1/auth/password-recovery**", (route) =>
+    route.fulfill({ status: 404, json: { error: "password_recovery_expired" } }),
+  );
+  await page.goto("/recover-password?authRequest=V2_recovery");
   await expect(page.getByLabel("Workspace ID")).toHaveCount(0);
   await expect(page.getByText("Test hospital")).toHaveCount(0);
   await page.getByLabel("Email", { exact: true }).fill("person@example.test");

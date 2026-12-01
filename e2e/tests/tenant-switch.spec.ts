@@ -1,17 +1,18 @@
 import { expect, test } from "@playwright/test";
 import { login, specAdmin } from "./support/login";
 
-// Switching ends the session, so the landing offers a fresh sign-in (whose card asks which account when one
-// password opens several, #1751 D3) and the emailed-code finder.
+// Switching ends the session first, then lands straight on the credential card (#1947 D6), whose card asks
+// which account when one password opens several (#1751 D3).
 test("switch account ends the source session and returns to a fresh sign-in", async ({ page }) => {
   await login(page, specAdmin());
   await page.getByRole("button", { name: "Switch account", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Switch account?" })).toBeVisible();
   await page.getByRole("button", { name: "Sign out and switch" }).click();
-  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible({
+  await expect(page.getByLabel("Email or username", { exact: true })).toBeVisible({
     timeout: 30_000,
   });
-  await expect(page.getByRole("link", { name: "Find my accounts by email" })).toBeVisible();
+  await expect(page.getByLabel("Email or username", { exact: true })).toHaveValue("");
+  await expect(page.getByText("You are signed out.")).toHaveCount(0);
   await expect(page.getByLabel("Workspace ID")).toHaveCount(0);
   const probe = await page.request.get("/api/v1/iam/me/permissions");
   expect(probe.status()).toBe(401);

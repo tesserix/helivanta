@@ -699,10 +699,11 @@ forward. An ID token whose `sid` exceeds 128 bytes is refused
 
 The shell's `/login` decides on the server (D3, `apps/shell/lib/login-decision.ts`,
 applied by `middleware.ts` as real 302s): `?authRequest=` renders the card,
-`?find=accounts` the finder, `?workspace=<tenant>&start=1` starts
-`workspace-login` for a tenant start accepts (anything else renders the
-landing, never a guess), `?workspace=` renders the landing, `?again=1` starts
-`email-login`, a `helivanta_ended` cookie renders the landing with its
+`?workspace=<tenant>&start=1` starts `workspace-login` for a tenant start
+accepts (anything else renders the landing, never a guess), `?workspace=<tenant>`
+does the same unless a `helivanta_ended` cookie is present, which renders the
+landing (#1947), `?again=1` starts `email-login` (a confirmed Switch account
+lands here), a `helivanta_ended` cookie renders the landing with its
 wording, a `helivanta_session` cookie renders the client session check, and
 anything else starts `email-login`. `?signout=failed` comes first and renders
 the failed sign-out landing, never the session check. Only a document

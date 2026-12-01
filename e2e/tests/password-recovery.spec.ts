@@ -44,8 +44,7 @@ test("an uncertain password is never resubmitted after refresh or reload", async
   });
   await page.goto("/recover-password?authRequest=V2_recovery");
   await expect(page.getByRole("heading", { name: "Recover your password" })).toBeVisible();
-  await expect(page.getByLabel("New password", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Choose a new password" }).click();
+  // The form follows the verified status without a click (#1947 D1).
   await page.getByLabel("New password", { exact: true }).fill("Synthetic-password-only-42!");
   await page
     .getByLabel("Confirm new password", { exact: true })
@@ -58,11 +57,13 @@ test("an uncertain password is never resubmitted after refresh or reload", async
   await page.reload();
   await expect(page.getByLabel("New password", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Cancel and start again" }).click();
-  await expect(page.getByRole("button", { name: "Choose a new password" })).toBeVisible();
-  expect(writes.map(({ action }) => action)).toEqual(["prepare", "password", "cancel"]);
+  // Cancelled is a new decision point: one fresh command and its form.
+  await expect(page.getByLabel("New password", { exact: true })).toBeVisible();
+  expect(writes.map(({ action }) => action)).toEqual(["prepare", "password", "cancel", "prepare"]);
   expect(writes[0]?.body).not.toHaveProperty("password");
   expect(writes[1]?.body.command_id).toBe(writes[0]?.body.command_id);
   expect(writes[2]?.body).toEqual({});
+  expect(writes[3]?.body.command_id).not.toBe(writes[0]?.body.command_id);
   expect(
     await page.evaluate(() => JSON.stringify([window.localStorage, window.sessionStorage])),
   ).not.toContain("Synthetic-password-only-42!");
@@ -111,13 +112,13 @@ test("verified mailbox recovery stops resends and completes through a prepared p
   await expect(code.getByRole("textbox")).toHaveCount(8);
   await code.getByRole("textbox", { name: "Digit 1", exact: true }).pressSequentially("01234567");
   await expect(page.getByRole("button", { name: "Send a new code" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Choose a new password" }).click();
   await page.getByLabel("New password", { exact: true }).fill("Synthetic-password-only-42!");
   await page
     .getByLabel("Confirm new password", { exact: true })
     .fill("Synthetic-password-only-42!");
   await page.getByRole("button", { name: "Set new password" }).click();
-  await expect(page.getByRole("link", { name: "Sign in with your new password" })).toHaveAttribute(
+  await expect(page.getByRole("heading", { name: "Password updated" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveAttribute(
     "href",
     "/login?authRequest=V2_recovery",
   );
@@ -178,13 +179,13 @@ test("unscoped forgotten password sends one code and chooses the only account (#
   await page.getByRole("button", { name: "Send code" }).click();
   const code = page.getByRole("group", { name: "Email verification code" });
   await code.getByRole("textbox", { name: "Digit 1", exact: true }).pressSequentially("01234567");
-  await page.getByRole("button", { name: "Choose a new password" }).click();
   await page.getByLabel("New password", { exact: true }).fill("Synthetic-password-only-42!");
   await page
     .getByLabel("Confirm new password", { exact: true })
     .fill("Synthetic-password-only-42!");
   await page.getByRole("button", { name: "Set new password" }).click();
-  await expect(page.getByRole("link", { name: "Sign in with your new password" })).toHaveAttribute(
+  await expect(page.getByRole("heading", { name: "Password updated" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveAttribute(
     "href",
     "/login?authRequest=V2_recovery",
   );

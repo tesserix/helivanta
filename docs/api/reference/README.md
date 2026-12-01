@@ -866,6 +866,7 @@ Source: [backend/internal/modules/pharmacy/module.go](../../../backend/internal/
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets` | `pharmacy.catalogue.read` | true | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/stock/positions.csv` | `pharmacy.stock.read` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/stock/positions` | `pharmacy.stock.read` | true | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy` | `pharmacy.catalogue.read` | false | false |
 | PUT | `/v1/pharmacy/pharmacies/:pharmacy` | `pharmacy.access.manage` | false | false |
 | GET | `/v1/pharmacy/pharmacies` | `pharmacy.catalogue.read` | true | false |
 
@@ -1724,6 +1725,7 @@ Source: [backend/internal/modules/workforce/module.go](../../../backend/internal
 | GET | `/v1/workforce/hospitals/:hospital/staff/:id` | `public` | false | false |
 | PUT | `/v1/workforce/hospitals/:hospital/staff/:id` | `public` | false | false |
 | GET | `/v1/workforce/hospitals/:hospital/staff` | `public` | true | false |
+| GET | `/v1/workforce/hospitals/:hospital` | `workforce.hospital.manage` | false | false |
 | PUT | `/v1/workforce/hospitals/:hospital` | `workforce.hospital.manage` | false | false |
 | GET | `/v1/workforce/hospitals` | `public` | true | false |
 | GET | `/v1/workforce/hr-intake-scopes` | `public` | true | false |

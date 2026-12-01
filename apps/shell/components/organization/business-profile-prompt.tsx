@@ -13,7 +13,7 @@ import {
   type PharmacyOrganization,
 } from "@helivanta/api";
 import Link from "next/link";
-import { PanelLink } from "@helivanta/ui";
+import { Button, PanelLink } from "@helivanta/ui";
 
 type Prompt = { href: string; name: string };
 const LIMIT = 5;
@@ -64,10 +64,10 @@ export function BusinessProfilePrompt() {
   const hospitalPrompts: Prompt[] = (hospitalPage?.data ?? [])
     // A reader cannot save, and a missing flag (an older API) is not "incomplete".
     .filter((row) => row.access_level === "manager" && row.business_profile_complete === false)
-    .map((row) => ({ href: `/workforce?hospital=${row.id}&details=edit`, name: row.name }));
+    .map((row) => ({ href: `/workforce/hospitals/${row.id}/details`, name: row.name }));
   const pharmacyPrompts: Prompt[] = (pharmacyPage?.data ?? [])
     .filter((row) => row.business_profile_complete === false)
-    .map((row) => ({ href: `/pharmacy/setup?pharmacy=${row.id}&details=edit`, name: row.name }));
+    .map((row) => ({ href: `/pharmacy/setup/${row.id}/details`, name: row.name }));
   const prompts = [...hospitalPrompts, ...pharmacyPrompts];
   const shownHospitals = Math.min(hospitalPrompts.length, LIMIT);
   const shownPharmacies = Math.min(pharmacyPrompts.length, LIMIT - shownHospitals);
@@ -85,11 +85,22 @@ export function BusinessProfilePrompt() {
   return (
     <nav aria-label="Finish setting up" className="mb-6 grid gap-3">
       {prompts.slice(0, LIMIT).map((prompt) => (
-        <PanelLink key={prompt.href} href={prompt.href}>
-          <div className="font-medium">Add organisation details for {prompt.name}</div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Add a contact phone, organisation email and the head office and main branch addresses.
-          </p>
+        // Each opens a page holding only that resource's details (#1938).
+        <PanelLink
+          key={prompt.href}
+          href={prompt.href}
+          className="flex flex-wrap items-center justify-between gap-3"
+        >
+          <div>
+            <div className="font-medium">Add organisation details for {prompt.name}</div>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Add a contact phone, organisation email and the head office and main branch addresses.
+            </p>
+          </div>
+          {/* The card is the link; a button inside a link is invalid, so the action only looks like one. */}
+          <Button asChild size="sm">
+            <span>Add details</span>
+          </Button>
         </PanelLink>
       ))}
       {seeAll && (

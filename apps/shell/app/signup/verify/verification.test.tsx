@@ -347,3 +347,84 @@ it("shows one button on the password form until the link is refused", async () =
   await setPassword(userEvent.setup());
   expect(await screen.findByRole("button", { name: "Send a new link" })).toBeVisible();
 });
+
+const currentStep = () =>
+  screen.getByRole("list", { name: "Signup progress" }).querySelector('[aria-current="step"]');
+
+// #1937 D2: the email link's form is Verify email, the password link's form is
+// Password.
+it.each([
+  ["email", "Verify email"],
+  ["password", "Password"],
+] as const)("marks the %s link's form as %s in signup progress", async (phase, step) => {
+  window.history.replaceState(
+    null,
+    "",
+    `/signup/verify#phase=${phase}&userId=owner-synthetic&code=proof`,
+  );
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            state: phase === "email" ? "email_action_required" : "password_action_required",
+          }),
+          { status: 200 },
+        ),
+    ),
+  );
+  renderWithProviders(<SignupVerification />);
+  expect(await screen.findByRole("heading", { name: "Set your password" })).toBeVisible();
+  expect(currentStep()).toHaveTextContent(step);
+});
+
+// #1937 D2, D3: after the password, the wait and the handoff are Secure
+// account, and the handoff is one "Signing you in" heading with a spinner.
+it("shows secure account through setup and sign-in, with one handoff message", async () => {
+  const tenantId = "11111111-1111-4111-8111-111111111111";
+  window.sessionStorage.clear();
+  window.history.replaceState(
+    null,
+    "",
+    "/signup/verify#phase=email&userId=owner-synthetic&code=valid-proof",
+  );
+  let state = "email_action_required";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) => {
+      if (path.includes("?userId="))
+        return new Response(
+          JSON.stringify(
+            state === "ready"
+              ? {
+                  state,
+                  tenantId,
+                  name: "QA",
+                  kind: "hospital",
+                  resourceId: "1aee9771-66c3-445c-8b3e-b18f472ca409",
+                }
+              : { state },
+          ),
+          { status: 200 },
+        );
+      state = "provisioning";
+      return new Response(JSON.stringify({ state }), { status: 202 });
+    }),
+  );
+  renderWithProviders(<SignupVerification />);
+  await setPassword(userEvent.setup());
+  expect(await screen.findByRole("heading", { name: "Setting up your workspace" })).toBeVisible();
+  expect(currentStep()).toHaveTextContent("Secure account");
+  state = "ready";
+  expect(
+    await screen.findByRole("heading", { name: "Signing you in" }, { timeout: 5000 }),
+  ).toBeVisible();
+  expect(currentStep()).toHaveTextContent("Secure account");
+  await waitFor(() => expect(signinRedirect).toHaveBeenCalledWith(tenantId));
+  expect(screen.getByRole("status")).toHaveTextContent("Loading");
+  expect(screen.queryByText(/Opening sign-in/)).not.toBeInTheDocument();
+  // The tab tells /login which journey parked the session.
+  expect(window.sessionStorage.getItem("helivanta.setupResume")).toBe("signup");
+  window.sessionStorage.clear();
+});

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ApiError,
   CustomerOrganizationProfileContract,
@@ -64,7 +64,7 @@ export function BusinessProfilePanel({
   tenantId: string;
   kind: Kind;
   resourceId: string;
-  // Opened from the dashboard prompt (#1767), so the form is in view at once.
+  // Opened on the details page and the "See all" lists (#1767, #1938), so the form is in view at once.
   defaultOpen?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -150,6 +150,10 @@ function ProfileEditor({
   const conflict =
     save.error instanceof ApiError && save.error.status === 409 && save.error.code === "conflict";
   const errors = form.formState.errors;
+  // The form opens on request (the details page, "Edit details" or the toggle), so the
+  // first field takes focus, which also scrolls it into view (#1938).
+  const { setFocus } = form;
+  useEffect(() => setFocus("contact.phone"), [setFocus]);
   function submit(event: FormEvent<HTMLFormElement>) {
     if (same) form.setValue("mainBranch.address", { ...form.getValues("headOffice") });
     void form.handleSubmit((profile) =>

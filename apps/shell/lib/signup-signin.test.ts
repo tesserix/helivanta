@@ -18,7 +18,7 @@ function stubNavigation() {
 it("marks the tab for resume and starts an unscoped sign-in at the API", () => {
   const assign = stubNavigation();
   signinAfterStaffSetup();
-  expect(window.sessionStorage.getItem("helivanta.setupResume")).toBe("1");
+  expect(window.sessionStorage.getItem("helivanta.setupResume")).toBe("staff");
   expect(assign).toHaveBeenCalledWith("/api/v1/auth/oidc/start?purpose=email-login");
 });
 

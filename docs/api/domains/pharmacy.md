@@ -1195,6 +1195,12 @@ It never creates or changes an outlet. `GET /v1/pharmacy/pharmacies` rows carry
 `business_profile_complete`. With `?business_profile=missing` a registry manager
 gets only organisations with no profile, and anyone else gets an empty page.
 Cursors are bound to the filter. The read schema is generated from the onboarding-service owner contract.
+`GET /v1/pharmacy/pharmacies/:pharmacy` (#1938) requires `pharmacy.catalogue.read`
+and returns that one organisation with the list's visibility rule (a registry
+manager sees every pharmacy of the tenant, anyone else only one holding an outlet
+grant), adding `business_profile_complete` and `access_level` (`manager` for a
+`pharmacy.access.manage` holder, otherwise `reader`); otherwise 404. It is not
+audited and discloses nothing the list does not.
 [Automated onboarding](../../design/automated-customer-onboarding.md)
 
 ## Add an outlet product from the medicine master (#1683)

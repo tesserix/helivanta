@@ -292,11 +292,8 @@ function TenantPharmacy({ identity, view }: { identity: PharmacyIdentity; view: 
               tenantId={identity.tenant_id}
               kind="pharmacy"
               resourceId={pharmacy.id}
-              // The dashboard prompt opens the details it asks for (#1767).
-              defaultOpen={
-                missingDetails ||
-                (params.get("details") === "edit" && inAddress("pharmacy") === pharmacy.id)
-              }
+              // "See all" lists only pharmacies missing details; the dashboard prompt has its own page (#1938).
+              defaultOpen={missingDetails}
             />
           )}
           <OutletsSetup

@@ -75,6 +75,7 @@ func registryRoutes(g *platform.Router, deps platform.Deps) {
 		respond.OK(c, countryprofile.Configuration())
 	})
 	platform.QueryListRoute(g, "/pharmacies", PermCatalogueRead, []platform.QueryFilter{{Key: "business_profile"}}, h.listOrganizations)
+	g.GET("/pharmacies/:pharmacy", PermCatalogueRead, h.getOrganization)
 	g.PUT("/pharmacies/:pharmacy", PermAccessManage, h.putOrganization)
 	g.GET("/pharmacies/:pharmacy/business-profile", PermAccessManage, h.getBusinessProfile)
 	g.PUT("/pharmacies/:pharmacy/business-profile", PermAccessManage, h.putBusinessProfile)
@@ -154,6 +155,44 @@ func (h *catalogueHandlers) listOrganizations(c *gin.Context, params pagination.
 	}
 	return rows, nil
 }
+
+// getOrganization is one pharmacy the caller can see, for a page that must name it (#1938):
+// the list's row and visibility rule, bounded to one id, with the caller's access level.
+// A pharmacy outside that rule, or another tenant's, is not found.
+func (h *catalogueHandlers) getOrganization(c *gin.Context) {
+	p, _, ok := pharmacyPrincipal(c)
+	if !ok {
+		return
+	}
+	id, ok := registryID(c, "pharmacy")
+	if !ok {
+		return
+	}
+	manager := registryManager(c)
+	var row pharmacyOrganization
+	err := h.db.WithTenant(c.Request.Context(), p.TenantID, func(tx *gorm.DB) error {
+		if err := pharmacyVisible(tx, p, id, manager); err != nil {
+			return err
+		}
+		return tx.Select(organizationColumns+`,EXISTS (SELECT 1 FROM pharmacy_business_profiles b
+  WHERE b.tenant_id=pharmacy_organizations.tenant_id AND b.pharmacy_id=pharmacy_organizations.id) AS business_profile_complete`).
+			Where("tenant_id=? AND id=?", p.TenantID, id).Take(&row).Error
+	})
+	if err != nil {
+		catalogueError(c, err)
+		return
+	}
+	// Only a registry manager may change the pharmacy or its details.
+	level := "reader"
+	if manager {
+		level = "manager"
+	}
+	respond.OK(c, struct {
+		pharmacyOrganization
+		AccessLevel string `json:"access_level"`
+	}{row, level})
+}
+
 func (h *catalogueHandlers) putOrganization(c *gin.Context) {
 	p, _, ok := pharmacyPrincipal(c)
 	if !ok {

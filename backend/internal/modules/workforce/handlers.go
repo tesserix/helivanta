@@ -226,6 +226,33 @@ func respondError(c *gin.Context, err error) {
 	respond.InternalErr(c, errors.New("workforce database operation failed"), "could not process workforce request")
 }
 
+// getHospital is one hospital the caller holds access to, for a page that must name it
+// (#1938): the list's row, bounded to one id. No access row, another tenant's hospital or a
+// pharmacy establishment is not found, so it discloses nothing the list would not.
+func (h *handlers) getHospital(c *gin.Context) {
+	p, id, ok := profileScope(c)
+	if !ok {
+		return
+	}
+	var rows []hospital
+	err := h.db.WithTenant(c.Request.Context(), p.TenantID, func(tx *gorm.DB) error {
+		return tx.Table("workforce_hospitals").Select(`workforce_hospitals.id, workforce_hospitals.name, workforce_hospitals.created_at, a.level AS access_level,
+		 workforce_hospitals.business_profile IS NOT NULL AS business_profile_complete`).
+			Joins(`JOIN workforce_hospital_access a ON a.tenant_id = workforce_hospitals.tenant_id AND a.hospital_id = workforce_hospitals.id AND a.subject = ?`, p.Subject).
+			Where(`workforce_hospitals.tenant_id = ? AND workforce_hospitals.id = ? AND workforce_hospitals.establishment_kind = 'hospital'`, p.TenantID, id).
+			Limit(1).Find(&rows).Error
+	})
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	if len(rows) == 0 {
+		respond.NotFound(c, "hospital")
+		return
+	}
+	respond.OK(c, rows[0])
+}
+
 func (h *handlers) putHospital(c *gin.Context) {
 	p, hospital, ok := scope(c)
 	if !ok {

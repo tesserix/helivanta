@@ -135,6 +135,8 @@ it("edits prefilled details with their version and discards them on Cancel", asy
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "Edit details" }));
   expect(screen.getByLabelText("Organisation phone")).toHaveValue("+919876543210");
+  // #1938: the form opens on request, so its first field takes focus.
+  expect(screen.getByLabelText("Organisation phone")).toHaveFocus();
   expect(
     screen.getByRole("checkbox", { name: "Main branch uses the head office address" }),
   ).not.toBeChecked();

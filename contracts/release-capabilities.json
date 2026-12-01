@@ -2309,6 +2309,11 @@
     },
     {
       "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy",
+      "capability": "pharmacy_setup"
+    },
+    {
+      "method": "GET",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/business-profile",
       "capability": "pharmacy_setup"
     },
@@ -3839,6 +3844,11 @@
     },
     {
       "method": "PUT",
+      "path": "/v1/workforce/hospitals/:hospital",
+      "capability": "staff_core"
+    },
+    {
+      "method": "GET",
       "path": "/v1/workforce/hospitals/:hospital",
       "capability": "staff_core"
     },
@@ -6672,6 +6682,10 @@
       "capability": "pharmacy_setup"
     },
     {
+      "path": "/pharmacy/setup/:pharmacy/details",
+      "capability": "pharmacy_setup"
+    },
+    {
       "path": "/pharmacy/staff",
       "capability": "pharmacy_staff"
     },
@@ -6753,6 +6767,10 @@
     },
     {
       "path": "/workforce/employment-reviews",
+      "capability": "staff_core"
+    },
+    {
+      "path": "/workforce/hospitals/:hospital/details",
       "capability": "staff_core"
     },
     {

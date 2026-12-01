@@ -110,7 +110,7 @@ test("password setup starts its confirmed workspace's sign-in at once", async ({
   );
   // #1778: the tab is marked so /login resumes the session the server parked.
   // Recorded as it is written: by now the page has left for the authorize URL.
-  expect(resumeMarks).toEqual(["1"]);
+  expect(resumeMarks).toEqual(["signup"]);
 });
 
 test("new tenant signup requires its own account instead of adopting another organisation's user", async ({

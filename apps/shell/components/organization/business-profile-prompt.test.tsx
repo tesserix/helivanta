@@ -102,13 +102,16 @@ it("prompts a hospital manager for the details of each hospital without them", a
   const hospital = await within(region).findByRole("link", {
     name: /Add organisation details for TEST Hospital/,
   });
-  expect(hospital).toHaveAttribute("href", `/workforce?hospital=${hospitalId}&details=edit`);
+  expect(hospital).toHaveAttribute("href", `/workforce/hospitals/${hospitalId}/details`);
+  // #1938: a visible action, inside the one link, so there is no nested control.
+  expect(within(hospital).getByText("Add details")).toBeVisible();
+  expect(within(region).queryByRole("button")).not.toBeInTheDocument();
   expect(hospital).toHaveTextContent(
     "Add a contact phone, organisation email and the head office and main branch addresses.",
   );
   expect(
     await within(region).findByRole("link", { name: /Add organisation details for TEST Pharmacy/ }),
-  ).toHaveAttribute("href", `/pharmacy/setup?pharmacy=${pharmacyId}&details=edit`);
+  ).toHaveAttribute("href", `/pharmacy/setup/${pharmacyId}/details`);
   expect(within(region).queryByText(/TEST Complete/)).not.toBeInTheDocument();
 });
 

@@ -1199,6 +1199,20 @@ describe("LoginPage", () => {
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       });
 
+      // #1937 D5: the code step names itself and the account; focus stays on
+      // the first digit (#1854 D2).
+      it("heads the code step with its own title and the account name", async () => {
+        stubAuthFlow({ password: () => jsonResponse(200, { factor_required: ["totp"] }) });
+        const { user } = renderWithProviders(<LoginPage />);
+        await submitCorrectCredentials(user);
+        const heading = await screen.findByRole("heading", {
+          level: 1,
+          name: "Enter your authenticator code",
+        });
+        expect(heading.nextElementSibling).toHaveTextContent("clinician@helivanta.dev");
+        await waitFor(() => expect(mfaDigit()).toHaveFocus());
+      });
+
       it("provides six separate digit inputs for authenticator verification", async () => {
         stubAuthFlow({ password: () => jsonResponse(200, { factor_required: ["totp"] }) });
         const { user } = renderWithProviders(<LoginPage />);
@@ -2093,6 +2107,70 @@ describe("native security key (#1898)", () => {
       expect(credentials.get).not.toHaveBeenCalled();
       expect(bodiesTo(fetchMock, "/auth/login/factor")).toEqual([]);
       expect(assignSpy).not.toHaveBeenCalled();
+    });
+
+    // #1937 D5: the step names itself, shows the account, and orders its
+    // actions Try again, authenticator app, then a small Start again link.
+    it("heads the key step with its own title and the account name", async () => {
+      credentials.get.mockReturnValue(new Promise(() => {}));
+      await signIn({
+        factor_required: ["security_key"],
+        security_key: { request_options: requestOptions },
+      });
+      const heading = await screen.findByRole("heading", {
+        level: 1,
+        name: "Use your security key",
+      });
+      await waitFor(() => expect(heading).toHaveFocus());
+      expect(heading.nextElementSibling).toHaveTextContent("a@x.test");
+      expect(heading.parentElement!.querySelector("svg[aria-hidden]")).not.toBeNull();
+      expect(screen.getByText(KEY_PROMPT)).toBeInTheDocument();
+    });
+
+    it("hides Try again while the key is asked for, and never starts a second ceremony", async () => {
+      credentials.get.mockReturnValue(new Promise(() => {}));
+      await signIn({
+        factor_required: ["security_key", "totp"],
+        security_key: { request_options: requestOptions },
+      });
+      await screen.findByRole("heading", { name: "Use your security key" });
+      expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Start again" })).toBeDisabled();
+      expect(credentials.get).toHaveBeenCalledTimes(1);
+    });
+
+    it("offers Try again whenever no ceremony is running, not only after an error", async () => {
+      // A settled ceremony with no error: the callback navigation is stubbed,
+      // so the step stays on screen idle.
+      await signIn(
+        { factor_required: ["security_key"], security_key: { request_options: requestOptions } },
+        { factor: () => jsonResponse(200, { callback_url: CALLBACK }) },
+      );
+      await waitFor(() => expect(assignSpy).toHaveBeenCalledWith(CALLBACK));
+      expect(await screen.findByRole("button", { name: "Try again" })).toBeEnabled();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("offers Try again first once the ceremony has settled", async () => {
+      credentials.get.mockRejectedValue(new DOMException("cancelled", "NotAllowedError"));
+      const { user } = await signIn({
+        factor_required: ["security_key", "totp"],
+        security_key: { request_options: requestOptions },
+      });
+      const retry = await screen.findByRole("button", { name: "Try again" });
+      const order = ["Try again", "Use your authenticator app instead", "Start again"].map((name) =>
+        screen.getByRole("button", { name }),
+      );
+      for (let at = 1; at < order.length; at++)
+        expect(
+          order[at - 1]!.compareDocumentPosition(order[at]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+      // Start again is a link-style control now, not a full-width button.
+      expect(order[2]).not.toHaveClass("w-full");
+      await user.click(retry);
+      expect(await screen.findByText(NOT_ACCEPTED)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+      expect(credentials.get).toHaveBeenCalledTimes(2);
     });
 
     it("without WebAuthn, offers the authenticator app when TOTP is enrolled too", async () => {

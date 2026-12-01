@@ -11,7 +11,7 @@ import {
   type Ref,
 } from "react";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
+import { KeyRound, Loader2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
 import {
@@ -390,6 +390,9 @@ function LoginFlow({
   // landing, carrying the API's own wording — never a navigation to
   // Zitadel's hosted login.
   const [endedMessage, setEndedMessage] = useState<string | null>(null);
+  // The name typed on the credential card, shown under the factor steps'
+  // headings (#1937 D5). A resumed setup sign-in typed none, so it shows none.
+  const [loginName, setLoginName] = useState<string | undefined>();
   // #1778: right after a setup page set the password, ask the server to
   // continue with the session it parked. Until it answers, show progress;
   // any refusal shows the ordinary card. The marker is consumed either way;
@@ -446,7 +449,8 @@ function LoginFlow({
   // `complete` is the ONLY outcome that navigates — window.location.assign
   // (not router.push), because the OIDC callback is a full-page API
   // callback. No outcome sends the browser to Zitadel's hosted login.
-  function advance(result: PasswordCheckResult, currentPassword: string) {
+  function advance(result: PasswordCheckResult, currentPassword: string, name?: string) {
+    if (name !== undefined) setLoginName(name);
     switch (result.outcome) {
       case "complete":
         window.location.assign(result.callbackUrl);
@@ -540,6 +544,7 @@ function LoginFlow({
         <SecurityKeyStep
           authRequestId={authRequestId}
           requestOptions={step.requestOptions}
+          loginName={loginName}
           headingRef={heading}
           onEnded={end}
           onPasswordChangeRequired={toPasswordChange}
@@ -552,6 +557,7 @@ function LoginFlow({
     return step.kind === "otp" ? (
       <OtpStep
         authRequestId={authRequestId}
+        loginName={loginName}
         headingRef={heading}
         onEnded={end}
         onPasswordChangeRequired={toPasswordChange}
@@ -680,7 +686,7 @@ function CredentialForm({
   // account), if any. Unscoped, the API resolves the account from
   // the email after the password (#1751 spec D1).
   organization?: string;
-  onResult: (result: PasswordCheckResult, currentPassword: string) => void;
+  onResult: (result: PasswordCheckResult, currentPassword: string, loginName: string) => void;
 }) {
   // Lazy reads are hydration-safe: this form only mounts after a client-side request check.
   const scoped = organization !== undefined;
@@ -727,7 +733,7 @@ function CredentialForm({
       onSuccess: ({ result, password, loginName }) => {
         if (result.outcome !== "blocked")
           saveRememberedUsername(rememberUsername, loginName, organization);
-        onResult(result, password);
+        onResult(result, password, loginName);
       },
       // AuthCredentialForm's own `error` prop is this mutation's error
       // surface (spec D5/D6) — it sits next to the fields and is what a
@@ -947,11 +953,13 @@ function AccountChoiceStep({
 // unmodeled-error fallback.
 function OtpStep({
   authRequestId,
+  loginName,
   headingRef,
   onEnded,
   onPasswordChangeRequired,
 }: {
   authRequestId: string;
+  loginName?: string;
   headingRef: Ref<HTMLHeadingElement>;
   onEnded: (message: string) => void;
   onPasswordChangeRequired: (change: PasswordChangeRequired) => void;
@@ -999,12 +1007,12 @@ function OtpStep({
   return (
     <TenantLoginLayout>
       <AuthCardCentered>
-        <div className="space-y-2 text-center">
-          <TenantLoginHeading ref={headingRef} />
-          <p className="text-sm text-muted-foreground">
-            Enter the 6-digit code from your authenticator app.
-          </p>
-        </div>
+        <FactorHeading headingRef={headingRef} loginName={loginName}>
+          Enter your authenticator code
+        </FactorHeading>
+        <p className="text-sm text-muted-foreground">
+          Enter the 6-digit code from your authenticator app.
+        </p>
 
         <MfaCodeForm
           value={code}
@@ -1024,9 +1032,36 @@ function OtpStep({
           }
         />
         <AuthenticatorHelp />
-        <StartAgainButton onEnded={onEnded} disabled={submit.isPending} />
+        <StartAgainButton onEnded={onEnded} disabled={submit.isPending} quiet />
       </AuthCardCentered>
     </TenantLoginLayout>
+  );
+}
+
+// The sign-in factor steps' heading (#1937 D5): the step's own h1 under the
+// layout's brand mark, with the account's name under it when the credential
+// card supplied one. It takes the step's focus (#1854 D2).
+function FactorHeading({
+  headingRef,
+  loginName,
+  icon,
+  children,
+}: {
+  headingRef: Ref<HTMLHeadingElement>;
+  loginName?: string;
+  icon?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-2">
+      {icon}
+      <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold tracking-tight">
+        {children}
+      </h1>
+      {loginName ? (
+        <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{loginName}</p>
+      ) : null}
+    </div>
   );
 }
 
@@ -1433,6 +1468,7 @@ function SecurityKeyChoice({
 function SecurityKeyStep({
   authRequestId,
   requestOptions,
+  loginName,
   headingRef,
   onEnded,
   onPasswordChangeRequired,
@@ -1440,6 +1476,7 @@ function SecurityKeyStep({
 }: {
   authRequestId: string;
   requestOptions: unknown;
+  loginName?: string;
   headingRef: Ref<HTMLHeadingElement>;
   onEnded: (message: string) => void;
   onPasswordChangeRequired: (change: PasswordChangeRequired) => void;
@@ -1471,14 +1508,20 @@ function SecurityKeyStep({
   return (
     <TenantLoginLayout>
       <AuthCardCentered>
-        <div className="space-y-2 text-center">
-          <TenantLoginHeading ref={headingRef} />
-          <p className="text-sm text-muted-foreground">
-            {supported ? KEY_PROMPT : KEY_UNSUPPORTED_SIGN_IN}
-          </p>
-        </div>
+        <FactorHeading
+          headingRef={headingRef}
+          loginName={loginName}
+          icon={<KeyRound aria-hidden className="size-6 text-muted-foreground" />}
+        >
+          Use your security key
+        </FactorHeading>
+        <p className="text-sm text-muted-foreground">
+          {supported ? KEY_PROMPT : KEY_UNSUPPORTED_SIGN_IN}
+        </p>
         <AuthError message={error} />
-        {supported && error && !assert.isPending ? (
+        {/* #1937 D5: the retry is the primary action whenever no ceremony is
+            running; the pending state hides it, so two never overlap. */}
+        {supported && !assert.isPending ? (
           <Button
             className="w-full"
             onClick={() => {
@@ -1494,7 +1537,7 @@ function SecurityKeyStep({
             Use your authenticator app instead
           </AuthLinkButton>
         ) : null}
-        <StartAgainButton onEnded={onEnded} disabled={assert.isPending} />
+        <StartAgainButton onEnded={onEnded} disabled={assert.isPending} quiet />
       </AuthCardCentered>
     </TenantLoginLayout>
   );
@@ -1506,17 +1549,20 @@ function SecurityKeyStep({
 function StartAgainButton({
   onEnded,
   disabled = false,
+  quiet = false,
 }: {
   onEnded: (message: string) => void;
   disabled?: boolean;
+  // The factor steps demote it to a small link at the bottom (#1937 D5).
+  quiet?: boolean;
 }) {
-  return (
-    <Button
-      variant="outline"
-      className="w-full"
-      disabled={disabled}
-      onClick={() => onEnded("Start a new sign-in attempt to use another account.")}
-    >
+  const start = () => onEnded("Start a new sign-in attempt to use another account.");
+  return quiet ? (
+    <AuthLinkButton disabled={disabled} onClick={start}>
+      Start again
+    </AuthLinkButton>
+  ) : (
+    <Button variant="outline" className="w-full" disabled={disabled} onClick={start}>
       Start again
     </Button>
   );

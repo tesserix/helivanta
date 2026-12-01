@@ -1,7 +1,7 @@
 # One Forgot-password flow
 
 Issue: [#1939](https://github.com/tesserix/helivanta/issues/1939).
-Status: design for owner review; not implemented.
+Status: owner decisions recorded 2026-12-01 (D4 stricter option, copy approved); implementation in progress, not deployed or accepted.
 Governing design: [tenant-owned account recovery](2026-11-19-account-recovery.md)
 (#1703). This spec refines its "Password recovery" and "Browser/Global API
 integration contract" sections; every rule there that this spec does not
@@ -86,8 +86,8 @@ New owner operation `POST /internal/v1/customer-signups/password-recovery/adopt`
 Owner behaviour, in this order, with no transaction spanning native I/O:
 
 1. Validate strictly (v7 IDs, 64-hex hashes, non-nil tenant).
-2. Read the discovery row: verified, unexpired, `browser_hash` matches. Otherwise
-   `404`.
+2. Read the discovery row: purpose `password_recovery`, verified, unexpired,
+   `browser_hash` matches. Otherwise `404`.
 3. `customerIdentityScope(tenant)` and `TenantRecoveryAccount(org, email)`; a
    missing account, inactive scope or foreign organization is `404`. The browser
    tenant ID only selects among accounts the owner proves for that mailbox; it
@@ -97,8 +97,10 @@ Owner behaviour, in this order, with no transaction spanning native I/O:
    return it (idempotent retry); insert a `password_recovery_delivery_ids` row
    and a `password_recovery_challenges` row with `origin='discovery'`,
    `discovery_id`, the discovery row's `email`, `created_at`, `verified_at`
-   and `expires_at` copied verbatim (never extended), `attempts=1`, no code
-   hash, `delivery_outcome='not_sent'`; append audit
+   and `expires_at` copied verbatim (never extended), `attempts=1`, the proof's
+   own code hash (inert: an adopted row is already verified and cannot be
+   verified again), `delivery_outcome='accepted'` (verification proves the
+   discovery mail arrived; no second mail is sent); append audit
    `account.password_recovery.adopted` (tenant, request ID; no email or code).
 5. Return `200 {"state":"verified"}`.
 
@@ -111,19 +113,22 @@ From there, status, prepare, cancel and password run unchanged against the
 adopted challenge: command fence, prepared-only dispatch, native code issued at
 completion, capability consumed on completion, completion never mints a session.
 
-### D4. Both discovery purposes may be adopted (owner to confirm)
+### D4. Only recovery-purpose proofs can be adopted (owner decision)
 
-The scoped card must not ask for a second code when the finder already proved
-the mailbox in this browser. That proof has purpose `"accounts"` and was
-delivered as "Your sign-in code". Accepting it means a phished sign-in code,
-used from the attacker's own browser that requested it, can now reset the
-password, where today it only lists accounts. Mitigations that remain: MFA is
-still required at the next sign-in (recovery never removes factors), the owner
-sends the existing "your password was changed" notice, the code is browser-bound
-and one-use for adoption, and it expires in 10 minutes. The alternative,
-`password_recovery` purpose only, removes this risk but keeps a second code on
-the finder → scoped card path. Default in this spec: accept both. This is the
-one decision the owner should explicitly confirm.
+Owner decision, 2026-12-01: adoption accepts only proofs created with purpose
+`password_recovery`. A Find-my-accounts proof was mailed as "Your sign-in code"
+and does not tell the recipient it can reset a password, so it never authorizes
+a reset; the owner rechecks the purpose in the same statement that copies the
+proof.
+
+Accepted cost: the finder → scoped card path keeps its second code. A person who
+found their accounts with a sign-in code, then chose "Forgot password?" on the
+scoped card, is asked for a recovery code, exactly as today. The scoped page
+still tries adoption first, so a still-valid recovery-purpose proof from the
+same browser is used without another code.
+
+Rejected: accepting both purposes. A phished sign-in code, used from the
+attacker's own browser, would have become able to reset a password.
 
 ### D5. HMS route and browser contract
 
@@ -153,9 +158,9 @@ forwards it; nothing else in discovery changes.
   `/recover-password?authRequest=<id>` for scoped and unscoped cards alike.
   "Find my accounts by email" stays as the finder link.
 - `/recover-password`, scoped request: read status (a retained recovery wins);
-  if none, try adoption once (silently uses a still-valid finder proof); on
-  `404` show today's email form and recovery code (no change). This removes the
-  second code without a second path through the UI.
+  if none, try adoption once (uses a still-valid recovery-purpose proof from
+  this browser); on `404` show today's email form and recovery code. A
+  Find-my-accounts proof never qualifies (D4).
 - Unscoped request: email → discovery start with `purpose` → code → choices.
   One choice adopts automatically, several show the existing chooser, which
   adopts the picked tenant. Then today's status/prepare/password screens.
@@ -175,7 +180,7 @@ forwards it; nothing else in discovery changes.
 | Proof lifetime extension            | Adopted row copies `expires_at`; the schema's 10-minute check still holds.                                                                                                                                                                                     |
 | Stale proof after a password change | `verified_at` copied; existing baseline refusal.                                                                                                                                                                                                               |
 | Browser-chosen tenant               | Owner verifies the native account for the proven email in that tenant at adoption and again at prepare/complete.                                                                                                                                               |
-| Phished sign-in code                | See D4.                                                                                                                                                                                                                                                        |
+| Phished sign-in code                | Never adoptable (D4); only a proof mailed as "Reset your password" can reset.                                                                                                                                                                                  |
 | CSRF / cross-origin                 | Existing recovery `browser()` checks.                                                                                                                                                                                                                          |
 | Shared terminal                     | Adoption clears the discovery cookie; sign-in and sign-out already clear all recovery and discovery cookies.                                                                                                                                                   |
 | Logs and URLs                       | No code, email, proof or challenge ID in URLs, logs, events or public bodies; audit carries tenant and request ID only.                                                                                                                                        |
@@ -200,10 +205,11 @@ Yes. Identity owner changes, in its own PR, before HMS:
 2. Schema (tesserix-k8s `onboarding_db.sql`, additive, append-only):
    `account_discovery_challenges.purpose TEXT NOT NULL DEFAULT 'accounts'`;
    `password_recovery_challenges.origin TEXT NOT NULL DEFAULT 'mail'`,
-   `discovery_id UUID UNIQUE`, `code_hash` nullable only for
-   `origin='discovery'`, `delivery_outcome` gains `not_sent` (discovery origin
-   only); a CHECK tying the three together; the guard trigger covers the new
-   immutable columns. Owner CI schema pin and sha256 updated.
+   `discovery_id UUID` with a unique partial index; a CHECK that a mail row has
+   no `discovery_id` and a discovery row has one, is verified and has
+   `delivery_outcome='accepted'`; the guard trigger covers `origin` and
+   `discovery_id`. `code_hash` and the delivery-outcome check are unchanged.
+   Owner CI schema pin and sha256 updated.
 3. Store: `AdoptPasswordRecovery`; budget queries filter `origin='mail'`.
 4. Service: purpose-selected mail template in `StartAccountDiscovery`
    (`SendPasswordRecovery` keyed by the discovery ID); `AdoptPasswordRecovery`.
@@ -219,9 +225,18 @@ HMS then bumps the owner pin (`go.mod` replace and
 - Staff MFA reset, lockout unlock, owner/self recovery (unchanged).
 - Any quota, expiry or attempt-count change.
 - Hosted-login reset (still rejected).
-- New user-visible copy beyond the strings listed for approval below.
+- New user-visible copy beyond the two approved strings below.
 - Native browser acceptance in production; hosted CI and live checks are
   rollout gates, not claims of this spec.
+
+## Copy
+
+Approved verbatim by the owner (2026-12-01); everything else reuses existing
+recovery and chooser wording:
+
+- Unscoped email step: "Enter the email for your account. We'll send a code to
+  check it's yours."
+- No auth request: "Start sign-in, then select Forgot password?"
 
 ## Tests
 
@@ -245,8 +260,12 @@ Shell (Vitest, `renderWithProviders`): unscoped "Forgot password?" href; unscope
 email → code → single account auto-adopts → ready; several → chooser → adopt;
 none → empty wording; scoped page adopts a still-valid proof without showing the
 email form; scoped adopt `404` shows the email form; password never stored or
-retried. Playwright specs (`account-discovery`, `password-recovery`,
-`password-recovery-native`) updated to the new path; run in hosted CI only.
+retried. Playwright consumer specs (`account-discovery`, `password-recovery`)
+cover the new unscoped path with a stubbed owner; run in hosted CI only. The
+native `password-recovery-native` case keeps covering the scoped path end to end
+(its adoption attempt finds no proof). A native unscoped case is not included:
+the fixture mailbox names each message by the discovery ID, which the browser
+cannot see.
 
 ## Rollout
 
@@ -259,6 +278,7 @@ retried. Playwright specs (`account-discovery`, `password-recovery`,
 Old HMS against the new owner is unaffected (purpose is optional). New HMS
 against the old owner would fail adoption with `503`, so the owner deploys
 first. Rolling HMS back restores the two-code flow; the owner changes are
-additive and need no rollback. Acceptance: the native recovery spec exercises
-the unscoped one-code path and the scoped finder path in hosted CI, and the
-owner repeats step 11 of the production test.
+additive and need no rollback. Acceptance: hosted CI (owner PostgreSQL suite,
+Helivanta Go/Vitest/Playwright consumer specs, the scoped native case), then the
+owner repeats step 11 of the production test on the deployed revision for the
+unscoped one-code path.

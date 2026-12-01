@@ -48,6 +48,8 @@ test("a hospital manager is prompted for missing details until they are saved", 
   await expect(
     page.getByText("Add your organisation's contact details and addresses."),
   ).toBeVisible();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.getByText("Manager access")).toBeVisible();
   await expect(page.getByLabel("Organisation phone")).toBeFocused();
   await expect(page.getByLabel("Hospital name")).toHaveCount(0);
 

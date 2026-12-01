@@ -1,9 +1,16 @@
 import { expect, test } from "@playwright/test";
 
-test("forgotten password starts account selection from unscoped sign-in", async ({ page }) => {
+test("the finder stays a separate link from forgotten password on unscoped sign-in", async ({
+  page,
+}) => {
   await page.goto("/login");
   await expect(page.getByLabel("Email or username", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Forgot password?" }).click();
+  // One Forgot-password flow for both cards (#1939).
+  await expect(page.getByRole("link", { name: "Forgot password?" })).toHaveAttribute(
+    "href",
+    /^\/recover-password\?authRequest=/,
+  );
+  await page.getByRole("link", { name: "Find my accounts by email" }).click();
   await expect(page).toHaveURL(/\/login\?find=accounts$/);
   await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);

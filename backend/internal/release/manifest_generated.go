@@ -1140,6 +1140,7 @@ var routeCapabilities = map[string]string{"POST /v1/workforce/hospitals/:hospita
 	"POST /v1/auth/password-recovery/password":                                                                                                       "baseline",
 	"POST /v1/auth/password-recovery/prepare":                                                                                                        "baseline",
 	"POST /v1/auth/password-recovery/cancel":                                                                                                         "baseline",
+	"POST /v1/auth/password-recovery/adopt":                                                                                                          "baseline",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/drugmaster":                                                                     "pharmacy_catalogue",
 	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/products/:id/from-drugmaster":                                                   "pharmacy_catalogue",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/products/:id/reorder-level":                                                     "pharmacy_low_stock",

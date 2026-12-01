@@ -35,7 +35,7 @@ func (h *Handlers) DiscoverAccounts(c *gin.Context) {
 		return
 	}
 	source := sha256.Sum256([]byte("helivanta-account-discovery-v1:" + c.ClientIP()))
-	input := customercontract.DiscoveryStart{ID: cap.id.String(), BrowserHash: cap.hash(), SourceHash: hex.EncodeToString(source[:]), Email: in.Email}
+	input := customercontract.DiscoveryStart{ID: cap.id.String(), BrowserHash: cap.hash(), SourceHash: hex.EncodeToString(source[:]), Email: in.Email, Purpose: in.Purpose}
 	raw, ok := h.discoveryRequest(c, "start", input)
 	if !ok {
 		return

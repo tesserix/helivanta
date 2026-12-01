@@ -7,6 +7,29 @@ import { PasswordRecovery } from "./password-recovery";
 
 afterEach(() => vi.unstubAllGlobals());
 
+const SCOPED = ["openid", "urn:zitadel:iam:org:id:helivanta-11111111-1111-4111-8111-111111111111"];
+const TENANT = "22222222-2222-4222-8222-222222222222";
+
+// The page reads the sign-in request to learn its scope and, when scoped, tries
+// adoption once (#1939). Unless a test says otherwise, the request is scoped and
+// this browser holds no recovery-purpose proof, so the page falls back to its
+// own emailed code exactly as before.
+function stubFetch(
+  handler: (url: string, init?: RequestInit) => Promise<Response>,
+  { scope = SCOPED, adopt }: { scope?: string[]; adopt?: (init?: RequestInit) => Response } = {},
+) {
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes("/auth/login/request/")) return Response.json({ id: "V2_test", scope });
+    if (url.endsWith("/password-recovery/adopt"))
+      return adopt
+        ? adopt(init)
+        : Response.json({ error: "password_recovery_expired" }, { status: 404 });
+    return handler(url, init);
+  });
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+}
+
 it("prepares before password entry and never resubmits an uncertain password", async () => {
   let state = "ready";
   const calls: { url: string; body: Record<string, string> | undefined }[] = [];
@@ -27,7 +50,7 @@ it("prepares before password entry and never resubmits an uncertain password", a
     }
     return Response.json({ state });
   });
-  vi.stubGlobal("fetch", fetch);
+  stubFetch(fetch);
   const { user } = renderWithProviders(<PasswordRecovery authRequestId="V2_test" />);
   expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
   expect(await screen.findByText("Your email is verified. Choose a new password.")).toBeVisible();
@@ -56,8 +79,7 @@ it("prepares before password entry and never resubmits an uncertain password", a
 it("restores a prepared attempt after reload and cancels using its HttpOnly marker", async () => {
   let state = "prepared";
   const cancel = vi.fn();
-  vi.stubGlobal(
-    "fetch",
+  stubFetch(
     vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith("/cancel")) {
         cancel(JSON.parse(String(init?.body)));
@@ -79,8 +101,7 @@ it("restores a prepared attempt after reload and cancels using its HttpOnly mark
 
 it("verifies an eight-digit code and stops offering mail once verified", async () => {
   let verified = false;
-  vi.stubGlobal(
-    "fetch",
+  stubFetch(
     vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith("/verify")) {
         verified = true;
@@ -111,10 +132,7 @@ it("verifies an eight-digit code and stops offering mail once verified", async (
 });
 
 it("shows completion only for an acknowledged completed receipt and returns to normal sign-in", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => Response.json({ state: "completed" })),
-  );
+  stubFetch(vi.fn(async () => Response.json({ state: "completed" })));
   renderWithProviders(<PasswordRecovery authRequestId="V2_test" />);
   expect(
     await screen.findByRole("link", { name: "Sign in with your new password" }),
@@ -124,8 +142,7 @@ it("shows completion only for an acknowledged completed receipt and returns to n
 
 it("recovers a consumed code after its verification response was lost", async () => {
   let verified = false;
-  vi.stubGlobal(
-    "fetch",
+  stubFetch(
     vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith("/verify")) {
         verified = true;
@@ -151,8 +168,7 @@ it("recovers a consumed code after its verification response was lost", async ()
 it("retains a missing prepared intent after reload until safe cancellation", async () => {
   let cancelled = false;
   const cancel = vi.fn();
-  vi.stubGlobal(
-    "fetch",
+  stubFetch(
     vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith("/cancel")) {
         cancel(JSON.parse(String(init?.body)));
@@ -180,8 +196,7 @@ it("retains a missing prepared intent after reload until safe cancellation", asy
 it("keeps submitted passwords out of query/mutation cache and browser storage", async () => {
   const secret = "Synthetic-secret-123!";
   let state = "ready";
-  vi.stubGlobal(
-    "fetch",
+  stubFetch(
     vi.fn(async (url: string) => {
       if (url.endsWith("/prepare")) {
         state = "prepared";
@@ -234,8 +249,7 @@ it("keeps submitted passwords out of query/mutation cache and browser storage", 
 
 it("retains a delivery ID on uncertain retry and changes it only for explicit resend", async () => {
   const requests: Record<string, string>[] = [];
-  vi.stubGlobal(
-    "fetch",
+  stubFetch(
     vi.fn(async (_url: string, init?: RequestInit) => {
       if (init?.method !== "POST")
         return Response.json({ error: "password_recovery_expired" }, { status: 404 });
@@ -266,7 +280,7 @@ it("refuses an invalid email inline, tied to the input, without a request", asyn
   const fetch = vi.fn(async () =>
     Response.json({ error: "password_recovery_expired" }, { status: 404 }),
   );
-  vi.stubGlobal("fetch", fetch);
+  stubFetch(fetch);
   const { user } = renderWithProviders(<PasswordRecovery authRequestId="V2_test" />);
   const email = await screen.findByLabelText("Email");
   expect(
@@ -298,7 +312,7 @@ it("refuses an empty or mismatched new password inline without submitting it", a
     if (url.endsWith("/prepare")) state = "prepared";
     return Response.json({ state });
   });
-  vi.stubGlobal("fetch", fetch);
+  stubFetch(fetch);
   const { user } = renderWithProviders(<PasswordRecovery authRequestId="V2_test" />);
   await user.click(await screen.findByRole("button", { name: "Choose a new password" }));
   const password = await screen.findByLabelText("New password");
@@ -321,10 +335,7 @@ it("refuses an empty or mismatched new password inline without submitting it", a
 
 // #1856: the plain-language copy for states the flows above do not reach.
 it("offers another password after the policy refuses one", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => Response.json({ state: "refused" })),
-  );
+  stubFetch(vi.fn(async () => Response.json({ state: "refused" })));
   renderWithProviders(<PasswordRecovery authRequestId="V2_test" />);
   expect(
     await screen.findByText(
@@ -335,8 +346,7 @@ it("offers another password after the policy refuses one", async () => {
 });
 
 it("asks to check again when preparing a password cannot be confirmed", async () => {
-  vi.stubGlobal(
-    "fetch",
+  stubFetch(
     vi.fn(async (url: string) =>
       url.endsWith("/prepare")
         ? Response.json({ error: "password_recovery_unavailable" }, { status: 503 })
@@ -353,8 +363,7 @@ it("asks to check again when preparing a password cannot be confirmed", async ()
 });
 
 it("says the new password may already be saving when cancelling fails", async () => {
-  vi.stubGlobal(
-    "fetch",
+  stubFetch(
     vi.fn(async (url: string) =>
       url.endsWith("/cancel")
         ? Response.json({ error: "password_recovery_unavailable" }, { status: 503 })
@@ -371,8 +380,7 @@ it("says the new password may already be saving when cancelling fails", async ()
 });
 
 it("waits for the verified status after the code is accepted", async () => {
-  vi.stubGlobal(
-    "fetch",
+  stubFetch(
     vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith("/verify")) return Response.json({ state: "verified" });
       if (init?.method === "POST") return Response.json({ state: "check_email" }, { status: 202 });
@@ -397,8 +405,7 @@ it("waits for the verified status after the code is accepted", async () => {
 
 it("offers to send the same code again when a resend cannot be confirmed", async () => {
   let posts = 0;
-  vi.stubGlobal(
-    "fetch",
+  stubFetch(
     vi.fn(async (_url: string, init?: RequestInit) => {
       if (init?.method !== "POST")
         return Response.json({ error: "password_recovery_expired" }, { status: 404 });
@@ -416,8 +423,7 @@ it("offers to send the same code again when a resend cannot be confirmed", async
 });
 
 it("explains the code limit when too many codes were requested", async () => {
-  vi.stubGlobal(
-    "fetch",
+  stubFetch(
     vi.fn(async (_url: string, init?: RequestInit) =>
       init?.method === "POST"
         ? Response.json({ error: "password_recovery_rate_limited" }, { status: 429 })
@@ -435,8 +441,7 @@ it("explains the code limit when too many codes were requested", async () => {
 });
 
 it("says nothing changed when the recovery status cannot be read", async () => {
-  vi.stubGlobal(
-    "fetch",
+  stubFetch(
     vi.fn(async () => Response.json({ error: "password_recovery_unavailable" }, { status: 503 })),
   );
   renderWithProviders(<PasswordRecovery authRequestId="V2_test" />);
@@ -451,26 +456,145 @@ it("says nothing changed when the recovery status cannot be read", async () => {
 });
 
 it("sends a reader without a sign-in attempt back to start sign-in", async () => {
-  vi.stubGlobal(
-    "fetch",
+  stubFetch(
     vi.fn(async () => Response.json({ error: "password_recovery_expired" }, { status: 404 })),
   );
   renderWithProviders(<PasswordRecovery />);
-  expect(
-    await screen.findByText(
-      "Start sign-in and choose your organisation first, then select Forgot password?",
-    ),
-  ).toBeVisible();
+  expect(await screen.findByText("Start sign-in, then select Forgot password?")).toBeVisible();
   expect(screen.getByRole("link", { name: "Start sign-in" })).toHaveAttribute("href", "/login");
 });
 
 it("points a locked account at its administrator", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => Response.json({ state: "locked" })),
-  );
+  stubFetch(vi.fn(async () => Response.json({ state: "locked" })));
   renderWithProviders(<PasswordRecovery authRequestId="V2_test" />);
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "This account is locked. Contact your organisation's administrator. If you own the workspace, contact Helivanta support.",
   );
+});
+
+// #1939: one emailed code, then the account, then the new password.
+it("resets from an unscoped sign-in with one code and chooses the only account for the person", async () => {
+  const posts: { url: string; body: Record<string, string> }[] = [];
+  let adopted = false;
+  stubFetch(
+    async (url, init) => {
+      if (init?.method === "POST") posts.push({ url, body: JSON.parse(String(init.body)) });
+      if (url.endsWith("/auth/accounts") && init?.method === "POST")
+        return Response.json({ state: "check_email" }, { status: 202 });
+      if (url.endsWith("/auth/accounts/verify")) return Response.json({ state: "verified" });
+      if (url.endsWith("/auth/accounts"))
+        return Response.json({
+          accounts: [{ tenantId: TENANT, name: "Yes Hospital", account: "person@example.test" }],
+        });
+      return adopted
+        ? Response.json({ state: "ready" })
+        : Response.json({ error: "password_recovery_expired" }, { status: 404 });
+    },
+    {
+      scope: ["openid"],
+      adopt: (init) => {
+        posts.push({ url: "/adopt", body: JSON.parse(String(init?.body)) });
+        adopted = true;
+        return Response.json({ state: "verified" });
+      },
+    },
+  );
+  const { user } = renderWithProviders(<PasswordRecovery authRequestId="V2_test" />);
+  expect(
+    await screen.findByText(
+      "Enter the email for your account. We'll send a code to check it's yours.",
+    ),
+  ).toBeVisible();
+  await user.type(screen.getByLabelText("Email"), "person@example.test");
+  await user.click(screen.getByRole("button", { name: "Send code" }));
+  await screen.findByRole("group", { name: "Email verification code" });
+  await user.keyboard("12345678");
+  await screen.findByRole("button", { name: "Choose a new password" });
+  expect(screen.queryByRole("heading", { name: "Choose an account" })).not.toBeInTheDocument();
+  expect(posts[0]).toEqual({
+    url: expect.stringMatching(/\/auth\/accounts$/),
+    body: { email: "person@example.test", purpose: "password_recovery" },
+  });
+  const adoption = posts.find((p) => p.url === "/adopt")?.body;
+  expect(adoption).toMatchObject({ auth_request_id: "V2_test", tenant_id: TENANT });
+  expect(adoption?.request_id).toMatch(/^[0-9a-f-]{36}$/);
+  // One code: the recovery start (a second mailed code) is never called.
+  expect(posts.some((p) => /\/password-recovery$/.test(p.url))).toBe(false);
+});
+
+it("asks which account to reset when the mailbox has several, and keeps the choice on refusal", async () => {
+  const adoptions: Record<string, string>[] = [];
+  stubFetch(
+    async (url, init) => {
+      if (url.endsWith("/auth/accounts") && init?.method === "POST")
+        return Response.json({ state: "check_email" }, { status: 202 });
+      if (url.endsWith("/auth/accounts/verify")) return Response.json({ state: "verified" });
+      if (url.endsWith("/auth/accounts"))
+        return Response.json({
+          accounts: [
+            { tenantId: TENANT, name: "Yes Hospital", account: "person@example.test" },
+            {
+              tenantId: "33333333-3333-4333-8333-333333333333",
+              name: "Yes Pharmacy",
+              account: "person@example.test",
+            },
+          ],
+        });
+      return Response.json({ error: "password_recovery_expired" }, { status: 404 });
+    },
+    {
+      scope: ["openid"],
+      adopt: (init) => {
+        adoptions.push(JSON.parse(String(init?.body)));
+        return Response.json(
+          {
+            error: "password_recovery_expired",
+            message:
+              "This recovery is unavailable or expired. Request a fresh code, or check status if you already verified it.",
+          },
+          { status: 404 },
+        );
+      },
+    },
+  );
+  const { user } = renderWithProviders(<PasswordRecovery authRequestId="V2_test" />);
+  await user.type(await screen.findByLabelText("Email"), "person@example.test");
+  await user.click(screen.getByRole("button", { name: "Send code" }));
+  await screen.findByRole("group", { name: "Email verification code" });
+  await user.keyboard("12345678");
+  expect(await screen.findByRole("heading", { name: "Choose an account" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: /Yes Pharmacy/ }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "This recovery is unavailable or expired.",
+  );
+  expect(screen.getByRole("heading", { name: "Choose an account" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: /Yes Pharmacy/ }));
+  await waitFor(() => expect(adoptions).toHaveLength(2));
+  expect(adoptions[0]?.tenant_id).toBe("33333333-3333-4333-8333-333333333333");
+  // A retry of the same choice is the same owner command.
+  expect(adoptions[1]?.request_id).toBe(adoptions[0]?.request_id);
+});
+
+it("uses a still-valid recovery proof on a scoped page without asking for another code", async () => {
+  let adopted = false;
+  const adoption = vi.fn();
+  stubFetch(
+    async () =>
+      adopted
+        ? Response.json({ state: "ready" })
+        : Response.json({ error: "password_recovery_expired" }, { status: 404 }),
+    {
+      adopt: (init) => {
+        adoption(JSON.parse(String(init?.body)));
+        adopted = true;
+        return Response.json({ state: "verified" });
+      },
+    },
+  );
+  renderWithProviders(<PasswordRecovery authRequestId="V2_test" />);
+  await screen.findByRole("button", { name: "Choose a new password" });
+  expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
+  expect(adoption).toHaveBeenCalledTimes(1);
+  // A scoped request names its own organisation; the page never sends one.
+  expect(adoption.mock.calls[0]?.[0]).not.toHaveProperty("tenant_id");
 });

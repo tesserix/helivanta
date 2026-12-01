@@ -486,10 +486,15 @@ describe("LoginPage", () => {
       );
     });
 
-    it("finds the account before password recovery on an unscoped sign-in", async () => {
+    it("opens the same recovery page on an unscoped sign-in (#1939)", async () => {
       stubAuthFlow({});
       renderWithProviders(<LoginPage />);
       expect(await screen.findByRole("link", { name: "Forgot password?" })).toHaveAttribute(
+        "href",
+        `/recover-password?authRequest=${encodeURIComponent(AUTH_REQUEST_ID)}`,
+      );
+      // The finder stays a separate, explicit link.
+      expect(screen.getByRole("link", { name: "Find my accounts by email" })).toHaveAttribute(
         "href",
         "/login?find=accounts",
       );

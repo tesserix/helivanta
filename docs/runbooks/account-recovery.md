@@ -9,14 +9,19 @@ for the current fixture pin and deployed-provider acceptance limits.
 
 ## Password recovery
 
-1. Start sign-in and choose your organization. Separate hospital and independent
-   pharmacy accounts remain separate, even when they share an email address.
-   From the initial email-and-password screen, **Forgot password?** opens the
-   email account finder first. Verify the mailbox code and choose the relevant
-   organization, then use **Forgot password?** on that account's password screen.
-2. On the password screen, choose **Forgot password?** Enter that account's email.
-   Helivanta verifies your mailbox before checking whether its selected account
-   can recover. A delivery receipt does not guarantee inbox delivery.
+1. Start sign-in. Separate hospital and independent pharmacy accounts remain
+   separate, even when they share an email address. **Forgot password?** opens
+   the same recovery page from either sign-in screen (#1939).
+2. From the initial email-and-password screen, enter your email and the one
+   emailed code ("Reset your password"). Helivanta then shows only the accounts
+   that email owns; with one account it is chosen for you, with several you pick
+   one. One code resets one account. From an organization's own password screen,
+   enter that account's email instead; if this browser still holds a valid reset
+   code from the first route, no new code is sent. A "Your sign-in code" email
+   from **Find my accounts by email** never resets a password; that route asks
+   for a reset code. Helivanta verifies your mailbox before checking whether the
+   selected account can recover. A delivery receipt does not guarantee inbox
+   delivery.
 3. Enter the eight-digit email code in the same browser. It expires ten minutes
    after reservation and permits five verification attempts. You may request up
    to three codes per hour and ten per day for an email address; source and global

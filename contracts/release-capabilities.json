@@ -5728,6 +5728,11 @@
       "capability": "baseline"
     },
     {
+      "method": "POST",
+      "path": "/v1/auth/password-recovery/adopt",
+      "capability": "baseline"
+    },
+    {
       "method": "GET",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/drugmaster",
       "capability": "pharmacy_catalogue"

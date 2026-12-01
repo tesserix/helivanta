@@ -4,6 +4,19 @@
 **Status:** design for owner review. Nothing here is implemented. Decisions marked **OWNER** need the product owner before the plan is written.
 **Sources read:** helivanta `origin/main` at `c4b76bf2`. onboarding-service `origin/main` at `62a7052456c80fec4fca1cddea70d34bd329382a`, which is also the image running in production (`onboarding-api:sha-62a7052`). Production deployment env var _names_ were checked read-only. No secret values were printed.
 
+
+## Owner decisions (2026-12-02)
+
+The owner accepted every recommendation in this spec:
+
+- D1: the recommended authority rule.
+- D3: option B, the ADR-0044 single-owner provisional link with an owners' review queue, never self-approved; multi-hospital tenants stay strict. Ships as its own slice with an ADR amendment.
+- D4: membership only, granted automatically on acceptance.
+- D5/D7: 7-day invitation validity; 20 invites per admin per hour, 100 per tenant per day; the owner's 30-minute link stays.
+- Section 5: owner changes O1, O2 and O3, O1 first.
+
+The section 10 strings still need the owner's explicit approval before the slice that shows them merges.
+
 ## 1. What exists, verified against source
 
 The issue says "nothing in Helivanta calls" the identity owner's staff provisioning. That is out of date. The real gaps are different, and two of them break the flow.

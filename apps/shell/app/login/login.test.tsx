@@ -276,8 +276,9 @@ describe("LoginPage", () => {
     const tenant = "11111111-1111-4111-8111-111111111111";
     window.history.pushState({}, "", `/login?workspace=${tenant}`);
     const assign = stubNavigation();
-    renderWithProviders(<LoginPage />);
-    // The landing waits for the button: only start=1 starts, on the server.
+    // The server renders a workspace landing only right after a session
+    // ended (#1947 D5); it waits for the button.
+    renderWithProviders(<LoginPage ended="signed_out" />);
     expect(assign).not.toHaveBeenCalled();
     await userEvent.setup().click(screen.getByRole("button", { name: "Sign in" }));
     expect(assign).toHaveBeenCalledWith(
@@ -400,10 +401,8 @@ describe("LoginPage", () => {
       await waitFor(() => expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled());
       expect(assign).not.toHaveBeenCalled();
       expect(request).not.toHaveBeenCalled();
-      expect(screen.getByRole("link", { name: "Find my accounts by email" })).toHaveAttribute(
-        "href",
-        "/login?find=accounts",
-      );
+      // Sign in only (#1947 D8): the finder is no longer a sign-in page.
+      expect(screen.queryByRole("link", { name: "Find my accounts by email" })).toBeNull();
     });
 
     it("never says signed out for an idle end", () => {
@@ -421,15 +420,15 @@ describe("LoginPage", () => {
       expect(screen.getByRole("status")).toHaveTextContent("Loading");
     });
 
-    // Design spec D6 (formerly D5a): no auth request yet, so the emailed-code
-    // finder (#1751 D7: now the fallback) renders no credential form and
-    // starts nothing.
-    it("renders the email finder without a credential form when asked for it", async () => {
+    // #1947 D4: an old finder bookmark rendered after a sign-out is the
+    // ordinary landing, never an email form.
+    it("renders an old finder bookmark as the ordinary landing", async () => {
       window.history.pushState({}, "", "/login?find=accounts");
       const assign = stubNavigation();
-      renderWithProviders(<LoginPage />);
-      expect(await screen.findByLabelText("Email")).toBeInTheDocument();
-      expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
+      renderWithProviders(<LoginPage ended="signed_out" />);
+      expect(screen.getByText("You are signed out.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
+      expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
       expect(assign).not.toHaveBeenCalled();
     });
 
@@ -493,11 +492,9 @@ describe("LoginPage", () => {
         "href",
         `/recover-password?authRequest=${encodeURIComponent(AUTH_REQUEST_ID)}`,
       );
-      // The finder stays a separate, explicit link.
-      expect(screen.getByRole("link", { name: "Find my accounts by email" })).toHaveAttribute(
-        "href",
-        "/login?find=accounts",
-      );
+      // Sign in and Forgot password? only (#1947 D3).
+      expect(screen.queryByRole("link", { name: "Find my accounts by email" })).toBeNull();
+      expect(screen.queryByRole("checkbox")).toBeNull();
     });
 
     beforeEach(() => {
@@ -509,15 +506,13 @@ describe("LoginPage", () => {
       vi.unstubAllEnvs();
     });
 
-    // #1751 spec D1/D7: an unscoped request is the single card. It says so,
-    // and keeps the emailed-code finder one link away.
+    // #1751 spec D1: an unscoped request is the single card, and says so.
     it("presents an unscoped request as the single email and password card", async () => {
       stubAuthFlow();
       renderWithProviders(<LoginPage />);
       expect(await screen.findByText("Sign in with your email and password.")).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Find my accounts by email" })).toHaveAttribute(
-        "href",
-        "/login?find=accounts",
+      expect(screen.getAllByRole("link").map((link) => link.textContent)).not.toContain(
+        "Find my accounts by email",
       );
     });
 
@@ -596,30 +591,38 @@ describe("LoginPage", () => {
       );
     });
 
-    it("remembers the accepted username on this browser without storing the password", async () => {
+    // #1947 D3 (audit A7): nothing this browser stored fills the field, and the
+    // key "Remember my username" used is deleted on load, before anyone signs
+    // in, so a shared terminal stops showing the previous person's email.
+    it("never prefills a stored username and forgets it on load", async () => {
+      window.localStorage.setItem(
+        "helivanta.login.remembered-username",
+        JSON.stringify({ enabled: true, username: "previous@example.invalid" }),
+      );
       stubAuthFlow();
       vi.stubGlobal("location", { ...window.location, assign: vi.fn() });
-      const first = renderWithProviders(<LoginPage />);
-      await first.user.type(
-        await screen.findByLabelText("Email or username"),
-        "test@example.invalid",
-      );
-      await first.user.type(screen.getByLabelText("Password"), "synthetic-password");
-      expect(screen.getByRole("checkbox", { name: "Remember my username" })).toBeChecked();
-      await first.user.click(screen.getByRole("button", { name: "Sign in" }));
+
+      const { user } = renderWithProviders(<LoginPage />);
+
+      expect(await screen.findByLabelText("Email or username")).toHaveValue("");
+      expect(window.localStorage.getItem("helivanta.login.remembered-username")).toBeNull();
+      expect(screen.queryByRole("checkbox")).toBeNull();
+      expect(screen.queryByText("Remember my username")).toBeNull();
+      await user.type(screen.getByLabelText("Email or username"), "test@example.invalid");
+      await user.type(screen.getByLabelText("Password"), "synthetic-password");
+      await user.click(screen.getByRole("button", { name: "Sign in" }));
       await waitFor(() => expect(window.location.assign).toHaveBeenCalled());
-      expect(
-        JSON.parse(window.localStorage.getItem("helivanta.login.remembered-username")!),
-      ).toEqual({
-        enabled: true,
-        username: "test@example.invalid",
-      });
-      first.unmount();
-      renderWithProviders(<LoginPage />);
-      await waitFor(() =>
-        expect(screen.getByLabelText("Email or username")).toHaveValue("test@example.invalid"),
+      // A sign-in stores nothing either.
+      expect(window.localStorage.length).toBe(0);
+    });
+
+    it("forgets a stored username on the landing too", () => {
+      window.localStorage.setItem(
+        "helivanta.login.remembered-username",
+        JSON.stringify({ enabled: true, username: "previous@example.invalid" }),
       );
-      expect(screen.getByLabelText("Password")).toHaveValue("");
+      renderWithProviders(<LoginPage ended="signed_out" />);
+      expect(window.localStorage.getItem("helivanta.login.remembered-username")).toBeNull();
     });
 
     it("submits credentials autofilled without React change events", async () => {
@@ -651,36 +654,11 @@ describe("LoginPage", () => {
       expect(password).toHaveAttribute("autocomplete", "current-password");
     });
 
-    it("removes the remembered username when the user opts out", async () => {
-      window.localStorage.setItem(
-        "helivanta.login.remembered-username",
-        JSON.stringify({
-          enabled: true,
-          username: "previous@example.invalid",
-        }),
-      );
-      stubAuthFlow();
-      const first = renderWithProviders(<LoginPage />);
-      await waitFor(() =>
-        expect(screen.getByLabelText("Email or username")).toHaveValue("previous@example.invalid"),
-      );
-      await first.user.click(screen.getByRole("checkbox", { name: "Remember my username" }));
-      expect(
-        JSON.parse(window.localStorage.getItem("helivanta.login.remembered-username")!),
-      ).toEqual({ enabled: false, username: "" });
-      first.unmount();
-      renderWithProviders(<LoginPage />);
-      await waitFor(() =>
-        expect(screen.getByRole("checkbox", { name: "Remember my username" })).not.toBeChecked(),
-      );
-      expect(screen.getByLabelText("Email or username")).toHaveValue("");
-    });
-
-    it("keeps sign-in usable when remembered-username storage is blocked", async () => {
+    it("keeps sign-in usable when browser storage is blocked", async () => {
       const get = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
         throw new Error("blocked");
       });
-      const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      const set = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
         throw new Error("blocked");
       });
       try {
@@ -712,7 +690,7 @@ describe("LoginPage", () => {
 
     // The card after discovery is the password step of the same sign-in, not a
     // second login: it carries the email discovery proved and says so.
-    it("prefills the email account discovery proved over a remembered username", async () => {
+    it("prefills the email the authorize URL carried, never a stored one", async () => {
       window.localStorage.setItem(
         "helivanta.login.remembered-username",
         JSON.stringify({ enabled: true, username: "someone.else" }),
@@ -744,52 +722,9 @@ describe("LoginPage", () => {
       expect(screen.getByText("Enter your password to continue.")).toBeInTheDocument();
     });
 
-    // #1780: each workspace has its own login, so a pinned card offers only a
-    // name remembered for that same workspace, and stores it against it.
-    it.each([
-      ["another workspace", "helivanta-22222222-2222-4222-8222-222222222222", ""],
-      ["no known workspace", undefined, ""],
-      ["this workspace", "helivanta-11111111-1111-4111-8111-111111111111", "owner@example.test"],
-    ])(
-      "pins the remembered username to its workspace (%s)",
-      async (_case, organization, expected) => {
-        const pinned = "helivanta-11111111-1111-4111-8111-111111111111";
-        window.localStorage.setItem(
-          "helivanta.login.remembered-username",
-          JSON.stringify({ enabled: true, username: "owner@example.test", organization }),
-        );
-        stubAuthFlow({
-          authRequest: () =>
-            jsonResponse(200, {
-              id: AUTH_REQUEST_ID,
-              client_id: "helivanta-web",
-              redirect_uri: "http://localhost:4301/api/v1/auth/oidc/callback",
-              scope: ["openid", "profile", "email", `urn:zitadel:iam:org:id:${pinned}`],
-              policies: {
-                allow_password: true,
-                second_factors: ["totp"],
-                ignore_unknown_usernames: false,
-              },
-            }),
-        });
-        vi.stubGlobal("location", { ...window.location, assign: vi.fn() });
-        const { user } = renderWithProviders(<LoginPage />);
-        const field = await screen.findByLabelText("Email or username");
-        expect(field).toHaveValue(expected);
-        await user.clear(field);
-        await user.type(field, "b-owner@example.test");
-        await user.type(screen.getByLabelText("Password"), "synthetic-password");
-        await user.click(screen.getByRole("button", { name: "Sign in" }));
-        await waitFor(() => expect(window.location.assign).toHaveBeenCalled());
-        expect(
-          JSON.parse(window.localStorage.getItem("helivanta.login.remembered-username")!),
-        ).toEqual({ enabled: true, username: "b-owner@example.test", organization: pinned });
-      },
-    );
-
-    // #1820 spec D3/D4: the checkbox saves the name against the pinned
-    // workspace, and a pinned card can be left for the unscoped card.
-    it("keeps the pinned workspace when the remember checkbox changes, and can be left", async () => {
+    // #1820 spec D3: a pinned card can be left for the unscoped card; that is
+    // its one quiet link (#1947 D3), and nothing stored fills its field.
+    it("offers a pinned card only the way back to the unscoped card", async () => {
       const pinned = "helivanta-11111111-1111-4111-8111-111111111111";
       window.localStorage.setItem(
         "helivanta.login.remembered-username",
@@ -809,18 +744,13 @@ describe("LoginPage", () => {
             },
           }),
       });
-      const { user } = renderWithProviders(<LoginPage />);
-      expect(await screen.findByLabelText("Email or username")).toHaveValue("owner@example.test");
-      const remember = screen.getByRole("checkbox", { name: "Remember my username" });
-      await user.click(remember);
-      await user.click(remember);
-      expect(
-        JSON.parse(window.localStorage.getItem("helivanta.login.remembered-username")!),
-      ).toEqual({ enabled: true, username: "owner@example.test", organization: pinned });
+      renderWithProviders(<LoginPage />);
+      expect(await screen.findByLabelText("Email or username")).toHaveValue("");
       expect(
         screen.getByRole("link", { name: "Not your workspace? Sign in with your email" }),
       ).toHaveAttribute("href", "/login");
       expect(screen.queryByRole("link", { name: "Find my accounts by email" })).toBeNull();
+      expect(screen.queryByRole("checkbox")).toBeNull();
     });
 
     // Repo-wide: native browser validation is banned (docs/standards/
@@ -1146,7 +1076,6 @@ describe("LoginPage", () => {
         const { user } = renderWithProviders(<LoginPage />);
         const button = await screen.findByRole("button", { name: "Sign in" });
         expect(assign).not.toHaveBeenCalled();
-        expect(screen.getByRole("link", { name: "Find my accounts by email" })).toBeInTheDocument();
         await user.click(button);
 
         await waitFor(() => expect(assign).toHaveBeenCalledWith(EMAIL_START));
@@ -2343,13 +2272,5 @@ describe("sign-in steps (#1854)", () => {
     await waitFor(() => expect(loginName).toHaveFocus());
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading).not.toHaveAttribute("tabindex");
-  });
-
-  it("makes the whole remember-username row its target, at least 24px tall", async () => {
-    stubAuthFlow();
-    renderWithProviders(<LoginPage />);
-    const remember = await screen.findByRole("checkbox", { name: "Remember my username" });
-    expect(remember.closest("label")).toHaveClass("min-h-6");
-    expect(remember).toHaveClass("size-4", "accent-primary");
   });
 });

@@ -16,18 +16,23 @@ import { MfaCodeForm } from "./mfa-code-form";
 
 type Props = {
   onSelect: (tenantId: string, email?: string) => Promise<unknown>;
-  // Forgot password (#1939): the code is mailed as the reset message and only
-  // such a proof can be adopted for a reset. The finder leaves this unset.
-  purpose?: "password_recovery";
 };
 
-export function AccountDiscovery({ onSelect, purpose }: Props) {
+// A quiet text action, styled like the auth cards' links (#1947 D8).
+const QUIET_ACTION =
+  "font-medium underline underline-offset-4 disabled:pointer-events-none disabled:opacity-50";
+
+// The unscoped Forgot-password step (#1939): one emailed code, then the
+// account. The code is mailed as the reset message and only such a proof can
+// be adopted for a reset. The finder that also used this is no longer a
+// sign-in page (#1947 D4), so recovery is its only purpose.
+export function AccountDiscovery({ onSelect }: Props) {
   const [phase, setPhase] = useState<"email" | "code" | "choices">("email");
   const [choices, setChoices] = useState<AccountDiscoveryChoice[]>([]);
   const emailForm = useZodForm(AccountDiscoveryRequestContract, { email: "" });
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string | undefined>();
-  const send = useApiMutation((email: string) => requestAccountCode(email, purpose), {
+  const send = useApiMutation((email: string) => requestAccountCode(email, "password_recovery"), {
     suppressErrorToast: true,
     onSuccess: () => {
       setCode("");
@@ -52,10 +57,9 @@ export function AccountDiscovery({ onSelect, purpose }: Props) {
     },
     { suppressErrorToast: true },
   );
-  const recover = useApiMutation(loadChoices, { suppressErrorToast: true });
   const select = useApiMutation(choose, { suppressErrorToast: true });
-  const pending = send.isPending || verify.isPending || recover.isPending || select.isPending;
-  const error = send.error ?? verify.error ?? recover.error ?? select.error;
+  const pending = send.isPending || verify.isPending || select.isPending;
+  const error = send.error ?? verify.error ?? select.error;
 
   // Focus follows the phase (#1854 D2): the pressed button unmounts with its
   // phase. The email and code phases have no heading of their own, so their
@@ -93,9 +97,7 @@ export function AccountDiscovery({ onSelect, purpose }: Props) {
             />
           </Field>
           <p className="text-sm text-muted-foreground">
-            {purpose
-              ? "Enter the email for your account. We'll send a code to check it's yours."
-              : "We’ll email a code to help you securely find your hospital or pharmacy accounts."}
+            Enter the email for your account. We&apos;ll send a code to check it&apos;s yours.
           </p>
           <Button type="submit" size="lg" className="w-full" disabled={pending}>
             {pending ? "Sending code…" : "Send code"}
@@ -125,43 +127,37 @@ export function AccountDiscovery({ onSelect, purpose }: Props) {
             loading={pending}
             error={codeError}
             label="Email verification code"
-            submitLabel={verify.isPending ? "Verifying…" : "Verify email"}
+            submitLabel={verify.isPending ? "Verifying…" : "Verify"}
           />
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
+          {/* One quiet resend line and one back link (#1947 D2). "Show my
+              accounts again" is gone: before a verified code it could only
+              be refused. */}
+          <p className="text-center text-sm text-muted-foreground">
+            Didn&apos;t get it?{" "}
+            <button
+              type="button"
+              className={QUIET_ACTION}
               disabled={pending}
               onClick={() => {
                 verify.reset();
-                recover.reset();
                 send.mutate(emailForm.getValues("email"));
               }}
             >
               Send a new code
-            </Button>
-            <Button
-              variant="ghost"
-              disabled={pending}
-              onClick={() => {
-                verify.reset();
-                recover.mutate();
-              }}
-            >
-              Show my accounts again
-            </Button>
-            <Button
-              variant="ghost"
-              disabled={pending}
-              onClick={() => {
-                send.reset();
-                verify.reset();
-                recover.reset();
-                setPhase("email");
-              }}
-            >
-              Use another email
-            </Button>
-          </div>
+            </button>
+          </p>
+          <button
+            type="button"
+            className={`block w-full text-center text-sm text-muted-foreground ${QUIET_ACTION}`}
+            disabled={pending}
+            onClick={() => {
+              send.reset();
+              verify.reset();
+              setPhase("email");
+            }}
+          >
+            Use another email
+          </button>
         </>
       ) : (
         <>
@@ -198,20 +194,20 @@ export function AccountDiscovery({ onSelect, purpose }: Props) {
           <p className="text-sm text-muted-foreground">
             Each account uses its own password and two-step verification.
           </p>
-          <Button
-            variant="ghost"
+          <button
+            type="button"
+            className={`block w-full text-center text-sm text-muted-foreground ${QUIET_ACTION}`}
             disabled={pending}
             onClick={() => {
               select.reset();
               send.reset();
               verify.reset();
-              recover.reset();
               setChoices([]);
               setPhase("email");
             }}
           >
             Use another email
-          </Button>
+          </button>
         </>
       )}
       {error ? (

@@ -40,13 +40,11 @@ import {
   LoginBrandingProvider,
   TenantLoginLayout,
   TenantLoginHeading,
-  retainLoginBrandingTenant,
 } from "@/components/login-branding";
 import { peekSetupResume, takeSetupResume, type SetupJourney } from "@/lib/setup-resume";
 import { SignupProgress } from "@/components/signup-progress";
 import { oidcStartHref } from "@/lib/oidc-start";
 import type { SessionEnded } from "@/lib/login-decision";
-import { AccountDiscovery } from "@/components/account-discovery";
 import { MfaCodeForm } from "@/components/mfa-code-form";
 import { RenewalFailedError, renewSession, type RenewalResult } from "@/lib/renew";
 import {
@@ -104,8 +102,20 @@ export function LoginCard({ view, ended }: { view: LoginView; ended?: SessionEnd
   );
 }
 
+// The key "Remember my username" stored under until #1947 D3 removed it. Every
+// /login visit deletes it, so a shared terminal stops showing the previous
+// person's email before anyone signs in.
+const REMEMBERED_USERNAME_KEY = "helivanta.login.remembered-username";
+
 function LoginPageContent({ view, ended }: { view: LoginView; ended?: SessionEnded }) {
   const params = useSearchParams();
+  useEffect(() => {
+    try {
+      window.localStorage.removeItem(REMEMBERED_USERNAME_KEY);
+    } catch {
+      // Blocked storage holds nothing to forget.
+    }
+  }, []);
   if (view === "signoutFailed") return <SignOutFailedLanding />;
   const authRequestId = params.get("authRequest");
   if (authRequestId) {
@@ -267,10 +277,6 @@ function AuthLoadingCard({ resume }: { resume: SetupJourney | null }) {
 //  - success → CredentialForm, unchanged.
 // The scope prefix that pins an auth request to one Zitadel organisation.
 const ORGANIZATION_SCOPE_PREFIX = "urn:zitadel:iam:org:id:";
-
-// The emailed-code account finder, kept as the fallback to the single card
-// (#1751 spec D7): no remembered account, no password to hand, or recovery.
-const FIND_ACCOUNTS_HREF = "/login?find=accounts";
 
 function ValidatedCredentialForm({ authRequestId }: { authRequestId: string }) {
   // Whoever signs in now owns this browser's permission cache. The browser
@@ -626,35 +632,6 @@ const credentialsSchema = z.object({
   password: z.string().min(1, "Enter your password"),
 });
 
-const rememberedUsernameKey = "helivanta.login.remembered-username";
-const rememberedUsernameSchema = z.object({
-  enabled: z.boolean(),
-  username: z.string().max(320),
-  organization: z.string().max(64).optional(),
-});
-
-function readRememberedUsername(): z.infer<typeof rememberedUsernameSchema> {
-  try {
-    const raw = window.localStorage.getItem(rememberedUsernameKey);
-    const saved = raw ? rememberedUsernameSchema.safeParse(JSON.parse(raw)) : null;
-    if (saved?.success) return saved.data;
-  } catch {
-    // Sign-in stays available when browser storage is blocked.
-  }
-  return { enabled: true, username: "" };
-}
-
-function saveRememberedUsername(enabled: boolean, username: string, organization?: string) {
-  try {
-    window.localStorage.setItem(
-      rememberedUsernameKey,
-      JSON.stringify({ enabled, username: enabled ? username : "", organization }),
-    );
-  } catch {
-    // Sign-in stays available when browser storage is blocked.
-  }
-}
-
 // The credential step itself (spec D2/D6/D7). Renders only once
 // ValidatedCredentialForm's mount-time check confirms the auth request is
 // still good — see LoginPage's header comment for the full outcome
@@ -688,26 +665,15 @@ function CredentialForm({
   organization?: string;
   onResult: (result: PasswordCheckResult, currentPassword: string, loginName: string) => void;
 }) {
-  // Lazy reads are hydration-safe: this form only mounts after a client-side request check.
   const scoped = organization !== undefined;
-  const [remembered] = useState(readRememberedUsername);
-  // Each workspace has its own login (ADR-0070): a pinned card offers only a
-  // name remembered for that same workspace (#1780). A name saved on the
-  // unscoped card, or before names carried a workspace, belongs to no known
-  // workspace, so a pinned card leaves the field empty rather than guess.
-  const rememberedName =
-    remembered.enabled && (!scoped || remembered.organization === organization)
-      ? remembered.username
-      : "";
-  // The email discovery just proved beats a name remembered from an earlier visit.
-  // Bounded like the remembered name: the hint is whatever the authorize URL carried.
+  // Nothing this browser remembers fills the field (#1947 D3): only the hint
+  // the authorize URL carried, bounded, and the browser's own autofill.
   const [values, setValues] = useState<AuthCredentialValues>(() => ({
-    loginName: loginHint?.slice(0, 320) || rememberedName,
+    loginName: loginHint?.slice(0, 320) ?? "",
     password: "",
   }));
   const [loginNameError, setLoginNameError] = useState<string | undefined>();
   const [passwordError, setPasswordError] = useState<string | undefined>();
-  const [rememberUsername, setRememberUsername] = useState(remembered.enabled);
   const formRef = useRef<HTMLFormElement>(null);
 
   // The result carries the password that was SUBMITTED, not whatever the
@@ -728,13 +694,8 @@ function CredentialForm({
         loginName: submitted.loginName,
       })),
     {
-      // LoginFlow's advance decides the next step; this form only records
-      // the name it was given.
-      onSuccess: ({ result, password, loginName }) => {
-        if (result.outcome !== "blocked")
-          saveRememberedUsername(rememberUsername, loginName, organization);
-        onResult(result, password, loginName);
-      },
+      // LoginFlow's advance decides the next step.
+      onSuccess: ({ result, password, loginName }) => onResult(result, password, loginName),
       // AuthCredentialForm's own `error` prop is this mutation's error
       // surface (spec D5/D6) — it sits next to the fields and is what a
       // screen reader user focused on the form expects. useApiMutation's
@@ -828,31 +789,19 @@ function CredentialForm({
         >
           Forgot password?
         </a>
-        {/* The whole row is the target, at least 24px (WCAG 2.5.8, #1854 D4). */}
-        <label className="mt-4 flex min-h-6 cursor-pointer items-center gap-2 text-sm text-muted-foreground">
-          <input
-            type="checkbox"
-            className="size-4 accent-primary"
-            checked={rememberUsername}
-            disabled={submit.isPending}
-            onChange={(event) => {
-              const enabled = event.target.checked;
-              setRememberUsername(enabled);
-              saveRememberedUsername(enabled, values.loginName, organization);
-            }}
-          />
-          Remember my username
-        </label>
-
         {/* A pinned card can be left (#1820 spec D3): plain /login is unscoped.
-            Never prefetched: plain /login starts a sign-in (#915 I3). */}
-        <Link
-          href={scoped ? "/login" : FIND_ACCOUNTS_HREF}
-          prefetch={false}
-          className="mt-2 block text-sm text-muted-foreground underline underline-offset-4"
-        >
-          {scoped ? "Not your workspace? Sign in with your email" : "Find my accounts by email"}
-        </Link>
+            Never prefetched: plain /login starts a sign-in (#915 I3). The
+            unscoped card has no second link: it resolves the account itself
+            and Forgot password? covers recovery (#1947 D3). */}
+        {scoped ? (
+          <Link
+            href="/login"
+            prefetch={false}
+            className="mt-2 block text-sm text-muted-foreground underline underline-offset-4"
+          >
+            Not your workspace? Sign in with your email
+          </Link>
+        ) : null}
 
         <p className="mt-6 text-center text-xs text-muted-foreground">
           Need access? Contact your organisation&apos;s administrator.
@@ -1754,9 +1703,7 @@ function RedirectLanding({
 }) {
   const params = useSearchParams();
   const workspace = params.get("workspace") ?? "";
-  // The emailed-code finder, asked for explicitly (FIND_ACCOUNTS_HREF).
-  const findAccounts = !workspace && params.get("find") === "accounts";
-  const shouldStart = autoStart && !workspace && !findAccounts && !message;
+  const shouldStart = autoStart && !workspace && !message;
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(shouldStart);
   // React's development double-mount must not start two navigations.
@@ -1813,31 +1760,10 @@ function RedirectLanding({
           </p>
         </div>
 
-        {!findAccounts ? (
-          <>
-            <Button size="lg" className="w-full" onClick={signIn} disabled={starting}>
-              Sign in
-            </Button>
-            {workspace ? null : (
-              <Link
-                href={FIND_ACCOUNTS_HREF}
-                className="block text-center text-sm text-muted-foreground underline underline-offset-4"
-              >
-                Find my accounts by email
-              </Link>
-            )}
-          </>
-        ) : (
-          <AccountDiscovery
-            onSelect={async (tenantId, email) => {
-              retainLoginBrandingTenant(tenantId);
-              // The credential card prefills the email discovery proved.
-              window.location.assign(
-                oidcStartHref({ purpose: "workspace-login", tenantId }, email),
-              );
-            }}
-          />
-        )}
+        {/* Sign in only (#1947 D8): the finder is no longer a sign-in page. */}
+        <Button size="lg" className="w-full" onClick={signIn} disabled={starting}>
+          Sign in
+        </Button>
 
         {error ? (
           <p role="alert" className="text-sm text-destructive">

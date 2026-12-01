@@ -10,6 +10,7 @@ import {
   useApiQuery,
   CustomerSignupReceiptContract,
 } from "@helivanta/api";
+import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { ApiError } from "@helivanta/api";
 import { Button, Field, RequestFailure, useZodForm } from "@helivanta/ui";
@@ -170,7 +171,13 @@ export function SignupVerification() {
         ) : (
           <>
             <p>Next, set your password. We&apos;ll email you a link.</p>
-            <Button type="button" disabled={delivery.isPending} onClick={() => delivery.mutate()}>
+            <Button
+              type="button"
+              size="lg"
+              className="w-full"
+              disabled={delivery.isPending}
+              onClick={() => delivery.mutate()}
+            >
               Send password link
             </Button>
             {delivery.isSuccess && (
@@ -239,7 +246,7 @@ export function SignupVerification() {
               {...form.register("confirmation")}
             />
           </Field>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" size="lg" className="w-full" disabled={pending}>
             Set password
           </Button>
         </form>
@@ -297,12 +304,14 @@ function SignupSignin({ tenantId }: { tenantId: string }) {
     return (
       <div className="space-y-4">
         <p role="alert">We couldn&apos;t open sign-in. Try again.</p>
-        <a
-          className="underline underline-offset-4"
-          href={`/login?workspace=${encodeURIComponent(tenantId)}`}
-        >
-          Sign in
-        </a>
+        {/* One full-width action (#1947 D8). The workspace link starts the
+            scoped sign-in on arrival (#1947 D5). Never prefetched: it starts
+            a sign-in (#915 I3). */}
+        <Button asChild size="lg" className="w-full">
+          <Link href={`/login?workspace=${encodeURIComponent(tenantId)}`} prefetch={false}>
+            Sign in
+          </Link>
+        </Button>
       </div>
     );
   // The heading above already says "Signing you in" (#1937 D3).

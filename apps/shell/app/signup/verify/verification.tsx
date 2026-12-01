@@ -15,6 +15,7 @@ import { ApiError } from "@helivanta/api";
 import { Button, Field, RequestFailure, useZodForm } from "@helivanta/ui";
 import { signinForCustomerSignup } from "@/lib/signup-signin";
 import { markSetupResume } from "@/lib/setup-resume";
+import { SignupProgress } from "@/components/signup-progress";
 import { emailRequestRefusal } from "../signup-form";
 
 type Link = { phase: "email" | "password"; userId: string; code: string };
@@ -125,6 +126,7 @@ export function SignupVerification() {
   if (receipt?.state === "needs_support" || (receipt?.state === "provisioning" && !passwordDone))
     return (
       <div className="space-y-5">
+        {receipt.state === "provisioning" && <SignupProgress current="secure" />}
         <h1 className="text-2xl font-medium">
           {receipt.state === "needs_support" ? "Setup needs a hand" : "Setting up your workspace"}
         </h1>
@@ -138,6 +140,7 @@ export function SignupVerification() {
   if (passwordDone)
     return (
       <div className="space-y-5">
+        <SignupProgress current="secure" />
         <h1 className="text-2xl font-medium">
           {ready ? "Signing you in" : "Setting up your workspace"}
         </h1>
@@ -194,6 +197,7 @@ export function SignupVerification() {
   const pending = verify.isPending || password.isPending;
   return (
     <div className="space-y-5">
+      <SignupProgress current={link.phase === "email" ? "verify" : "password"} />
       <h1 className="text-2xl font-medium">Set your password</h1>
       {link.phase === "email" && <p>This also confirms your email address.</p>}
       {problem === "expired" && <p role="alert">This link has expired or was already used.</p>}
@@ -284,7 +288,7 @@ function SignupSignin({ tenantId }: { tenantId: string }) {
       .then(() => {
         // The password was just set here, so the server may have parked a
         // session: /login resumes it instead of asking again (#1778).
-        markSetupResume();
+        markSetupResume("signup");
         return signinForCustomerSignup(tenantId);
       })
       .catch(() => setFailed(true));
@@ -301,7 +305,13 @@ function SignupSignin({ tenantId }: { tenantId: string }) {
         </a>
       </div>
     );
-  return <p role="status">Opening sign-in…</p>;
+  // The heading above already says "Signing you in" (#1937 D3).
+  return (
+    <div role="status" className="flex justify-center py-2">
+      <Loader2 aria-hidden className="size-5 animate-spin text-muted-foreground" />
+      <span className="sr-only">Loading</span>
+    </div>
+  );
 }
 
 function signupLinkStore() {

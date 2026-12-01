@@ -15,6 +15,7 @@ import {
 } from "@helivanta/api";
 import { Button, Field, FormSelectField, RequestFailure, useZodForm } from "@helivanta/ui";
 import { TenantLoginCard } from "@/components/login-branding";
+import { SignupProgress, type SignupStage } from "@/components/signup-progress";
 import { signinForCustomerSignup } from "@/lib/signup-signin";
 
 // The wire contract leaves these fields bare strings; the form checks them, as
@@ -35,10 +36,24 @@ export function SignupForm() {
   const { progress, create, resend, begin } = useCustomerSignup();
   const parsed = CustomerSignupReceiptContract.safeParse(progress.data);
   const [step, setStep] = useState<1 | 2>(1);
+  const notStarted = parsed.success && parsed.data.state === "not_started";
+  // Read here so the progress indicator only shows over a form that is open.
+  const release = usePublicReleaseCapabilities(notStarted);
   // Only the first step is an entry page with the branding story beside it (#1767 D1).
-  const entry = parsed.success && parsed.data.state === "not_started" && step === 1;
+  const entry = notStarted && step === 1;
+  const formOpen = notStarted && release.available && !release.isPending && !release.isError;
+  // #1937 D2: the form's two steps, then "Check your email". Other states are
+  // not signup steps on this page and show no indicator.
+  const stage: SignupStage | null = formOpen
+    ? step === 1
+      ? "organisation"
+      : "you"
+    : parsed.success && parsed.data.state === "email_action_required"
+      ? "verify"
+      : null;
   return (
     <TenantLoginCard entry={entry} label="Workspace registration">
+      {stage && <SignupProgress current={stage} />}
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">
           Bring your organisation into Helivanta.
@@ -53,6 +68,7 @@ export function SignupForm() {
         create={create}
         resend={resend}
         begin={begin}
+        release={release}
         step={step}
         setStep={setStep}
       />
@@ -68,10 +84,12 @@ function SignupSteps({
   create,
   resend,
   begin,
+  release,
   step,
   setStep,
 }: Signup & {
   parsed: ReturnType<typeof CustomerSignupReceiptContract.safeParse>;
+  release: ReturnType<typeof usePublicReleaseCapabilities>;
   step: 1 | 2;
   setStep: (step: 1 | 2) => void;
 }) {
@@ -88,7 +106,6 @@ function SignupSteps({
     owner: { givenName: "", familyName: "", email: "" },
   });
   const notStarted = parsed.success && parsed.data.state === "not_started";
-  const release = usePublicReleaseCapabilities(notStarted);
   useEffect(() => {
     if (
       begin.isSuccess &&

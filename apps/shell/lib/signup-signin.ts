@@ -6,7 +6,7 @@ import { markSetupResume } from "./setup-resume";
 // The API's start forces a fresh authentication (prompt=login and its
 // auth_time check), which max_age=0 asked for in the browser flow.
 export function signinAfterStaffSetup(): void {
-  markSetupResume();
+  markSetupResume("staff");
   window.location.assign(oidcStartHref({ purpose: "email-login" }));
 }
 

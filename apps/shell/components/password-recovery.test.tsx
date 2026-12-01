@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { render, screen, waitFor, within } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@helivanta/api/testing";
 import { PasswordRecovery } from "./password-recovery";
@@ -53,9 +54,9 @@ it("prepares before password entry and never resubmits an uncertain password", a
   stubFetch(fetch);
   const { user } = renderWithProviders(<PasswordRecovery authRequestId="V2_test" />);
   expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
-  expect(await screen.findByText("Your email is verified. Choose a new password.")).toBeVisible();
-  await user.click(await screen.findByRole("button", { name: "Choose a new password" }));
+  // The form follows the verified status without a click (#1947 D1).
   await user.type(await screen.findByLabelText("New password"), "Synthetic-secret-123!");
+  expect(screen.queryByRole("button", { name: "Choose a new password" })).toBeNull();
   await user.type(screen.getByLabelText("Confirm new password"), "Synthetic-secret-123!");
   await user.click(screen.getByRole("button", { name: "Set new password" }));
   expect(
@@ -72,8 +73,12 @@ it("prepares before password entry and never resubmits an uncertain password", a
     calls.findIndex((c) => c.url.endsWith("/password")),
   );
   await user.click(screen.getByRole("button", { name: "Cancel and start again" }));
-  await screen.findByRole("button", { name: "Choose a new password" });
+  // Cancelled is a new decision point: one fresh command, then the form again.
+  await screen.findByLabelText("New password");
   expect(calls.find((c) => c.url.endsWith("/cancel"))?.body).not.toHaveProperty("password");
+  const prepares = calls.filter((c) => c.url.endsWith("/prepare"));
+  expect(prepares).toHaveLength(2);
+  expect(prepares[1]?.body?.command_id).not.toBe(prepares[0]?.body?.command_id);
 });
 
 it("restores a prepared attempt after reload and cancels using its HttpOnly marker", async () => {
@@ -103,6 +108,7 @@ it("verifies an eight-digit code and stops offering mail once verified", async (
   let verified = false;
   stubFetch(
     vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/prepare")) return Response.json({ state: "prepared" });
       if (url.endsWith("/verify")) {
         verified = true;
         return Response.json({ state: "verified" });
@@ -120,13 +126,12 @@ it("verifies an eight-digit code and stops offering mail once verified", async (
     await screen.findByRole("group", { name: "Recovery email code" }),
   ).getAllByRole("textbox");
   expect(digits).toHaveLength(8);
-  expect(
-    screen.getByText(
-      "You can ask for up to three codes an hour and ten a day. If the email doesn't arrive, check your spam folder.",
-    ),
-  ).toBeVisible();
+  // Verify and one quiet resend line (#1947 D2); the limits live in the 429.
+  expect(screen.getByRole("button", { name: "Verify" })).toBeInTheDocument();
+  expect(screen.getByText(/Didn't get it\?/)).toHaveTextContent("Didn't get it? Send a new code");
+  expect(screen.queryByText(/three codes an hour/)).toBeNull();
   for (let i = 0; i < 8; i++) await user.type(digits[i]!, String(i + 1));
-  await screen.findByRole("button", { name: "Choose a new password" });
+  await screen.findByLabelText("New password");
   expect(screen.queryByRole("button", { name: "Send a new code" })).not.toBeInTheDocument();
   expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
 });
@@ -134,16 +139,33 @@ it("verifies an eight-digit code and stops offering mail once verified", async (
 it("shows completion only for an acknowledged completed receipt and returns to normal sign-in", async () => {
   stubFetch(vi.fn(async () => Response.json({ state: "completed" })));
   renderWithProviders(<PasswordRecovery authRequestId="V2_test" />);
+  // One heading, one line, one way on (#1947 D1).
   expect(
-    await screen.findByRole("link", { name: "Sign in with your new password" }),
-  ).toHaveAttribute("href", "/login?authRequest=V2_test");
+    await screen.findByRole("heading", { level: 1, name: "Password updated" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+    "href",
+    "/login?authRequest=V2_test",
+  );
+  expect(screen.getAllByRole("link")).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
   expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
+});
+
+it("heads every other step Recover your password", async () => {
+  stubFetch(vi.fn(async () => Response.json({ state: "prepared" })));
+  renderWithProviders(<PasswordRecovery authRequestId="V2_test" />);
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Recover your password" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Back to sign in" })).toBeInTheDocument();
 });
 
 it("recovers a consumed code after its verification response was lost", async () => {
   let verified = false;
   stubFetch(
     vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/prepare")) return Response.json({ state: "prepared" });
       if (url.endsWith("/verify")) {
         verified = true;
         return Response.json({ error: "password_recovery_unavailable" }, { status: 503 });
@@ -161,7 +183,7 @@ it("recovers a consumed code after its verification response was lost", async ()
   await user.keyboard("12345678");
   await screen.findByText(/could not be verified/i);
   await user.click(screen.getByRole("button", { name: "Check again" }));
-  await screen.findByRole("button", { name: "Choose a new password" });
+  await screen.findByLabelText("New password");
   expect(screen.queryByRole("button", { name: "Send a new code" })).not.toBeInTheDocument();
 });
 
@@ -170,6 +192,7 @@ it("retains a missing prepared intent after reload until safe cancellation", asy
   const cancel = vi.fn();
   stubFetch(
     vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/prepare")) return Response.json({ state: "prepared" });
       if (url.endsWith("/cancel")) {
         cancel(JSON.parse(String(init?.body)));
         cancelled = true;
@@ -188,9 +211,9 @@ it("retains a missing prepared intent after reload until safe cancellation", asy
   expect(screen.getAllByRole("button", { name: "Check again" })).toHaveLength(1);
   await user.click(screen.getByRole("button", { name: "Cancel and start again" }));
   await waitFor(() => expect(cancel).toHaveBeenCalledWith({}));
-  await screen.findByRole("button", { name: "Choose a new password" });
+  // Cancelled: a fresh command is prepared and its form shown.
+  await screen.findByLabelText("New password");
   expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
-  expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
 });
 
 it("keeps submitted passwords out of query/mutation cache and browser storage", async () => {
@@ -216,7 +239,6 @@ it("keeps submitted passwords out of query/mutation cache and browser storage", 
       <PasswordRecovery authRequestId="V2_test" />
     </QueryClientProvider>,
   );
-  await user.click(await screen.findByRole("button", { name: "Choose a new password" }));
   await user.type(await screen.findByLabelText("New password"), secret);
   await user.type(screen.getByLabelText("Confirm new password"), secret);
   await user.click(screen.getByRole("button", { name: "Set new password" }));
@@ -314,7 +336,6 @@ it("refuses an empty or mismatched new password inline without submitting it", a
   });
   stubFetch(fetch);
   const { user } = renderWithProviders(<PasswordRecovery authRequestId="V2_test" />);
-  await user.click(await screen.findByRole("button", { name: "Choose a new password" }));
   const password = await screen.findByLabelText("New password");
   const confirm = screen.getByLabelText("Confirm new password");
   expect(screen.getByText("Your organisation’s password policy applies.")).toBeVisible();
@@ -335,14 +356,69 @@ it("refuses an empty or mismatched new password inline without submitting it", a
 
 // #1856: the plain-language copy for states the flows above do not reach.
 it("offers another password after the policy refuses one", async () => {
-  stubFetch(vi.fn(async () => Response.json({ state: "refused" })));
+  let state = "refused";
+  const prepares: string[] = [];
+  stubFetch(
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/prepare")) {
+        prepares.push(JSON.parse(String(init?.body)).command_id);
+        state = "prepared";
+      }
+      return Response.json({ state });
+    }),
+  );
   renderWithProviders(<PasswordRecovery authRequestId="V2_test" />);
+  // The refusal stays above the fresh form it led to (#1947 D1).
+  expect(await screen.findByLabelText("New password")).toBeVisible();
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "That password doesn’t meet your organisation’s password policy. Choose another one.",
+  );
+  expect(prepares).toHaveLength(1);
+});
+
+// #1947 D1: the click is gone, not the one-command rule. React's development
+// double effect run must not mint a second command for the same receipt.
+it("prepares exactly once for a verified status, under Strict Mode too", async () => {
+  let state = "ready";
+  const prepares: string[] = [];
+  stubFetch(
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/prepare")) {
+        prepares.push(JSON.parse(String(init?.body)).command_id);
+        state = "prepared";
+      }
+      return Response.json({ state });
+    }),
+  );
+  renderWithProviders(
+    <StrictMode>
+      <PasswordRecovery authRequestId="V2_test" />
+    </StrictMode>,
+  );
+  expect(await screen.findByLabelText("New password")).toBeVisible();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(prepares).toHaveLength(1);
+});
+
+// A prepare that answers without a prepared command is not repeated on its
+// own; the person's Check again is the next decision.
+it("waits for Check again when a prepare comes back unprepared", async () => {
+  const prepares: string[] = [];
+  stubFetch(
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/prepare")) prepares.push(JSON.parse(String(init?.body)).command_id);
+      return Response.json({ state: url.endsWith("/prepare") ? "cancelled" : "ready" });
+    }),
+  );
+  const { user } = renderWithProviders(<PasswordRecovery authRequestId="V2_test" />);
   expect(
-    await screen.findByText(
-      "That password doesn’t meet your organisation’s password policy. Choose another one.",
-    ),
+    await screen.findByText("Your email is verified. Select Check again to continue."),
   ).toBeVisible();
-  expect(screen.getByRole("button", { name: "Choose a new password" })).toBeVisible();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(prepares).toHaveLength(1);
+  await user.click(screen.getByRole("button", { name: "Check again" }));
+  await waitFor(() => expect(prepares).toHaveLength(2));
+  expect(prepares[1]).not.toBe(prepares[0]);
 });
 
 it("asks to check again when preparing a password cannot be confirmed", async () => {
@@ -353,13 +429,17 @@ it("asks to check again when preparing a password cannot be confirmed", async ()
         : Response.json({ state: "ready" }),
     ),
   );
-  const { user } = renderWithProviders(<PasswordRecovery authRequestId="V2_test" />);
-  await user.click(await screen.findByRole("button", { name: "Choose a new password" }));
+  renderWithProviders(<PasswordRecovery authRequestId="V2_test" />);
   expect(
     await screen.findByText(
       "We couldn't confirm whether that worked. Select Check again before you continue.",
     ),
   ).toBeVisible();
+  // An uncertain prepare is never retried on its own (#1856, #1947 D1).
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(
+    vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/prepare")),
+  ).toHaveLength(1);
 });
 
 it("says the new password may already be saving when cancelling fails", async () => {
@@ -478,6 +558,7 @@ it("resets from an unscoped sign-in with one code and chooses the only account f
   let adopted = false;
   stubFetch(
     async (url, init) => {
+      if (url.endsWith("/prepare")) return Response.json({ state: "prepared" });
       if (init?.method === "POST") posts.push({ url, body: JSON.parse(String(init.body)) });
       if (url.endsWith("/auth/accounts") && init?.method === "POST")
         return Response.json({ state: "check_email" }, { status: 202 });
@@ -509,7 +590,7 @@ it("resets from an unscoped sign-in with one code and chooses the only account f
   await user.click(screen.getByRole("button", { name: "Send code" }));
   await screen.findByRole("group", { name: "Email verification code" });
   await user.keyboard("12345678");
-  await screen.findByRole("button", { name: "Choose a new password" });
+  await screen.findByLabelText("New password");
   expect(screen.queryByRole("heading", { name: "Choose an account" })).not.toBeInTheDocument();
   expect(posts[0]).toEqual({
     url: expect.stringMatching(/\/auth\/accounts$/),
@@ -579,10 +660,12 @@ it("uses a still-valid recovery proof on a scoped page without asking for anothe
   let adopted = false;
   const adoption = vi.fn();
   stubFetch(
-    async () =>
-      adopted
-        ? Response.json({ state: "ready" })
-        : Response.json({ error: "password_recovery_expired" }, { status: 404 }),
+    async (url) =>
+      url.endsWith("/prepare")
+        ? Response.json({ state: "prepared" })
+        : adopted
+          ? Response.json({ state: "ready" })
+          : Response.json({ error: "password_recovery_expired" }, { status: 404 }),
     {
       adopt: (init) => {
         adoption(JSON.parse(String(init?.body)));
@@ -592,7 +675,7 @@ it("uses a still-valid recovery proof on a scoped page without asking for anothe
     },
   );
   renderWithProviders(<PasswordRecovery authRequestId="V2_test" />);
-  await screen.findByRole("button", { name: "Choose a new password" });
+  await screen.findByLabelText("New password");
   expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
   expect(adoption).toHaveBeenCalledTimes(1);
   // A scoped request names its own organisation; the page never sends one.

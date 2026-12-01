@@ -6667,6 +6667,10 @@
       "capability": "pharmacy_setup"
     },
     {
+      "path": "/pharmacy/setup/:pharmacy/details",
+      "capability": "pharmacy_setup"
+    },
+    {
       "path": "/pharmacy/staff",
       "capability": "pharmacy_staff"
     },
@@ -6748,6 +6752,10 @@
     },
     {
       "path": "/workforce/employment-reviews",
+      "capability": "staff_core"
+    },
+    {
+      "path": "/workforce/hospitals/:hospital/details",
       "capability": "staff_core"
     },
     {

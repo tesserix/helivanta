@@ -178,13 +178,36 @@ it("lets a tenant administrator explicitly create and grant their first hospital
       <Workforce />
     </NavigationGuardProvider>,
   );
-  await user.click(await screen.findByText("Add a hospital"));
+  await user.click(await screen.findByRole("button", { name: "Add hospital" }));
   expect(document.body.querySelectorAll(CARDS)).toHaveLength(0);
   await user.type(screen.getByLabelText("Hospital name"), "YES Main Hospital");
   await user.click(screen.getByLabelText("Grant me staff manager access to this hospital"));
   await user.click(screen.getByRole("button", { name: "Create hospital" }));
   await waitFor(() => expect(requests).toHaveLength(2));
   expect(requests[1]).toMatch(/\/access\/owner-1$/);
+  // #1938: the form closes once the hospital exists.
+  await waitFor(() => expect(screen.queryByLabelText("Hospital name")).not.toBeInTheDocument());
+});
+
+it("offers no Add hospital to someone without hospital management", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      Response.json(
+        url.includes("permissions")
+          ? { data: [], subject: "reader-1", tenant_id: hospital }
+          : page([]),
+      ),
+    ),
+  );
+  renderWithProviders(
+    <NavigationGuardProvider>
+      <Workforce />
+    </NavigationGuardProvider>,
+  );
+  expect(await screen.findByText("No hospital access yet")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Add hospital" })).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Hospital name")).not.toBeInTheDocument();
 });
 
 it("offers identity detail checks to directory readers without enabling editing", async () => {

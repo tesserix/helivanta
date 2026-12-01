@@ -54,6 +54,15 @@ Issue: #1937. Spec: `docs/superpowers/specs/2026-12-01-auth-card-and-signup-prog
 - Tests: `login-resume.test.tsx` (signup: ready text and indicator; staff:
   ready text, no indicator; no journey: neither).
 
+## D5 Factor steps
+
+- `login-card.tsx`: `FactorHeading` (h1, optional icon, the typed login name
+  kept in `LoginFlow` state); `SecurityKeyStep` shows Try again whenever not
+  pending; `StartAgainButton quiet` renders a link-style control on the key and
+  code steps.
+- Tests: `login.test.tsx` (headings and name, focus, Try again hidden while
+  pending and shown idle without an error, action order, Start again demoted).
+
 ## Checks
 
 Vitest for `apps/shell` and `packages/ui`, eslint and `tsc` for both,

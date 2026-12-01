@@ -35,6 +35,7 @@ neutralising rule for `AuthCardCentered`'s own surfaces stays, scoped so it
 can't strip the new card, so there is exactly one frame.
 
 Card look, tokens only (frontend.md §7; raw colours are lint errors):
+
 - background `var(--card)` on `var(--background)`;
 - `1px solid var(--border)`;
 - radius from the shared scale (`var(--radius-xl)`, or the nearest existing step);
@@ -79,11 +80,13 @@ From the moment the password is set until the security setup (or the
 dashboard, if no setup is needed), every screen shows the same card content:
 heading **"Signing you in"**, a spinner with `role="status"`, and (from
 signup) the progress indicator on Secure account.
+
 - `verification.tsx` already shows "Signing you in"; it keeps it.
 - `AuthChromeLoading` shows "Signing you in" instead of "Sign in to continue."
   when a setup-resume note is present; otherwise it is unchanged.
 - The `if (resuming)` bare `<p>` is replaced by the same card content inside
   `TenantLoginLayout`/`AuthCardCentered`.
+
 "Setting up your workspace" stays before it: that wait is real and has its own
 copy.
 
@@ -98,6 +101,33 @@ opens with, copy approved by the owner 2026-12-01:
 
 then the existing choice. An existing user whose organisation newly requires a
 factor keeps the current enrol wording (their account isn't new).
+
+### D5 Sign-in factor steps name themselves
+
+Added to #1937 by the owner on 2026-12-01. The security key step and the
+authenticator code step (`login-card.tsx`) open with their own `h1` under the
+layout's brand mark, copy approved by the owner 2026-12-01:
+
+- security key: **"Use your security key"**, with a decorative key icon
+  (`aria-hidden`);
+- authenticator code: **"Enter your authenticator code"**.
+
+Under the heading, the email or username typed on the credential card, when
+the page has it. No API call is added for it: a sign-in resumed after a setup
+page typed no name, so it shows none. The key step's instruction stays
+"Insert or touch your security key."
+
+Security key actions, in order:
+
+1. **Try again**, the primary button, whenever no ceremony is in progress
+   (not only after an error). The step still starts the key once on its own,
+   and the button is hidden while a ceremony runs, so two never overlap.
+2. "Use your authenticator app instead", when offered.
+3. **Start again**, demoted to a small link-style control at the bottom (same
+   behaviour); the code step demotes it the same way.
+
+Focus is unchanged (#1854 D2): the key step's heading takes focus; the code
+step focuses its first digit.
 
 ## Not covered
 
@@ -115,6 +145,8 @@ factor keeps the current enrol wording (their account isn't new).
   inside the card (not a bare paragraph); `AuthChromeLoading` wording with and
   without a setup note; the enrol step shows "Your account is ready" only with
   a setup journey, and the indicator only for `signup`; `markSetupResume`
-  journey round-trip and storage-refused fallback.
+  journey round-trip and storage-refused fallback; the factor steps' headings
+  and account name, Try again hidden while a ceremony runs and shown when idle
+  with or without an error, and the action order.
 - e2e: existing auth specs and `smoke.spec.ts` selectors keep passing;
   `csp.spec.ts` stays clean.

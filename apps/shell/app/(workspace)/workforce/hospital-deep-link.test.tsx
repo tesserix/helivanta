@@ -55,17 +55,31 @@ function renderWorkforce() {
   );
 }
 
-it("opens the hospital a dashboard prompt names, with its details form showing", async () => {
+// #1938: the dashboard prompt opens its own details page, so the Staff page keeps
+// the chosen hospital but no longer opens details from `details=edit`.
+it("chooses the hospital an address names without opening its details", async () => {
   search.value = `hospital=${second}&details=edit`;
   const requested = serve();
   renderWorkforce();
-  expect(await screen.findByLabelText("Organisation phone")).toBeVisible();
-  expect(requested.some((url) => url.endsWith(`/hospitals/${second}/business-profile`))).toBe(true);
-  expect(requested.some((url) => url.endsWith(`/hospitals/${first}/business-profile`))).toBe(false);
+  expect(await screen.findByRole("heading", { name: "TEST Second Hospital" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "View contact and addresses" })).toBeVisible();
+  expect(screen.queryByLabelText("Organisation phone")).not.toBeInTheDocument();
+  expect(requested.some((url) => url.includes("/business-profile"))).toBe(false);
+});
+
+it("offers Add hospital beside the picker and shows its form only when asked", async () => {
+  serve();
+  const { user } = renderWorkforce();
+  const add = await screen.findByRole("button", { name: "Add hospital" });
+  expect(screen.queryByLabelText("Hospital name")).not.toBeInTheDocument();
+  expect(add).toHaveAttribute("aria-expanded", "false");
+  await user.click(add);
+  expect(screen.getByLabelText("Hospital name")).toHaveFocus();
+  expect(add).toHaveAttribute("aria-expanded", "true");
 });
 
 it("falls back to the first hospital for an address naming one the viewer cannot choose", async () => {
-  search.value = `hospital=44444444-4444-4444-8444-444444444444&details=edit`;
+  search.value = `hospital=44444444-4444-4444-8444-444444444444`;
   const requested = serve();
   renderWorkforce();
   expect(await screen.findByRole("heading", { name: "TEST First Hospital" })).toBeVisible();

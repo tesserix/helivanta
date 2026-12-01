@@ -213,7 +213,7 @@ it.each([
     if (shown)
       expect(
         await screen.findByRole("link", { name: /Add organisation details for TEST Hospital/ }),
-      ).toHaveAttribute("href", `/workforce?hospital=${incompleteHospital.id}&details=edit`);
+      ).toHaveAttribute("href", `/workforce/hospitals/${incompleteHospital.id}/details`);
     else {
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(

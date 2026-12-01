@@ -1,6 +1,6 @@
 "use client";
 import { z } from "zod";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@tesserix/web";
 import {
@@ -158,6 +158,7 @@ function WorkforceWorkspace({ scope, permissions, onContextChanged }: WorkspaceP
     ),
   ];
   const pending = hospitals.isPending || intake.isPending;
+  const canAddHospital = permissions.includes("workforce.hospital.manage");
   const accessError = firstError(hospitals.error, intake.error);
   const retryAccess = () => {
     void hospitals.refetch();
@@ -166,7 +167,6 @@ function WorkforceWorkspace({ scope, permissions, onContextChanged }: WorkspaceP
   return (
     <>
       <PageHeading description="Enrol, edit and find the staff of each hospital." />
-      {permissions.includes("workforce.hospital.manage") && <HospitalSetup />}
       {pending ? (
         <p role="status">Loading hospitals…</p>
       ) : choices.length > 0 ? (
@@ -182,34 +182,40 @@ function WorkforceWorkspace({ scope, permissions, onContextChanged }: WorkspaceP
           <HospitalStaffWorkspace
             key={`${cursor ?? "first"}:${intakeCursor ?? "first"}`}
             choices={choices}
+            canAddHospital={canAddHospital}
             scope={scope}
             permissions={permissions}
             onContextChanged={onContextChanged}
           />
         </>
-      ) : hospitals.isError || intake.isError ? (
-        <RequestFailure
-          message={
-            hospitals.isError
-              ? "Could not load hospitals."
-              : "Could not verify Staff onboarding hospitals."
-          }
-          retry={retryAccess}
-          error={accessError}
-        />
       ) : (
-        <Panel className="py-12 text-center">
-          <h3 className="text-lg font-semibold">
-            {hospitals.data?.page.has_more || intake.data?.page.has_more
-              ? "No hospital access on this page"
-              : "No hospital access yet"}
-          </h3>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {hospitals.data?.page.has_more || intake.data?.page.has_more
-              ? "Continue to check the next hospitals."
-              : "Ask your tenant administrator to grant access to a hospital before managing its staff."}
-          </p>
-        </Panel>
+        <>
+          <HospitalBar canAdd={canAddHospital} />
+          {hospitals.isError || intake.isError ? (
+            <RequestFailure
+              message={
+                hospitals.isError
+                  ? "Could not load hospitals."
+                  : "Could not verify Staff onboarding hospitals."
+              }
+              retry={retryAccess}
+              error={accessError}
+            />
+          ) : (
+            <Panel className="py-12 text-center">
+              <h3 className="text-lg font-semibold">
+                {hospitals.data?.page.has_more || intake.data?.page.has_more
+                  ? "No hospital access on this page"
+                  : "No hospital access yet"}
+              </h3>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {hospitals.data?.page.has_more || intake.data?.page.has_more
+                  ? "Continue to check the next hospitals."
+                  : "Ask your tenant administrator to grant access to a hospital before managing its staff."}
+              </p>
+            </Panel>
+          )}
+        </>
       )}
       {hospitals.data?.page.has_more && (
         <Button
@@ -256,7 +262,8 @@ function HospitalStaffWorkspace({
   scope,
   permissions,
   onContextChanged,
-}: WorkspaceProps & { choices: HospitalChoice[] }) {
+  canAddHospital,
+}: WorkspaceProps & { choices: HospitalChoice[]; canAddHospital: boolean }) {
   const confirmLeave = useConfirmLeave();
   const params = useSearchParams();
   // A dashboard link names its hospital; an address naming one the viewer
@@ -281,7 +288,7 @@ function HospitalStaffWorkspace({
   const requestScope = choice.kind === "intake" ? { ...scope, hrIntake: true } : scope;
   return (
     <>
-      <div className="mb-6 flex justify-end">
+      <HospitalBar canAdd={canAddHospital}>
         <div className="w-full max-w-sm sm:w-80">
           <Field id="workforce-hospital" label="Hospital">
             <SelectControl
@@ -298,7 +305,7 @@ function HospitalStaffWorkspace({
             />
           </Field>
         </div>
-      </div>
+      </HospitalBar>
       <Directory
         key={choice.key}
         choice={choice}
@@ -367,10 +374,8 @@ function Directory({
           tenantId={scope.tenantId}
           kind="hospital"
           resourceId={hospital.id}
-          defaultOpen={
-            (params?.get("details") === "edit" && params.get("hospital") === hospital.id) ||
-            params?.get("business_profile") === "missing"
-          }
+          // "See all" lists only hospitals missing details; the dashboard prompt has its own page (#1938).
+          defaultOpen={params?.get("business_profile") === "missing"}
         />
       )}
       <StaffDirectory
@@ -674,7 +679,27 @@ const hospitalSchema = z.object({
   name: z.string().trim().min(1, "Enter a hospital name.").max(150),
   grant: z.literal(true, { error: "Confirm your hospital access grant." }),
 });
-function HospitalSetup() {
+// #1938: adding a hospital is asked for, never the first form on the page, so it
+// cannot be mistaken for the details of the hospital already chosen.
+function HospitalBar({ canAdd, children }: { canAdd: boolean; children?: ReactNode }) {
+  const [adding, setAdding] = useState(false);
+  if (!canAdd && !children) return null;
+  return (
+    <>
+      <div className="mb-6 flex flex-wrap items-end justify-end gap-3">
+        {children}
+        {canAdd && (
+          <Button variant="outline" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>
+            Add hospital
+          </Button>
+        )}
+      </div>
+      {canAdd && adding && <HospitalSetup onCreated={() => setAdding(false)} />}
+    </>
+  );
+}
+
+function HospitalSetup({ onCreated }: { onCreated: () => void }) {
   const confirmLeave = useConfirmLeave();
   const [id, setId] = useState(() => crypto.randomUUID());
   const identity = useApiQuery<{ subject: string }>(
@@ -682,6 +707,9 @@ function HospitalSetup() {
     "/iam/me/permissions",
   );
   const form = useZodForm(hospitalSchema, { name: "" });
+  // Opened on request, so the name field takes focus.
+  const { setFocus } = form;
+  useEffect(() => setFocus("name"), [setFocus]);
   const save = useApiMutation(
     async (value: z.infer<typeof hospitalSchema>) => {
       if (!identity.data?.subject)
@@ -702,44 +730,38 @@ function HospitalSetup() {
       onSuccess: () => {
         form.reset();
         setId(crypto.randomUUID());
+        onCreated();
       },
     },
   );
   return (
-    <Panel as="div" className="mb-6">
-      <details>
-        <summary className="cursor-pointer text-sm font-medium">Add a hospital</summary>
-        <form
-          noValidate
-          onSubmit={form.handleSubmit((value) => confirmLeave(() => save.mutate(value)))}
-          className="mt-5 max-w-lg space-y-4"
-        >
-          <Field
-            id="hospital-name"
-            label="Hospital name"
-            error={form.formState.errors.name?.message}
-          >
-            <input id="hospital-name" className={controlClass} {...form.register("name")} />
-          </Field>
-          <label className="flex items-start gap-3 text-sm">
-            <input type="checkbox" className="mt-1" {...form.register("grant")} />
-            Grant me staff manager access to this hospital
-          </label>
-          {form.formState.errors.grant && (
-            <p role="alert" className="text-sm text-destructive">
-              {form.formState.errors.grant.message}
-            </p>
-          )}
-          {save.isError && (
-            <p role="alert" className="text-sm text-destructive">
-              {save.error.message} Your hospital setup can be retried safely.
-            </p>
-          )}
-          <Button type="submit" disabled={save.isPending}>
-            {save.isPending ? "Creating…" : "Create hospital"}
-          </Button>
-        </form>
-      </details>
+    <Panel aria-label="Add hospital" className="mb-6">
+      <form
+        noValidate
+        onSubmit={form.handleSubmit((value) => confirmLeave(() => save.mutate(value)))}
+        className="max-w-lg space-y-4"
+      >
+        <Field id="hospital-name" label="Hospital name" error={form.formState.errors.name?.message}>
+          <input id="hospital-name" className={controlClass} {...form.register("name")} />
+        </Field>
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-1" {...form.register("grant")} />
+          Grant me staff manager access to this hospital
+        </label>
+        {form.formState.errors.grant && (
+          <p role="alert" className="text-sm text-destructive">
+            {form.formState.errors.grant.message}
+          </p>
+        )}
+        {save.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {save.error.message} Your hospital setup can be retried safely.
+          </p>
+        )}
+        <Button type="submit" disabled={save.isPending}>
+          {save.isPending ? "Creating…" : "Create hospital"}
+        </Button>
+      </form>
     </Panel>
   );
 }

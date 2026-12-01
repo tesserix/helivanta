@@ -41,11 +41,17 @@ test("a hospital manager is prompted for missing details until they are saved", 
     .getByRole("navigation", { name: "Finish setting up" })
     .getByRole("link", { name: new RegExp(`Add organisation details for ${name}`) });
   await expect(prompt).toBeVisible();
+  await expect(prompt.getByText("Add details")).toBeVisible();
   await prompt.click();
-  await expect(page).toHaveURL(new RegExp(`/workforce\\?hospital=${hospital}&details=edit$`));
+  // #1938: a page holding only this hospital's details, the first field focused.
+  await expect(page).toHaveURL(new RegExp(`/workforce/hospitals/${hospital}/details$`));
   await expect(
     page.getByText("Add your organisation's contact details and addresses."),
   ).toBeVisible();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.getByText("Manager access")).toBeVisible();
+  await expect(page.getByLabel("Organisation phone")).toBeFocused();
+  await expect(page.getByLabel("Hospital name")).toHaveCount(0);
 
   await page.getByLabel("Organisation phone").fill("+919876543210");
   await page.getByLabel("Organisation email").fill("office@example.test");

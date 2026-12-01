@@ -169,6 +169,12 @@ disables caching and audits the read.
 
 `GET /v1/workforce/hospitals` rows carry `business_profile_complete`. With
 `?business_profile=missing` the list returns only hospitals the subject manages
-that have no profile; its cursors are bound to the filter. The full signup,
+that have no profile; its cursors are bound to the filter.
+`GET /v1/workforce/hospitals/:hospital` (#1938) requires `workforce.hospital.manage`
+and returns that one list row (`id`, `name`, `access_level`, `created_at`,
+`business_profile_complete`) when the subject holds an access grant for a hospital
+of the verified tenant; otherwise 404. It is not audited, discloses nothing the
+list does not, and enforces the optional expected-tenant and expected-subject
+preconditions. The full signup,
 retry and consumer behavior is specified in the automated onboarding design.
 [Automated onboarding](../../design/automated-customer-onboarding.md)

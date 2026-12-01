@@ -555,6 +555,7 @@ func (*Module) Routes(r *platform.Router, deps platform.Deps) {
 	g.GET("/:hospital/insights", authz.Public, h.insights)
 	platform.QueryListRoute(hospitals, "", authz.Public, []platform.QueryFilter{{Key: "business_profile"}}, h.listHospitals)
 	g.PUT("/:hospital", PermHospitalManage, h.putHospital)
+	g.GET("/:hospital", PermHospitalManage, h.getHospital)
 	g.GET("/:hospital/business-profile", PermHospitalManage, h.getBusinessProfile)
 	g.PUT("/:hospital/business-profile", PermHospitalManage, h.putBusinessProfile)
 	g.PUT("/:hospital/access/:subject", PermHospitalManage, h.putAccess)

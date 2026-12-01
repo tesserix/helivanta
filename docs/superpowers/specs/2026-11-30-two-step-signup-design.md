@@ -329,7 +329,10 @@ so there is no new flag.
   while lists are fetching or have failed, or when the destination page's
   capability is off. This matches the dashboard-shortcut rule in the feature-flag
   runbook.
-- **Links:**
+- **Links** (superseded by [#1938](2026-12-01-org-details-and-security-tidy-design.md):
+  the prompt now opens `/workforce/hospitals/<id>/details` and
+  `/pharmacy/setup/<id>/details`, pages holding only those details, and
+  `details=edit` is no longer read):
   - hospital: `/workforce?hospital=<id>&details=edit`. `/workforce` learns to take
     `hospital` as its initial choice when it is one of the viewer's choices, and
     otherwise falls back to its current default.

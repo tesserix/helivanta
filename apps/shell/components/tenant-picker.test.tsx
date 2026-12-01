@@ -6,7 +6,8 @@ import { NavigationGuardProvider } from "@helivanta/ui";
 import { TenantPicker } from "./tenant-picker";
 // POST /logout ends both sessions server-side (#915 spec D4); the picker
 // then only navigates to /login.
-const navigatedToLogin = () => window.location.href === "/login";
+// A confirmed switch starts a fresh sign-in on the card (#1947 D6, #1830 D1).
+const navigatedToLogin = () => window.location.href === "/login?again=1";
 beforeEach(() => {
   vi.stubGlobal("location", { ...window.location, href: "" });
   window.localStorage.clear();
@@ -86,13 +87,24 @@ describe("Separate account switching", () => {
     },
   );
   it("requires confirmation and signs out before switching", async () => {
-    const fetch = vi.fn(async () => Response.json({ ok: true }));
+    let finishSignOut: (response: Response) => void = () => {};
+    const fetch = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          finishSignOut = resolve;
+        }),
+    );
     vi.stubGlobal("fetch", fetch);
     window.localStorage.setItem(PERMISSIONS_CACHE_KEY, "old permissions");
     const { user } = renderPicker();
     await user.click(screen.getByRole("button", { name: "Switch account" }));
     expect(fetch).not.toHaveBeenCalledWith("/logout", { method: "POST" });
     await user.click(screen.getByRole("button", { name: "Sign out and switch" }));
+    // The shared-terminal guarantee: no sign-in starts until this browser's
+    // session is confirmed ended.
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/logout", { method: "POST" }));
+    expect(window.location.href).toBe("");
+    finishSignOut(Response.json({ ok: true }));
     await waitFor(() => expect(navigatedToLogin()).toBe(true));
     expect(fetch).toHaveBeenCalledWith("/logout", { method: "POST" });
     expect(window.localStorage.getItem(PERMISSIONS_CACHE_KEY)).toBeNull();

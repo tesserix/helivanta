@@ -265,6 +265,29 @@ describe("/login", () => {
     );
   });
 
+  // #1947 D5: a workspace link starts on arrival unless a session just ended.
+  it("starts a workspace link at once, but renders its landing right after a sign-out", () => {
+    const tenant = "11111111-1111-4111-8111-111111111111";
+    const fresh = login(`/login?workspace=${tenant}`);
+    expect(fresh.status).toBe(302);
+    expect(fresh.headers.get("location")).toBe(
+      `https://helivanta.app/api/v1/auth/oidc/start?purpose=workspace-login&tenant=${tenant}`,
+    );
+    const afterSignOut = login(`/login?workspace=${tenant}`, "helivanta_ended=signed_out");
+    expect(afterSignOut.status).toBe(200);
+    expect(afterSignOut.headers.get("x-middleware-request-x-helivanta-ended")).toBe("signed_out");
+    expect(login("/login?workspace=not-a-tenant").status).toBe(200);
+  });
+
+  // #1947 D4: the finder is gone; an old bookmark is decided like plain /login.
+  it("starts an old ?find=accounts bookmark like plain /login", () => {
+    const response = login("/login?find=accounts");
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      "https://helivanta.app/api/v1/auth/oidc/start?purpose=email-login",
+    );
+  });
+
   it("renders, and hands the page the session-end value once, expiring the cookie", () => {
     const response = login("/login", "helivanta_ended=idle; helivanta_session=s");
     expect(response.status).toBe(200);
@@ -345,7 +368,7 @@ describe("/login", () => {
 
   it("still renders a prefetched page row", () => {
     const response = middleware(
-      new NextRequest("https://helivanta.app/login?find=accounts", {
+      new NextRequest("https://helivanta.app/login?authRequest=V2_x", {
         headers: { "next-router-prefetch": "1" },
       }),
     );

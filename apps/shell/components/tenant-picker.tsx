@@ -35,12 +35,15 @@ export function TenantPicker() {
       clearRenewAt();
       cache.clear();
       notifySessionChanged();
-      // POST /logout revoked the session, ended the Zitadel session and set
-      // the signed-out cookie (#915 spec D4/D5): /login shows the button. A
-      // sign-out it did not confirm has still dropped this browser's session
-      // cookie, so the current account is gone either way; the failure
-      // landing never resumes a session (#915 C1).
-      window.location.href = confirmed ? "/login" : "/login?signout=failed";
+      // POST /logout revoked the session and ended the Zitadel session
+      // (#915 spec D4) before this line runs, so the next sign-in can never
+      // ride on the current one. Someone who asked to switch goes straight to
+      // a fresh sign-in (#1947 D6): ?again=1 starts email-login without
+      // consulting any session (#1830 D1). A sign-out it did not confirm has
+      // still dropped this browser's session cookie, so the current account
+      // is gone either way; the failure landing never resumes a session and
+      // is never skipped (#915 C1).
+      window.location.href = confirmed ? "/login?again=1" : "/login?signout=failed";
     },
     { suppressErrorToast: true },
   );

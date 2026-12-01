@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { CSP_REPORT_PATH, contentSecurityPolicy, createNonce } from "@/lib/csp";
 import { CLIENT_ERROR_PATH } from "@/lib/frontend-errors-contract";
 import { LOGIN_ENDED_HEADER, SESSION_ENDED_COOKIE, decideLogin } from "@/lib/login-decision";
+import { PUBLIC_PAGES } from "@/lib/session-routes";
 
 // "/api/session" (the old Firebase-era route that set the cookie from a
 // raw ID token) is gone; the API sets the cookie itself now (design spec
@@ -61,13 +62,7 @@ export function middleware(req: NextRequest) {
     return notStarted(withPolicy);
   }
   if (
-    pathname === "/" ||
-    pathname === "/workspace" ||
-    pathname === "/roadmap" ||
-    pathname === "/signup" ||
-    pathname === "/signup/verify" ||
-    pathname === "/staff/accept" ||
-    pathname === "/recover-password" ||
+    PUBLIC_PAGES.includes(pathname) ||
     [
       "/api/v1/auth/password-recovery",
       "/api/v1/auth/password-recovery/verify",
@@ -92,7 +87,6 @@ export function middleware(req: NextRequest) {
     // The brand file set (#1835 D6): a browser fetches the manifest and icons
     // without the session cookie. Exact paths only.
     BRAND_FILES.has(pathname) ||
-    pathname === "/ambulance" ||
     pathname === "/api/emergency/access" ||
     // Violations happen on /login before any session exists (spec D6).
     pathname === CSP_REPORT_PATH ||

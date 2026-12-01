@@ -231,8 +231,27 @@ select:autofill {
   /* The auth form reads the shared shape scale (#1434 D4). */
   --auth-radius: var(--radius-lg);
 }
-.login-content > div,
-.login-content > div > div {
+/* The elevated auth card (#1937 D1), drawn once by LoginSurface so no page
+   has to remember it. Supersedes #1090's unframed column. */
+.login-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--hms-shadow) 4%, transparent),
+    0 8px 24px -8px color-mix(in srgb, var(--hms-shadow) 10%, transparent);
+  padding: 1.5rem;
+}
+@media (min-width: 40rem) {
+  .login-card {
+    padding: 2rem;
+  }
+}
+/* AuthCardCentered (and the branding preview's Panel) bring their own frame
+   and padding; inside the card they are neutralised so there is exactly one
+   frame. Scoped to the card's children: it must never reach .login-card. */
+.login-card > div,
+.login-card > div > div {
   border: 0;
   padding: 0;
   background: transparent;

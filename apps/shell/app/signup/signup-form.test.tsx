@@ -159,7 +159,10 @@ it("shows entry chrome on the first step only, with no eyebrow or numbered list"
   await fillOrganisation(user);
   expect(screen.getByText(/Powered by/)).toBeVisible();
   expect(screen.queryByText(/a workspace of your own/i)).not.toBeInTheDocument();
-  expect(container.querySelector("ol")).toBeNull();
+  // The only list is the signup progress (#1937 D2), not a numbered pitch.
+  expect([...container.querySelectorAll("ol")]).toEqual([
+    screen.getByRole("list", { name: "Signup progress" }),
+  ]);
   expect(screen.queryByText(/^0[1-3]$/)).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Continue" }));
   await screen.findByRole("heading", { name: "You" });
@@ -468,4 +471,55 @@ it("does not sign in by itself when the workspace was already ready", async () =
   expect(await screen.findByRole("button", { name: "Open workspace" })).toBeVisible();
   await new Promise((r) => setTimeout(r, 300));
   expect(signinRedirect).not.toHaveBeenCalled();
+});
+
+// #1937 D2: the indicator sits in the card above the heading and follows the
+// screen: Organisation, You, then Verify email once the email is sent.
+it("shows signup progress on the form steps and on check your email", async () => {
+  stubSignupApi("fetch", notStartedApi());
+  const { container } = renderWithProviders(<SignupForm />);
+  const user = userEvent.setup();
+  await fillOrganisation(user);
+  const progress = () => screen.getByRole("list", { name: "Signup progress" });
+  const current = () => progress().querySelector('[aria-current="step"]');
+  expect(current()).toHaveTextContent("Organisation");
+  // Above the page heading, inside the card.
+  const heading = screen.getByRole("heading", { name: "Bring your organisation into Helivanta." });
+  expect(
+    progress().compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(container.querySelector(".login-card")).toContainElement(progress());
+  await user.click(screen.getByRole("button", { name: "Continue" }));
+  await screen.findByRole("heading", { name: "You" });
+  expect(current()).toHaveTextContent("You");
+  expect(progress()).toHaveTextContent("Organisation completed");
+});
+
+it("marks verify email while the person checks their email", async () => {
+  stubSignupApi(
+    "fetch",
+    vi.fn(
+      async () => new Response(JSON.stringify({ state: "email_action_required" }), { status: 200 }),
+    ),
+  );
+  renderWithProviders(<SignupForm />);
+  await screen.findByRole("heading", { name: "Check your email" });
+  expect(
+    screen.getByRole("list", { name: "Signup progress" }).querySelector('[aria-current="step"]'),
+  ).toHaveTextContent("Verify email");
+});
+
+it("shows no progress when registration is unavailable", async () => {
+  vi.stubGlobal("fetch", (path: string) =>
+    Promise.resolve(
+      path === "/api/v1/auth/release-capabilities"
+        ? publicRelease(false)
+        : new Response(JSON.stringify({ state: "not_started" }), { status: 200 }),
+    ),
+  );
+  renderWithProviders(<SignupForm />);
+  expect(
+    await screen.findByText(/New workspace registration is not available/),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("list", { name: "Signup progress" })).not.toBeInTheDocument();
 });

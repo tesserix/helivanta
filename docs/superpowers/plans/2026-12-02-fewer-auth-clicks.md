@@ -30,11 +30,12 @@ Issue: #1947. Spec: `docs/superpowers/specs/2026-12-02-fewer-auth-clicks-design.
 
 ## 5. Recovery (D1, D2, D8)
 
-- `apps/shell/components/password-recovery.tsx`: heading in the component; auto-`prepare` effect guarded by the
+- `apps/shell/app/recover-password/password-recovery.tsx`: heading in the component; auto-`prepare` effect guarded by the
   status receipt and `begin()`; refused alert above the form; completed card ("Password updated", one **Sign in**);
   code step **Verify** and "Didn't get it? Send a new code"; full-width primaries.
-- `apps/shell/app/recover-password/page.tsx`: heading moves into the component.
-- Tests: `components/password-recovery.test.tsx` (incl. StrictMode single prepare); e2e
+- `apps/shell/app/recover-password/page.tsx`: heading moves into the component, which moves (with its test) from
+  `components/` beside the route (the `components/**` h1 rule, #1274).
+- Tests: `app/recover-password/password-recovery.test.tsx` (incl. StrictMode single prepare); e2e
   `password-recovery.spec.ts`, `password-recovery-native.spec.ts`.
 
 ## 6. Signup verify and staff invitation (D8)

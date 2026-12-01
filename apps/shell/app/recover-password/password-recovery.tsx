@@ -22,8 +22,8 @@ import {
   type PasswordRecoveryStatus,
 } from "@helivanta/api";
 import type { AuthRequestInfo } from "@/lib/login-client";
-import { AccountDiscovery } from "./account-discovery";
-import { MfaCodeForm } from "./mfa-code-form";
+import { AccountDiscovery } from "@/components/account-discovery";
+import { MfaCodeForm } from "@/components/mfa-code-form";
 
 // The scope prefix that pins an auth request to one Zitadel organisation.
 const ORGANIZATION_SCOPE_PREFIX = "urn:zitadel:iam:org:id:";
@@ -528,12 +528,7 @@ export function PasswordRecovery({ authRequestId }: { authRequestId?: string }) 
     // One emailed code, then the account: chosen for the person when there is
     // only one (#1939). Adoption is not part of `pending`, so a refused choice
     // keeps the chooser and its error in place.
-    content = (
-      <AccountDiscovery
-        purpose="password_recovery"
-        onSelect={(tenant) => adopt.mutateAsync(tenant)}
-      />
-    );
+    content = <AccountDiscovery onSelect={(tenant) => adopt.mutateAsync(tenant)} />;
   } else if (authRequestId) {
     content = (
       <form

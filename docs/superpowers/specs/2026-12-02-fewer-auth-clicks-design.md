@@ -16,7 +16,7 @@ No API, event, permission, schema or migration changes. Recovery proofs, capabil
 
 ### D1 Recovery: the new-password form follows the code (F2, A13)
 
-`apps/shell/components/password-recovery.tsx`. Today `ready` / `refused` / `cancelled` show "Your email is
+`apps/shell/app/recover-password/password-recovery.tsx`. Today `ready` / `refused` / `cancelled` show "Your email is
 verified. Choose a new password." and a **Choose a new password** button whose only job is to mint a command ID
 and call `prepare`. The person decides nothing there.
 
@@ -41,7 +41,8 @@ and call `prepare`. The person decides nothing there.
   chose a success card.
 
 The page heading moves from `app/recover-password/page.tsx` into the component so it can name the step:
-"Recover your password" everywhere except completion.
+"Recover your password" everywhere except completion. The component moves from `components/` to `app/recover-password/`, beside its only route: `components/**` may
+not draw an `h1` (workspace pages start at `h2`, #1274), and the auth route already owns its heading.
 
 ### D2 Code entry (A12)
 

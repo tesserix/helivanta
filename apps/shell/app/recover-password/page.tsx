@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PasswordRecoveryRequestContract } from "@helivanta/api";
-import { PasswordRecovery } from "@/components/password-recovery";
+import { PasswordRecovery } from "./password-recovery";
 import { TenantLoginCard } from "@/components/login-branding";
 
 export const metadata: Metadata = {

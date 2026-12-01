@@ -786,13 +786,11 @@ function CredentialForm({
           passwordLabel="Password"
           submitLabel="Sign in"
         />
+        {/* One recovery page for both cards (#1939): an unscoped request proves
+            the mailbox once and then chooses the account there. */}
         <a
           className="mt-4 block text-sm font-medium text-primary underline"
-          href={
-            scoped
-              ? `/recover-password?authRequest=${encodeURIComponent(authRequestId)}`
-              : FIND_ACCOUNTS_HREF
-          }
+          href={`/recover-password?authRequest=${encodeURIComponent(authRequestId)}`}
         >
           Forgot password?
         </a>

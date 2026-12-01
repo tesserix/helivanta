@@ -1,5 +1,6 @@
 import {
   PasswordRecoveryRequestContract,
+  PasswordRecoveryAdoptionRequestContract,
   PasswordRecoveryCodeContract,
   PasswordRecoverySubmitContract,
   PasswordRecoveryCommandContract,
@@ -9,6 +10,7 @@ import {
   PasswordRecoveryStatusContract,
   PasswordRecoveryResultContract,
   type PasswordRecoveryRequest,
+  type PasswordRecoveryAdoptionRequest,
   type PasswordRecoverySubmit,
 } from "@tesserix/onboarding-contracts/customer-signup";
 import { apiFetch } from "./client";
@@ -39,6 +41,19 @@ export async function requestPasswordRecovery(input: PasswordRecoveryRequest) {
   const body = PasswordRecoveryRequestContract.parse(input);
   return publicDelivery.parse(
     await apiFetch("/auth/password-recovery", {
+      method: "POST",
+      body: JSON.stringify(body),
+      cache: "no-store",
+    }),
+  );
+}
+// Continues recovery with this browser's verified recovery-purpose mailbox
+// proof (#1939). tenant_id is the chosen account, sent only for an unscoped
+// sign-in; the identity owner accepts it only for an account it proves.
+export async function adoptPasswordRecovery(input: PasswordRecoveryAdoptionRequest) {
+  const body = PasswordRecoveryAdoptionRequestContract.parse(input);
+  return PasswordRecoveryVerifiedContract.parse(
+    await apiFetch("/auth/password-recovery/adopt", {
       method: "POST",
       body: JSON.stringify(body),
       cache: "no-store",

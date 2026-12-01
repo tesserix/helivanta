@@ -175,6 +175,83 @@ func (h *PasswordRecoveryHandlers) Start(c *gin.Context) {
 	c.JSON(202, result)
 }
 
+// Adopt continues recovery with this browser's verified recovery-purpose
+// mailbox proof, so Forgot password needs one emailed code (#1939). A scoped
+// native request names the tenant; an unscoped one carries the person's choice,
+// which the identity owner accepts only for an account it proves for that
+// mailbox. Every refusal is the same 404, and a Find-my-accounts proof is never
+// adoptable.
+func (h *PasswordRecoveryHandlers) Adopt(c *gin.Context) {
+	if !h.browser(c) {
+		return
+	}
+	var in customercontract.PasswordRecoveryAdoptionRequest
+	if !decodeRecovery(c, &in) {
+		return
+	}
+	org, err := h.deps.Requests.AuthRequestOrganization(c.Request.Context(), in.AuthRequestID, h.deps.ClientID)
+	if errors.Is(err, loginclient.ErrAuthRequestInvalid) {
+		respond.Error(c, 400, "recovery_request_expired", "This sign-in request is invalid or expired. Start sign-in again.")
+		return
+	}
+	if err != nil {
+		recoveryUnavailable(c)
+		return
+	}
+	tenant := in.TenantID
+	if org != "" {
+		// A scoped request already names its tenant; a second selector is ambiguous.
+		scoped, err := uuid.Parse(strings.TrimPrefix(org, "helivanta-"))
+		if tenant != "" || err != nil || scoped == uuid.Nil || org != "helivanta-"+scoped.String() {
+			respond.Error(c, 400, "invalid_request", "Invalid password recovery request.")
+			return
+		}
+		tenant = scoped.String()
+	} else if tenant == "" {
+		respond.Error(c, 400, "invalid_request", "Invalid password recovery request.")
+		return
+	}
+	proof, present, err := readCapabilityNamed(c.Request, discoveryCookieName)
+	if err != nil || !present {
+		recoveryExpired(c)
+		return
+	}
+	cap, present, err := readCapabilityNamed(c.Request, recoveryCookieName)
+	if err != nil {
+		recoveryExpired(c)
+		return
+	}
+	if !present {
+		if cap, err = newCapability(); err != nil {
+			recoveryUnavailable(c)
+			return
+		}
+	}
+	if _, active, valid := recoveryCommand(c, cap); !valid {
+		return
+	} else if active {
+		recoveryConflict(c)
+		return
+	}
+	cap.id, _ = uuid.Parse(in.RequestID)
+	// Persist the browser binding before private I/O; a network retry keeps the same request ID.
+	recoveryCookie(c, cap)
+	source := sha256.Sum256([]byte("helivanta-password-recovery-v1:" + c.ClientIP()))
+	input := customercontract.PasswordRecoveryAdoption{ID: cap.id.String(), TenantID: tenant, BrowserHash: cap.hash(), SourceHash: hex.EncodeToString(source[:]), DiscoveryID: proof.id.String(), DiscoveryBrowserHash: proof.hash()}
+	raw, ok := h.request(c, "adopt", input)
+	if !ok {
+		return
+	}
+	var compact bytes.Buffer
+	if json.Compact(&compact, raw) != nil || compact.String() != `{"state":"verified"}` {
+		recoveryUnavailable(c)
+		return
+	}
+	// The proof is spent; the next person at a shared terminal cannot list or reuse it.
+	authn.ClearAccountDiscovery(c)
+	c.JSON(200, customercontract.PasswordRecoveryVerified{State: "verified"})
+}
+
 // Verify consumes only this browser's dedicated recovery mailbox proof.
 func (h *PasswordRecoveryHandlers) Verify(c *gin.Context) {
 	cap, ok := h.capability(c)

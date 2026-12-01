@@ -10,6 +10,7 @@ import {
   PasswordRecoveryRequestContract,
   PasswordRecoverySubmitContract,
   requestPasswordRecovery,
+  adoptPasswordRecovery,
   verifyPasswordRecovery,
   getPasswordRecoveryStatus,
   prepareRecoveryPassword,
@@ -17,9 +18,15 @@ import {
   submitRecoveryPassword,
   newRecoveryCommandId,
   useApiMutation,
+  useApiQuery,
   type PasswordRecoveryStatus,
 } from "@helivanta/api";
+import type { AuthRequestInfo } from "@/lib/login-client";
+import { AccountDiscovery } from "./account-discovery";
 import { MfaCodeForm } from "./mfa-code-form";
+
+// The scope prefix that pins an auth request to one Zitadel organisation.
+const ORGANIZATION_SCOPE_PREFIX = "urn:zitadel:iam:org:id:";
 
 const emailSchema = PasswordRecoveryRequestContract.pick({ email: true });
 const passwordSchema = z
@@ -61,6 +68,20 @@ export function PasswordRecovery({ authRequestId }: { authRequestId?: string }) 
   const proofCode = useRef("");
   const busy = useRef(false);
   const emailForm = useZodForm(emailSchema, { email: "" });
+  // A scoped request names its organisation; an unscoped one proves the mailbox
+  // first and then chooses the account (#1939). Same read the sign-in card makes.
+  const authRequest = useApiQuery<AuthRequestInfo>(
+    ["auth-login-request", authRequestId ?? ""],
+    `/auth/login/request/${encodeURIComponent(authRequestId ?? "")}`,
+    { enabled: Boolean(authRequestId), retry: false },
+  );
+  const scoped = authRequest.data?.scope.some((scope) =>
+    scope.startsWith(ORGANIZATION_SCOPE_PREFIX),
+  );
+  // One request ID per chosen tenant, so a retry after a lost response is the
+  // same owner command.
+  const adoption = useRef<{ tenant: string; request_id: string } | undefined>(undefined);
+  const [adoptTried, setAdoptTried] = useState(false);
   const replacementForm = useZodForm(passwordSchema, { password: "", confirm: "" });
   useEffect(
     () => () => {
@@ -139,6 +160,39 @@ export function PasswordRecovery({ authRequestId }: { authRequestId?: string }) 
       },
     },
   );
+  // tenant is "" for a scoped request, which names its own organisation.
+  const adopt = useApiMutation(
+    async (tenant: string) => {
+      if (!authRequestId) throw new Error("missing sign-in request");
+      if (adoption.current?.tenant !== tenant) {
+        adoption.current = { tenant, request_id: newRecoveryCommandId() };
+      }
+      const adopted = await adoptPasswordRecovery({
+        auth_request_id: authRequestId,
+        request_id: adoption.current.request_id,
+        ...(tenant ? { tenant_id: tenant } : {}),
+      });
+      await client.invalidateQueries({ queryKey });
+      return adopted;
+    },
+    {
+      suppressErrorToast: true,
+      onSuccess: () => {
+        setVerified(true);
+        setAdoptTried(true);
+      },
+      // A scoped page without a usable proof falls back to its own code.
+      onError: () => setAdoptTried(true),
+    },
+  );
+  const noRetainedRecovery = status.error instanceof ApiError && status.error.status === 404;
+  // A scoped page first uses a still-valid recovery-purpose proof from this
+  // browser; a Find-my-accounts sign-in code never qualifies (owner D4).
+  const startAdoption = adopt.mutate;
+  const adoptIdle = adopt.isIdle;
+  useEffect(() => {
+    if (scoped && noRetainedRecovery && !adoptTried && adoptIdle) startAdoption("");
+  }, [scoped, noRetainedRecovery, adoptTried, adoptIdle, startAdoption]);
   const prepare = useApiMutation(
     async () => {
       await beforeCommand();
@@ -418,6 +472,27 @@ export function PasswordRecovery({ authRequestId }: { authRequestId?: string }) 
         )}
       </>
     );
+  } else if (authRequestId && (authRequest.isPending || (scoped && !adoptTried))) {
+    content = <p role="status">Checking recovery securely…</p>;
+  } else if (authRequestId && authRequest.isError) {
+    content = (
+      <p>
+        Start sign-in, then select Forgot password?{" "}
+        <a className="text-primary underline" href="/login">
+          Start sign-in
+        </a>
+      </p>
+    );
+  } else if (authRequestId && !scoped) {
+    // One emailed code, then the account: chosen for the person when there is
+    // only one (#1939). Adoption is not part of `pending`, so a refused choice
+    // keeps the chooser and its error in place.
+    content = (
+      <AccountDiscovery
+        purpose="password_recovery"
+        onSelect={(tenant) => adopt.mutateAsync(tenant)}
+      />
+    );
   } else if (authRequestId) {
     content = (
       <form
@@ -453,7 +528,7 @@ export function PasswordRecovery({ authRequestId }: { authRequestId?: string }) 
   } else {
     content = (
       <p>
-        Start sign-in and choose your organisation first, then select Forgot password?{" "}
+        Start sign-in, then select Forgot password?{" "}
         <a className="text-primary underline" href="/login">
           Start sign-in
         </a>

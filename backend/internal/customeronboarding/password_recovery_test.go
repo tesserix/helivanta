@@ -45,6 +45,7 @@ func recoveryBroker(t *testing.T, clientID string, scopes []string, remote http.
 	r.POST("/v1/auth/password-recovery/password", recovery.Password)
 	r.POST("/v1/auth/password-recovery/prepare", recovery.Prepare)
 	r.POST("/v1/auth/password-recovery/cancel", recovery.Cancel)
+	r.POST("/v1/auth/password-recovery/adopt", recovery.Adopt)
 	return r, calls
 }
 func recoveryCall(r http.Handler, method, path, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {

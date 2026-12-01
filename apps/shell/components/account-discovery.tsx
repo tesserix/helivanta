@@ -14,15 +14,20 @@ import {
 import { Button, Field, useZodForm } from "@helivanta/ui";
 import { MfaCodeForm } from "./mfa-code-form";
 
-type Props = { onSelect: (tenantId: string, email?: string) => Promise<void> };
+type Props = {
+  onSelect: (tenantId: string, email?: string) => Promise<unknown>;
+  // Forgot password (#1939): the code is mailed as the reset message and only
+  // such a proof can be adopted for a reset. The finder leaves this unset.
+  purpose?: "password_recovery";
+};
 
-export function AccountDiscovery({ onSelect }: Props) {
+export function AccountDiscovery({ onSelect, purpose }: Props) {
   const [phase, setPhase] = useState<"email" | "code" | "choices">("email");
   const [choices, setChoices] = useState<AccountDiscoveryChoice[]>([]);
   const emailForm = useZodForm(AccountDiscoveryRequestContract, { email: "" });
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string | undefined>();
-  const send = useApiMutation(requestAccountCode, {
+  const send = useApiMutation((email: string) => requestAccountCode(email, purpose), {
     suppressErrorToast: true,
     onSuccess: () => {
       setCode("");
@@ -88,7 +93,9 @@ export function AccountDiscovery({ onSelect }: Props) {
             />
           </Field>
           <p className="text-sm text-muted-foreground">
-            We’ll email a code to help you securely find your hospital or pharmacy accounts.
+            {purpose
+              ? "Enter the email for your account. We'll send a code to check it's yours."
+              : "We’ll email a code to help you securely find your hospital or pharmacy accounts."}
           </p>
           <Button type="submit" size="lg" className="w-full" disabled={pending}>
             {pending ? "Sending code…" : "Send code"}

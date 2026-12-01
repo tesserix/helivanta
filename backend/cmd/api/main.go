@@ -691,7 +691,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	bootstrap.MountPasswordRecovery(srv.Engine, recoveryHandlers.Start, recoveryHandlers.Status, recoveryHandlers.Verify, recoveryHandlers.Prepare, recoveryHandlers.Cancel, recoveryHandlers.Password)
+	bootstrap.MountPasswordRecovery(srv.Engine, recoveryHandlers.Start, recoveryHandlers.Status, recoveryHandlers.Verify, recoveryHandlers.Prepare, recoveryHandlers.Cancel, recoveryHandlers.Password, recoveryHandlers.Adopt)
 	bootstrap.MountAccountDiscovery(srv.Engine, signupHandlers.DiscoverAccounts, signupHandlers.VerifyAccounts, signupHandlers.AccountChoices)
 	bootstrap.MountLoginResume(srv.Engine, loginUIHandlers.Resume)
 	signupHandlers.SetSessionParker(loginUIHandlers)

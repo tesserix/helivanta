@@ -1,10 +1,10 @@
 {
   "format_version": 1,
-  "registry_sha256": "0c52ff6c219836e4f0f62796c17da1cc721e747ec6c516f0582bf3a12cfe38f9",
+  "registry_sha256": "09173e981e8e030e2f093e571d0235733765097e9409bb4544a8af9c93777fee",
   "scope": "Registered HTTP routes, unauthenticated allowlist entries, async consumers and broadcasts only. This is a source-review ledger, not proof of runtime cutoff or a complete inventory of timers, external integrations and unregistered background work.",
   "summary": {
-    "total": 1348,
-    "unclassified": 1185
+    "total": 1349,
+    "unclassified": 1186
   },
   "entries": [
     {
@@ -21800,7 +21800,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "820b3ca7af3ff31d924ed7d3ff66db1c4175a8b842c8707d8bbb0ae29bd83185",
+            "sha256": "00104168f7163a849545f20eb56440e264a36214f3ac1e83a73aab1766ddf67e",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -23165,7 +23165,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "820b3ca7af3ff31d924ed7d3ff66db1c4175a8b842c8707d8bbb0ae29bd83185",
+            "sha256": "00104168f7163a849545f20eb56440e264a36214f3ac1e83a73aab1766ddf67e",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -23743,7 +23743,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "820b3ca7af3ff31d924ed7d3ff66db1c4175a8b842c8707d8bbb0ae29bd83185",
+            "sha256": "00104168f7163a849545f20eb56440e264a36214f3ac1e83a73aab1766ddf67e",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -24978,7 +24978,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "820b3ca7af3ff31d924ed7d3ff66db1c4175a8b842c8707d8bbb0ae29bd83185",
+            "sha256": "00104168f7163a849545f20eb56440e264a36214f3ac1e83a73aab1766ddf67e",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -25160,7 +25160,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "820b3ca7af3ff31d924ed7d3ff66db1c4175a8b842c8707d8bbb0ae29bd83185",
+            "sha256": "00104168f7163a849545f20eb56440e264a36214f3ac1e83a73aab1766ddf67e",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -25214,7 +25214,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "820b3ca7af3ff31d924ed7d3ff66db1c4175a8b842c8707d8bbb0ae29bd83185",
+            "sha256": "00104168f7163a849545f20eb56440e264a36214f3ac1e83a73aab1766ddf67e",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -26886,7 +26886,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "820b3ca7af3ff31d924ed7d3ff66db1c4175a8b842c8707d8bbb0ae29bd83185",
+            "sha256": "00104168f7163a849545f20eb56440e264a36214f3ac1e83a73aab1766ddf67e",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -27413,7 +27413,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "820b3ca7af3ff31d924ed7d3ff66db1c4175a8b842c8707d8bbb0ae29bd83185",
+            "sha256": "00104168f7163a849545f20eb56440e264a36214f3ac1e83a73aab1766ddf67e",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -27740,7 +27740,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "820b3ca7af3ff31d924ed7d3ff66db1c4175a8b842c8707d8bbb0ae29bd83185",
+            "sha256": "00104168f7163a849545f20eb56440e264a36214f3ac1e83a73aab1766ddf67e",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -27964,7 +27964,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/customeronboarding/account_discovery.go",
-            "sha256": "0bcf36da72116062f6d948f9cf62963891f3beafd4a78d08d0f9564fa296e4ae",
+            "sha256": "49603d6577d4c9d4fcf82131ebe08db6c64c4368827da97bf8c281d9d48fe6eb",
             "symbol": "func (h *Handlers) AccountChoices("
           },
           {
@@ -28066,7 +28066,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/customeronboarding/account_discovery.go",
-            "sha256": "0bcf36da72116062f6d948f9cf62963891f3beafd4a78d08d0f9564fa296e4ae",
+            "sha256": "49603d6577d4c9d4fcf82131ebe08db6c64c4368827da97bf8c281d9d48fe6eb",
             "symbol": "func (h *Handlers) DiscoverAccounts("
           },
           {
@@ -28098,7 +28098,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/customeronboarding/account_discovery.go",
-            "sha256": "0bcf36da72116062f6d948f9cf62963891f3beafd4a78d08d0f9564fa296e4ae",
+            "sha256": "49603d6577d4c9d4fcf82131ebe08db6c64c4368827da97bf8c281d9d48fe6eb",
             "symbol": "func (h *Handlers) VerifyAccounts("
           },
           {
@@ -28180,6 +28180,16 @@
       "registration": {
         "route": "POST /v1/auth/password-recovery",
         "rationale": "same-origin rate-limited mailbox delivery bound to a validated native tenant request; no account lookup"
+      },
+      "review": null
+    },
+    {
+      "id": "unauthenticated_http platform POST /v1/auth/password-recovery/adopt",
+      "kind": "unauthenticated_http",
+      "module": "platform",
+      "registration": {
+        "route": "POST /v1/auth/password-recovery/adopt",
+        "rationale": "browser-bound one-use adoption of a verified recovery-purpose mailbox proof for one owner-proven account; no session"
       },
       "review": null
     },

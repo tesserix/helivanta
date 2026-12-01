@@ -10,8 +10,10 @@ import { apiFetch } from "./client";
 export type { AccountDiscoveryChoice } from "@tesserix/onboarding-contracts/customer-signup";
 export { AccountDiscoveryRequestContract, AccountDiscoveryCodeContract };
 
-export async function requestAccountCode(email: string) {
-  const body = AccountDiscoveryRequestContract.parse({ email });
+// "password_recovery" mails the existing reset message; only such a proof can
+// later be adopted for a password reset (#1939). The finder sends no purpose.
+export async function requestAccountCode(email: string, purpose?: "password_recovery") {
+  const body = AccountDiscoveryRequestContract.parse(purpose ? { email, purpose } : { email });
   return AccountDiscoveryAcceptedContract.parse(
     await apiFetch("/auth/accounts", {
       method: "POST",

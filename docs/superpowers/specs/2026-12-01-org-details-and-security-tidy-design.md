@@ -40,28 +40,52 @@ business-profile routes), so the shell's release gate covers them. Nested
 dynamic pages do not get `zones.ts` entries (they are not navigation
 destinations), as with the existing receiving and emergency case pages.
 
-The page heading is the panel's existing "Organisation details". No hospital or
-pharmacy name is shown: the API has no single-resource read for either, and
-paging the whole list to find one name would be an unbounded read. The prompt
-that leads here already names the resource.
+The page names its resource: `PageHeading` takes the hospital's or pharmacy's
+name (data, not copy) as its title and the existing "Manager access" /
+"Read-only access" as its description; the panel keeps its "Organisation
+details" heading. "Organisation details for {name}" does not exist in the code,
+so it is not used. The name comes from D7's one-row read, never from the address.
 
 ### D2. Gating matches today's
 
 - Hospital page: `workforce.hospital.manage`. Pharmacy page:
   `pharmacy.access.manage`. These are the permissions the prompt and the old
-  in-page panels checked. A viewer without it sees no panel and no read is made.
-- The hospital manager check (`access_level === "manager"`) came from the list
-  row, which this page does not have. The owner API already enforces it:
-  `GET …/business-profile` runs `requireStaffAccess(…, writing=true)` and
-  answers 404 for anyone but a manager, which the panel shows as its existing
-  "Could not load organisation details." Fail closed: no details are shown
-  until the owner says this viewer may read them.
+  in-page panels checked. A viewer without it, or an address id that is not a
+  GUID, gets "Could not load organisation details." and no request is made.
+- The manager check uses the `access_level` of D7's read, as the Staff page uses
+  the list row's. A reader sees the name and "Read-only access" and no panel, so
+  no business-profile read is attempted (the owner would refuse it). A 404 from
+  the one-row read shows the shared refusal ("This wasn't found, or you don't
+  have access to it.").
 - The resource id in the address is not authority; the API decides.
 
-### D3. API contract unchanged
+### D3. Business-profile contract unchanged
 
 `GET/PUT …/business-profile` with `expectedVersion` are used exactly as before
 through `useCustomerBusinessProfile` / `useSaveCustomerBusinessProfile`.
+
+### D7. One-row reads on the owning APIs (additive)
+
+Neither owner had a single-resource read (`workforce/pharmacies/:pharmacy` is
+Workforce's pharmacy-employer row, not the PharmaConnect registry), so each
+gains one, registered through `*platform.Router` with a declared permission:
+
+- `GET /v1/workforce/hospitals/:hospital` — `workforce.hospital.manage` (the
+  page's permission). Returns the list's row (`id`, `name`, `access_level`,
+  `created_at`, `business_profile_complete`) only when the subject holds an
+  access grant on a hospital-kind row of the verified tenant; otherwise 404
+  (cross-tenant, no grant, pharmacy establishment, unknown id). A member
+  without the permission gets 403. Expected-tenant/subject preconditions apply.
+- `GET /v1/pharmacy/pharmacies/:pharmacy` — `pharmacy.catalogue.read` (the
+  list's permission). The list's visibility rule (`pharmacyVisible`), plus
+  `business_profile_complete` and `access_level` (`manager` for a
+  `pharmacy.access.manage` holder, otherwise `reader`); otherwise 404.
+
+Neither is audited (they disclose nothing the lists do not), both are bounded
+to one row and `no-store`. Both are classified in the release manifest with the
+capability of their sibling routes (`staff_core`, `pharmacy_setup`); contract
+docs, inventory and the staff operational access ledger (re-pinned source
+hashes only; the new routes stay unclassified there) are regenerated.
 
 ### D4. Dashboard prompt
 
@@ -103,8 +127,6 @@ chooses the initial hospital. The pharmacy setup page drops `details=edit` too.
 
 ## What this does not cover
 
-- Showing the hospital or pharmacy name on the details page (needs a
-  single-resource read in the owner APIs; a separate contract change).
 - A list page for "See all"; it keeps today's filtered pickers.
 - Any change to the business-profile API, its audit, or the panel's copy.
 
@@ -113,9 +135,13 @@ chooses the initial hospital. The pharmacy setup page drops `details=edit` too.
 - `business-profile-prompt.test.tsx`: new hrefs; "Add details" visible on each
   card; existing gating and "See all" cases unchanged.
 - New `organisation-details-page.test.tsx` (`renderWithProviders`): hospital and
-  pharmacy pages read only the addressed resource's profile, show the form with
-  "Organisation phone" focused; no permission → no read; a 404 shows the
-  existing load failure.
+  pharmacy pages show the name, read only the addressed resource and its
+  profile, and focus "Organisation phone"; the hospital read carries the
+  expected tenant/subject; a reader sees "Read-only access" and no profile
+  read; no permission or a non-GUID id → no request; a 404 → shared refusal.
+- Backend `hospital_read_test.go`, `organization_read_test.go`: own tenant 200
+  with name and access level, reader level, no grant / no outlet access 404,
+  cross-tenant 404, member without permission 403, unknown id 404.
 - `business-profile.test.tsx`: "Edit details" focuses the first field.
 - `workforce/page.test.tsx`: "Add hospital" button opens the form; no form
   before it is chosen; no button without the permission; creation still works.

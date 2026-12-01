@@ -7,8 +7,8 @@
 
 - Copy: only the owner-approved "Add details" and "Add hospital" are new; every
   other string is existing wording.
-- No API, permission or audit change. Release classification only adds the two
-  nested pages.
+- No change to the business-profile API, permissions or audit. Two additive
+  one-row reads (spec D7); release classification adds them and the two pages.
 - Every changed or new component has a Vitest test with `renderWithProviders`;
   each new assertion is checked to fail against the old behaviour.
 
@@ -31,6 +31,10 @@
 4. **Workspace security (D6).** Status-only when applied, reapply only when
    attention is needed, no "Refresh security", fixed failure text. Update
    `security-panel.test.tsx`.
+   4a. **Name the page (spec D7).** One-row `GET` reads in Workforce and
+   PharmaConnect with backend tests; release manifest, `contractdocs`, access
+   ledger re-pin and inventory regenerated; the page shows the name and access
+   level and gates the panel on manager access.
 5. **e2e.** `business-profile-completion.spec.ts` follows the prompt to the new
    route.
 6. **Checks.** Vitest for `apps/shell` and `packages/api`; eslint + tsc for

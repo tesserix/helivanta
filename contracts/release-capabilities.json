@@ -2309,6 +2309,11 @@
     },
     {
       "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy",
+      "capability": "pharmacy_setup"
+    },
+    {
+      "method": "GET",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/business-profile",
       "capability": "pharmacy_setup"
     },
@@ -3839,6 +3844,11 @@
     },
     {
       "method": "PUT",
+      "path": "/v1/workforce/hospitals/:hospital",
+      "capability": "staff_core"
+    },
+    {
+      "method": "GET",
       "path": "/v1/workforce/hospitals/:hospital",
       "capability": "staff_core"
     },

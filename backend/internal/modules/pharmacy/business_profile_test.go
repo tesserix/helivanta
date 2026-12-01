@@ -37,7 +37,7 @@ func viewOf(t *testing.T, body []byte) customercontract.BusinessProfileView {
 
 func newProfileHarness(t *testing.T) (*gin.Engine, *tenantdb.DB) {
 	t.Helper()
-	r, db, _, _ := testutil.NewHarness(t, testutil.HarnessOptions{Modules: []platform.Module{pharmacy.New()}, Tokens: map[string]string{"admin": testutil.TenantA, "foreign": testutil.TenantB, "denied": testutil.TenantA, "reader": testutil.TenantA}, Perms: map[string][]authz.Permission{"admin": {pharmacy.PermAccessManage, pharmacy.PermCatalogueRead}, "foreign": {pharmacy.PermAccessManage}, "reader": {pharmacy.PermCatalogueRead}}})
+	r, db, _, _ := testutil.NewHarness(t, testutil.HarnessOptions{Modules: []platform.Module{pharmacy.New()}, Tokens: map[string]string{"admin": testutil.TenantA, "foreign": testutil.TenantB, "denied": testutil.TenantA, "reader": testutil.TenantA}, Perms: map[string][]authz.Permission{"admin": {pharmacy.PermAccessManage, pharmacy.PermCatalogueRead}, "foreign": {pharmacy.PermAccessManage, pharmacy.PermCatalogueRead}, "reader": {pharmacy.PermCatalogueRead}}})
 	return r, db
 }
 

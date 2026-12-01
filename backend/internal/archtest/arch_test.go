@@ -822,6 +822,8 @@ var unpaginatedGETAllowlist = map[string]string{
 	"GET /workforce/hospitals/:hospital/staff/:id/benefit-enrollments/:enrollment/proposals/:proposal/evidence/:file/content": "one evidence file's released bytes, not a collection",
 	"GET /workforce/hospitals/:hospital/staff/:id/attendance":                                                                 "one person's derived days over a bounded range of at most 42 days",
 	"GET /workforce/pharmacies/:pharmacy":                                                                                     "one standalone pharmacy's employer registration",
+	"GET /workforce/hospitals/:hospital":                                                                                      "one hospital the subject holds a grant on, not a collection",
+	"GET /pharmacy/pharmacies/:pharmacy":                                                                                      "one visible pharmacy organisation, not a collection",
 
 	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/stock/stocktakes/:stocktake":                                                          "one sealed count header with at most 100 selected product references; snapshot buckets and count history are not embedded",
 	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/stock/stocktakes/:stocktake/counts/:command":                                          "one immutable original count-command receipt with at most 100 observations, not a command collection",

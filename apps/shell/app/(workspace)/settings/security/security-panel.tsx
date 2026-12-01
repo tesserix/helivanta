@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { z } from "zod";
 import { useApiQuery, useOwnerSecurity, useTenantTransition } from "@helivanta/api";
-import { Button, PageHeading, Panel, RequestFailure, RefreshButton } from "@helivanta/ui";
+import { Button, PageHeading, Panel, RequestFailure } from "@helivanta/ui";
 const identityContract = z.object({
   tenant_id: z.string().uuid(),
   subject: z.string().min(1).max(200),
@@ -64,28 +64,26 @@ function OwnerSecurity({ scope }: { scope: { tenantId: string; subject: string }
                 confirming it is active.
               </p>
             )}
-            {query.data.canReconcile ? (
-              <Button
-                disabled={reconcile.isPending || query.data.state === "pending"}
-                onClick={() => reconcile.mutate()}
-              >
-                {reconcile.isPending ? "Requesting…" : "Reapply required MFA"}
-              </Button>
-            ) : (
-              <p>
-                This workspace retains its existing managed policy. Contact your platform
-                administrator to arrange a policy change.
-              </p>
-            )}
-            <RefreshButton refresh={query.refetch} busy={query.isFetching} error={query.error}>
-              Refresh security
-            </RefreshButton>
+            {/* #1938: active is status only, and pending polls until confirmed (no refresh
+                control); only a state that needs attention offers an action. */}
+            {query.data.state !== "applied" &&
+              query.data.state !== "pending" &&
+              (query.data.canReconcile ? (
+                <Button disabled={reconcile.isPending} onClick={() => reconcile.mutate()}>
+                  {reconcile.isPending ? "Requesting…" : "Reapply required MFA"}
+                </Button>
+              ) : (
+                <p>
+                  This workspace retains its existing managed policy. Contact your platform
+                  administrator to arrange a policy change.
+                </p>
+              ))}
           </>
         )}
         {reconcile.isError && (
           <p role="alert">
-            Could not request the change. Refresh security, or sign out and sign in again if your
-            authentication is older than five minutes.
+            Could not request the change. Sign out and sign in again if your authentication is older
+            than five minutes.
           </p>
         )}
         <p className="text-sm text-muted-foreground">

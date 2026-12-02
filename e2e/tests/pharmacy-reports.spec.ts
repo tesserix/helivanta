@@ -337,13 +337,22 @@ test("each report section shows its empty, invalid, failed and refused states", 
 
     // One section's request fails while the others answer: only it says so,
     // the sale it showed for the last period is gone, and its retry recovers it.
-    const day = new Date(`${today}T00:00:00Z`);
+    // The periods below end today but start before this month, so none is the
+    // page's opening period (first of the month to today) or any other period
+    // it has read: a re-read period answers from the browser's five-second
+    // cache, sends no request, and the abort below would never fire (on the
+    // 2nd of a month, "yesterday to today" was exactly the opening period).
+    const day = new Date(`${today.slice(0, 8)}01T00:00:00Z`);
     day.setUTCDate(day.getUTCDate() - 1);
-    const yesterday = day.toISOString().slice(0, 10);
+    const lastMonthEnd = day.toISOString().slice(0, 10);
     await showPeriod(cashier, today, today);
     await expect(receipts).toContainText(sale.invoice_number);
     await cashier.route("**/reports/receipts?**", (route) => route.abort());
-    await showPeriod(cashier, yesterday, today);
+    const aborted = cashier.waitForEvent("requestfailed", (r) =>
+      r.url().includes(`/reports/receipts?from=${lastMonthEnd}&to=${today}`),
+    );
+    await showPeriod(cashier, lastMonthEnd, today);
+    await aborted;
     await expect(receipts.getByRole("alert")).toContainText("Could not load receipts and refunds.");
     await expect(receipts.getByText(sale.invoice_number)).toHaveCount(0);
     await expect(
@@ -373,9 +382,9 @@ test("each report section shows its empty, invalid, failed and refused states", 
     // A period this page has never read, so no section answers from the
     // browser's five-second cache of an earlier read.
     day.setUTCDate(day.getUTCDate() - 1);
-    const twoDaysAgo = day.toISOString().slice(0, 10);
+    const dayBeforeLastMonthEnd = day.toISOString().slice(0, 10);
     await owner(page, "DELETE", `${outlet}/access/${encodeURIComponent(subject)}`);
-    await showPeriod(cashier, twoDaysAgo, today);
+    await showPeriod(cashier, dayBeforeLastMonthEnd, today);
     const sections = [
       "Sales by item",
       "Receipts and refunds",

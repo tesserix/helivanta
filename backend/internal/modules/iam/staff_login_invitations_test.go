@@ -112,3 +112,21 @@ func TestStaffLoginInvitationErrorsKeepLedgerRefusals(t *testing.T) {
 	require.ErrorIs(t, invitationError(errInvitationReuse), staffclient.ErrConflict)
 	require.ErrorIs(t, invitationError(context.DeadlineExceeded), staffclient.ErrUnavailable)
 }
+
+// H1: only a receipt proving the email went out, or setup moved past it, is sent.
+func TestStaffLoginInvitationDeliveryOutcomeCountsOnlyProvenDeliveries(t *testing.T) {
+	for state, want := range map[string]string{
+		"email_action_required":    "sent",
+		"password_action_required": "sent",
+		"complete":                 "sent",
+		"already_verified":         "sent",
+		"expired":                  "unconfirmed",
+		"superseded":               "unconfirmed",
+		"consumed":                 "unconfirmed",
+		"proof_unresolved":         "unresolved",
+		"delivery_unresolved":      "unresolved",
+		"":                         "unresolved",
+	} {
+		require.Equal(t, want, deliveryOutcome(state), state)
+	}
+}

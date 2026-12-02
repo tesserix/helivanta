@@ -25,6 +25,7 @@ const invitation: StaffLoginInvitation = {
   given_name: "Synthetic",
   family_name: "Invitee",
   inviter_subject: "user-admin",
+  staff_version: 4,
   state: "sent",
   version: 3,
   valid_until: "2026-12-09T00:00:00Z",

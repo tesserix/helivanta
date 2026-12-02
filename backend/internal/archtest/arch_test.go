@@ -952,7 +952,7 @@ var withAllTenantsAllowlist = map[string]bool{
 	// next_attempt_at); each invitation is then read and settled under its
 	// own WithTenant, never sending an owner mutation the administrator did
 	// not request.
-	"internal/modules/iam/staff_login_invitations.go": true,
+	"internal/modules/iam/staff_login_invitation_reconciler.go": true,
 	"pkg/events/bus.go":       true,
 	"pkg/events/retention.go": true,
 	// The one _test.go entry, here because the ASSERTIONS need the bypass

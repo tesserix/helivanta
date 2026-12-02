@@ -21,6 +21,9 @@ CREATE TABLE iam_staff_login_invitations (
  state text NOT NULL CHECK(state IN('sending','unresolved','account_created','sent','joined','needs_admin','expired','rejected','abandoned','unconfirmed')),
  version bigint NOT NULL CHECK(version>=1),
  delivery_id uuid NOT NULL CHECK(delivery_id::text ~ '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
+ -- The delivery a resend replaced, restored when the owner refuses or limits
+ -- the resend, so an unsent delivery is never retained as the current one.
+ previous_delivery_id uuid,
  valid_until timestamptz,
  attempts integer NOT NULL DEFAULT 0 CHECK(attempts>=0),
  next_attempt_at timestamptz NOT NULL,
@@ -32,8 +35,10 @@ CREATE TABLE iam_staff_login_invitations (
  CHECK(state NOT IN('account_created','sent','joined','needs_admin','expired') OR account_subject IS NOT NULL),
  CHECK(state NOT IN('sent','joined','needs_admin','expired') OR valid_until IS NOT NULL)
 );
--- At most one live invitation per Staff record; one owner account is one invitation.
-CREATE UNIQUE INDEX iam_staff_login_invitations_live_staff ON iam_staff_login_invitations(tenant_id,employer_kind,employer_id,staff_id) WHERE state IN('sending','unresolved','account_created','sent','expired','needs_admin');
+-- At most one open invitation per Staff record; one owner account is one
+-- invitation. An expired invitation does not hold the record, so it can be
+-- invited again; needs_admin does, until another administrator resolves it.
+CREATE UNIQUE INDEX iam_staff_login_invitations_live_staff ON iam_staff_login_invitations(tenant_id,employer_kind,employer_id,staff_id) WHERE state IN('sending','unresolved','account_created','sent','needs_admin');
 CREATE UNIQUE INDEX iam_staff_login_invitations_account ON iam_staff_login_invitations(tenant_id,account_subject) WHERE account_subject IS NOT NULL;
 CREATE INDEX iam_staff_login_invitations_staff ON iam_staff_login_invitations(tenant_id,employer_kind,employer_id,staff_id,created_at DESC,id DESC);
 CREATE INDEX iam_staff_login_invitations_inviter ON iam_staff_login_invitations(tenant_id,inviter_subject,created_at);

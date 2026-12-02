@@ -43,20 +43,23 @@ func (StaffLoginInvitationInput) GoString() string { return "[redacted staff inv
 // presented state: account_created reads as sending, and a sent invitation
 // past valid_until reads as expired.
 type StaffLoginInvitation struct {
-	ID             uuid.UUID  `json:"id"`
-	EmployerKind   string     `json:"employer_kind"`
-	EmployerID     uuid.UUID  `json:"employer_id"`
-	StaffID        uuid.UUID  `json:"staff_id"`
-	Email          string     `json:"email"`
-	GivenName      string     `json:"given_name"`
-	FamilyName     string     `json:"family_name"`
-	AccountSubject string     `json:"account_subject,omitempty"`
-	InviterSubject string     `json:"inviter_subject"`
-	State          string     `json:"state"`
-	Version        int64      `json:"version"`
-	ValidUntil     *time.Time `json:"valid_until,omitempty"`
-	CreatedAt      time.Time  `json:"created_at"`
-	UpdatedAt      time.Time  `json:"updated_at"`
+	ID             uuid.UUID `json:"id"`
+	EmployerKind   string    `json:"employer_kind"`
+	EmployerID     uuid.UUID `json:"employer_id"`
+	StaffID        uuid.UUID `json:"staff_id"`
+	Email          string    `json:"email"`
+	GivenName      string    `json:"given_name"`
+	FamilyName     string    `json:"family_name"`
+	AccountSubject string    `json:"account_subject,omitempty"`
+	InviterSubject string    `json:"inviter_subject"`
+	// StaffVersion is the Staff record version the invitation bound, so the
+	// inviter's Check again can retry the exact invitation.
+	StaffVersion int64      `json:"staff_version"`
+	State        string     `json:"state"`
+	Version      int64      `json:"version"`
+	ValidUntil   *time.Time `json:"valid_until,omitempty"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
 func (v StaffLoginInvitation) PageKey() (time.Time, uuid.UUID) { return v.CreatedAt, v.ID }
@@ -82,6 +85,10 @@ const (
 // ErrStaffInvitationExists refuses an invitation for a Staff record that
 // already has a live invitation or a pending or active account link.
 var ErrStaffInvitationExists = errors.New("staff record already has an invitation or account link")
+
+// ErrStaffInvitationNotRetained marks an unavailable answer given before
+// anything was stored: nothing may be on its way to the recipient.
+var ErrStaffInvitationNotRetained = errors.New("staff invitation not retained")
 
 // StaffInvitationLimited is Helivanta's own invitation budget (#1948 D7),
 // counted before any owner call.

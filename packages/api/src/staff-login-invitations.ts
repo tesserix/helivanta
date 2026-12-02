@@ -34,6 +34,7 @@ export const staffLoginInvitationSchema = z
     family_name: z.string().min(1).max(200),
     account_subject: z.string().min(1).max(200).optional(),
     inviter_subject: z.string().min(1).max(200),
+    staff_version: z.number().int().positive(),
     state: z.enum(STAFF_LOGIN_INVITATION_STATES),
     version: z.number().int().positive(),
     valid_until: instant.optional(),

@@ -97,7 +97,7 @@ function SignInSection({ scope, activeSubject, linkHeld, staffActive, onConfirmL
   });
   const current = invitations.isSuccess ? shown(invitations.data) : undefined;
   // A refused read hides the action: asking again can't change access.
-  const checkAgain = (
+  const readAgain = (
     <RefreshButton
       busy={invitations.isFetching}
       refresh={invitations.refetch}
@@ -116,12 +116,20 @@ function SignInSection({ scope, activeSubject, linkHeld, staffActive, onConfirmL
           Signed in as <AccountName subject={activeSubject} />
         </p>
       ) : invitations.isError ? (
-        checkAgain
+        readAgain
       ) : !invitations.isSuccess ? null : current ? (
         <Invitation
           scope={scope}
           invitation={current}
-          checkAgain={checkAgain}
+          checkAgain={
+            // Only the inviter's own fresh request may send an email that may
+            // not have gone out (#1948 D2); anyone else rereads the status.
+            current.inviter_subject === scope.subject ? (
+              <SendAgain scope={scope} invitation={current} />
+            ) : (
+              readAgain
+            )
+          }
           linkHeld={linkHeld}
           onConfirmLink={onConfirmLink}
         />
@@ -200,6 +208,44 @@ function Invitation({
     default:
       return null;
   }
+}
+
+// The inviter's Check again retries the same invitation with its frozen
+// input: the server reads the owner's receipt and replays the retained
+// delivery, which the owner answers without sending twice.
+function SendAgain({
+  scope,
+  invitation,
+}: {
+  scope: StaffLoginInvitationScope;
+  invitation: StaffLoginInvitation;
+}) {
+  const [message, setMessage] = useState<string | null>(null);
+  const retry = useApiMutation(
+    () =>
+      inviteStaffToSignIn(scope, invitation.id, {
+        email: invitation.email,
+        given_name: invitation.given_name,
+        family_name: invitation.family_name,
+        expected_staff_version: invitation.staff_version,
+      }),
+    {
+      suppressErrorToast: true,
+      invalidate: [staffLoginInvitationsKey(scope)],
+      invalidateOnError: true,
+      successToast: (result) => (result.state === "sent" ? "Invitation sent" : undefined),
+      onSuccess: () => setMessage(null),
+      onError: (error) => setMessage(refusal(error) ?? uncertain),
+    },
+  );
+  return (
+    <div className="space-y-1">
+      <Button variant="outline" disabled={retry.isPending} onClick={() => retry.mutate()}>
+        Check again
+      </Button>
+      {message && <p role="alert">{message}</p>}
+    </div>
+  );
 }
 
 // Resend is the inviter's until owner change O2 ships (#1948 D5). A retry
@@ -355,8 +401,10 @@ function InviteDialog({
   );
 }
 
-// Each refusal shows the copy approved for it (#1948 §10).
+// Each refusal shows the copy approved for it (#1948 §10). A 503 before
+// anything was stored keeps the server's generic retry copy (review L2).
 function refusal(error: Error) {
+  if (error instanceof ApiError && error.code === "invitation_unavailable") return error.message;
   if (!(error instanceof ApiError) || error.status >= 500) return null;
   if (error.status === 401) return "Sign in again to invite staff";
   if (error.status === 409 && error.code === "contact_in_use")

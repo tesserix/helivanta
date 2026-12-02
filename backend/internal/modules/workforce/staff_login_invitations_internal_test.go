@@ -3,6 +3,7 @@ package workforce
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http/httptest"
 	"testing"
 	"time"
@@ -34,6 +35,8 @@ func TestStaffInvitationErrorsUseApprovedCopy(t *testing.T) {
 		{"Helivanta budget", platform.StaffInvitationLimited{RetryAfter: 90 * time.Second}, 429, "rate_limited", "Too many invitations. Try again later", "90"},
 		{"owner resend limit", staffclient.RateLimitError{RetryAfterSeconds: 60}, 429, "resend_limited", "Wait before sending another invitation", "60"},
 		{"uncertain", errors.Join(staffclient.ErrUnavailable, errors.New("timeout")), 503, "invitation_unconfirmed", "We couldn't confirm the invitation was sent. We'll keep checking. Don't invite them again.", ""},
+		// L2: before anything is stored, the answer is not the uncertain one.
+		{"nothing retained", fmt.Errorf("%w: %w", platform.ErrStaffInvitationNotRetained, staffclient.ErrUnavailable), 503, "invitation_unavailable", "Something went wrong. Try again.", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := httptest.NewRecorder()

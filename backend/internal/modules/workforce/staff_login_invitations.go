@@ -152,7 +152,7 @@ func (h *handlers) inviteStaff(c *gin.Context) {
 		return
 	}
 	if h.staffLoginInvitations == nil {
-		staffInvitationError(c, staffclient.ErrUnavailable)
+		staffInvitationError(c, platform.ErrStaffInvitationNotRetained)
 		return
 	}
 	view, err := h.staffLoginInvitations.Invite(c.Request.Context(), p, scope, invitation, platform.StaffLoginInvitationInput{Email: body.Email, GivenName: body.GivenName, FamilyName: body.FamilyName, ExpectedStaffVersion: *body.ExpectedStaffVersion})
@@ -177,7 +177,7 @@ func (h *handlers) resendStaffInvitation(c *gin.Context) {
 		return
 	}
 	if h.staffLoginInvitations == nil {
-		staffInvitationError(c, staffclient.ErrUnavailable)
+		staffInvitationError(c, platform.ErrStaffInvitationNotRetained)
 		return
 	}
 	view, err := h.staffLoginInvitations.Resend(c.Request.Context(), p, scope, invitation, delivery, *body.ExpectedVersion)
@@ -194,7 +194,7 @@ func (h *handlers) staffInvitations(c *gin.Context, page pagination.Params) ([]p
 		return nil, nil
 	}
 	if h.staffLoginInvitations == nil {
-		staffInvitationError(c, staffclient.ErrUnavailable)
+		staffInvitationError(c, platform.ErrStaffInvitationNotRetained)
 		return nil, nil
 	}
 	rows, err := h.staffLoginInvitations.List(c.Request.Context(), p, scope, page)
@@ -233,6 +233,10 @@ func staffInvitationError(c *gin.Context, err error) {
 		respond.Error(c, 429, "resend_limited", "Wait before sending another invitation")
 	case errors.Is(err, staffclient.ErrInvalid):
 		respond.Error(c, 400, "invalid_request", "You can't invite this staff member")
+	case errors.Is(err, platform.ErrStaffInvitationNotRetained):
+		// Nothing was stored, so nothing is on its way (#1948 review L2). The
+		// product's existing generic retry copy, not the uncertain message.
+		respond.Error(c, 503, "invitation_unavailable", "Something went wrong. Try again.")
 	default:
 		respond.Error(c, 503, "invitation_unconfirmed", "We couldn't confirm the invitation was sent. We'll keep checking. Don't invite them again.")
 	}

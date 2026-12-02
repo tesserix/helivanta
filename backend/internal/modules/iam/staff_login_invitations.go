@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	iamcontract "github.com/tesserix/helivanta/internal/modules/iam/contract"
 	"github.com/tesserix/helivanta/internal/platform"
+	"github.com/tesserix/helivanta/internal/release"
 	"github.com/tesserix/helivanta/pkg/authn"
 	"github.com/tesserix/helivanta/pkg/authz"
 	"github.com/tesserix/helivanta/pkg/events"
@@ -33,8 +34,15 @@ const (
 	// invitationValidity is how long an admin delivery can admit (#1948 D5).
 	invitationValidity = 7 * 24 * time.Hour
 	// invitationSettleHorizon ends reconciliation of an uncertain owner answer as unconfirmed.
-	invitationSettleHorizon  = 7 * 24 * time.Hour
-	invitationReconcileDelay = time.Minute
+	invitationSettleHorizon = 7 * 24 * time.Hour
+	// invitationReconcileDelay leaves a new or changed invitation to its own
+	// request first; it is well past that request's 30 s deadline.
+	invitationReconcileDelay = 2 * time.Minute
+	// invitationInFlightWindow: an invitation changed this recently may still
+	// be inside its own request (30 s deadline, 25 s owner timeout), so
+	// settling leaves it alone rather than reading a create mid-dispatch as
+	// never claimed (#1948 review L4).
+	invitationInFlightWindow = 90 * time.Second
 	invitationReconcileBatch = 20
 	// Helivanta's own budget for new invitations (#1948 D7).
 	invitationsPerAdminHour = 20
@@ -51,34 +59,36 @@ type staffLoginInvitations struct {
 	*staffMFAResetService
 	targets platform.StaffInvitationTargets
 	roles   platform.RoleLister
+	release *release.Service
 }
 
 // StaffLoginInvitations exposes the invitation ledger to Workforce and the setup proxy.
 func (m *Module) StaffLoginInvitations(deps platform.Deps) platform.StaffLoginInvitationService {
 	reset := &staffMFAResetService{db: deps.DB, owner: deps.StaffAccounts, identity: m.userState, membership: m.membershipIdentity, revocations: &revocationHandlers{db: deps.DB, bus: deps.Bus, checker: m.checker}}
-	return &staffLoginInvitations{staffMFAResetService: reset, targets: deps.StaffInvitationTargets, roles: deps.Roles}
+	return &staffLoginInvitations{staffMFAResetService: reset, targets: deps.StaffInvitationTargets, roles: deps.Roles, release: deps.ReleasePolicy}
 }
 
 type invitationRow struct {
-	TenantID       uuid.UUID
-	ID             uuid.UUID
-	EmployerKind   string
-	EmployerID     uuid.UUID
-	StaffID        uuid.UUID
-	StaffVersion   int64
-	OwnerCommandID uuid.UUID
-	AccountSubject *string
-	Email          string
-	GivenName      string
-	FamilyName     string
-	InviterSubject string
-	State          string
-	Version        int64
-	DeliveryID     uuid.UUID
-	ValidUntil     *time.Time
-	SettleBy       time.Time
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	TenantID           uuid.UUID
+	ID                 uuid.UUID
+	EmployerKind       string
+	EmployerID         uuid.UUID
+	StaffID            uuid.UUID
+	StaffVersion       int64
+	OwnerCommandID     uuid.UUID
+	AccountSubject     *string
+	Email              string
+	GivenName          string
+	FamilyName         string
+	InviterSubject     string
+	State              string
+	Version            int64
+	DeliveryID         uuid.UUID
+	PreviousDeliveryID *uuid.UUID
+	ValidUntil         *time.Time
+	SettleBy           time.Time
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 func (invitationRow) TableName() string { return "iam_staff_login_invitations" }
@@ -116,7 +126,7 @@ func (r invitationRow) view(now time.Time) platform.StaffLoginInvitation {
 		u := r.ValidUntil.UTC()
 		until = &u
 	}
-	return platform.StaffLoginInvitation{ID: r.ID, EmployerKind: r.EmployerKind, EmployerID: r.EmployerID, StaffID: r.StaffID, Email: r.Email, GivenName: r.GivenName, FamilyName: r.FamilyName, AccountSubject: r.subject(), InviterSubject: r.InviterSubject, State: state, Version: r.Version, ValidUntil: until, CreatedAt: r.CreatedAt.UTC(), UpdatedAt: r.UpdatedAt.UTC()}
+	return platform.StaffLoginInvitation{ID: r.ID, EmployerKind: r.EmployerKind, EmployerID: r.EmployerID, StaffID: r.StaffID, Email: r.Email, GivenName: r.GivenName, FamilyName: r.FamilyName, AccountSubject: r.subject(), InviterSubject: r.InviterSubject, StaffVersion: r.StaffVersion, State: state, Version: r.Version, ValidUntil: until, CreatedAt: r.CreatedAt.UTC(), UpdatedAt: r.UpdatedAt.UTC()}
 }
 
 func validInvitationScope(scope platform.StaffMFARecoveryScope) bool {
@@ -131,7 +141,7 @@ func uuidV7(id uuid.UUID) bool { return id.Version() == 7 && id.Variant() == uui
 func (s *staffLoginInvitations) Invite(ctx context.Context, p authn.Principal, scope platform.StaffMFARecoveryScope, id uuid.UUID, in platform.StaffLoginInvitationInput) (platform.StaffLoginInvitation, error) {
 	var empty platform.StaffLoginInvitation
 	if err := s.validate(p); err != nil {
-		return empty, err
+		return empty, notRetained(err)
 	}
 	if !uuidV7(id) || !validInvitationScope(scope) || in.ExpectedStaffVersion < 1 || s.targets == nil {
 		return empty, staffclient.ErrInvalid
@@ -139,11 +149,11 @@ func (s *staffLoginInvitations) Invite(ctx context.Context, p authn.Principal, s
 	ctx, cancel := staffMFAResetContext(ctx, p)
 	defer cancel()
 	if err := s.authorizeStaffRecovery(ctx, p, "", id, "staff_login_invitation_actor_authorized", invitationResource, nil); err != nil {
-		return empty, err
+		return empty, notRetained(err)
 	}
 	target, err := s.targets.InvitationTarget(ctx, p.TenantID, p.Subject, scope, "staff_login_invitation_target_read")
 	if err != nil {
-		return empty, mfaAuthorityError(err)
+		return empty, notRetained(mfaAuthorityError(err))
 	}
 	if !target.Active {
 		return empty, staffclient.ErrNotFound
@@ -157,9 +167,20 @@ func (s *staffLoginInvitations) Invite(ctx context.Context, p authn.Principal, s
 		if refused != nil {
 			return empty, invitationError(refused)
 		}
-		return empty, err
+		// The retaining transaction rolled back: nothing was stored.
+		return empty, notRetained(err)
 	}
 	return s.drive(ctx, p, id, false)
+}
+
+// notRetained marks an unavailable answer given before anything was stored,
+// so the administrator is not told an invitation may be on its way
+// (#1948 review L2). Refusals keep their own meaning.
+func notRetained(err error) error {
+	if errors.Is(err, staffclient.ErrUnavailable) {
+		return fmt.Errorf("%w: %w", platform.ErrStaffInvitationNotRetained, err)
+	}
+	return err
 }
 
 // retainInvitation inserts the invitation once, under a tenant lock that also
@@ -190,7 +211,7 @@ func retainInvitation(tx *gorm.DB, p authn.Principal, scope platform.StaffMFARec
 		return errInvitationExists
 	}
 	var live bool
-	if err := tx.Raw(`SELECT EXISTS(SELECT 1 FROM iam_staff_login_invitations WHERE tenant_id=? AND employer_kind=? AND employer_id=? AND staff_id=? AND state IN('sending','unresolved','account_created','sent','expired','needs_admin'))`, p.TenantID, scope.EmployerKind, scope.EmployerID, scope.StaffID).Scan(&live).Error; err != nil {
+	if err := tx.Raw(`SELECT EXISTS(SELECT 1 FROM iam_staff_login_invitations WHERE tenant_id=? AND employer_kind=? AND employer_id=? AND staff_id=? AND state IN('sending','unresolved','account_created','sent','needs_admin'))`, p.TenantID, scope.EmployerKind, scope.EmployerID, scope.StaffID).Scan(&live).Error; err != nil {
 		return err
 	}
 	if live {
@@ -410,27 +431,48 @@ func (s *staffLoginInvitations) reload(ctx context.Context, row invitationRow) (
 	return s.load(ctx, row.TenantID.String(), row.ID, nil)
 }
 
+// deliveryOutcome reads the owner's delivery receipt (#1948 review H1). Only
+// a receipt that proves the email went out, or that setup has moved past it,
+// is sent. A replayed delivery the owner answers expired, superseded or
+// consumed proves no email reached the recipient from this request: the
+// mail may have failed before the link lapsed. proof_unresolved and
+// delivery_unresolved are still unknown.
+func deliveryOutcome(state string) string {
+	switch {
+	case state == "complete", state == "already_verified", strings.HasSuffix(state, "_action_required"):
+		return "sent"
+	case state == "expired", state == "superseded", state == "consumed":
+		return "unconfirmed"
+	default:
+		return "unresolved"
+	}
+}
+
 // deliver sends, or replays, the owner delivery with the retained delivery
 // ID. The owner answers a repeated ID from its retained state without
-// sending again.
+// sending again. Only the administrator's own fresh request reaches it.
 func (s *staffLoginInvitations) deliver(ctx context.Context, row invitationRow, resend bool) (invitationRow, error) {
 	receipt, err := s.owner.Deliver(ctx, row.scope(), row.DeliveryID)
 	var limited staffclient.RateLimitError
+	outcome := deliveryOutcome(receipt.State)
 	switch {
 	case errors.As(err, &limited):
-		if resend && row.State == "sending" {
-			// Nothing was sent; the invitation stays as it was before the resend.
-			if _, recordErr := s.transition(ctx, row, row.InviterSubject, "sent", "", nil); recordErr != nil {
-				return row, recordErr
-			}
-		}
-		return row, limited
+		return s.refusedResend(ctx, row, resend, limited)
 	case errors.Is(err, staffclient.ErrNotFound), errors.Is(err, staffclient.ErrConflict):
+		if resend {
+			// The invitation already sent stands; only this resend is refused.
+			return s.refusedResend(ctx, row, resend, err)
+		}
 		// The owner no longer has a deliverable account for this command
 		// (closed or superseded by recovery): support must look.
 		return s.unconfirmed(ctx, row)
-	case err != nil, receipt.State == "delivery_unresolved":
+	case err != nil, outcome == "unresolved":
 		return s.unresolved(ctx, row)
+	case outcome == "unconfirmed":
+		if resend {
+			return s.refusedResend(ctx, row, resend, staffclient.ErrConflict)
+		}
+		return s.unconfirmed(ctx, row)
 	}
 	audit := "staff_login_invitation_sent"
 	if resend {
@@ -438,11 +480,27 @@ func (s *staffLoginInvitations) deliver(ctx context.Context, row invitationRow, 
 	}
 	set := scheduled(invitationReconcileDelay)
 	set["valid_until"] = gorm.Expr("clock_timestamp()+make_interval(secs=>?)", invitationValidity.Seconds())
+	set["previous_delivery_id"] = nil
 	_, err = s.transition(ctx, row, row.InviterSubject, "sent", audit, set)
 	if err != nil {
 		return row, err
 	}
 	return s.reload(ctx, row)
+}
+
+// refusedResend puts a resend the owner refused or limited back as it was:
+// the earlier delivery and validity stand, and the unsent delivery ID is not
+// retained, so a retry with it can never answer sent (#1948 review M2, L3).
+// A first delivery has no earlier state; it keeps its own row.
+func (s *staffLoginInvitations) refusedResend(ctx context.Context, row invitationRow, resend bool, cause error) (invitationRow, error) {
+	if resend && row.PreviousDeliveryID != nil && (row.State == "sending" || row.State == "unresolved") {
+		set := scheduled(invitationReconcileDelay)
+		set["delivery_id"], set["previous_delivery_id"] = *row.PreviousDeliveryID, nil
+		if _, err := s.transition(ctx, row, row.InviterSubject, "sent", "", set); err != nil {
+			return row, err
+		}
+	}
+	return row, cause
 }
 
 func (s *staffLoginInvitations) unconfirmed(ctx context.Context, row invitationRow) (invitationRow, error) {
@@ -459,7 +517,7 @@ func (s *staffLoginInvitations) unconfirmed(ctx context.Context, row invitationR
 func (s *staffLoginInvitations) Resend(ctx context.Context, p authn.Principal, scope platform.StaffMFARecoveryScope, id, delivery uuid.UUID, expectedVersion int64) (platform.StaffLoginInvitation, error) {
 	var empty platform.StaffLoginInvitation
 	if err := s.validate(p); err != nil {
-		return empty, err
+		return empty, notRetained(err)
 	}
 	if !uuidV7(id) || !uuidV7(delivery) || !validInvitationScope(scope) || expectedVersion < 1 || s.targets == nil {
 		return empty, staffclient.ErrInvalid
@@ -467,11 +525,11 @@ func (s *staffLoginInvitations) Resend(ctx context.Context, p authn.Principal, s
 	ctx, cancel := staffMFAResetContext(ctx, p)
 	defer cancel()
 	if err := s.authorizeStaffRecovery(ctx, p, "", id, "staff_login_invitation_actor_authorized", invitationResource, nil); err != nil {
-		return empty, err
+		return empty, notRetained(err)
 	}
 	target, err := s.targets.InvitationTarget(ctx, p.TenantID, p.Subject, scope, "staff_login_invitation_target_read")
 	if err != nil {
-		return empty, mfaAuthorityError(err)
+		return empty, notRetained(mfaAuthorityError(err))
 	}
 	if !target.Active {
 		return empty, staffclient.ErrNotFound
@@ -485,7 +543,7 @@ func (s *staffLoginInvitations) Resend(ctx context.Context, p authn.Principal, s
 		if refused != nil {
 			return empty, invitationError(refused)
 		}
-		return empty, err
+		return empty, notRetained(err)
 	}
 	return s.drive(ctx, p, id, true)
 }
@@ -510,13 +568,13 @@ func retainResend(tx *gorm.DB, p authn.Principal, scope platform.StaffMFARecover
 		return staffclient.ErrConflict
 	}
 	return tx.Model(&invitationRow{}).Where("tenant_id=? AND id=? AND version=?", p.TenantID, id, row.Version).
-		Updates(map[string]any{"state": "sending", "delivery_id": delivery, "attempts": 0, "next_attempt_at": gorm.Expr("clock_timestamp()+make_interval(secs=>?)", invitationReconcileDelay.Seconds()), "settle_by": gorm.Expr("clock_timestamp()+make_interval(secs=>?)", invitationSettleHorizon.Seconds())}).Error
+		Updates(map[string]any{"state": "sending", "delivery_id": delivery, "previous_delivery_id": row.DeliveryID, "attempts": 0, "next_attempt_at": gorm.Expr("clock_timestamp()+make_interval(secs=>?)", invitationReconcileDelay.Seconds()), "settle_by": gorm.Expr("clock_timestamp()+make_interval(secs=>?)", invitationSettleHorizon.Seconds())}).Error
 }
 
 // List returns one Staff record's invitations, newest first, with an audited
 // read. It needs a current tenant administrator but not a fresh sign-in: it
 // changes no owner state. An unsettled newest invitation is settled first by
-// reading the owner's receipts only (#1948 §6, Check again).
+// reading the owner's command receipt only (#1948 §6); it never delivers.
 func (s *staffLoginInvitations) List(ctx context.Context, p authn.Principal, scope platform.StaffMFARecoveryScope, page pagination.Params) ([]platform.StaffLoginInvitation, error) {
 	tenant, err := uuid.Parse(p.TenantID)
 	if err != nil || tenant == uuid.Nil || tenant.String() != p.TenantID || !identitySubjectValid(p.Subject) || !validInvitationScope(scope) {
@@ -555,12 +613,13 @@ func (s *staffLoginInvitations) List(ctx context.Context, p authn.Principal, sco
 	return out, nil
 }
 
-// settleLive settles the Staff record's live, unsettled invitation, if any.
-// Failures leave it for the reconciler; the list still answers.
+// settleLive settles the Staff record's open, unsettled invitation, if any,
+// once its own request is certainly over. Failures leave it for the
+// reconciler; the list still answers.
 func (s *staffLoginInvitations) settleLive(ctx context.Context, tenant string, scope platform.StaffMFARecoveryScope) {
 	var ids []uuid.UUID
 	err := s.db.WithTenant(ctx, tenant, func(tx *gorm.DB) error {
-		return tx.Model(&invitationRow{}).Where("tenant_id=? AND employer_kind=? AND employer_id=? AND staff_id=? AND state IN('sending','unresolved','account_created') AND updated_at<clock_timestamp()-interval '30 seconds'", tenant, scope.EmployerKind, scope.EmployerID, scope.StaffID).Limit(1).Pluck("id", &ids).Error
+		return tx.Model(&invitationRow{}).Where("tenant_id=? AND employer_kind=? AND employer_id=? AND staff_id=? AND state IN('sending','unresolved','account_created') AND updated_at<clock_timestamp()-make_interval(secs=>?)", tenant, scope.EmployerKind, scope.EmployerID, scope.StaffID, invitationInFlightWindow.Seconds()).Limit(1).Pluck("id", &ids).Error
 	})
 	if err != nil || len(ids) == 0 {
 		return
@@ -570,10 +629,11 @@ func (s *staffLoginInvitations) settleLive(ctx context.Context, tenant string, s
 	}
 }
 
-// settle advances one invitation without any owner mutation the
-// administrator did not already request: it reads the owner's command
-// receipt, replays the retained delivery ID (which the owner answers from
-// retained state) and retries admission. Anything still unknown backs off.
+// settle advances one invitation with no owner mutation at all (#1948 D2,
+// §6): it reads the owner's command receipt, records expiry and retries
+// admission. An email that may not have gone out is never sent from here:
+// the invitation waits for the inviter's own fresh request (Check again or
+// Resend) and, failing that, becomes unconfirmed at the settle horizon.
 func (s *staffLoginInvitations) settle(ctx context.Context, tenant string, id uuid.UUID) error {
 	row, err := s.load(ctx, tenant, id, nil)
 	if err != nil {
@@ -585,28 +645,16 @@ func (s *staffLoginInvitations) settle(ctx context.Context, tenant string, id uu
 			_, err = s.unconfirmed(ctx, row)
 			return err
 		}
+		if time.Since(row.UpdatedAt) < invitationInFlightWindow {
+			return s.backoff(ctx, row, nil)
+		}
 		if row.AccountSubject == nil {
 			if row, err = s.settleCreate(ctx, row); err != nil || row.AccountSubject == nil {
 				return err
 			}
 		}
-		if row.State != "sending" && row.State != "unresolved" && row.State != "account_created" {
-			return nil
-		}
-		// The delivery replay is a send only if the owner never claimed the
-		// ID; it carries the inviter's request, so it needs the inviter's
-		// current administration. Without it the invitation waits for the
-		// horizon and support.
-		current, err := s.inviterCurrent(ctx, row)
-		if err != nil || !current {
-			return s.backoff(ctx, row, err)
-		}
-		row, err = s.deliver(ctx, row, false)
-		if err != nil {
-			return s.backoff(ctx, row, err)
-		}
-		if row.State == "unresolved" {
-			return s.backoff(ctx, row, nil)
+		if row.State == "sending" || row.State == "unresolved" || row.State == "account_created" {
+			return s.awaitInviter(ctx, row)
 		}
 		return nil
 	case "sent":
@@ -615,10 +663,25 @@ func (s *staffLoginInvitations) settle(ctx context.Context, tenant string, id uu
 			return err
 		}
 		outcome, err := s.admit(ctx, row)
-		if err != nil || outcome == platform.StaffInvitationUnsettled {
+		if err != nil || outcome != platform.StaffInvitationAdmitted {
 			return s.backoff(ctx, row, err)
 		}
 		return nil
+	}
+	return nil
+}
+
+// awaitInviter parks an undelivered invitation until its settle horizon:
+// only the inviter's own request may send its email.
+func (s *staffLoginInvitations) awaitInviter(ctx context.Context, row invitationRow) error {
+	err := s.db.WithTenant(ctx, row.TenantID.String(), func(tx *gorm.DB) error {
+		if err := tx.Exec(`SELECT set_config('app.actor_subject',?,true)`, row.InviterSubject).Error; err != nil {
+			return err
+		}
+		return tx.Exec(`UPDATE iam_staff_login_invitations SET next_attempt_at=settle_by WHERE tenant_id=? AND id=? AND state IN('sending','unresolved','account_created')`, row.TenantID, row.ID).Error
+	})
+	if err != nil {
+		return fmt.Errorf("defer staff invitation: %w: %w", staffclient.ErrUnavailable, err)
 	}
 	return nil
 }
@@ -640,14 +703,6 @@ func (s *staffLoginInvitations) settleCreate(ctx context.Context, row invitation
 		return row, s.backoff(ctx, row, nil)
 	}
 	return s.accountCreated(ctx, row, receipt.UserID)
-}
-
-func (s *staffLoginInvitations) inviterCurrent(ctx context.Context, row invitationRow) (bool, error) {
-	var current bool
-	err := s.db.WithTenant(ctx, row.TenantID.String(), func(tx *gorm.DB) error {
-		return tx.Raw(`SELECT EXISTS(SELECT 1 FROM iam_members WHERE tenant_id=? AND subject=? AND role_key=?)`, row.TenantID, row.InviterSubject, authz.RoleTenantAdmin).Scan(&current).Error
-	})
-	return current, err
 }
 
 // backoff schedules the next reconcile exponentially, capped at an hour.
@@ -680,6 +735,15 @@ func (s *staffLoginInvitations) admit(ctx context.Context, row invitationRow) (p
 	}
 	if s.membership == nil || s.targets == nil || s.revocations == nil || s.revocations.bus == nil {
 		return platform.StaffInvitationUnsettled, staffclient.ErrUnavailable
+	}
+	// Turning the release flag off stops automatic membership (#1948 review
+	// M3). Fail closed: an unknown release state admits no one.
+	enabled, err := s.capabilityEnabled(ctx, row)
+	if err != nil {
+		return platform.StaffInvitationUnsettled, staffclient.ErrUnavailable
+	}
+	if !enabled {
+		return platform.StaffInvitationPending, nil
 	}
 	eligible, err := s.membership.MembershipEligible(ctx, row.TenantID.String(), subject)
 	if err != nil {
@@ -734,6 +798,25 @@ func (s *staffLoginInvitations) admit(ctx context.Context, row invitationRow) (p
 			}
 			return auditInvitation(tx, current.TenantID.String(), current.InviterSubject, "staff_login_invitation_needs_admin", current.ID)
 		}
+		// A first enrollment cannot apply to an account with membership
+		// history (#1948 review L5). A current member has joined; an ended
+		// membership needs an administrator's recovery, never a retry.
+		var counts []int64
+		if err := tx.Raw(`SELECT member_count FROM iam_subject_membership_epochs WHERE tenant_id=? AND subject=?`, current.TenantID, subject).Scan(&counts).Error; err != nil {
+			return err
+		}
+		if len(counts) > 0 {
+			state, action := "needs_admin", "staff_login_invitation_needs_admin"
+			outcome = platform.StaffInvitationPending
+			if counts[0] > 0 {
+				state, action = "joined", "staff_login_invitation_already_member"
+				outcome = platform.StaffInvitationAdmitted
+			}
+			if err := tx.Model(&invitationRow{}).Where("tenant_id=? AND id=? AND state='sent'", current.TenantID, current.ID).Update("state", state).Error; err != nil {
+				return err
+			}
+			return auditInvitation(tx, current.TenantID.String(), current.InviterSubject, action, current.ID)
+		}
 		if err := tx.Exec(`SELECT set_config('app.membership_enrollment',?,true),set_config('app.membership_reason',?,true)`, current.ID.String(), invitationReason(current.ID)).Error; err != nil {
 			return err
 		}
@@ -764,6 +847,15 @@ func (s *staffLoginInvitations) admit(ctx context.Context, row invitationRow) (p
 		return platform.StaffInvitationUnsettled, fmt.Errorf("admit staff invitation: %w: %w", staffclient.ErrUnavailable, err)
 	}
 	return outcome, nil
+}
+
+// capabilityEnabled reads the tenant's effective staff_login_invitations
+// release capability.
+func (s *staffLoginInvitations) capabilityEnabled(ctx context.Context, row invitationRow) (bool, error) {
+	if s.release == nil {
+		return false, staffclient.ErrUnavailable
+	}
+	return s.release.Enabled(ctx, row.TenantID, row.InviterSubject, "staff_login_invitations")
 }
 
 // Admit is the setup proxy's step when a recipient completes setup (#1948
@@ -831,51 +923,4 @@ func (s *staffLoginInvitations) awaitProjection(ctx context.Context, tenant, sub
 		case <-tick.C:
 		}
 	}
-}
-
-// RunReconciler settles due invitations at boot and every minute until ctx
-// ends, beside the unlock reconciler. Every replica may run it: it sends no
-// owner mutation the administrator did not request, and every transition is
-// guarded by the state it was read in.
-func (s *staffLoginInvitations) RunReconciler(ctx context.Context) {
-	if s == nil || s.staffMFAResetService == nil || s.db == nil || s.owner == nil {
-		slog.WarnContext(ctx, "staff invitation reconciler not started: identity owner client absent")
-		return
-	}
-	pass := func() {
-		if err := s.Reconcile(ctx); err != nil {
-			slog.WarnContext(ctx, "staff invitation reconcile pass failed", "error", err)
-		}
-	}
-	pass()
-	tick := time.NewTicker(time.Minute)
-	defer tick.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-			pass()
-		}
-	}
-}
-
-// Reconcile runs one bounded pass over due invitations, most overdue first.
-func (s *staffLoginInvitations) Reconcile(ctx context.Context) error {
-	var due []struct{ TenantID, ID uuid.UUID }
-	if err := s.db.WithAllTenants(ctx, func(tx *gorm.DB) error {
-		return tx.Raw(`SELECT tenant_id,id FROM iam_staff_login_invitations WHERE state IN('sending','unresolved','account_created','sent') AND next_attempt_at<=clock_timestamp() ORDER BY next_attempt_at,id LIMIT ?`, invitationReconcileBatch).Scan(&due).Error
-	}); err != nil {
-		return err
-	}
-	for _, d := range due {
-		settle, cancel := context.WithTimeout(ctx, 30*time.Second)
-		err := s.settle(settle, d.TenantID.String(), d.ID)
-		cancel()
-		if err != nil {
-			// Identifiers only; never the contact.
-			slog.InfoContext(ctx, "staff invitation still unsettled", "tenant_id", d.TenantID, "invitation_id", d.ID, "unavailable", errors.Is(err, staffclient.ErrUnavailable))
-		}
-	}
-	return nil
 }

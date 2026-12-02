@@ -35,6 +35,7 @@ function invitation(overrides: Partial<StaffLoginInvitation> = {}): StaffLoginIn
     given_name: "QA",
     family_name: "Invitee",
     inviter_subject: scope.subject,
+    staff_version: 8,
     state: "sent",
     version: 3,
     valid_until: "2026-12-09T00:00:00Z",
@@ -262,6 +263,53 @@ it.each([
   expect(screen.queryByRole("button", { name: "Invite to sign in" })).toBeNull();
   // Cancel waits for owner change O3 (slice 2).
   expect(screen.queryByRole("button", { name: "Cancel invitation" })).toBeNull();
+});
+
+// H2: an email that may not have gone out is sent only by the inviter's own
+// request: Check again retries the same invitation with its frozen input.
+it("checks again as the inviter by retrying the same invitation", async () => {
+  const f = setup({
+    rows: [invitation({ state: "unresolved" })],
+    invite: [{ status: 202, body: invitation() }],
+  });
+  await f.user.click(await screen.findByRole("button", { name: "Check again" }));
+  expect(await screen.findByText("Invitation sent")).toBeInTheDocument();
+  expect(f.writes).toHaveLength(1);
+  expect(f.writes[0].url).toMatch(new RegExp(`/login-invitations/${invitationID}$`));
+  expect(f.writes[0].body).toEqual({
+    email: "qa.invitee@example.invalid",
+    given_name: "QA",
+    family_name: "Invitee",
+    expected_staff_version: 8,
+  });
+});
+
+it("checks again as another administrator by rereading only", async () => {
+  const f = setup({ rows: [invitation({ state: "unresolved", inviter_subject: "other-admin" })] });
+  await f.user.click(await screen.findByRole("button", { name: "Check again" }));
+  await waitFor(() => expect(f.lists()).toBe(2));
+  expect(f.writes).toHaveLength(0);
+});
+
+// L2: a 503 before anything was stored is not the uncertain message.
+it("does not say the invitation may be on its way when nothing was stored", async () => {
+  const f = setup({
+    invite: [
+      {
+        status: 503,
+        body: { error: "invitation_unavailable", message: "Something went wrong. Try again." },
+      },
+    ],
+    prefill: true,
+  });
+  await f.user.click(await screen.findByRole("button", { name: "Invite to sign in" }));
+  const dialog = await screen.findByRole("dialog");
+  await f.user.click(within(dialog).getByRole("button", { name: "Send invitation" }));
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+    "Something went wrong. Try again.",
+  );
+  expect(within(dialog).queryByText(/Don't invite them again/)).toBeNull();
+  expect(within(dialog).getByLabelText("Work email")).toBeEnabled();
 });
 
 it("offers a new invitation after a refused one", async () => {

@@ -12,8 +12,8 @@
 # `latest` stays on the Node 24 line and points only at the last green build.
 # The major must match .nvmrc, which CI tests on (#956); a CI runtime that
 # differs from the shipped one tests something production does not run.
-ARG NODE_BUILDER_IMAGE=ghcr.io/tesserix/base-node-builder-24@sha256:d87ec43c350b3cf020d47b91debdc1c728c354ab8cae001725b24de00f94b756
-ARG NODE_RUNTIME_IMAGE=ghcr.io/tesserix/base-node-runtime-24@sha256:b8f6d16b1037481fc846b95cfe16c25b841115553ea61e20c52c4b3bc075b6a1
+ARG NODE_BUILDER_IMAGE=ghcr.io/tesserix/base-node-builder-24@sha256:06cf29df1f17687a20de75edea5f6447aeb49384f8192e98e489254f2415339f
+ARG NODE_RUNTIME_IMAGE=ghcr.io/tesserix/base-node-runtime-24@sha256:236ede3bc55c2ddf3a109c03bbe6658989019093812c24ad048c24ac7da4eebd
 FROM ${NODE_BUILDER_IMAGE} AS builder
 
 # The shared builder supports non-root consumers by default. This monorepo

@@ -15,7 +15,7 @@ The owner accepted every recommendation in this spec:
 - D5/D7: 7-day invitation validity; 20 invites per admin per hour, 100 per tenant per day; the owner's 30-minute link stays.
 - Section 5: owner changes O1, O2 and O3, O1 first.
 
-The section 10 strings still need the owner's explicit approval before the slice that shows them merges.
+The section 10 strings were approved by the owner on 2026-12-02.
 
 ## 1. What exists, verified against source
 

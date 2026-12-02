@@ -87,6 +87,9 @@ it("removes fragments and refuses ambiguous links before any request", async () 
   renderWithProviders(<StaffAcceptance />);
   expect(await screen.findByRole("heading", { name: "Open your invitation email" })).toBeVisible();
   expect(fetcher).not.toHaveBeenCalled();
+  // One full-width Sign in, never a bare link (#1947 D8).
+  expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+  expect(screen.getByRole("link", { name: "Sign in" })).toHaveClass("w-full");
   expect(window.location.hash).toBe("");
 });
 
@@ -248,6 +251,7 @@ it("explains superseded links without offering verification or password submissi
   ).toBeVisible();
   expect(screen.queryByRole("button", { name: "Verify email" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Set password" })).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Sign in" })).toHaveClass("w-full");
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
 

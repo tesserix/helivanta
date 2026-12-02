@@ -22,8 +22,8 @@ import {
   type PasswordRecoveryStatus,
 } from "@helivanta/api";
 import type { AuthRequestInfo } from "@/lib/login-client";
-import { AccountDiscovery } from "./account-discovery";
-import { MfaCodeForm } from "./mfa-code-form";
+import { AccountDiscovery } from "@/components/account-discovery";
+import { MfaCodeForm } from "@/components/mfa-code-form";
 
 // The scope prefix that pins an auth request to one Zitadel organisation.
 const ORGANIZATION_SCOPE_PREFIX = "urn:zitadel:iam:org:id:";
@@ -82,6 +82,17 @@ export function PasswordRecovery({ authRequestId }: { authRequestId?: string }) 
   // same owner command.
   const adoption = useRef<{ tenant: string; request_id: string } | undefined>(undefined);
   const [adoptTried, setAdoptTried] = useState(false);
+  // The status receipt the page last prepared for, so one receipt is never
+  // prepared twice (Strict Mode's second effect run included, #1947 D1).
+  const preparedFor = useRef(0);
+  // The state the automatic prepare started from; a ref, so the command's
+  // variables stay empty like every other recovery command's.
+  const preparedFrom = useRef<PasswordRecoveryStatus["state"] | undefined>(undefined);
+  // A prepare that answered without a prepared command: the next one waits
+  // for the person's Check again instead of repeating on its own.
+  const [prepareStalled, setPrepareStalled] = useState(false);
+  // The new form follows a refused password, so it keeps the refusal above it.
+  const [afterRefusal, setAfterRefusal] = useState(false);
   const replacementForm = useZodForm(passwordSchema, { password: "", confirm: "" });
   useEffect(
     () => () => {
@@ -196,12 +207,17 @@ export function PasswordRecovery({ authRequestId }: { authRequestId?: string }) 
   const prepare = useApiMutation(
     async () => {
       await beforeCommand();
-      return prepareRecoveryPassword(command.current!);
+      const from = preparedFrom.current;
+      return { value: await prepareRecoveryPassword(command.current!), from };
     },
     {
       suppressErrorToast: true,
-      onSuccess: (value) => {
+      onSuccess: ({ value, from }) => {
         receipt(value);
+        // A receipt prepare itself produced is never a reason to prepare again.
+        preparedFor.current = client.getQueryState(queryKey)?.dataUpdatedAt ?? 0;
+        setPrepareStalled(value.state !== "prepared");
+        setAfterRefusal(from === "refused");
         setFreshCommand(value.state === "prepared" ? command.current : undefined);
         settled();
       },
@@ -274,6 +290,27 @@ export function PasswordRecovery({ authRequestId }: { authRequestId?: string }) 
     ? `/login?authRequest=${encodeURIComponent(authRequestId)}`
     : "/login";
 
+  // The new-password form follows the code without a click (#1947 D1):
+  // "Choose a new password" decided nothing. One prepare per status receipt,
+  // through the same busy guard every command uses, and never while a
+  // command's outcome is uncertain: that waits for Check again (#1856).
+  const preparable =
+    (state === "ready" || state === "refused" || state === "cancelled") &&
+    !unresolved &&
+    !freshCommand;
+  const receiptAt = preparable ? status.dataUpdatedAt : 0;
+  const startPrepare = prepare.mutate;
+  const fetching = status.isFetching;
+  useEffect(() => {
+    if (!receiptAt || !state || preparedFor.current === receiptAt || pending) return;
+    if (busy.current || fetching) return;
+    busy.current = true;
+    preparedFor.current = receiptAt;
+    command.current = newRecoveryCommandId();
+    preparedFrom.current = state;
+    startPrepare();
+  }, [receiptAt, state, pending, fetching, startPrepare]);
+
   function send(email: string, resend = false) {
     if (!begin()) return;
     if (!delivery.current || delivery.current.email !== email || (resend && !deliveryUncertain)) {
@@ -304,15 +341,13 @@ export function PasswordRecovery({ authRequestId }: { authRequestId?: string }) 
       <p>We can&apos;t see where your recovery is up to. Select Check again before you continue.</p>
     );
   } else if (state === "completed") {
+    // One way on (#1947 D1): the heading says "Password updated".
     content = (
       <>
-        <p>
-          Your password has been updated. Sign in with your new password and your usual verification
-          method.
-        </p>
-        <a className="font-medium text-primary underline" href={login}>
-          Sign in with your new password
-        </a>
+        <p>Sign in with your new password and your usual verification method.</p>
+        <Button asChild size="lg" className="w-full">
+          <a href={login}>Sign in</a>
+        </Button>
       </>
     );
   } else if (freshCommand && state === "prepared" && !unresolved) {
@@ -331,6 +366,11 @@ export function PasswordRecovery({ authRequestId }: { authRequestId?: string }) 
           })(event)
         }
       >
+        {afterRefusal && (
+          <p role="alert">
+            That password doesn’t meet your organisation’s password policy. Choose another one.
+          </p>
+        )}
         {/* PasswordRecoverySubmitContract bounds the password at 200 characters, not maxLength. */}
         <Field
           id="recovery-password"
@@ -365,7 +405,9 @@ export function PasswordRecovery({ authRequestId }: { authRequestId?: string }) 
         <p className="text-sm text-muted-foreground">
           Your organisation’s password policy applies.
         </p>
-        <Button type="submit">Set new password</Button>
+        <Button type="submit" size="lg" className="w-full">
+          Set new password
+        </Button>
       </form>
     );
   } else if (
@@ -410,25 +452,14 @@ export function PasswordRecovery({ authRequestId }: { authRequestId?: string }) 
       </>
     );
   } else if (state === "ready" || state === "refused" || state === "cancelled") {
-    content = (
+    // The effect above prepares this receipt; the form replaces this line.
+    content = prepareStalled ? (
       <>
-        {state === "refused" && (
-          <p role="alert">
-            That password doesn’t meet your organisation’s password policy. Choose another one.
-          </p>
-        )}
-        <p>Your email is verified. Choose a new password.</p>
-        <Button
-          onClick={() => {
-            if (!begin()) return;
-            command.current = newRecoveryCommandId();
-            setFreshCommand(undefined);
-            prepare.mutate();
-          }}
-        >
-          Choose a new password
-        </Button>
+        <p>Your email is verified. Select Check again to continue.</p>
+        {refresh}
       </>
+    ) : (
+      <p role="status">Checking recovery securely…</p>
     );
   } else if (verified) {
     content = (
@@ -455,20 +486,30 @@ export function PasswordRecovery({ authRequestId }: { authRequestId?: string }) 
             proof.mutate();
           }}
           label="Recovery email code"
-          submitLabel="Verify recovery code"
         />
-        <p className="text-sm text-muted-foreground">
-          You can ask for up to three codes an hour and ten a day. If the email doesn&apos;t arrive,
-          check your spam folder.
-        </p>
-        {hasDelivery ? (
-          <Button variant="outline" onClick={() => send(delivery.current!.email, true)}>
-            {deliveryUncertain ? "Try sending again" : "Send a new code"}
+        {/* The limits are in the 429 refusal, not on every screen (#1947 D2).
+            An uncertain send keeps its retry, which reuses the delivery ID. */}
+        {hasDelivery && deliveryUncertain ? (
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => send(delivery.current!.email, true)}
+          >
+            Try sending again
           </Button>
         ) : (
-          <Button variant="outline" onClick={() => setDelivered(false)}>
-            Request a new code
-          </Button>
+          <p className="text-center text-muted-foreground">
+            Didn&apos;t get it?{" "}
+            <button
+              type="button"
+              className="font-medium underline underline-offset-4"
+              onClick={() =>
+                hasDelivery ? send(delivery.current!.email, true) : setDelivered(false)
+              }
+            >
+              Send a new code
+            </button>
+          </p>
         )}
       </>
     );
@@ -487,12 +528,7 @@ export function PasswordRecovery({ authRequestId }: { authRequestId?: string }) 
     // One emailed code, then the account: chosen for the person when there is
     // only one (#1939). Adoption is not part of `pending`, so a refused choice
     // keeps the chooser and its error in place.
-    content = (
-      <AccountDiscovery
-        purpose="password_recovery"
-        onSelect={(tenant) => adopt.mutateAsync(tenant)}
-      />
-    );
+    content = <AccountDiscovery onSelect={(tenant) => adopt.mutateAsync(tenant)} />;
   } else if (authRequestId) {
     content = (
       <form
@@ -519,7 +555,9 @@ export function PasswordRecovery({ authRequestId }: { authRequestId?: string }) 
             {...emailForm.register("email")}
           />
         </Field>
-        <Button type="submit">Send recovery code</Button>
+        <Button type="submit" size="lg" className="w-full">
+          Send recovery code
+        </Button>
         <Button variant="ghost" type="button" onClick={() => setDelivered(true)}>
           I already have a recovery code
         </Button>
@@ -537,6 +575,10 @@ export function PasswordRecovery({ authRequestId }: { authRequestId?: string }) 
   }
   return (
     <div className="space-y-5 text-sm">
+      {/* The heading names the step (#1947 D8). */}
+      <h1 className="text-2xl font-semibold">
+        {state === "completed" ? "Password updated" : "Recover your password"}
+      </h1>
       {problem && (
         <p role="alert" className="text-destructive">
           {problem}
@@ -566,9 +608,11 @@ export function PasswordRecovery({ authRequestId }: { authRequestId?: string }) 
         ) : (
           refresh
         ))}
-      <a className="block text-muted-foreground underline" href={login}>
-        Back to sign in
-      </a>
+      {state !== "completed" && (
+        <a className="block text-muted-foreground underline" href={login}>
+          Back to sign in
+        </a>
+      )}
     </div>
   );
 }

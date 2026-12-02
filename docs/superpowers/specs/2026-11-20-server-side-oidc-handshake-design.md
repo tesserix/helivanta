@@ -58,13 +58,14 @@ The Go API, not Next.js, because it already holds the login-client PAT and the s
 | Request                      | Answer                                                                                                                                                    |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `?authRequest=…`             | Render the credential card, as today.                                                                                                                     |
-| `?find=accounts`             | Render the emailed-code finder, as today.                                                                                                                 |
 | `?workspace=<uuid>&start=1`  | 302 to `/api/v1/auth/oidc/start` with `workspace-login` for that tenant. This is the signup hand-off and the workspace form of **Sign in again** (#1830). |
-| `?workspace=<uuid>`          | Render the landing with its button, which starts `workspace-login` for that tenant, as today.                                                             |
+| `?workspace=<uuid>`          | 302 to start with `workspace-login` for that tenant, unless a session-end cookie is present, which renders the landing with its button (#1947 D5).        |
 | `?again=1`                   | 302 to start with `email-login`, without consulting the live session (#1830 D1).                                                                          |
 | A session-end cookie (D5)    | Render the landing with its wording and button, and clear the cookie.                                                                                     |
 | A `helivanta_session` cookie | Render the client session check, as today. A cookie is not proof of a session, and the check can rotate it.                                               |
 | None of the above            | 302 to start with `email-login`.                                                                                                                          |
+
+`?find=accounts` had its own row (the emailed-code finder) until #1947 D4 retired the finder as a sign-in page; such a URL is now decided by the rows below like plain `/login`.
 
 A tenant that is not a lowercase UUID is refused by start, never guessed. Only the URL pins a workspace ([#1828 D1](2026-11-24-no-sign-in-routing-by-memory-design.md)): there is no remembered-workspace cookie, and nothing stored in the browser chooses the workspace. **Not your workspace?** on a pinned card links to plain `/login`, the last row.
 

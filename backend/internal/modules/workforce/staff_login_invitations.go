@@ -32,6 +32,8 @@ func registerStaffLoginInvitations(root *platform.Router, kind string, permissio
 	root.PUT(base+"/:invitation", permission, h.inviteStaff)
 	platform.ListRoute(root, base, permission, h.staffInvitations)
 	root.PUT(base+"/:invitation/deliveries/:delivery", permission, h.resendStaffInvitation)
+	root.POST(base+"/:invitation/cancellation", permission, h.cancelStaffInvitation)
+	root.POST(base+"/:invitation/admission", permission, h.giveStaffInvitationAccess)
 }
 
 // StaffInvitationTargets reads an invitation's Staff record for IAM under one
@@ -186,6 +188,45 @@ func (h *handlers) resendStaffInvitation(c *gin.Context) {
 		return
 	}
 	respond.OK(c, view)
+}
+
+// followUpStaffInvitation runs one expected-version command on an invitation:
+// cancellation and admission share the strict body and the answer.
+func (h *handlers) followUpStaffInvitation(c *gin.Context, run func(p authn.Principal, scope platform.StaffMFARecoveryScope, id uuid.UUID, version int64) (platform.StaffLoginInvitation, error)) {
+	p, scope, invitation, _, ok := staffInvitationRoute(c)
+	if !ok {
+		return
+	}
+	var body staffResendBody
+	if !strictBody(c, &body) {
+		return
+	}
+	if body.ExpectedVersion == nil || *body.ExpectedVersion < 1 {
+		respond.Error(c, 400, "invalid_request", "You can't invite this staff member")
+		return
+	}
+	if h.staffLoginInvitations == nil {
+		staffInvitationError(c, platform.ErrStaffInvitationNotRetained)
+		return
+	}
+	view, err := run(p, scope, invitation, *body.ExpectedVersion)
+	if err != nil {
+		staffInvitationError(c, err)
+		return
+	}
+	respond.OK(c, view)
+}
+
+func (h *handlers) cancelStaffInvitation(c *gin.Context) {
+	h.followUpStaffInvitation(c, func(p authn.Principal, scope platform.StaffMFARecoveryScope, id uuid.UUID, version int64) (platform.StaffLoginInvitation, error) {
+		return h.staffLoginInvitations.Cancel(c.Request.Context(), p, scope, id, version)
+	})
+}
+
+func (h *handlers) giveStaffInvitationAccess(c *gin.Context) {
+	h.followUpStaffInvitation(c, func(p authn.Principal, scope platform.StaffMFARecoveryScope, id uuid.UUID, version int64) (platform.StaffLoginInvitation, error) {
+		return h.staffLoginInvitations.GiveAccess(c.Request.Context(), p, scope, id, version)
+	})
 }
 
 func (h *handlers) staffInvitations(c *gin.Context, page pagination.Params) ([]platform.StaffLoginInvitation, error) {

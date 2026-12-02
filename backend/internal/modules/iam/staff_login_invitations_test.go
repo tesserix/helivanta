@@ -49,6 +49,12 @@ func TestStaffLoginInvitationRejectsInvalidAuthorityBeforeWorkforceOrOwnerIO(t *
 			out, err = svc.Resend(t.Context(), p, scope, id, delivery, 1)
 			require.ErrorIs(t, err, tc.want)
 			require.Empty(t, out.State)
+			out, err = svc.Cancel(t.Context(), p, scope, id, 1)
+			require.ErrorIs(t, err, tc.want)
+			require.Empty(t, out.State)
+			out, err = svc.GiveAccess(t.Context(), p, scope, id, 1)
+			require.ErrorIs(t, err, tc.want)
+			require.Empty(t, out.State)
 		})
 	}
 }
@@ -91,6 +97,9 @@ func TestStaffLoginInvitationViewPresentsAdministratorStates(t *testing.T) {
 		{"expired", &past, "expired"},
 		{"joined", &future, "joined"},
 		{"needs_admin", &future, "needs_admin"},
+		{"cancelled", &future, "cancelled"},
+		// Cancelling an expired invitation shows cancelled, not expired.
+		{"cancelled", &past, "cancelled"},
 	} {
 		row := invitationRow{ID: uuid.Must(uuid.NewV7()), State: tc.state, ValidUntil: tc.until, AccountSubject: &subject, Email: "synthetic@example.invalid"}
 		require.Equal(t, tc.want, row.view(now).State, tc.state)
@@ -129,4 +138,15 @@ func TestStaffLoginInvitationDeliveryOutcomeCountsOnlyProvenDeliveries(t *testin
 	} {
 		require.Equal(t, want, deliveryOutcome(state), state)
 	}
+}
+
+// O2: the original inviter stays the immutable scope key, and a different
+// current administrator is recorded as the requester. Create takes none.
+func TestStaffLoginInvitationOwnerScopeNamesTheRequestingAdministrator(t *testing.T) {
+	row := invitationRow{TenantID: uuid.New(), OwnerCommandID: uuid.Must(uuid.NewV7()), InviterSubject: "inviter"}
+	require.Equal(t, staffclient.Scope{TenantID: row.TenantID, CommandID: row.OwnerCommandID, ActorSubject: "inviter"}, row.scope())
+	require.Equal(t, row.scope(), row.scopeFor("inviter"), "the inviter's own request names no other requester")
+	other := row.scopeFor("current-admin")
+	require.Equal(t, "inviter", other.ActorSubject)
+	require.Equal(t, "current-admin", other.RequestedBy)
 }

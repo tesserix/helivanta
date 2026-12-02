@@ -106,6 +106,10 @@ type StaffLoginInvitationService interface {
 	Invite(ctx context.Context, p authn.Principal, scope StaffMFARecoveryScope, id uuid.UUID, in StaffLoginInvitationInput) (StaffLoginInvitation, error)
 	List(ctx context.Context, p authn.Principal, scope StaffMFARecoveryScope, page pagination.Params) ([]StaffLoginInvitation, error)
 	Resend(ctx context.Context, p authn.Principal, scope StaffMFARecoveryScope, id, delivery uuid.UUID, expectedVersion int64) (StaffLoginInvitation, error)
+	// Cancel stops a sent, expired or waiting invitation: Helivanta first, then the owner's revoke.
+	Cancel(ctx context.Context, p authn.Principal, scope StaffMFARecoveryScope, id uuid.UUID, expectedVersion int64) (StaffLoginInvitation, error)
+	// GiveAccess admits an accepted recipient under the current administrator's own authority.
+	GiveAccess(ctx context.Context, p authn.Principal, scope StaffMFARecoveryScope, id uuid.UUID, expectedVersion int64) (StaffLoginInvitation, error)
 	// Admit runs automatic membership for a recipient who just completed setup.
 	Admit(ctx context.Context, subject, organization string) (StaffInvitationAdmission, error)
 	// RunReconciler settles uncertain owner answers and retries admission until ctx ends.

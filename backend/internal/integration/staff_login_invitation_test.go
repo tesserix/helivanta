@@ -22,6 +22,7 @@ import (
 	"github.com/tesserix/helivanta/internal/release"
 	"github.com/tesserix/helivanta/internal/testinfra"
 	"github.com/tesserix/helivanta/internal/testutil"
+	"github.com/tesserix/helivanta/pkg/authn"
 	"github.com/tesserix/helivanta/pkg/authz"
 	"github.com/tesserix/helivanta/pkg/tenantdb"
 	"github.com/tesserix/onboarding-service/api/staffclient"
@@ -49,7 +50,16 @@ type inviteOwner struct {
 	deliverStatus int
 	deliverState  string
 	deliveries    []string
+	// deliverers and getters hold the requested_by of each delivery and
+	// receipt read ("" when the original inviter asked, O2).
+	deliverers, getters []string
+	// revokeStatus 0 confirms; 503 loses the answer. revocations holds each
+	// revoke call, retries included; a repeated ID gets its retained answer.
+	revokeStatus int
+	revocations  []inviteRevocation
 }
+
+type inviteRevocation struct{ ID, Actor, RequestedBy, Delivery string }
 
 // createLostUnclaimed answers a create the owner never claimed: the answer
 // is lost and the receipt read is 404 (an in-flight or failed dispatch).
@@ -101,6 +111,7 @@ func (o *inviteOwner) roundTrip(r *http.Request) (*http.Response, error) {
 		}
 	case r.Method == http.MethodGet && len(parts) == 6:
 		o.gets++
+		o.getters = append(o.getters, r.URL.Query().Get("requested_by"))
 		user, ok := o.created[command]
 		if !ok {
 			return answer(404, map[string]string{"error": "x"})
@@ -108,6 +119,9 @@ func (o *inviteOwner) roundTrip(r *http.Request) (*http.Response, error) {
 		return answer(200, receipt(user))
 	case r.Method == http.MethodPut && len(parts) == 8 && parts[6] == "invitations":
 		o.deliveries = append(o.deliveries, parts[7])
+		var body map[string]string
+		require.NoError(o.t, json.NewDecoder(r.Body).Decode(&body))
+		o.deliverers = append(o.deliverers, body["requested_by"])
 		if o.deliverStatus != 0 {
 			return answer(o.deliverStatus, map[string]string{"error": "x"})
 		}
@@ -116,6 +130,22 @@ func (o *inviteOwner) roundTrip(r *http.Request) (*http.Response, error) {
 			state = o.deliverState
 		}
 		return answer(200, map[string]any{"state": state, "invitation_id": parts[7], "phase": "email", "expires_at": time.Now().Add(30 * time.Minute).UTC()})
+	case r.Method == http.MethodPut && len(parts) == 8 && parts[6] == "invitation-revocations":
+		var body map[string]string
+		require.NoError(o.t, json.NewDecoder(r.Body).Decode(&body))
+		delivery := ""
+		if len(o.deliveries) > 0 {
+			delivery = o.deliveries[len(o.deliveries)-1]
+		}
+		o.revocations = append(o.revocations, inviteRevocation{ID: parts[7], Actor: body["actor_subject"], RequestedBy: body["requested_by"], Delivery: delivery})
+		if o.revokeStatus != 0 {
+			return answer(o.revokeStatus, map[string]string{"error": "x"})
+		}
+		receipt := map[string]any{"schema_version": 1, "revocation_id": parts[7], "command_id": command, "revoked_at": time.Now().UTC()}
+		if delivery != "" {
+			receipt["revoked_invitation_id"] = delivery
+		}
+		return answer(200, receipt)
 	}
 	o.t.Fatalf("unexpected owner call %s %s", r.Method, r.URL.Path)
 	return nil, nil
@@ -221,13 +251,15 @@ type inviteRecord struct {
 	Version                               int64
 	DeliveryID                            string
 	ValidUntil                            *time.Time
+	RevocationID                          string
+	RevokedAt                             *time.Time
 }
 
 func (f *inviteFixture) record(id string) inviteRecord {
 	f.t.Helper()
 	var row inviteRecord
 	require.NoError(f.t, f.db.WithTenant(f.t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
-		return tx.Raw(`SELECT state,COALESCE(account_subject,'') AS account_subject,inviter_subject,version,delivery_id::text AS delivery_id,valid_until FROM iam_staff_login_invitations WHERE id=?`, id).Scan(&row).Error
+		return tx.Raw(`SELECT state,COALESCE(account_subject,'') AS account_subject,inviter_subject,version,delivery_id::text AS delivery_id,valid_until,COALESCE(revocation_id::text,'') AS revocation_id,revoked_at FROM iam_staff_login_invitations WHERE id=?`, id).Scan(&row).Error
 	}))
 	return row
 }
@@ -604,13 +636,14 @@ func TestStaffLoginInvitationAdmissionChecksCurrentAuthorityAndValidity(t *testi
 	}
 }
 
-func TestStaffLoginInvitationResendIsTheInvitersOnly(t *testing.T) {
+// O2: any current authorised administrator may resend, not only the inviter.
+func TestStaffLoginInvitationResendByAnyCurrentAdministrator(t *testing.T) {
 	f := newInviteFixture(t)
 	id := uuid.Must(uuid.NewV7()).String()
 	f.invite(id, "manager", 202)
 	before := f.record(id)
-	f.call("PUT", f.path+"/"+id+"/deliveries/"+uuid.Must(uuid.NewV7()).String(), "other", fmt.Sprintf(`{"expected_version":%d}`, before.Version), 403)
 	f.call("PUT", f.path+"/"+id+"/deliveries/"+uuid.Must(uuid.NewV7()).String(), "manager", `{"expected_version":99}`, 409)
+	f.call("PUT", f.path+"/"+id+"/deliveries/"+uuid.Must(uuid.NewV7()).String(), "candidate", fmt.Sprintf(`{"expected_version":%d}`, before.Version), 403)
 	f.owner.deliverStatus = 429
 	limited := f.call("PUT", f.path+"/"+id+"/deliveries/"+uuid.Must(uuid.NewV7()).String(), "manager", fmt.Sprintf(`{"expected_version":%d}`, before.Version), 429)
 	require.Contains(t, limited.Body.String(), `"resend_limited"`)
@@ -627,6 +660,357 @@ func TestStaffLoginInvitationResendIsTheInvitersOnly(t *testing.T) {
 	require.True(t, after.ValidUntil.After(*before.ValidUntil), "a resend extends validity")
 	require.Contains(t, f.audits(id), "staff_login_invitation_resent")
 	require.Len(t, f.owner.creates, 1)
+	require.Equal(t, "", f.owner.deliverers[len(f.owner.deliverers)-1], "the inviter's own resend names no other requester")
+
+	// Another administrator resends: the owner scope keeps the original
+	// inviter and records the requester.
+	other := uuid.Must(uuid.NewV7()).String()
+	f.call("PUT", f.path+"/"+id+"/deliveries/"+other, "other", fmt.Sprintf(`{"expected_version":%d}`, after.Version), 200)
+	byOther := f.record(id)
+	require.Equal(t, "sent", byOther.State)
+	require.Equal(t, other, byOther.DeliveryID)
+	require.Equal(t, "user-manager", byOther.InviterSubject, "the inviter stays the scope key")
+	require.Equal(t, "user-other", f.owner.deliverers[len(f.owner.deliverers)-1])
+	require.Equal(t, other, f.owner.deliveries[len(f.owner.deliveries)-1])
+	var actor string
+	require.NoError(t, f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+		return tx.Raw(`SELECT actor_subject FROM iam_staff_login_invitation_history WHERE invitation_id=? AND version=?`, id, byOther.Version).Scan(&actor).Error
+	}))
+	require.Equal(t, "user-other", actor, "the history attributes the move to the requesting administrator")
+	require.Len(t, f.owner.creates, 1)
+}
+
+// O2 and H2: another administrator's Check again retries only the delivery,
+// as the requester; it never sends a create, which names no requester.
+func TestStaffLoginInvitationCheckAgainByAnotherAdministrator(t *testing.T) {
+	f := newInviteFixture(t)
+	f.owner.createStatus = 503
+	id := uuid.Must(uuid.NewV7()).String()
+	require.Equal(t, "unresolved", f.invite(id, "manager", 202).State)
+	require.Len(t, f.owner.creates, 1)
+	require.Equal(t, "unresolved", f.invite(id, "other", 202).State)
+	require.Len(t, f.owner.creates, 1, "only the inviter's own request may retry a create")
+	require.Empty(t, f.owner.deliveries)
+	f.past(id, "2 minutes")
+	f.due()
+	require.NoError(t, f.svc.Reconcile(t.Context()))
+	require.Equal(t, "account_created", f.record(id).State)
+	require.Equal(t, []string{""}, f.owner.getters, "the reconciler reads as the inviter")
+	require.Equal(t, "sent", f.invite(id, "other", 202).State)
+	require.Equal(t, []string{f.record(id).DeliveryID}, f.owner.deliveries)
+	require.Equal(t, []string{"user-other"}, f.owner.deliverers)
+	require.Len(t, f.owner.creates, 1)
+}
+
+func (f *inviteFixture) hospital() uuid.UUID {
+	return uuid.MustParse(strings.TrimPrefix(f.base, "/v1/workforce/hospitals/"))
+}
+
+func (f *inviteFixture) scope() platform.StaffMFARecoveryScope {
+	return platform.StaffMFARecoveryScope{EmployerKind: "hospital", EmployerID: f.hospital(), StaffID: uuid.MustParse(f.staff)}
+}
+
+func (f *inviteFixture) principal(actor string) authn.Principal {
+	now := time.Now()
+	return authn.Principal{TenantID: staffMFATenantA, Subject: "user-" + actor, AuthTime: now.Add(-time.Minute), IdleDeadline: now.Add(time.Hour)}
+}
+
+func (f *inviteFixture) command(action, id, actor string, version int64, status int) *httptest.ResponseRecorder {
+	f.t.Helper()
+	return f.call("POST", f.path+"/"+id+"/"+action, actor, fmt.Sprintf(`{"expected_version":%d}`, version), status)
+}
+
+// foreign sends one request as a administrator of another tenant.
+func (f *inviteFixture) foreign(method, path, body string) *httptest.ResponseRecorder {
+	f.t.Helper()
+	require.NoError(f.t, f.db.WithTenant(f.t.Context(), staffMFATenantB, func(tx *gorm.DB) error {
+		return tx.Exec(`INSERT INTO iam_members(tenant_id,subject,role_key) VALUES(?,'user-foreign','tenant_admin') ON CONFLICT DO NOTHING`, staffMFATenantB).Error
+	}))
+	request := httptest.NewRequest(method, path, strings.NewReader(body))
+	request.Header.Set("Authorization", "Bearer foreign")
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-Helivanta-Expected-Tenant", staffMFATenantB)
+	request.Header.Set("X-Helivanta-Expected-Subject", "user-foreign")
+	response := httptest.NewRecorder()
+	f.r.ServeHTTP(response, request)
+	return response
+}
+
+// needsAdmin leaves the invitation waiting for an administrator: the inviter
+// loses the Staff record, then the recipient completes setup.
+func (f *inviteFixture) needsAdmin(id string) string {
+	f.t.Helper()
+	subject := f.record(id).AccountSubject
+	f.call("PUT", f.base+"/access/user-manager", "other", `{"level":"reader"}`, 200)
+	outcome, err := f.svc.Admit(f.t.Context(), subject, "helivanta-"+staffMFATenantA)
+	require.NoError(f.t, err)
+	require.Equal(f.t, platform.StaffInvitationPending, outcome)
+	require.Equal(f.t, "needs_admin", f.record(id).State)
+	return subject
+}
+
+func TestStaffLoginInvitationCancelBlocksAdmissionAndRevokesOnce(t *testing.T) {
+	for _, state := range []string{"sent", "expired", "needs_admin"} {
+		t.Run(state, func(t *testing.T) {
+			f := newInviteFixture(t)
+			id := uuid.Must(uuid.NewV7()).String()
+			f.invite(id, "manager", 202)
+			subject := f.record(id).AccountSubject
+			switch state {
+			case "expired":
+				require.NoError(t, f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+					if err := tx.Exec(`SELECT set_config('app.actor_subject','user-manager',true)`).Error; err != nil {
+						return err
+					}
+					return tx.Exec(`UPDATE iam_staff_login_invitations SET valid_until=clock_timestamp()-interval '1 second' WHERE id=?`, id).Error
+				}))
+			case "needs_admin":
+				f.needsAdmin(id)
+			}
+			held := f.record(id)
+			// Another administrator cancels, as the requester.
+			response := f.command("cancellation", id, "other", held.Version, 200)
+			var view platform.StaffLoginInvitation
+			require.NoError(t, json.Unmarshal(response.Body.Bytes(), &view))
+			require.Equal(t, "cancelled", view.State)
+			after := f.record(id)
+			require.Equal(t, "cancelled", after.State)
+			require.NotEmpty(t, after.RevocationID)
+			require.NotNil(t, after.RevokedAt, "the owner confirmed the revoke")
+			require.Len(t, f.owner.revocations, 1)
+			require.Equal(t, inviteRevocation{ID: after.RevocationID, Actor: "user-manager", RequestedBy: "user-other", Delivery: after.DeliveryID}, f.owner.revocations[0])
+			require.Contains(t, f.audits(id), "staff_login_invitation_cancelled")
+			require.Contains(t, f.audits(id), "staff_login_invitation_revoked")
+			// Admission is blocked at once, for the recipient and the reconciler.
+			outcome, err := f.svc.Admit(t.Context(), subject, "helivanta-"+staffMFATenantA)
+			require.NoError(t, err)
+			require.Equal(t, platform.StaffInvitationPending, outcome)
+			f.due()
+			require.NoError(t, f.svc.Reconcile(t.Context()))
+			require.Zero(t, f.members(subject))
+			require.Equal(t, "cancelled", f.record(id).State)
+			// A stale cancel conflicts; a repeat at the current version revokes nothing twice.
+			f.command("cancellation", id, "other", held.Version, 409)
+			f.command("cancellation", id, "other", after.Version, 200)
+			require.Len(t, f.owner.revocations, 1)
+			require.Len(t, f.owner.creates, 1)
+		})
+	}
+}
+
+func TestStaffLoginInvitationCancelRefusals(t *testing.T) {
+	f := newInviteFixture(t)
+	id := uuid.Must(uuid.NewV7()).String()
+	f.invite(id, "manager", 202)
+	held := f.record(id)
+	path := f.path + "/" + id + "/cancellation"
+	body := fmt.Sprintf(`{"expected_version":%d}`, held.Version)
+	f.call("POST", path, "candidate", body, 403)
+	f.call("POST", strings.Replace(path, f.staff, uuid.NewString(), 1), "manager", body, 404)
+	f.call("POST", f.path+"/"+uuid.Must(uuid.NewV7()).String()+"/cancellation", "manager", body, 404)
+	f.call("POST", path, "manager", `{"expected_version":0}`, 400)
+	f.call("POST", path, "manager", `{"expected_version":1,"reason":"x"}`, 400)
+	require.Equal(t, http.StatusNotFound, f.foreign("POST", path, body).Code, "another tenant never sees the invitation")
+	f.native.ineligible.Store(true)
+	stale := f.call("POST", path, "manager", body, 401)
+	require.Contains(t, stale.Body.String(), "fresh_auth_required")
+	f.native.ineligible.Store(false)
+	require.Equal(t, "sent", f.record(id).State)
+	require.Empty(t, f.owner.revocations)
+	// An invitation still being sent is not cancelled here.
+	f.command("cancellation", id, "manager", held.Version, 200)
+	f.owner.createStatus = 503
+	pending := uuid.Must(uuid.NewV7()).String()
+	require.Equal(t, "unresolved", f.invite(pending, "manager", 202).State)
+	f.command("cancellation", pending, "manager", f.record(pending).Version, 409)
+}
+
+// A lost revoke answer is retried with the same revocation ID by an
+// administrator's own later cancel, never by the reconciler or a read.
+func TestStaffLoginInvitationLostRevokeIsRetriedOnlyByAnAdministrator(t *testing.T) {
+	f := newInviteFixture(t)
+	id := uuid.Must(uuid.NewV7()).String()
+	f.invite(id, "manager", 202)
+	f.owner.revokeStatus = 503
+	f.command("cancellation", id, "manager", f.record(id).Version, 200)
+	held := f.record(id)
+	require.Equal(t, "cancelled", held.State, "the row shows cancelled either way")
+	require.Nil(t, held.RevokedAt)
+	require.Len(t, f.owner.revocations, 1)
+	// Reads and the reconciler never revoke.
+	f.owner.revokeStatus = 0
+	f.due()
+	require.NoError(t, f.svc.Reconcile(t.Context()))
+	f.call("GET", f.path, "manager", "", 200)
+	_, err := f.svc.Admit(t.Context(), held.AccountSubject, "helivanta-"+staffMFATenantA)
+	require.NoError(t, err)
+	require.Len(t, f.owner.revocations, 1)
+	// The administrator's own request retries it with the same ID.
+	f.command("cancellation", id, "other", held.Version, 200)
+	require.Len(t, f.owner.revocations, 2)
+	require.Equal(t, f.owner.revocations[0].ID, f.owner.revocations[1].ID)
+	require.Equal(t, "user-other", f.owner.revocations[1].RequestedBy)
+	require.NotNil(t, f.record(id).RevokedAt)
+	f.command("cancellation", id, "other", held.Version, 200)
+	require.Len(t, f.owner.revocations, 2, "a confirmed revoke is not sent again")
+}
+
+func TestStaffLoginInvitationInviteAgainReusesTheOwnerCommand(t *testing.T) {
+	f := newInviteFixture(t)
+	id := uuid.Must(uuid.NewV7()).String()
+	f.invite(id, "manager", 202)
+	first := f.record(id)
+	f.command("cancellation", id, "manager", first.Version, 200)
+	cancelled := f.record(id)
+	delivery := uuid.Must(uuid.NewV7()).String()
+	// Another administrator invites again.
+	response := f.call("PUT", f.path+"/"+id+"/deliveries/"+delivery, "other", fmt.Sprintf(`{"expected_version":%d}`, cancelled.Version), 200)
+	require.Contains(t, response.Body.String(), `"state":"sent"`)
+	again := f.record(id)
+	require.Equal(t, "sent", again.State)
+	require.Equal(t, delivery, again.DeliveryID)
+	require.Equal(t, first.AccountSubject, again.AccountSubject, "the same owner account")
+	require.Len(t, f.owner.creates, 1, "one command per email per workspace")
+	require.Equal(t, "user-other", f.owner.deliverers[len(f.owner.deliverers)-1])
+	require.True(t, again.ValidUntil.After(*first.ValidUntil), "a new validity")
+	// A retry of the same delivery answers the same, without another email.
+	f.call("PUT", f.path+"/"+id+"/deliveries/"+delivery, "other", fmt.Sprintf(`{"expected_version":%d}`, cancelled.Version), 200)
+	// The recipient who then completes setup is admitted.
+	outcome, err := f.svc.Admit(t.Context(), again.AccountSubject, "helivanta-"+staffMFATenantA)
+	require.NoError(t, err)
+	require.Contains(t, []platform.StaffInvitationAdmission{platform.StaffInvitationAdmitted, platform.StaffInvitationUnsettled}, outcome)
+	require.Equal(t, "joined", f.record(id).State)
+	require.Equal(t, int64(1), f.members(again.AccountSubject))
+}
+
+func TestStaffLoginInvitationInviteAgainRefusals(t *testing.T) {
+	t.Run("the owner refuses the new delivery", func(t *testing.T) {
+		f := newInviteFixture(t)
+		id := uuid.Must(uuid.NewV7()).String()
+		f.invite(id, "manager", 202)
+		f.command("cancellation", id, "manager", f.record(id).Version, 200)
+		cancelled := f.record(id)
+		f.owner.deliverStatus = 409
+		f.call("PUT", f.path+"/"+id+"/deliveries/"+uuid.Must(uuid.NewV7()).String(), "other", fmt.Sprintf(`{"expected_version":%d}`, cancelled.Version), 409)
+		after := f.record(id)
+		require.Equal(t, "cancelled", after.State, "a refused invite again leaves the invitation cancelled")
+		require.Equal(t, cancelled.DeliveryID, after.DeliveryID)
+		outcome, err := f.svc.Admit(t.Context(), after.AccountSubject, "helivanta-"+staffMFATenantA)
+		require.NoError(t, err)
+		require.Equal(t, platform.StaffInvitationPending, outcome)
+	})
+	t.Run("another live invitation or an account link holds the record", func(t *testing.T) {
+		f := newInviteFixture(t)
+		id := uuid.Must(uuid.NewV7()).String()
+		f.invite(id, "manager", 202)
+		f.command("cancellation", id, "manager", f.record(id).Version, 200)
+		cancelled := f.record(id)
+		body := fmt.Sprintf(`{"expected_version":%d}`, cancelled.Version)
+		replacement := uuid.Must(uuid.NewV7()).String()
+		require.Equal(t, "sent", f.invite(replacement, "manager", 202).State)
+		f.call("PUT", f.path+"/"+id+"/deliveries/"+uuid.Must(uuid.NewV7()).String(), "other", body, 409)
+		require.Equal(t, "cancelled", f.record(id).State)
+		f.command("cancellation", replacement, "manager", f.record(replacement).Version, 200)
+		link := uuid.Must(uuid.NewV7()).String()
+		f.call("PUT", f.base+"/staff/"+f.staff+"/login-links/"+link, "manager", `{"subject":"user-candidate","reason":"Verified synthetic target"}`, 200)
+		f.call("PUT", f.path+"/"+id+"/deliveries/"+uuid.Must(uuid.NewV7()).String(), "other", body, 409)
+		require.Equal(t, "cancelled", f.record(id).State)
+	})
+	t.Run("the delivery the owner revoked is never reused", func(t *testing.T) {
+		f := newInviteFixture(t)
+		id := uuid.Must(uuid.NewV7()).String()
+		f.invite(id, "manager", 202)
+		f.command("cancellation", id, "manager", f.record(id).Version, 200)
+		cancelled := f.record(id)
+		f.call("PUT", f.path+"/"+id+"/deliveries/"+cancelled.DeliveryID, "other", fmt.Sprintf(`{"expected_version":%d}`, cancelled.Version), 409)
+		require.Equal(t, "cancelled", f.record(id).State)
+	})
+}
+
+func TestStaffLoginInvitationGiveAccessUnderTheCurrentAdministrator(t *testing.T) {
+	f := newInviteFixture(t)
+	id := uuid.Must(uuid.NewV7()).String()
+	f.invite(id, "manager", 202)
+	sent := f.record(id)
+	// A sent invitation is not waiting for an administrator.
+	f.command("admission", id, "other", sent.Version, 409)
+	subject := f.needsAdmin(id)
+	waiting := f.record(id)
+	body := fmt.Sprintf(`{"expected_version":%d}`, waiting.Version)
+	path := f.path + "/" + id + "/admission"
+	f.call("POST", path, "candidate", body, 403)
+	require.Equal(t, http.StatusNotFound, f.foreign("POST", path, body).Code)
+	f.call("POST", path, "other", fmt.Sprintf(`{"expected_version":%d}`, waiting.Version+1), 409)
+	for _, tc := range []struct {
+		name    string
+		prepare func() func()
+		status  int
+	}{
+		{"stale sign-in", func() func() { f.native.ineligible.Store(true); return func() { f.native.ineligible.Store(false) } }, 401},
+		{"the account is not eligible", func() func() { f.native.blocked.Store(&subject); return func() { f.native.blocked.Store(nil) } }, 403},
+		{"the capability is off", nil, 403},
+		{"the Staff record is inactive", func() func() {
+			f.call("PUT", f.base+"/staff/"+f.staff, "other", `{"employee_code":"INV-01","display_name":"Synthetic Invitee","job_category":"nurse","employment_status":"inactive"}`, 200)
+			return func() {
+				f.call("PUT", f.base+"/staff/"+f.staff, "other", `{"employee_code":"INV-01","display_name":"Synthetic Invitee","job_category":"nurse","employment_status":"active"}`, 200)
+			}
+		}, 404},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.prepare == nil {
+				_, err := f.service("team_accounts", "staff_core").GiveAccess(t.Context(), f.principal("other"), f.scope(), uuid.MustParse(id), waiting.Version)
+				require.ErrorIs(t, err, authz.ErrScopedCommandDenied)
+			} else {
+				restore := tc.prepare()
+				defer restore()
+				f.call("POST", path, "other", body, tc.status)
+			}
+			require.Equal(t, "needs_admin", f.record(id).State)
+			require.Zero(t, f.members(subject), "no membership when any condition fails")
+		})
+	}
+	// The current administrator gives access under their own authority.
+	response := f.call("POST", path, "other", body, 200)
+	require.Contains(t, response.Body.String(), `"state":"joined"`)
+	require.Equal(t, "joined", f.record(id).State)
+	require.Equal(t, int64(1), f.members(subject))
+	var enrollment struct{ ActorSubject, Subject string }
+	require.NoError(t, f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+		return tx.Raw(`SELECT actor_subject,subject FROM iam_membership_enrollments WHERE id=?`, id).Scan(&enrollment).Error
+	}))
+	require.Equal(t, "user-other", enrollment.ActorSubject, "attributed to the administrator who gave access, not the inviter")
+	require.Equal(t, subject, enrollment.Subject)
+	var granted int64
+	var actor string
+	require.NoError(t, f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+		if err := tx.Raw(`SELECT count(*) FROM outbox_events WHERE subject=? AND payload::text LIKE ?`, "helivanta.in.iam.member_granted.v1", "%"+subject+"%").Scan(&granted).Error; err != nil {
+			return err
+		}
+		return tx.Raw(`SELECT actor_subject FROM audit_events WHERE resource_id=? AND action='staff_login_invitation_admitted'`, id).Scan(&actor).Error
+	}))
+	require.Equal(t, int64(1), granted)
+	require.Equal(t, "user-other", actor)
+	// A second request is a stale one; nothing is granted twice.
+	f.call("POST", path, "other", fmt.Sprintf(`{"expected_version":%d}`, f.record(id).Version), 409)
+	require.Equal(t, int64(1), f.members(subject))
+	require.Empty(t, f.owner.revocations)
+}
+
+// An invitation that waits for an administrator can be cancelled, and the
+// administrator who gives access cannot be the recipient.
+func TestStaffLoginInvitationGiveAccessRefusesTheRecipientThemself(t *testing.T) {
+	f := newInviteFixture(t)
+	id := uuid.Must(uuid.NewV7()).String()
+	f.invite(id, "manager", 202)
+	subject := f.needsAdmin(id)
+	require.NoError(t, f.exec(`INSERT INTO iam_members(tenant_id,subject,role_key) VALUES(?,?,'tenant_admin')`, staffMFATenantA, subject))
+	f.call("PUT", f.base+"/access/"+subject, "other", `{"level":"manager"}`, 200)
+	p := f.principal("other")
+	p.Subject = subject
+	_, err := f.svc.GiveAccess(t.Context(), p, f.scope(), uuid.MustParse(id), f.record(id).Version)
+	require.ErrorIs(t, err, authz.ErrScopedCommandDenied)
+	require.Equal(t, "needs_admin", f.record(id).State)
+	require.Zero(t, f.members(subject))
 }
 
 func TestStaffLoginInvitationBudgetIsCountedBeforeTheOwner(t *testing.T) {

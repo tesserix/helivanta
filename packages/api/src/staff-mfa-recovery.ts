@@ -26,13 +26,14 @@ const resourceId = z
   .string()
   .guid()
   .refine((id) => id !== "00000000-0000-0000-0000-000000000000" && id === id.toLowerCase());
-function staffPath(scope: StaffMFARecoveryScope) {
+/** The Staff record's API path under its employer family. */
+export function staffRecordPath(scope: StaffMFARecoveryScope) {
   const kind = employerKind.parse(scope.employerKind);
   const family = { hospital: "hospitals", pharmacy: "pharmacies", supplier: "suppliers" }[kind];
   return `/workforce/${family}/${resourceId.parse(scope.employerId)}/staff/${resourceId.parse(scope.staffId)}`;
 }
 function commandPath(scope: StaffMFARecoveryScope, command: string) {
-  return `${staffPath(scope)}/mfa-recoveries/${StaffMFAResetInputContract.shape.commandId.parse(command)}`;
+  return `${staffRecordPath(scope)}/mfa-recoveries/${StaffMFAResetInputContract.shape.commandId.parse(command)}`;
 }
 function receiptFor(value: unknown, command: string) {
   const receipt = StaffMFARecoveryReceiptContract.parse(value);
@@ -76,7 +77,7 @@ export async function unlockStaffAccount(scope: StaffMFARecoveryScope, input: St
   const receipt = StaffAccountUnlockReceiptContract.parse(
     await accountScopedRequest(
       scope,
-      `${staffPath(scope)}/account-unlocks/${body.commandId}`,
+      `${staffRecordPath(scope)}/account-unlocks/${body.commandId}`,
       undefined,
       {
         method: "PUT",
@@ -98,7 +99,7 @@ export async function readStaffAccountLockState(
   signal?: AbortSignal,
 ) {
   return lockStateSchema.parse(
-    await accountScopedRequest(scope, `${staffPath(scope)}/account-lock-state`, signal),
+    await accountScopedRequest(scope, `${staffRecordPath(scope)}/account-lock-state`, signal),
   );
 }
 
@@ -109,7 +110,7 @@ export async function readStaffMFAReviewContext(
   scope: StaffMFARecoveryScope,
   signal?: AbortSignal,
 ) {
-  const path = staffPath(scope);
+  const path = staffRecordPath(scope);
   const value = await accountScopedRequest(scope, path + "?directory_context=v1", signal);
   const row =
     scope.employerKind === "hospital"

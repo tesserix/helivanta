@@ -1,0 +1,484 @@
+"use client";
+
+import { useId, useRef, useState } from "react";
+import { z } from "zod";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+} from "@tesserix/web";
+import {
+  AccountName,
+  Field,
+  RefreshButton,
+  formatDateTime,
+  useLeaveGuard,
+  useZodForm,
+} from "@helivanta/ui";
+import {
+  ApiError,
+  Can,
+  ENROLLMENT_CONTACT_MASTERS_PROJECTION,
+  ENROLLMENT_PROFILE_MASTERS_PROJECTION,
+  ENROLLMENT_QUALIFICATION_MASTERS_PROJECTION,
+  ENROLLMENT_REQUEST_CONTEXT_PROJECTION,
+  accountProfileSchema,
+  apiFetch,
+  capabilityForPanel,
+  enrollmentRequestOptions,
+  getPharmacyEnrollment,
+  inviteStaffToSignIn,
+  listStaffLoginInvitations,
+  newStaffInvitationResendId,
+  newStaffLoginInvitationId,
+  readStaffMFAReviewContext,
+  resendStaffLoginInvitation,
+  staffLoginInvitationInputSchema,
+  staffLoginInvitationsKey,
+  useApiMutation,
+  useApiQuery,
+  useReleaseCapabilities,
+  type StaffLoginInvitation,
+  type StaffLoginInvitationInput,
+  type StaffLoginInvitationScope,
+} from "@helivanta/api";
+
+type Props = {
+  scope: StaffLoginInvitationScope;
+  /** The single active reviewed account link, if there is one. */
+  activeSubject?: string;
+  /** A pending or active account link exists. */
+  linkHeld: boolean;
+  staffActive: boolean;
+  /** The family's account-link manage permission (D1 staff-record authority). */
+  canManage: boolean;
+  /** Opens the link proposal for the joined account (spec 3.4). */
+  onConfirmLink?: (subject: string, joinedAt: string) => void;
+};
+
+// The newest invitation that still describes this Staff record. A refused
+// or abandoned one freed the record, so the panel offers a new invitation.
+function shown(rows: StaffLoginInvitation[] | undefined) {
+  const newest = rows?.[0];
+  return newest && newest.state !== "rejected" && newest.state !== "abandoned" ? newest : undefined;
+}
+
+const uncertain =
+  "We couldn't confirm the invitation was sent. We'll keep checking. Don't invite them again.";
+
+/**
+ * The Sign-in section of the Sign-in access panel (#1948): invite the person
+ * behind a Staff record, follow the invitation, and link the joined account.
+ * Shown only when the capability is released and the administrator may
+ * invite (D1); the API enforces every rule regardless.
+ */
+export function StaffSignIn(props: Props) {
+  const release = useReleaseCapabilities();
+  if (!release.available(capabilityForPanel("staff.sign_in.invitations"))) return null;
+  if (!props.canManage) return null;
+  return (
+    <Can permission="iam.member.manage">
+      <SignInSection {...props} />
+    </Can>
+  );
+}
+
+function SignInSection({ scope, activeSubject, linkHeld, staffActive, onConfirmLink }: Props) {
+  const [inviting, setInviting] = useState(false);
+  const invitations = useApiQuery(staffLoginInvitationsKey(scope), "", {
+    fetcher: (signal) => listStaffLoginInvitations(scope, signal),
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const current = invitations.isSuccess ? shown(invitations.data) : undefined;
+  // A refused read hides the action: asking again can't change access.
+  const checkAgain = (
+    <RefreshButton
+      busy={invitations.isFetching}
+      refresh={invitations.refetch}
+      error={invitations.error}
+    >
+      Check again
+    </RefreshButton>
+  );
+  return (
+    <section aria-labelledby={`${scope.staffId}-sign-in`} className="my-4 space-y-3">
+      <h4 id={`${scope.staffId}-sign-in`} className="font-semibold">
+        Sign-in
+      </h4>
+      {activeSubject ? (
+        <p>
+          Signed in as <AccountName subject={activeSubject} />
+        </p>
+      ) : invitations.isError ? (
+        checkAgain
+      ) : !invitations.isSuccess ? null : current ? (
+        <Invitation
+          scope={scope}
+          invitation={current}
+          checkAgain={checkAgain}
+          linkHeld={linkHeld}
+          onConfirmLink={onConfirmLink}
+        />
+      ) : (
+        staffActive &&
+        !linkHeld && <Button onClick={() => setInviting(true)}>Invite to sign in</Button>
+      )}
+      {inviting && <InviteDialog scope={scope} onClose={() => setInviting(false)} />}
+    </section>
+  );
+}
+
+function Invitation({
+  scope,
+  invitation,
+  checkAgain,
+  linkHeld,
+  onConfirmLink,
+}: {
+  scope: StaffLoginInvitationScope;
+  invitation: StaffLoginInvitation;
+  checkAgain: React.ReactNode;
+  linkHeld: boolean;
+  onConfirmLink?: Props["onConfirmLink"];
+}) {
+  switch (invitation.state) {
+    case "sending":
+      return (
+        <>
+          <p role="status">Sending invitation…</p>
+          {checkAgain}
+        </>
+      );
+    case "unresolved":
+      return (
+        <>
+          <p>We couldn&apos;t confirm the invitation was sent.</p>
+          {checkAgain}
+        </>
+      );
+    case "sent":
+      return (
+        <>
+          <p>
+            Invitation sent to {invitation.email} · {formatDateTime(invitation.updated_at)}
+          </p>
+          <Resend scope={scope} invitation={invitation} />
+        </>
+      );
+    case "expired":
+      return (
+        <>
+          <p>
+            Invitation expired {formatDateTime(invitation.valid_until ?? invitation.updated_at)}
+          </p>
+          <Resend scope={scope} invitation={invitation} />
+        </>
+      );
+    case "joined":
+      return (
+        <>
+          <p>Joined {formatDateTime(invitation.updated_at)}</p>
+          {!linkHeld && onConfirmLink && invitation.account_subject && (
+            <Button
+              onClick={() => onConfirmLink(invitation.account_subject!, invitation.updated_at)}
+            >
+              Confirm account link
+            </Button>
+          )}
+        </>
+      );
+    case "needs_admin":
+      return <p>Accepted, but the inviting admin can no longer give access.</p>;
+    case "unconfirmed":
+      return <p>We couldn&apos;t confirm this invitation. Contact Helivanta support.</p>;
+    default:
+      return null;
+  }
+}
+
+// Resend is the inviter's until owner change O2 ships (#1948 D5). A retry
+// after an unconfirmed answer reuses the same delivery.
+function Resend({
+  scope,
+  invitation,
+}: {
+  scope: StaffLoginInvitationScope;
+  invitation: StaffLoginInvitation;
+}) {
+  const delivery = useRef<string | undefined>(undefined);
+  const [message, setMessage] = useState<string | null>(null);
+  const resend = useApiMutation(
+    () => {
+      delivery.current ??= newStaffInvitationResendId();
+      return resendStaffLoginInvitation(scope, invitation, delivery.current);
+    },
+    {
+      suppressErrorToast: true,
+      invalidate: [staffLoginInvitationsKey(scope)],
+      invalidateOnError: true,
+      successToast: (result) => (result.state === "sent" ? "Invitation resent" : undefined),
+      onSuccess: (result) => {
+        delivery.current = undefined;
+        setMessage(result.state === "sent" ? null : uncertain);
+      },
+      onError: (error) => {
+        if (error instanceof ApiError && error.status < 500) {
+          delivery.current = undefined;
+          // A changed invitation shows its refreshed status instead.
+          setMessage(error.status === 409 ? null : error.message);
+        } else setMessage(uncertain);
+      },
+    },
+  );
+  if (invitation.inviter_subject !== scope.subject)
+    return (
+      <div className="space-y-1">
+        <Button variant="outline" disabled>
+          Resend invitation
+        </Button>
+        <p className="text-sm text-muted-foreground">
+          Only <AccountName subject={invitation.inviter_subject} /> can resend this invitation
+        </p>
+      </div>
+    );
+  return (
+    <div className="space-y-1">
+      <Button variant="outline" disabled={resend.isPending} onClick={() => resend.mutate()}>
+        Resend invitation
+      </Button>
+      {message && <p role="alert">{message}</p>}
+    </div>
+  );
+}
+
+const enrollmentPrefill = z
+  .object({
+    profile: z
+      .object({ given_name: z.string(), family_name: z.string(), work_email: z.string() })
+      .passthrough(),
+  })
+  .passthrough();
+
+// The Staff record's own contact, when this administrator may read the
+// enrollment. Without that access the fields start empty.
+async function readPrefill(scope: StaffLoginInvitationScope, signal: AbortSignal) {
+  try {
+    if (scope.employerKind === "pharmacy") {
+      const document = await getPharmacyEnrollment(scope, scope.employerId, scope.staffId, signal);
+      return document.profile;
+    }
+    if (scope.employerKind === "hospital") {
+      const query = [
+        ENROLLMENT_PROFILE_MASTERS_PROJECTION,
+        ENROLLMENT_QUALIFICATION_MASTERS_PROJECTION,
+        ENROLLMENT_CONTACT_MASTERS_PROJECTION,
+        ENROLLMENT_REQUEST_CONTEXT_PROJECTION,
+      ]
+        .map((projection) => `${projection.query}=${projection.version}`)
+        .join("&");
+      const value = await apiFetch(
+        `/workforce/hospitals/${scope.employerId}/staff/${scope.staffId}/enrollment?${query}`,
+        { ...enrollmentRequestOptions(scope), signal },
+      );
+      return enrollmentPrefill.parse(value).profile;
+    }
+  } catch {
+    // Prefill is a convenience; the administrator types the contact instead.
+  }
+  return null;
+}
+
+function InviteDialog({
+  scope,
+  onClose,
+}: {
+  scope: StaffLoginInvitationScope;
+  onClose: () => void;
+}) {
+  const context = useApiQuery(
+    [
+      "staff-sign-in-invite",
+      scope.tenantId,
+      scope.subject,
+      scope.employerKind,
+      scope.employerId,
+      scope.staffId,
+    ],
+    "",
+    {
+      fetcher: async (signal) => ({
+        record: await readStaffMFAReviewContext(scope, signal),
+        prefill: await readPrefill(scope, signal),
+      }),
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+      refetchOnWindowFocus: false,
+    },
+  );
+  const profile = useApiQuery(["iam", "me", "profile"], "/iam/me/profile");
+  const workspace = accountProfileSchema.safeParse(profile.data);
+  const workspaceName = workspace.success ? workspace.data.tenant_name : undefined;
+  if (!context.isSuccess || !workspaceName)
+    return (
+      <Dialog open onOpenChange={(next) => !next && onClose()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Invite to sign in</DialogTitle>
+            <DialogDescription>Checking the current Staff record…</DialogDescription>
+          </DialogHeader>
+          {context.isError && <p role="alert">You can&apos;t invite this staff member</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  return (
+    <InviteForm
+      scope={scope}
+      name={context.data.record.name}
+      staffVersion={context.data.record.staffVersion}
+      active={context.data.record.active}
+      workspace={workspaceName}
+      prefill={context.data.prefill}
+      onClose={onClose}
+    />
+  );
+}
+
+// Each refusal shows the copy approved for it (#1948 §10).
+function refusal(error: Error) {
+  if (!(error instanceof ApiError) || error.status >= 500) return null;
+  if (error.status === 401) return "Sign in again to invite staff";
+  if (error.status === 409 && error.code === "contact_in_use")
+    return "This email already has an account or invitation in this workspace";
+  if (error.status === 409) return "This staff member already has an invitation or account link";
+  if (error.status === 429) return "Too many invitations. Try again later";
+  return "You can't invite this staff member";
+}
+
+function InviteForm({
+  scope,
+  name,
+  staffVersion,
+  active,
+  workspace,
+  prefill,
+  onClose,
+}: {
+  scope: StaffLoginInvitationScope;
+  name: string;
+  staffVersion: number;
+  active: boolean;
+  workspace: string;
+  prefill: { given_name: string; family_name: string; work_email: string } | null;
+  onClose: () => void;
+}) {
+  const prefix = useId();
+  const form = useZodForm(staffLoginInvitationInputSchema, {
+    email: prefill?.work_email ?? "",
+    given_name: prefill?.given_name ?? "",
+    family_name: prefill?.family_name ?? "",
+  });
+  // A retry resends the same invitation ID and input (D2).
+  const [retained, setRetained] = useState<{
+    id: string;
+    input: StaffLoginInvitationInput;
+  } | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const invite = useApiMutation(
+    (command: { id: string; input: StaffLoginInvitationInput }) =>
+      inviteStaffToSignIn(scope, command.id, command.input),
+    {
+      suppressErrorToast: true,
+      invalidate: [staffLoginInvitationsKey(scope)],
+      invalidateOnError: true,
+      successToast: (result) => (result.state === "sent" ? "Invitation sent" : undefined),
+      onSuccess: (result) => {
+        if (result.state === "sent") {
+          setRetained(null);
+          onClose();
+          return;
+        }
+        // The panel shows the retained status; the reconciler settles it.
+        setMessage(uncertain);
+      },
+      onError: (error) => {
+        const refused = refusal(error);
+        if (refused) setRetained(null);
+        setMessage(refused ?? uncertain);
+      },
+    },
+  );
+  const unsettled = retained !== null;
+  useLeaveGuard(unsettled, name, invite.isPending);
+  return (
+    <Dialog open onOpenChange={(next) => !next && !invite.isPending && onClose()}>
+      <DialogContent>
+        <form
+          noValidate
+          aria-label={`Invite ${name} to sign in`}
+          className="space-y-4"
+          onSubmit={form.handleSubmit((input) => {
+            const command = retained ?? {
+              id: newStaffLoginInvitationId(),
+              input: { ...input, expected_staff_version: staffVersion },
+            };
+            setMessage(null);
+            setRetained(command);
+            invite.mutate(command);
+          })}
+        >
+          <DialogHeader>
+            <DialogTitle>Invite {name} to sign in</DialogTitle>
+            <DialogDescription>
+              {name} gets an email to set a password and an authenticator, then joins {workspace}.
+              They get no access to patients or records until you assign it.
+            </DialogDescription>
+          </DialogHeader>
+          {!active && <p role="alert">Inactive staff cannot receive a new account link.</p>}
+          {(
+            [
+              ["email", "Work email"],
+              ["given_name", "First name"],
+              ["family_name", "Last name"],
+            ] as const
+          ).map(([field, label]) => (
+            <Field
+              key={field}
+              id={`${prefix}-${field}`}
+              label={label}
+              error={form.formState.errors[field]?.message}
+            >
+              <Input
+                id={`${prefix}-${field}`}
+                type={field === "email" ? "email" : "text"}
+                disabled={unsettled || invite.isPending}
+                aria-invalid={!!form.formState.errors[field]}
+                {...form.register(field)}
+              />
+            </Field>
+          ))}
+          {message && <p role="alert">{message}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose} disabled={invite.isPending}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={invite.isPending || !active}>
+              Send invitation
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

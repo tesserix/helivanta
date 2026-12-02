@@ -25,6 +25,7 @@ import {
   Field,
   Panel,
   RequestFailure,
+  formatDateTime,
   useZodForm,
 } from "@helivanta/ui";
 
@@ -32,6 +33,7 @@ import { StaffMFARecoveryPanel } from "./staff-mfa-recovery";
 import { StaffAccountUnlock } from "./staff-account-unlock";
 
 import { StaffAccountInitiation } from "./staff-account-initiation";
+import { StaffSignIn } from "./staff-sign-in";
 
 type Props = {
   scope: IndependentStaffScope;
@@ -98,8 +100,24 @@ function LinkPage({
   const [busy, setBusy] = useState(false);
   const [initiating, setInitiating] = useState(false);
   const [newSubject, setNewSubject] = useState("");
+  const [joinedReason, setJoinedReason] = useState("");
+  const live = result.data.some((row) => ["pending", "active"].includes(row.link.status));
+  const active = result.data.filter((row) => row.link.status === "active");
   return (
     <Panel className="mt-6 space-y-5">
+      {!cursor && (
+        <StaffSignIn
+          scope={scope}
+          activeSubject={active.length === 1 ? active[0].link.subject : undefined}
+          linkHeld={live}
+          staffActive={canManage}
+          canManage={canManage && !!canInitiate}
+          onConfirmLink={(subject, joinedAt) => {
+            setNewSubject(subject);
+            setJoinedReason(`Joined from invitation on ${formatDateTime(joinedAt)}`);
+          }}
+        />
+      )}
       <div>
         <h3 className="font-semibold">Reviewed accounts</h3>
         <p className="text-sm text-muted-foreground">
@@ -142,6 +160,7 @@ function LinkPage({
         <Propose
           key={newSubject || "existing"}
           initialSubject={newSubject}
+          initialReason={joinedReason}
           {...{ scope, staffVersion, busy }}
           onPending={setBusy}
           hasLiveLink={result.data.some((row) => ["pending", "active"].includes(row.link.status))}
@@ -174,15 +193,16 @@ function Propose({
   onPending,
   hasLiveLink,
   initialSubject = "",
+  initialReason = "",
 }: Pick<Props, "scope" | "staffVersion"> &
-  PendingControl & { hasLiveLink: boolean; initialSubject?: string }) {
+  PendingControl & { hasLiveLink: boolean; initialSubject?: string; initialReason?: string }) {
   const id = useId();
   const [pending, setPending] = useState<{ id: string; input: IndependentLinkInput } | null>(null);
   const [notice, setNotice] = useState("");
   const form = useZodForm(IndependentLinkInputContract, {
     expected_staff_version: staffVersion,
     subject: initialSubject,
-    reason: "",
+    reason: initialReason,
   });
   const success = () => {
     setPending(null);

@@ -275,3 +275,33 @@ it("refuses an empty password inline without a request or native validation", as
   expect(screen.getByText("Confirm your new password.")).toBeInTheDocument();
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
+
+// #1948 D4: when the invitation can no longer give access, the proxy says so
+// in a header; the page shows the ready screen with the pending copy and
+// never starts a sign-in that would be refused.
+it("shows that access is pending and does not start sign-in", async () => {
+  open();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) =>
+      path.endsWith("/email")
+        ? new Response(JSON.stringify({ state: "complete" }), {
+            status: 200,
+            headers: { "Helivanta-Workspace-Access": "pending" },
+          })
+        : new Response(JSON.stringify(receipt("email_action_required")), { status: 200 }),
+    ),
+  );
+  renderWithProviders(<StaffAcceptance />);
+  await userEvent.type(await screen.findByLabelText("New password"), "private-password");
+  await userEvent.type(screen.getByLabelText("Confirm password"), "private-password");
+  await userEvent.click(screen.getByRole("button", { name: "Set password" }));
+  expect(await screen.findByRole("heading", { name: "Your account is ready" })).toBeVisible();
+  expect(
+    screen.getByText(
+      "Your administrator hasn't finished giving you access to this workspace. Ask them to check your invitation.",
+    ),
+  ).toBeVisible();
+  expect(screen.queryByText(/will confirm your staff access/)).not.toBeInTheDocument();
+  expect(signin.signinAfterStaffSetup).not.toHaveBeenCalled();
+});

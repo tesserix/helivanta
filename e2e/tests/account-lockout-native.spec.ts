@@ -165,7 +165,7 @@ test("a genuinely locked native account gets actionable recovery guidance withou
     await adminPage.getByRole("combobox", { name: "Hospital", exact: true }).click();
     await adminPage.getByRole("option", { name, exact: true }).click();
     await adminPage
-      .getByRole("button", { name: `Account link for ${staffName}`, exact: true })
+      .getByRole("button", { name: `Sign-in access for ${staffName}`, exact: true })
       .click();
     const lockedBadge = adminPage.getByText("Locked", { exact: true });
     await expect(lockedBadge).toBeVisible();

@@ -211,13 +211,16 @@ test("recovery admission diagnostics expose only known native proof stages", () 
       body: "private-provider-body",
     },
     { msg: "Staff MFA session proof unavailable", stage: "read", token: "private-token" },
+    { msg: "Staff MFA factor removal unconfirmed", stage: "presence", subject: "private-user" },
     { msg: "Staff MFA recovery admission unavailable", stage: "private-stage" },
     { msg: "Staff MFA enrollment proof unavailable", stage: "private-stage" },
     { msg: "Staff MFA session proof unavailable", stage: "private-stage" },
+    { msg: "Staff MFA factor removal unconfirmed", stage: "private-stage" },
   ];
   assert.deepEqual(recoveryDiagnostics(records.map(JSON.stringify).join("\n")), [
     { component: "owner_admission", stage: "session" },
     { component: "native_enrollment", stage: "decode" },
     { component: "native_session", stage: "read" },
+    { component: "native_removal", stage: "presence" },
   ]);
 });

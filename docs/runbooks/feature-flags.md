@@ -212,6 +212,16 @@ false`; follow the pilot procedure above and the acceptance checklist).
   An invitation whose inviter lost authority becomes `needs_admin`; another
   current administrator gives access or cancels it, and any administrator may
   resend, cancel or invite again.
+- **Verify the owner first.** Before enabling any tenant, confirm the running
+  onboarding-service revision includes owner changes O2 (requester on delivery,
+  receipt read and revoke) and O3 (invitation revoke): the Helivanta API's pinned
+  `staffclient` revision and the deployed `onboarding-api` image must both be at
+  or after the pin that added them (production ran `225a40ec`, which does).
+  Without them every other-administrator resend and every cancel fails.
+- A cancel whose revoke the owner has not confirmed shows "We couldn't confirm
+  the invitation link was cancelled." with **Try cancelling again**; the
+  invitation cannot be invited again until it is confirmed. An owner 404 or an
+  invalid answer to a revoke or delivery is logged at error level.
 - **Slice 3 is still pending.** Do not pilot a one-person workspace (a single
   owner or a single hospital): the joined account's link needs a second reviewer,
   and the provisional-link rule (D3) is not built.

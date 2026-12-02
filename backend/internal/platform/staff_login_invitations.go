@@ -54,12 +54,16 @@ type StaffLoginInvitation struct {
 	InviterSubject string    `json:"inviter_subject"`
 	// StaffVersion is the Staff record version the invitation bound, so the
 	// inviter's Check again can retry the exact invitation.
-	StaffVersion int64      `json:"staff_version"`
-	State        string     `json:"state"`
-	Version      int64      `json:"version"`
-	ValidUntil   *time.Time `json:"valid_until,omitempty"`
-	CreatedAt    time.Time  `json:"created_at"`
-	UpdatedAt    time.Time  `json:"updated_at"`
+	StaffVersion int64  `json:"staff_version"`
+	State        string `json:"state"`
+	Version      int64  `json:"version"`
+	// Revoked is true once the identity owner confirmed it revoked a cancelled
+	// invitation's link; a cancelled invitation without it waits for a retry.
+	Revoked bool `json:"revoked"`
+
+	ValidUntil *time.Time `json:"valid_until,omitempty"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
 func (v StaffLoginInvitation) PageKey() (time.Time, uuid.UUID) { return v.CreatedAt, v.ID }

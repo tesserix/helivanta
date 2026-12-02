@@ -1575,7 +1575,7 @@
         },
         {
           "id": "0063_iam_staff_login_invitation_followup",
-          "sql_sha256": "a83fa6d52300443e307d4382eea249b3ea88b662a8d3a9694f0a2eb0567dcb41",
+          "sql_sha256": "d9cbf18cc259b937ad47c182aad21e2dc9378dbd19641b3581d6bc6c3ba7e5b9",
           "creates_tables": []
         }
       ]

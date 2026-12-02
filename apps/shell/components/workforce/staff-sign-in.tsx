@@ -195,8 +195,14 @@ function Invitation({
     case "cancelled":
       return (
         <>
-          <p>Invitation cancelled {formatDateTime(invitation.updated_at)}</p>
-          <Resend scope={scope} invitation={invitation} label="Invite again" />
+          <p>
+            Invitation to {invitation.email} cancelled {formatDateTime(invitation.updated_at)}
+          </p>
+          {invitation.revoked ? (
+            <Resend scope={scope} invitation={invitation} again />
+          ) : (
+            <TryCancellingAgain scope={scope} invitation={invitation} />
+          )}
           {onInviteNew && (
             <Button variant="outline" onClick={onInviteNew}>
               Invite to sign in
@@ -279,12 +285,14 @@ function SendAgain({
 function Resend({
   scope,
   invitation,
-  label = "Resend invitation",
+  again = false,
 }: {
   scope: StaffLoginInvitationScope;
   invitation: StaffLoginInvitation;
-  label?: string;
+  /** Invite again: asks which email first, because it re-sends to the frozen one. */
+  again?: boolean;
 }) {
+  const [confirming, setConfirming] = useState(false);
   const delivery = useRef<string | undefined>(undefined);
   const [message, setMessage] = useState<string | null>(null);
   const resend = useApiMutation(
@@ -297,16 +305,14 @@ function Resend({
       invalidate: [staffLoginInvitationsKey(scope)],
       invalidateOnError: true,
       successToast: (result) =>
-        result.state === "sent"
-          ? invitation.state === "cancelled"
-            ? "Invitation sent"
-            : "Invitation resent"
-          : undefined,
+        result.state === "sent" ? (again ? "Invitation sent" : "Invitation resent") : undefined,
       onSuccess: (result) => {
         delivery.current = undefined;
+        setConfirming(false);
         setMessage(result.state === "sent" ? null : uncertain);
       },
       onError: (error) => {
+        setConfirming(false);
         if (error instanceof ApiError && error.status < 500) {
           delivery.current = undefined;
           // A changed invitation shows its refreshed status instead.
@@ -317,8 +323,62 @@ function Resend({
   );
   return (
     <div className="space-y-1">
-      <Button variant="outline" disabled={resend.isPending} onClick={() => resend.mutate()}>
-        {label}
+      <Button
+        variant="outline"
+        disabled={resend.isPending}
+        onClick={() => (again ? setConfirming(true) : resend.mutate())}
+      >
+        {again ? `Invite ${invitation.email} again` : "Resend invitation"}
+      </Button>
+      {message && <p role="alert">{message}</p>}
+      {again && (
+        <Dialog open={confirming} onOpenChange={(open) => !resend.isPending && setConfirming(open)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Send a new invitation to {invitation.email}?</DialogTitle>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                disabled={resend.isPending}
+                onClick={() => setConfirming(false)}
+              >
+                Keep cancelled
+              </Button>
+              <Button disabled={resend.isPending} onClick={() => resend.mutate()}>
+                Send invitation
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+// The owner never confirmed it revoked the link, so the invitation cannot be
+// invited again yet: the same cancel at the current version tries once more.
+function TryCancellingAgain({
+  scope,
+  invitation,
+}: {
+  scope: StaffLoginInvitationScope;
+  invitation: StaffLoginInvitation;
+}) {
+  const [message, setMessage] = useState<string | null>(null);
+  const retry = useApiMutation(() => cancelStaffLoginInvitation(scope, invitation), {
+    suppressErrorToast: true,
+    invalidate: [staffLoginInvitationsKey(scope)],
+    invalidateOnError: true,
+    successToast: (result) => (result.state === "cancelled" ? "Invitation cancelled" : undefined),
+    onSuccess: () => setMessage(null),
+    onError: (error) => setMessage(followUpMessage(error)),
+  });
+  return (
+    <div className="space-y-1">
+      <p>We couldn&apos;t confirm the invitation link was cancelled.</p>
+      <Button variant="outline" disabled={retry.isPending} onClick={() => retry.mutate()}>
+        Try cancelling again
       </Button>
       {message && <p role="alert">{message}</p>}
     </div>
@@ -347,7 +407,7 @@ function CancelInvitation({
     suppressErrorToast: true,
     invalidate: [staffLoginInvitationsKey(scope)],
     invalidateOnError: true,
-    successToast: () => "Invitation cancelled",
+    successToast: (result) => (result.state === "cancelled" ? "Invitation cancelled" : undefined),
     onSuccess: () => {
       setMessage(null);
       setConfirming(false);

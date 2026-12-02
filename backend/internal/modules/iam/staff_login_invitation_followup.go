@@ -75,11 +75,11 @@ func (s *staffLoginInvitations) Cancel(ctx context.Context, p authn.Principal, s
 	}
 	// Recheck authority and audit the disclosure before answering.
 	if err := s.authorizeStaffRecovery(ctx, p, "", id, "staff_login_invitation_disclosed", invitationResource, nil); err != nil {
-		return empty, err
+		return empty, committedError(err)
 	}
 	row, err = s.load(ctx, p.TenantID, id, &scope)
 	if err != nil {
-		return empty, err
+		return empty, committedError(err)
 	}
 	return row.view(time.Now()), nil
 }
@@ -120,19 +120,31 @@ func retainCancel(tx *gorm.DB, p authn.Principal, scope platform.StaffMFARecover
 }
 
 // revoke asks the owner to supersede the cancelled invitation's link, as the
-// requesting administrator. An uncertain answer changes nothing: the row stays
-// cancelled and unconfirmed, for that administrator's own later request.
+// requesting administrator. Only a receipt for the delivery that was current at
+// cancel confirms it (#1948 M2). Anything else leaves the row cancelled and
+// unconfirmed, for that administrator's own later request; an owner that refuses
+// or cannot be understood is logged as an error, never as a quiet retry (M4).
 func (s *staffLoginInvitations) revoke(ctx context.Context, row invitationRow, requester string) {
-	if _, err := s.owner.RevokeInvitation(ctx, row.scopeFor(requester), *row.RevocationID); err != nil {
+	receipt, err := s.owner.RevokeInvitation(ctx, row.scopeFor(requester), *row.RevocationID)
+	if err != nil {
 		// Identifiers only; never the contact.
-		slog.WarnContext(ctx, "staff invitation revocation unconfirmed", "tenant_id", row.TenantID, "invitation_id", row.ID, "unavailable", errors.Is(err, staffclient.ErrUnavailable))
+		hard := errors.Is(err, staffclient.ErrNotFound) || errors.Is(err, staffclient.ErrInvalid) || errors.Is(err, staffclient.ErrConflict) || errors.Is(err, staffclient.ErrProtocol)
+		level := slog.LevelWarn
+		if hard {
+			level = slog.LevelError
+		}
+		slog.Log(ctx, level, "staff invitation revocation unconfirmed", "tenant_id", row.TenantID, "invitation_id", row.ID, "refused_by_owner", hard)
 		return
 	}
-	err := s.db.WithTenant(ctx, row.TenantID.String(), func(tx *gorm.DB) error {
+	if receipt.RevokedInvitationID == nil || *receipt.RevokedInvitationID != row.DeliveryID {
+		slog.ErrorContext(ctx, "staff invitation revocation names another delivery", "tenant_id", row.TenantID, "invitation_id", row.ID)
+		return
+	}
+	err = s.db.WithTenant(ctx, row.TenantID.String(), func(tx *gorm.DB) error {
 		if err := tx.Exec(`SELECT set_config('app.actor_subject',?,true)`, requester).Error; err != nil {
 			return err
 		}
-		result := tx.Exec(`UPDATE iam_staff_login_invitations SET revoked_at=clock_timestamp() WHERE tenant_id=? AND id=? AND state='cancelled' AND revocation_id=? AND revoked_at IS NULL`, row.TenantID, row.ID, *row.RevocationID)
+		result := tx.Exec(`UPDATE iam_staff_login_invitations SET revoked_at=clock_timestamp() WHERE tenant_id=? AND id=? AND state='cancelled' AND delivery_id=? AND revocation_id=? AND revoked_at IS NULL`, row.TenantID, row.ID, row.DeliveryID, *row.RevocationID)
 		if result.Error != nil || result.RowsAffected == 0 {
 			return result.Error
 		}
@@ -230,11 +242,11 @@ func (s *staffLoginInvitations) GiveAccess(ctx context.Context, p authn.Principa
 		return empty, notRetained(mfaAuthorityError(err))
 	}
 	if err := s.authorizeStaffRecovery(ctx, p, "", id, "staff_login_invitation_disclosed", invitationResource, nil); err != nil {
-		return empty, err
+		return empty, committedError(err)
 	}
 	row, err = s.load(ctx, p.TenantID, id, &scope)
 	if err != nil {
-		return empty, err
+		return empty, committedError(err)
 	}
 	return row.view(time.Now()), nil
 }

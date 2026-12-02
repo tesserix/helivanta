@@ -38,6 +38,8 @@ export const staffLoginInvitationSchema = z
     staff_version: z.number().int().positive(),
     state: z.enum(STAFF_LOGIN_INVITATION_STATES),
     version: z.number().int().positive(),
+    // The owner confirmed it revoked a cancelled invitation's link.
+    revoked: z.boolean(),
     valid_until: instant.optional(),
     created_at: instant,
     updated_at: instant,

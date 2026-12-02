@@ -2463,7 +2463,9 @@ registers, with the authenticator reset's family permission
   is **Invite again**: the same owner command (one command per email per
   workspace), a new delivery and a new validity, refused with 409
   `invitation_exists` while another invitation or an account link holds the
-  Staff record. A delivery the owner revoked or replaced is never reused (409);
+  Staff record, or while the owner's revoke is unconfirmed (`revoked` false), or
+  when the Staff record changed since the invitation (409 `staff_changed`).
+  A delivery the owner revoked or replaced is never reused (409);
   an owner refusal of the new delivery leaves the invitation `cancelled`.
 - `POST .../staff/:id/login-invitations/:invitation/cancellation` with
   `{expected_version}`: **Cancel invitation** for `sent`, `needs_admin` or
@@ -2476,7 +2478,9 @@ registers, with the authenticator reset's family permission
   (audit `staff_login_invitation_revoked`). A lost answer leaves the invitation
   `cancelled`; it is retried with the same `revocation_id` only by an
   administrator's own later `POST .../cancellation` at the current version, never
-  by the reconciler or a read. A cancel of an invitation still sending, joined or
+  by the reconciler or a read. Only a receipt naming the delivery current at
+  cancel confirms it; any other receipt, an owner 404 or an invalid answer is
+  logged as an error and leaves `revoked` false. A cancel of an invitation still sending, joined or
   ended is 409.
 - `POST .../staff/:id/login-invitations/:invitation/admission` with
   `{expected_version}`: **Give access** for a `needs_admin` invitation. The
@@ -2488,9 +2492,11 @@ registers, with the authenticator reset's family permission
   themselves), the active Staff record, `MembershipEligible` and the
   `staff_login_invitations` capability. Any failure, or an unknown answer, adds
   no membership: 401 stale sign-in, 403 not an administrator, an ineligible
-  account, a disabled capability or an ended earlier membership, 404 foreign or
-  inactive record, 409 stale version or another state, 503 "Something went wrong.
-  Try again." when nothing was stored.
+  account, a disabled capability or an ended earlier membership (Cancel is then
+  the only exit), 404 foreign or inactive record; every 403 and 404 says "You
+  can't give this person access". 409 stale version or another state, 503 "Something went wrong.
+  Try again." when nothing was stored. There is no `valid_until` bound: the
+  recipient already accepted within validity.
 
 IDs are canonical lowercase UUIDv7; bodies are at most 4 KiB, strictly decoded
 and run through the owner's `staffcontract.DecodeStaffContact`; responses are
@@ -2499,7 +2505,7 @@ and run through the owner's `staffcontract.DecodeStaffContact`; responses are
 `inviter_subject`, `staff_version` (the bound Staff version, so the inviter's
 Check again can retry the exact invitation), `state` (`sending`, `unresolved`,
 `sent`, `expired`, `joined`, `needs_admin`, `cancelled`, `rejected`, `abandoned`,
-`unconfirmed`), `version`, `valid_until`, `created_at` and `updated_at`.
+`unconfirmed`), `version`, `revoked` (the owner confirmed it revoked a cancelled invitation's link), `valid_until`, `created_at` and `updated_at`.
 
 Authority is the reset's (`authorizeStaffRecovery`): five-minute authentication,
 current credential and membership, and a current tenant administrator; Workforce

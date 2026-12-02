@@ -444,7 +444,7 @@ it("resends as another administrator", async () => {
 it("cancels only after the confirmation, then toasts", async () => {
   const f = setup({
     rows: [invitation()],
-    cancel: [{ status: 200, body: invitation({ state: "cancelled", version: 4 }) }],
+    cancel: [{ status: 200, body: invitation({ state: "cancelled", revoked: true, version: 4 }) }],
   });
   await f.user.click(await screen.findByRole("button", { name: "Cancel invitation" }));
   const dialog = await screen.findByRole("dialog");
@@ -467,7 +467,9 @@ it("cancels only after the confirmation, then toasts", async () => {
   expect(f.writes[0].url).toMatch(new RegExp(`/login-invitations/${invitationID}/cancellation$`));
   expect(f.writes[0].body).toEqual({ expected_version: 3 });
   // The panel then offers to invite again, and no longer to cancel.
-  expect(await screen.findByRole("button", { name: "Invite again" })).toBeVisible();
+  expect(
+    await screen.findByRole("button", { name: "Invite qa.invitee@example.invalid again" }),
+  ).toBeVisible();
   expect(screen.queryByRole("button", { name: "Cancel invitation" })).toBeNull();
 });
 

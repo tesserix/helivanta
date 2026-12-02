@@ -143,7 +143,7 @@ func (r invitationRow) view(now time.Time) platform.StaffLoginInvitation {
 		u := r.ValidUntil.UTC()
 		until = &u
 	}
-	return platform.StaffLoginInvitation{ID: r.ID, EmployerKind: r.EmployerKind, EmployerID: r.EmployerID, StaffID: r.StaffID, Email: r.Email, GivenName: r.GivenName, FamilyName: r.FamilyName, AccountSubject: r.subject(), InviterSubject: r.InviterSubject, StaffVersion: r.StaffVersion, State: state, Version: r.Version, ValidUntil: until, CreatedAt: r.CreatedAt.UTC(), UpdatedAt: r.UpdatedAt.UTC()}
+	return platform.StaffLoginInvitation{ID: r.ID, EmployerKind: r.EmployerKind, EmployerID: r.EmployerID, StaffID: r.StaffID, Email: r.Email, GivenName: r.GivenName, FamilyName: r.FamilyName, AccountSubject: r.subject(), InviterSubject: r.InviterSubject, StaffVersion: r.StaffVersion, State: state, Version: r.Version, Revoked: r.RevokedAt != nil, ValidUntil: until, CreatedAt: r.CreatedAt.UTC(), UpdatedAt: r.UpdatedAt.UTC()}
 }
 
 func validInvitationScope(scope platform.StaffMFARecoveryScope) bool {
@@ -193,6 +193,16 @@ func (s *staffLoginInvitations) Invite(ctx context.Context, p authn.Principal, s
 // notRetained marks an unavailable answer given before anything was stored,
 // so the administrator is not told an invitation may be on its way
 // (#1948 review L2). Refusals keep their own meaning.
+// committedError is the answer after a follow-up already committed: a failed
+// disclosure never says an email may be on its way (#1948 review L3). Authority
+// answers keep their meaning; anything else is the generic retry copy.
+func committedError(err error) error {
+	if errors.Is(err, staffclient.ErrUnavailable) {
+		return notRetained(err)
+	}
+	return err
+}
+
 func notRetained(err error) error {
 	if errors.Is(err, staffclient.ErrUnavailable) {
 		return fmt.Errorf("%w: %w", platform.ErrStaffInvitationNotRetained, err)
@@ -477,9 +487,15 @@ func (s *staffLoginInvitations) deliver(ctx context.Context, row invitationRow, 
 	switch {
 	case errors.As(err, &limited):
 		return s.refusedResend(ctx, row, actor, resend, limited)
-	case errors.Is(err, staffclient.ErrNotFound), errors.Is(err, staffclient.ErrConflict):
+	case errors.Is(err, staffclient.ErrNotFound), errors.Is(err, staffclient.ErrConflict), errors.Is(err, staffclient.ErrInvalid), errors.Is(err, staffclient.ErrProtocol):
+		// An owner that refuses or cannot be understood is a hard failure,
+		// not an uncertain one: nothing will settle it by waiting (#1948 M4).
+		slog.ErrorContext(ctx, "identity owner refused a staff invitation delivery", "tenant_id", row.TenantID, "invitation_id", row.ID, "owner_not_found", errors.Is(err, staffclient.ErrNotFound))
 		if resend {
 			// The invitation already sent stands; only this resend is refused.
+			if errors.Is(err, staffclient.ErrProtocol) {
+				err = staffclient.ErrInvalid
+			}
 			return s.refusedResend(ctx, row, actor, resend, err)
 		}
 		// The owner no longer has a deliverable account for this command
@@ -598,8 +614,18 @@ func retainResend(tx *gorm.DB, p authn.Principal, scope platform.StaffMFARecover
 	}
 	resume := "sent"
 	if row.State == "cancelled" {
+		// The revoke must be confirmed first: an unconfirmed one may still
+		// supersede this delivery at the owner (#1948 M2).
+		if row.RevokedAt == nil {
+			return staffclient.ErrConflict
+		}
 		if target.LinkHeld {
 			return errInvitationExists
+		}
+		// The email is the frozen one, so a Staff record that changed since
+		// is a new invitation, not a re-send (#1948 M3).
+		if target.StaffVersion != row.StaffVersion {
+			return errInvitationStaffChanged
 		}
 		resume = "cancelled"
 	}

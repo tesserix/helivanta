@@ -131,6 +131,23 @@ Applied with existing wording only:
 
 No new copy beyond the three approved strings.
 
+### D9 Only a real visit consumes the session-end cookie (pre-existing race, found by CI on this PR)
+
+`signout.spec.ts` failed on CI: after a confirmed sign-out the browser reached a fresh sign-in
+(`/login?authRequest=…`) instead of "You are signed out.". The trace shows why. `POST /logout` set
+`helivanta_ended=signed_out` correctly. Before the browser navigated, router prefetches of protected rail pages
+(started while the session was live) were 307'd to `/login` now that the session cookie was gone. Middleware
+expired the one-shot cookie on that RSC fetch (it answered 204 or rendered, and still cleared the cookie). The real
+navigation 20 ms later found no cookie and took the last D3 row: start `email-login`. On a shared terminal this
+throws the next person at a credential form, the exact #847 failure.
+
+This was not caused by this PR: the cookie handling predates it (#915), and the same helper flaked on #1945.
+Fix: `middleware.ts` expires the cookie only on a document navigation, the same `isDocumentNavigation` test that
+already gates every start. A prefetch still sees the cookie (and so renders the landing row, never a start).
+`middleware.test.ts` reproduces it: a prefetch, RSC fetch or stripped Next prefetch with the cookie leaves it in
+place, and the following navigation still renders the signed-out landing and clears it. The tests fail without the
+fix.
+
 ## F3 Signup: start setup when the verification email is sent — not implemented, owner decision needed
 
 ### What actually waits today

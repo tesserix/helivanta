@@ -1,9 +1,8 @@
 # Invite a staff member to sign in from Workforce
 
 **Issue:** [#1948](https://github.com/tesserix/helivanta/issues/1948). Related: #1777 (acceptance page), #1778 (continue after password), #1132 (staff-to-login link, Sam123ben), #855 (admin unlock, the owner-call ledger model), onboarding-service#12 (production product registration).
-**Status:** owner decisions accepted (below). Slice 1 is implemented by the [slice 1 plan](../plans/2026-12-02-invite-staff-login-slice-1.md); slices 2 and 3 are not.
+**Status:** owner decisions accepted (below). Slice 1 is implemented by the [slice 1 plan](../plans/2026-12-02-invite-staff-login-slice-1.md). Slice 2 (cancel, invite again, other-administrator resend and Give access; migration `0063_iam_staff_login_invitation_followup`) is implemented; slice 3 (D3) is not.
 **Sources read:** helivanta `origin/main` at `c4b76bf2`. onboarding-service `origin/main` at `62a7052456c80fec4fca1cddea70d34bd329382a`, which is also the image running in production (`onboarding-api:sha-62a7052`). Production deployment env var _names_ were checked read-only. No secret values were printed.
-
 
 ## Owner decisions (2026-12-02)
 
@@ -107,15 +106,15 @@ From there, the existing link and assignment reviews decide what the person can 
 
 The status line in the Sign-in section comes from Helivanta's own ledger, read on each request:
 
-| State                    | Line                                                                   | Actions (permission-gated)                                                                        |
-| ------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `sending` / `unresolved` | "Sending invitation…" / "We couldn't confirm the invitation was sent." | **Check again** (the inviter's retries the same invitation, D2; anyone else's rereads)                                                                       |
-| `sent`                   | "Invitation sent to {email} · {date}"                                  | **Resend invitation**, **Cancel invitation**                                                      |
-| `joined`                 | "Joined {date}"                                                        | **Confirm account link** when no link exists (3.4)                                                |
-| `needs_admin`            | "Accepted, but the inviting admin can no longer give access."          | **Give access** (D4: re-admission under the current admin's own authority), **Cancel invitation** |
-| `expired`                | "Invitation expired {date}"                                            | **Resend invitation**, **Cancel invitation**                                                      |
-| `cancelled`              | "Invitation cancelled {date}"                                          | **Invite again** (reuses the same owner command, F5)                                              |
-| `unconfirmed`            | "We couldn't confirm this invitation. Contact Helivanta support."      | none                                                                                              |
+| State                    | Line                                                                   | Actions (permission-gated)                                                                                                                        |
+| ------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sending` / `unresolved` | "Sending invitation…" / "We couldn't confirm the invitation was sent." | **Check again** (any current administrator's own request retries the same invitation's delivery, D2/O2; only the inviter's retries a lost Create) |
+| `sent`                   | "Invitation sent to {email} · {date}"                                  | **Resend invitation**, **Cancel invitation**                                                                                                      |
+| `joined`                 | "Joined {date}"                                                        | **Confirm account link** when no link exists (3.4)                                                                                                |
+| `needs_admin`            | "Accepted, but the inviting admin can no longer give access."          | **Give access** (D4: re-admission under the current admin's own authority), **Cancel invitation**                                                 |
+| `expired`                | "Invitation expired {date}"                                            | **Resend invitation**, **Cancel invitation**                                                                                                      |
+| `cancelled`              | "Invitation cancelled {date}"                                          | **Invite again** (reuses the same owner command, F5)                                                                                              |
+| `unconfirmed`            | "We couldn't confirm this invitation. Contact Helivanta support."      | none                                                                                                                                              |
 
 - **Resend invitation:** toast "Invitation resent".
 - **Cancel invitation:** a `ConfirmDialog`, because it is destructive. Title "Cancel invitation?", body "{Name} won't be able to use their invitation to join. You can invite them again later.", confirm button "Cancel invitation", dismiss button "Keep invitation". Toast "Invitation cancelled".
@@ -210,7 +209,7 @@ IAM already holds the owner client and membership. It owns a new append-only led
 - owner `GET` receipt;
 - `MembershipEligible`.
 
-They never request a delivery. Re-requesting a retained delivery ID sends the email if the owner never claimed that ID, so it is a mutation. Only the inviter's own fresh request (the inviter's **Check again**, which retries the same invitation with its frozen input, or **Resend**) may make it. Another admin's **Check again** only rereads.
+They never request a delivery. Re-requesting a retained delivery ID sends the email if the owner never claimed that ID, so it is a mutation. Only an administrator's own fresh request (**Check again**, which retries the same invitation with its frozen input, **Resend**, **Invite again** or **Cancel**) may make it, as that administrator (`RequestedBy`).
 
 **Delivery receipts (security review H1).** Only `email_action_required`, `password_action_required`, `complete` and `already_verified` count as sent and start the 7-day validity. A replayed delivery the owner answers `expired`, `superseded` or `consumed` proves no email reached the recipient from that request, because the mail may have failed before the link lapsed. It is recorded `unconfirmed`, for support. `proof_unresolved` and `delivery_unresolved` stay `unresolved`.
 
@@ -272,7 +271,7 @@ Admission is idempotent: one membership epoch per invitation, keyed on the invit
 - The Helivanta invitation is valid for **7 days** from the last admin delivery (OWNER may change the number). After that, completion does not admit, and the row shows `expired`.
 - Admin **Resend** extends `valid_until` and uses a new delivery ID. It is subject to the owner's 60-second and 5-per-day limits. A 429 shows "Wait before sending another invitation", with `Retry-After`.
 
-**Who may resend.** Only the inviter, until O2 ships (F3). Another admin sees **Resend invitation** disabled with "Only {inviter} can resend this invitation". That is new copy. They can still cancel and re-invite, because cancel is Helivanta-side plus O3.
+**Who may resend.** Any current authorised administrator (O2, implemented in slice 2): the same authority as Invite, with the original inviter kept as the owner scope key and the requesting administrator recorded as `RequestedBy`. The "Only {inviter} can resend this invitation" copy is dropped. Owner Create takes no requester, so a lost Create is still retried only by the inviter's own request.
 
 **Cancel.**
 
@@ -376,7 +375,7 @@ An invitation whose email may not have gone out then waits, with no owner call, 
 - **The `/staff/accept` proxy:** stays `baseline`, as an unchanged public route.
 - **The Sign-in panel section:** gated by the capability plus the permissions in D1.
 - **Automatic membership:** admission (the setup proxy and the reconciler) reads the tenant's effective capability and admits no one when it is off or unknown (security review M3). The proxy then answers with `Helivanta-Workspace-Access: pending`, and the invitation stays `sent`, so re-enabling the flag lets a later acceptance or reconcile admit it.
-- **Pilot activation:** do not enable the flag for any tenant until slice 2 ships, because a `needs_admin` invitation holds its staff record until another admin resolves it.
+- **Pilot activation:** slice 2 has shipped, so a `needs_admin` invitation can be resolved by Give access or Cancel and a pilot may be enabled. One-person workspaces wait for slice 3 (D3).
 - **When the capability is off:**
   - the panel keeps today's link, MFA and unlock sections;
   - the expert **Set up new staff login** flow keeps working as it does today. It is removed from the staff-record panel in the slice that turns the capability on, and stays on `/workforce/access` only for recovering old commands.
@@ -493,7 +492,7 @@ That is about 6–7 PRs across 3 repos.
 | Uncertain                                       | "We couldn't confirm the invitation was sent. We'll keep checking. Don't invite them again." · **Check again**                                                                                                                                                                                               |
 | Status lines                                    | "Sending invitation…" · "Invitation sent to {email} · {date}" · "Joined {date}" · "Accepted, but the inviting admin can no longer give access." · "Invitation expired {date}" · "Invitation cancelled {date}" · "We couldn't confirm this invitation. Contact Helivanta support." · "Signed in as {account}" |
 | Actions                                         | **Resend invitation** · **Cancel invitation** · **Invite again** · **Give access** · **Confirm account link**                                                                                                                                                                                                |
-| Inviter-only hint                               | "Only {inviter} can resend this invitation"                                                                                                                                                                                                                                                                  |
+| Inviter-only hint                               | "Only {inviter} can resend this invitation" (dropped in slice 2: any current administrator may resend)                                                                                                                                                                                                       |
 | Cancel dialog                                   | Title "Cancel invitation?" · body "{Name} won't be able to use their invitation to join. You can invite them again later." · confirm **Cancel invitation** · dismiss **Keep invitation**                                                                                                                     |
 | Link reason prefill                             | "Joined from invitation on {date}"                                                                                                                                                                                                                                                                           |
 | Owner reason (server-sent, not shown in the UI) | "Invited to sign in from Workforce (invitation {id})"                                                                                                                                                                                                                                                        |

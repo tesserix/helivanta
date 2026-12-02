@@ -207,10 +207,14 @@ Created disabled by the catalogue job; `eligible: false`, `pilot_eligible: true`
 dependent on `staff_core` and `team_accounts`. Its Console flag is
 `helivanta.release.staff_login_invitations`.
 
-- **Do not enable it for any tenant, pilot included, until slice 2 ships.** An
-  invitation whose inviter lost authority becomes `needs_admin` and holds its
-  Staff record until another administrator gives access or cancels it, and
-  neither action exists in slice 1.
+- **Slice 2 has shipped, so a pilot tenant may be enabled** (still `eligible:
+false`; follow the pilot procedure above and the acceptance checklist).
+  An invitation whose inviter lost authority becomes `needs_admin`; another
+  current administrator gives access or cancels it, and any administrator may
+  resend, cancel or invite again.
+- **Slice 3 is still pending.** Do not pilot a one-person workspace (a single
+  owner or a single hospital): the joined account's link needs a second reviewer,
+  and the provisional-link rule (D3) is not built.
 - The flag gates the routes, the Sign-in panel section **and automatic
   membership**. Turning it off stops admission at once: the setup proxy and the
   reconciler admit no one while it is off or its state is unknown, and the

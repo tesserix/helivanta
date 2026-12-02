@@ -6591,6 +6591,16 @@
       "capability": "staff_login_invitations"
     },
     {
+      "method": "POST",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/admission",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/cancellation",
+      "capability": "staff_login_invitations"
+    },
+    {
       "method": "GET",
       "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations",
       "capability": "staff_login_invitations"
@@ -6606,6 +6616,16 @@
       "capability": "staff_login_invitations"
     },
     {
+      "method": "POST",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/admission",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/cancellation",
+      "capability": "staff_login_invitations"
+    },
+    {
       "method": "GET",
       "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations",
       "capability": "staff_login_invitations"
@@ -6618,6 +6638,16 @@
     {
       "method": "PUT",
       "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/deliveries/:delivery",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/admission",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/cancellation",
       "capability": "staff_login_invitations"
     }
   ],

@@ -29,6 +29,7 @@ import (
 
 type handlers struct {
 	staffMFARecovery            platform.StaffMFARecoveryService
+	staffLoginInvitations       platform.StaffLoginInvitationService
 	governanceSources           authz.CurrentGovernanceSourceGuard
 	membership                  authz.MembershipChecker
 	staffActors                 authz.CurrentStaffActorGuard

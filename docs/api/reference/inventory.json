@@ -1564,6 +1564,14 @@
             "iam_staff_account_unlock_outcomes",
             "iam_staff_account_unlock_attempts"
           ]
+        },
+        {
+          "id": "0062_iam_staff_login_invitations",
+          "sql_sha256": "8586559ccbd1460accfbcf014c69f716beb8cdee601d7484ce7f0abd6df87afa",
+          "creates_tables": [
+            "iam_staff_login_invitations",
+            "iam_staff_login_invitation_history"
+          ]
         }
       ]
     },
@@ -13968,6 +13976,33 @@
           "counted": false
         },
         {
+          "method": "PUT",
+          "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/deliveries/:delivery",
+          "permission": "workforce.login_links.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation",
+          "permission": "workforce.login_links.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations",
+          "permission": "workforce.login_links.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
           "method": "POST",
           "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-links/:link/decision",
           "permission": "public",
@@ -14670,6 +14705,33 @@
           "counted": false
         },
         {
+          "method": "PUT",
+          "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/deliveries/:delivery",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
           "method": "POST",
           "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/mfa-recoveries/:command/cancel",
           "permission": "workforce.independent_login.manage",
@@ -14883,6 +14945,33 @@
           "authentication_required": true,
           "membership_required": true,
           "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/deliveries/:delivery",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
           "counted": false
         },
         {

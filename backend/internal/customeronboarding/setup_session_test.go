@@ -15,6 +15,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/tesserix/helivanta/internal/platform"
 	"github.com/tesserix/helivanta/pkg/ratelimit"
 	"github.com/tesserix/onboarding-service/api/staffcontract"
 )
@@ -133,6 +134,67 @@ func TestOwnerProofParksOnlyForTheProvenOwner(t *testing.T) {
 			}
 			if len(parker.calls) != 1 || parker.calls[0] != *tc.want {
 				t.Fatalf("park calls %+v", parker.calls)
+			}
+		})
+	}
+}
+
+type fakeAdmitter struct {
+	outcome platform.StaffInvitationAdmission
+	err     error
+	calls   []parkCall
+}
+
+func (f *fakeAdmitter) Admit(_ context.Context, subject, organization string) (platform.StaffInvitationAdmission, error) {
+	f.calls = append(f.calls, parkCall{user: subject, org: organization})
+	return f.outcome, f.err
+}
+
+// #1948 D4: the proxy admits a completed invitation before it parks the
+// session. Only an admitted account, or one no invitation names, parks; an
+// invitation that can no longer admit answers pending and never signs in.
+func TestStaffSetupAdmitsTheInvitationBeforeParking(t *testing.T) {
+	const upstream = `{"state":"complete","subject":"staff-user-1","organization_id":"helivanta-11111111-1111-4111-8111-111111111111"}`
+	for _, tc := range []struct {
+		name    string
+		outcome platform.StaffInvitationAdmission
+		err     error
+		parks   bool
+		pending bool
+	}{
+		{"admitted", platform.StaffInvitationAdmitted, nil, true, false},
+		{"no invitation keeps the earlier shortcut", platform.StaffInvitationNone, nil, true, false},
+		{"pending", platform.StaffInvitationPending, nil, false, true},
+		{"unsettled", platform.StaffInvitationUnsettled, nil, false, false},
+		{"admission unavailable", platform.StaffInvitationUnsettled, errors.New("ledger down"), false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			parker := &fakeParker{}
+			admitter := &fakeAdmitter{outcome: tc.outcome, err: tc.err}
+			h := &Handlers{origin: "https://helivanta.app", base: "http://identity.invalid", tokenFile: setupToken(t), parker: parker, admitter: admitter,
+				client: &http.Client{Transport: staffSetupTransport(func(*http.Request) (*http.Response, error) {
+					return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(upstream))}, nil
+				})}}
+			r := gin.New()
+			r.POST("/v1/auth/staff-setup/:action", h.StaffSetup(StaffSetupDeps{Limiter: ratelimit.NewMemory(100), Limit: ratelimit.Rule{Rate: 20, Burst: 10, Per: time.Minute}}))
+			in := staffcontract.StaffRecipientInput{InvitationID: uuid.Must(uuid.NewV7()), Ticket: base64.RawURLEncoding.EncodeToString(make([]byte, 32)), Code: "opaque", Password: "private-password"}
+			body, _ := json.Marshal(in)
+			req := httptest.NewRequest("POST", "/v1/auth/staff-setup/email", strings.NewReader(string(body)))
+			req.Header.Set("Origin", h.origin)
+			req.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			if w.Code != 200 || strings.Contains(w.Body.String(), "staff-user-1") {
+				t.Fatalf("browser answer: %d %s", w.Code, w.Body)
+			}
+			if len(admitter.calls) != 1 || admitter.calls[0] != (parkCall{user: "staff-user-1", org: "helivanta-11111111-1111-4111-8111-111111111111"}) {
+				t.Fatalf("admission calls %+v", admitter.calls)
+			}
+			if got := len(parker.calls) == 1; got != tc.parks {
+				t.Fatalf("parked %v, want %v", got, tc.parks)
+			}
+			if got := w.Header().Get("Helivanta-Workspace-Access") == "pending"; got != tc.pending {
+				t.Fatalf("pending header %v, want %v", got, tc.pending)
 			}
 		})
 	}

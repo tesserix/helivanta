@@ -1,7 +1,7 @@
 # Invite a staff member to sign in from Workforce
 
 **Issue:** [#1948](https://github.com/tesserix/helivanta/issues/1948). Related: #1777 (acceptance page), #1778 (continue after password), #1132 (staff-to-login link, Sam123ben), #855 (admin unlock, the owner-call ledger model), onboarding-service#12 (production product registration).
-**Status:** design for owner review. Nothing here is implemented. Decisions marked **OWNER** need the product owner before the plan is written.
+**Status:** owner decisions accepted (below). Slice 1 is implemented by the [slice 1 plan](../plans/2026-12-02-invite-staff-login-slice-1.md); slices 2 and 3 are not.
 **Sources read:** helivanta `origin/main` at `c4b76bf2`. onboarding-service `origin/main` at `62a7052456c80fec4fca1cddea70d34bd329382a`, which is also the image running in production (`onboarding-api:sha-62a7052`). Production deployment env var _names_ were checked read-only. No secret values were printed.
 
 

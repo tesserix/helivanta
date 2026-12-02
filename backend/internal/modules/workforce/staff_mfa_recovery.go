@@ -40,6 +40,7 @@ func registerStaffMFARecovery(r *platform.Router, h *handlers) {
 		root.PUT("/:"+family.kind+"/staff/:id/account-unlocks/:command", family.permission, h.unlockStaffAccount)
 		root.GET("/:"+family.kind+"/staff/:id/account-unlocks/:command", family.permission, h.readStaffAccountUnlock)
 		root.GET("/:"+family.kind+"/staff/:id/account-lock-state", family.permission, h.readStaffAccountLockState)
+		registerStaffLoginInvitations(root, family.kind, family.permission, h)
 	}
 }
 
@@ -50,19 +51,37 @@ func (h *handlers) readStaffAccountUnlock(c *gin.Context)    { h.staffMFA(c, "un
 func (h *handlers) readStaffAccountLockState(c *gin.Context) { h.staffMFA(c, "lock_state") }
 
 func staffMFAScope(c *gin.Context) (authn.Principal, establishment, uuid.UUID, uuid.UUID, bool) {
+	p, root, staff, ok := staffRouteScope(c)
+	if !ok {
+		return p, root, uuid.Nil, uuid.Nil, false
+	}
+	command, commandErr := uuid.Parse(c.Param("command"))
+	// The lock-state read is per Staff record and has no command.
+	perCommand := !strings.HasSuffix(c.FullPath(), "/account-lock-state")
+	badCommand := commandErr != nil || command.Version() != 7 || command.Variant() != uuid.RFC4122 || command.String() != c.Param("command")
+	if perCommand && badCommand {
+		respond.NotFound(c, "staff recovery")
+		return p, establishment{}, uuid.Nil, uuid.Nil, false
+	}
+	return p, root, staff, command, true
+}
+
+// staffRouteScope verifies a fresh session, the exact expected tenant and
+// subject, and the canonical employer and Staff identifiers of the route.
+func staffRouteScope(c *gin.Context) (authn.Principal, establishment, uuid.UUID, bool) {
 	var empty establishment
 	if !authn.Refresh(c) {
-		return authn.Principal{}, empty, uuid.Nil, uuid.Nil, false
+		return authn.Principal{}, empty, uuid.Nil, false
 	}
 	p, _, ok := authn.ExpectedTenantPrincipal(c)
 	if !ok {
-		return p, empty, uuid.Nil, uuid.Nil, false
+		return p, empty, uuid.Nil, false
 	}
 	for header, expected := range map[string]string{"X-Helivanta-Expected-Tenant": p.TenantID, "X-Helivanta-Expected-Subject": p.Subject} {
 		values := c.Request.Header.Values(header)
 		if len(values) != 1 || values[0] != expected {
 			respond.Error(c, 409, "session_changed", "Refresh your account and workspace before continuing.")
-			return p, empty, uuid.Nil, uuid.Nil, false
+			return p, empty, uuid.Nil, false
 		}
 	}
 	kind := hospitalEstablishmentKind
@@ -73,15 +92,11 @@ func staffMFAScope(c *gin.Context) (authn.Principal, establishment, uuid.UUID, u
 	}
 	employer, err := uuid.Parse(c.Param(kind))
 	staff, staffErr := uuid.Parse(c.Param("id"))
-	command, commandErr := uuid.Parse(c.Param("command"))
-	// The lock-state read is per Staff record and has no command.
-	perCommand := !strings.HasSuffix(c.FullPath(), "/account-lock-state")
-	badCommand := commandErr != nil || command.Version() != 7 || command.Variant() != uuid.RFC4122 || command.String() != c.Param("command")
-	if err != nil || employer == uuid.Nil || employer.String() != c.Param(kind) || staffErr != nil || staff == uuid.Nil || staff.String() != c.Param("id") || perCommand && badCommand {
+	if err != nil || employer == uuid.Nil || employer.String() != c.Param(kind) || staffErr != nil || staff == uuid.Nil || staff.String() != c.Param("id") {
 		respond.NotFound(c, "staff recovery")
-		return p, empty, uuid.Nil, uuid.Nil, false
+		return p, empty, uuid.Nil, false
 	}
-	return p, establishment{kind: kind, id: employer}, staff, command, true
+	return p, establishment{kind: kind, id: employer}, staff, true
 }
 
 func (h *handlers) cancelStaffMFA(c *gin.Context) { h.staffMFA(c, "cancel") }

@@ -175,6 +175,7 @@ Migration table declarations:
 - `0058_iam_manual_person_source_import`: `iam_manual_identity_profiles`, `iam_manual_identity_people`, `iam_manual_identity_bindings`, `iam_manual_identity_source_heads`, `iam_manual_identity_imports`.
 - `0060_iam_oidc_handshakes`: `iam_oidc_handshakes`.
 - `0061_iam_staff_account_unlocks`: `iam_staff_account_unlocks`, `iam_staff_account_unlock_outcomes`, `iam_staff_account_unlock_attempts`.
+- `0062_iam_staff_login_invitations`: `iam_staff_login_invitations`, `iam_staff_login_invitation_history`.
 
 ## reference
 
@@ -1700,6 +1701,9 @@ Source: [backend/internal/modules/workforce/module.go](../../../backend/internal
 | GET | `/v1/workforce/hospitals/:hospital/staff/:id/leave-requests/:request` | `public` | false | false |
 | PUT | `/v1/workforce/hospitals/:hospital/staff/:id/leave-requests/:request` | `workforce.leave.request` | false | false |
 | GET | `/v1/workforce/hospitals/:hospital/staff/:id/leave-review-requests/:request` | `workforce.leave.approve` | false | false |
+| PUT | `/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/deliveries/:delivery` | `workforce.login_links.manage` | false | false |
+| PUT | `/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation` | `workforce.login_links.manage` | false | false |
+| GET | `/v1/workforce/hospitals/:hospital/staff/:id/login-invitations` | `workforce.login_links.manage` | true | false |
 | POST | `/v1/workforce/hospitals/:hospital/staff/:id/login-links/:link/decision` | `public` | false | false |
 | GET | `/v1/workforce/hospitals/:hospital/staff/:id/login-links/:link/history` | `public` | true | false |
 | PUT | `/v1/workforce/hospitals/:hospital/staff/:id/login-links/:link` | `workforce.login_links.manage` | false | false |
@@ -1778,6 +1782,9 @@ Source: [backend/internal/modules/workforce/module.go](../../../backend/internal
 | GET | `/v1/workforce/pharmacies/:pharmacy/staff/:id/employment-source` | `workforce.enrollment.manage` | false | false |
 | GET | `/v1/workforce/pharmacies/:pharmacy/staff/:id/enrollment` | `workforce.enrollment.manage` | false | false |
 | PUT | `/v1/workforce/pharmacies/:pharmacy/staff/:id/enrollment` | `workforce.enrollment.manage` | false | false |
+| PUT | `/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/deliveries/:delivery` | `workforce.independent_login.manage` | false | false |
+| PUT | `/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation` | `workforce.independent_login.manage` | false | false |
+| GET | `/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations` | `workforce.independent_login.manage` | true | false |
 | POST | `/v1/workforce/pharmacies/:pharmacy/staff/:id/mfa-recoveries/:command/cancel` | `workforce.independent_login.manage` | false | false |
 | GET | `/v1/workforce/pharmacies/:pharmacy/staff/:id/mfa-recoveries/:command` | `workforce.independent_login.manage` | false | false |
 | PUT | `/v1/workforce/pharmacies/:pharmacy/staff/:id/mfa-recoveries/:command` | `workforce.independent_login.manage` | false | false |
@@ -1802,6 +1809,9 @@ Source: [backend/internal/modules/workforce/module.go](../../../backend/internal
 | GET | `/v1/workforce/suppliers/:supplier/staff/:id/account-lock-state` | `workforce.independent_login.manage` | false | false |
 | GET | `/v1/workforce/suppliers/:supplier/staff/:id/account-unlocks/:command` | `workforce.independent_login.manage` | false | false |
 | PUT | `/v1/workforce/suppliers/:supplier/staff/:id/account-unlocks/:command` | `workforce.independent_login.manage` | false | false |
+| PUT | `/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/deliveries/:delivery` | `workforce.independent_login.manage` | false | false |
+| PUT | `/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation` | `workforce.independent_login.manage` | false | false |
+| GET | `/v1/workforce/suppliers/:supplier/staff/:id/login-invitations` | `workforce.independent_login.manage` | true | false |
 | POST | `/v1/workforce/suppliers/:supplier/staff/:id/mfa-recoveries/:command/cancel` | `workforce.independent_login.manage` | false | false |
 | GET | `/v1/workforce/suppliers/:supplier/staff/:id/mfa-recoveries/:command` | `workforce.independent_login.manage` | false | false |
 | PUT | `/v1/workforce/suppliers/:supplier/staff/:id/mfa-recoveries/:command` | `workforce.independent_login.manage` | false | false |

@@ -36,6 +36,7 @@ type Handlers struct {
 	tokenFile            string
 	client               *http.Client
 	parker               SessionParker
+	admitter             InvitationAdmitter
 }
 
 // New accepts only the owned private onboarding origin and public browser origin.

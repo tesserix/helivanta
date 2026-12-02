@@ -166,7 +166,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "func (*Module) Routes("
         },
         {
@@ -277,7 +277,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "func (*Module) Routes("
         },
         {
@@ -398,7 +398,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "func (*Module) Routes("
         },
         {
@@ -504,7 +504,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "func (*Module) Routes("
         },
         {
@@ -610,7 +610,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "func (*Module) Routes("
         },
         {
@@ -716,7 +716,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "func (*Module) Routes("
         },
         {
@@ -842,7 +842,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "func (*Module) Routes("
         },
         {
@@ -983,7 +983,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "func (*Module) Routes("
         },
         {
@@ -1057,7 +1057,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "func (*Module) Routes("
         },
         {
@@ -1136,7 +1136,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "func (*Module) Routes("
         },
         {
@@ -1225,7 +1225,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
+          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
           "symbol": "func (m *Module) Routes("
         },
         {
@@ -1255,7 +1255,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
+          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
           "symbol": "func (m *Module) Routes("
         },
         {
@@ -1284,7 +1284,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
+          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
           "symbol": "func (m *Module) Routes("
         },
         {
@@ -1324,7 +1324,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "func (*Module) Routes("
         },
         {
@@ -1383,7 +1383,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "func (*Module) Routes("
         },
         {
@@ -1442,7 +1442,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "func (*Module) Routes("
         },
         {
@@ -1516,7 +1516,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "func (*Module) Routes("
         },
         {
@@ -1575,7 +1575,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "func (*Module) Routes("
         },
         {
@@ -1634,7 +1634,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "func (*Module) Routes("
         },
         {
@@ -1693,7 +1693,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "func (*Module) Routes("
         },
         {
@@ -1756,7 +1756,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "func (*Module) Routes("
         },
         {
@@ -1839,7 +1839,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
+          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
           "symbol": "m.registerPartnerGrantDrafts(g, deps)"
         },
         {
@@ -1871,7 +1871,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
+          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
           "symbol": "m.registerPartnerGrantDrafts(g, deps)"
         },
         {
@@ -1903,7 +1903,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
+          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
           "symbol": "m.registerPartnerGrantDrafts(g, deps)"
         },
         {
@@ -4485,7 +4485,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "h.getBusinessProfile"
         },
         {
@@ -4495,7 +4495,7 @@
         },
         {
           "path": "backend/internal/modules/workforce/handlers.go",
-          "sha256": "27a84fa5fa92d2d357907183240a40d272e592cf8fb62af981aacfef85b6a0dd",
+          "sha256": "5fb9b83cbb10acd0178122e7aa043782adbb0c3a86ac5d47f7b3f8f87c47a13f",
           "symbol": "func requireStaffAccess("
         },
         {
@@ -4559,7 +4559,7 @@
         },
         {
           "path": "backend/internal/customeronboarding/handlers.go",
-          "sha256": "037e4adc429b18ca0146b07325d281326147fc8729fc9f234643cafac22711c9",
+          "sha256": "06851adf7a5254f90728378345025ebd234322442e7a31c23d5a4d3c7731ca9e",
           "symbol": "func (h *Handlers) browser("
         }
       ],
@@ -4582,7 +4582,7 @@
         },
         {
           "path": "backend/internal/customeronboarding/handlers.go",
-          "sha256": "037e4adc429b18ca0146b07325d281326147fc8729fc9f234643cafac22711c9",
+          "sha256": "06851adf7a5254f90728378345025ebd234322442e7a31c23d5a4d3c7731ca9e",
           "symbol": "func (h *Handlers) browser("
         }
       ],
@@ -4605,7 +4605,7 @@
         },
         {
           "path": "backend/internal/customeronboarding/handlers.go",
-          "sha256": "037e4adc429b18ca0146b07325d281326147fc8729fc9f234643cafac22711c9",
+          "sha256": "06851adf7a5254f90728378345025ebd234322442e7a31c23d5a4d3c7731ca9e",
           "symbol": "func (h *Handlers) browser("
         }
       ],
@@ -4623,7 +4623,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
+          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
           "symbol": "func (m *Module) Routes("
         },
         {
@@ -4657,7 +4657,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
+          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
           "symbol": "func (m *Module) Routes("
         },
         {
@@ -4686,7 +4686,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
+          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
           "symbol": "func (m *Module) Routes("
         },
         {
@@ -4715,7 +4715,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "1670d50fadd94a4743e42cb5cf06561b6c822cd2b96ec0858391d6996b90dd95",
+          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
           "symbol": "func (m *Module) Routes("
         },
         {
@@ -4754,7 +4754,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "h.personAuthorityScopeCandidates"
         },
         {
@@ -4893,7 +4893,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "h.employmentAuthorityScopeCandidates"
         },
         {
@@ -4952,7 +4952,7 @@
         {
           "path": "backend/internal/modules/workforce/module.go",
           "symbol": "h.listEmploymentAuthorityInbox",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd"
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71"
         },
         {
           "path": "backend/internal/modules/workforce/employment_authority_inbox.go",
@@ -5015,7 +5015,7 @@
         {
           "path": "backend/internal/modules/workforce/module.go",
           "symbol": "h.governanceEmploymentFindingCandidates",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd"
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71"
         },
         {
           "path": "backend/internal/modules/workforce/employment_governance_findings.go",
@@ -5103,7 +5103,7 @@
         {
           "path": "backend/internal/modules/workforce/module.go",
           "symbol": "0111_workforce_employment_preparation_receipt",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd"
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71"
         },
         {
           "path": "backend/internal/modules/workforce/operating_selection_plans.sql",
@@ -5171,7 +5171,7 @@
         {
           "path": "backend/internal/modules/workforce/module.go",
           "symbol": "0111_workforce_employment_preparation_receipt",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd"
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71"
         },
         {
           "path": "backend/internal/modules/workforce/operating_selection_plans.sql",
@@ -5239,7 +5239,7 @@
         {
           "path": "backend/internal/modules/workforce/module.go",
           "symbol": "0111_workforce_employment_preparation_receipt",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd"
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71"
         },
         {
           "path": "backend/internal/modules/workforce/operating_selection_plans.sql",
@@ -5307,7 +5307,7 @@
         {
           "path": "backend/internal/modules/workforce/module.go",
           "symbol": "0111_workforce_employment_preparation_receipt",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd"
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71"
         },
         {
           "path": "backend/internal/modules/workforce/operating_selection_plans.sql",
@@ -5375,7 +5375,7 @@
         {
           "path": "backend/internal/modules/workforce/module.go",
           "symbol": "0111_workforce_employment_preparation_receipt",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd"
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71"
         },
         {
           "path": "backend/internal/modules/workforce/operating_selection_plans.sql",
@@ -6085,7 +6085,7 @@
         {
           "path": "backend/internal/modules/workforce/module.go",
           "symbol": "operating-authority-scopes",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd"
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71"
         },
         {
           "path": "backend/internal/modules/workforce/operating_authority_scopes.go",
@@ -6128,7 +6128,7 @@
         {
           "path": "backend/internal/modules/workforce/module.go",
           "symbol": "staff-choices",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd"
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71"
         },
         {
           "path": "backend/internal/modules/workforce/operating_staff_choices.go",
@@ -6289,7 +6289,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "a317f10f40962f5647fa102cc90b88122c1e4461d88ff406731e160c2bfba8af",
+          "sha256": "c0f74ff99b8ba70780ab4f1c5637425d8c661f3e71040fa56b09ea8afeb72142",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
@@ -6328,7 +6328,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "a317f10f40962f5647fa102cc90b88122c1e4461d88ff406731e160c2bfba8af",
+          "sha256": "c0f74ff99b8ba70780ab4f1c5637425d8c661f3e71040fa56b09ea8afeb72142",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
@@ -6367,7 +6367,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "a317f10f40962f5647fa102cc90b88122c1e4461d88ff406731e160c2bfba8af",
+          "sha256": "c0f74ff99b8ba70780ab4f1c5637425d8c661f3e71040fa56b09ea8afeb72142",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
@@ -6406,7 +6406,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "a317f10f40962f5647fa102cc90b88122c1e4461d88ff406731e160c2bfba8af",
+          "sha256": "c0f74ff99b8ba70780ab4f1c5637425d8c661f3e71040fa56b09ea8afeb72142",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
@@ -6445,7 +6445,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "a317f10f40962f5647fa102cc90b88122c1e4461d88ff406731e160c2bfba8af",
+          "sha256": "c0f74ff99b8ba70780ab4f1c5637425d8c661f3e71040fa56b09ea8afeb72142",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
@@ -6484,7 +6484,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "a317f10f40962f5647fa102cc90b88122c1e4461d88ff406731e160c2bfba8af",
+          "sha256": "c0f74ff99b8ba70780ab4f1c5637425d8c661f3e71040fa56b09ea8afeb72142",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
@@ -6523,7 +6523,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "a317f10f40962f5647fa102cc90b88122c1e4461d88ff406731e160c2bfba8af",
+          "sha256": "c0f74ff99b8ba70780ab4f1c5637425d8c661f3e71040fa56b09ea8afeb72142",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
@@ -6562,7 +6562,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "a317f10f40962f5647fa102cc90b88122c1e4461d88ff406731e160c2bfba8af",
+          "sha256": "c0f74ff99b8ba70780ab4f1c5637425d8c661f3e71040fa56b09ea8afeb72142",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
@@ -6601,7 +6601,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/staff_mfa_recovery.go",
-          "sha256": "a317f10f40962f5647fa102cc90b88122c1e4461d88ff406731e160c2bfba8af",
+          "sha256": "c0f74ff99b8ba70780ab4f1c5637425d8c661f3e71040fa56b09ea8afeb72142",
           "symbol": "func (h *handlers) staffMFA("
         },
         {
@@ -7227,7 +7227,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/workforce/module.go",
-          "sha256": "dfbd7376b43c6fbd18a636ee3b20146fe78be828731339ae8a5d05c4b6d656fd",
+          "sha256": "7ec13ee752662a60bde383e1a54565ecbf67c97c0da25bc44c394903c0853b71",
           "symbol": "h.putBusinessProfile"
         },
         {
@@ -7237,7 +7237,7 @@
         },
         {
           "path": "backend/internal/modules/workforce/handlers.go",
-          "sha256": "27a84fa5fa92d2d357907183240a40d272e592cf8fb62af981aacfef85b6a0dd",
+          "sha256": "5fb9b83cbb10acd0178122e7aa043782adbb0c3a86ac5d47f7b3f8f87c47a13f",
           "symbol": "func requireStaffAccess("
         },
         {

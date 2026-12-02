@@ -474,7 +474,7 @@ That is about 6–7 PRs across 3 repos.
 
 ## 10. New user-visible strings (all need owner approval)
 
-**Reused unchanged:** the owner's email copy; the acceptance page's existing strings ("This link has expired or been used", "Send a fresh link", "Your account is ready", "Sign in"); "Inactive staff cannot receive a new account link."; "Sign in again to …" (the pattern from unlock); the link `ProposalForm` labels.
+**Reused unchanged:** the owner's email copy; the acceptance page's existing strings ("This link has expired or been used", "Send a fresh link", "Your account is ready", "Sign in"); "Inactive staff cannot receive a new account link."; "Staff changed since you opened this form. Reload before saving." (Workforce enrollment's stale-version message, for a stale `expected_staff_version`; review L1); "Sign in again to …" (the pattern from unlock); the link `ProposalForm` labels.
 
 **New, Helivanta:**
 

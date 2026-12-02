@@ -409,6 +409,8 @@ function refusal(error: Error) {
   if (error.status === 401) return "Sign in again to invite staff";
   if (error.status === 409 && error.code === "contact_in_use")
     return "This email already has an account or invitation in this workspace";
+  if (error.status === 409 && error.code === "staff_changed")
+    return "Staff changed since you opened this form. Reload before saving.";
   if (error.status === 409) return "This staff member already has an invitation or account link";
   if (error.status === 429) return "Too many invitations. Try again later";
   return "You can't invite this staff member";

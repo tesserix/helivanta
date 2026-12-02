@@ -32,6 +32,8 @@ func TestStaffInvitationErrorsUseApprovedCopy(t *testing.T) {
 		{"missing invitation", staffclient.ErrNotFound, 404, "not_found", "You can't invite this staff member", ""},
 		{"email in use", staffclient.ErrContactInUse, 409, "contact_in_use", "This email already has an account or invitation in this workspace", ""},
 		{"live invitation or link", platform.ErrStaffInvitationExists, 409, "invitation_exists", "This staff member already has an invitation or account link", ""},
+		// L1: a stale staff version is not "already has an invitation".
+		{"staff changed", fmt.Errorf("%w: %w", platform.ErrStaffInvitationStaffChanged, staffclient.ErrConflict), 409, "staff_changed", "Staff changed since you opened this form. Reload before saving.", ""},
 		{"Helivanta budget", platform.StaffInvitationLimited{RetryAfter: 90 * time.Second}, 429, "rate_limited", "Too many invitations. Try again later", "90"},
 		{"owner resend limit", staffclient.RateLimitError{RetryAfterSeconds: 60}, 429, "resend_limited", "Wait before sending another invitation", "60"},
 		{"uncertain", errors.Join(staffclient.ErrUnavailable, errors.New("timeout")), 503, "invitation_unconfirmed", "We couldn't confirm the invitation was sent. We'll keep checking. Don't invite them again.", ""},

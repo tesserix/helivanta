@@ -236,6 +236,7 @@ it.each([
   [401, "fresh_auth_required", "Sign in again to invite staff"],
   [409, "contact_in_use", "This email already has an account or invitation in this workspace"],
   [409, "invitation_exists", "This staff member already has an invitation or account link"],
+  [409, "staff_changed", "Staff changed since you opened this form. Reload before saving."],
   [403, "forbidden", "You can't invite this staff member"],
   [404, "not_found", "You can't invite this staff member"],
   [429, "rate_limited", "Too many invitations. Try again later"],

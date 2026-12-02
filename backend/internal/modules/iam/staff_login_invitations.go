@@ -273,7 +273,7 @@ func auditInvitation(tx *gorm.DB, tenant, actor, action string, id uuid.UUID) er
 
 var (
 	errInvitationReuse        = fmt.Errorf("invitation id reused with different input: %w", staffclient.ErrConflict)
-	errInvitationStaffChanged = fmt.Errorf("staff record changed: %w", staffclient.ErrConflict)
+	errInvitationStaffChanged = fmt.Errorf("%w: %w", platform.ErrStaffInvitationStaffChanged, staffclient.ErrConflict)
 	errInvitationExists       = platform.ErrStaffInvitationExists
 )
 

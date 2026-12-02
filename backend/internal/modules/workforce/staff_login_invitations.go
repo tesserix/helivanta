@@ -223,6 +223,8 @@ func staffInvitationError(c *gin.Context, err error) {
 		respond.Error(c, 404, "not_found", "You can't invite this staff member")
 	case errors.Is(err, staffclient.ErrContactInUse):
 		respond.Error(c, 409, "contact_in_use", "This email already has an account or invitation in this workspace")
+	case errors.Is(err, platform.ErrStaffInvitationStaffChanged):
+		respond.Error(c, 409, "staff_changed", "Staff changed since you opened this form. Reload before saving.")
 	case errors.Is(err, platform.ErrStaffInvitationExists), errors.Is(err, staffclient.ErrConflict):
 		respond.Error(c, 409, "invitation_exists", "This staff member already has an invitation or account link")
 	case errors.As(err, &limited):

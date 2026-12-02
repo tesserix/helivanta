@@ -2476,7 +2476,9 @@ adds manager access to the employer and an active Staff record at
 invitation. The list needs a current tenant administrator but no fresh sign-in.
 Errors use the approved copy: 401 `fresh_auth_required`; 403 and 404
 "You can't invite this staff member"; 409 `contact_in_use` (owner change O1,
-`staffclient.ErrContactInUse`) or `invitation_exists`; 429 `rate_limited`
+`staffclient.ErrContactInUse`), `invitation_exists`, or `staff_changed` ("Staff
+changed since you opened this form. Reload before saving.") when
+`expected_staff_version` is no longer current; 429 `rate_limited`
 (20 new invitations per administrator per hour, 100 per tenant per day, counted
 from the ledger before any owner call) or `resend_limited` (the owner's limit,
 with its `Retry-After`); 503 `invitation_unconfirmed` after the invitation was

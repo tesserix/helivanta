@@ -86,6 +86,10 @@ const (
 // already has a live invitation or a pending or active account link.
 var ErrStaffInvitationExists = errors.New("staff record already has an invitation or account link")
 
+// ErrStaffInvitationStaffChanged refuses an invitation or resend made from
+// a Staff record version that is no longer current.
+var ErrStaffInvitationStaffChanged = errors.New("staff record changed")
+
 // ErrStaffInvitationNotRetained marks an unavailable answer given before
 // anything was stored: nothing may be on its way to the recipient.
 var ErrStaffInvitationNotRetained = errors.New("staff invitation not retained")

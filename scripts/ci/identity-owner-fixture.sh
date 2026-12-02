@@ -23,9 +23,9 @@ case ${1:-} in
     schema=$(mktemp)
     trap 'rm -f "$schema"' EXIT
     curl --fail --silent --show-error --location --retry 3 --retry-delay 1 --retry-max-time 30 --connect-timeout 5 --max-time 15 \
-      https://raw.githubusercontent.com/tesserix/tesserix-k8s/ce0786f9893ef1100f508ad26d30e92b4cca4e98/charts/apps/db-schema-bootstrap/schemas/global/global/onboarding_db.sql \
+      https://raw.githubusercontent.com/tesserix/tesserix-k8s/789734fe00c9b560d6e4c319052b66985fb6d458/charts/apps/db-schema-bootstrap/schemas/global/global/onboarding_db.sql \
       --output "$schema"
-    printf '%s  %s\n' cea0d9d6d6d2394560ea39f78db00f2523abe2bb9c04065cf8ee3b9247958a2a "$schema" | shasum -a 256 -c >&2
+    printf '%s  %s\n' e997985ae65f6cf8f8c6dd79abbf6ecaa8c9c5472df910a546e634edd8e98478 "$schema" | shasum -a 256 -c >&2
     exists=$(docker compose -f docker-compose.dev.yml exec -T postgres psql -U helivanta -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='onboarding_fixture'")
     if [[ "$exists" != 1 ]]; then
       docker compose -f docker-compose.dev.yml exec -T postgres psql -U helivanta -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE onboarding_fixture' >&2

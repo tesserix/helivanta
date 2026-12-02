@@ -30,6 +30,7 @@ const invitation: StaffLoginInvitation = {
   staff_version: 4,
   state: "sent",
   version: 3,
+  revoked: false,
   valid_until: "2026-12-09T00:00:00Z",
   created_at: "2026-12-02T00:00:00Z",
   updated_at: "2026-12-02T00:00:00Z",
@@ -137,4 +138,22 @@ it("lists a cancelled invitation", async () => {
     ),
   );
   await expect(listStaffLoginInvitations(scope)).resolves.toMatchObject([{ state: "cancelled" }]);
+});
+
+it("requires the invitation to say whether the revoke was confirmed", async () => {
+  const { revoked: _revoked, ...withoutRevoked } = invitation;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            data: [withoutRevoked],
+            page: { has_more: false, next_cursor: null },
+          }),
+          { status: 200 },
+        ),
+    ),
+  );
+  await expect(listStaffLoginInvitations(scope)).rejects.toThrow();
 });

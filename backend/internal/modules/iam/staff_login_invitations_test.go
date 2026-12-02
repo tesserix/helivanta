@@ -150,3 +150,24 @@ func TestStaffLoginInvitationOwnerScopeNamesTheRequestingAdministrator(t *testin
 	require.Equal(t, "inviter", other.ActorSubject)
 	require.Equal(t, "current-admin", other.RequestedBy)
 }
+
+// M1: the view says whether the owner confirmed a cancelled invitation's revoke.
+func TestStaffLoginInvitationViewReportsAConfirmedRevoke(t *testing.T) {
+	now := time.Now()
+	subject, revocation := "invitee", uuid.Must(uuid.NewV7())
+	row := invitationRow{ID: uuid.Must(uuid.NewV7()), State: "cancelled", AccountSubject: &subject, RevocationID: &revocation}
+	require.False(t, row.view(now).Revoked)
+	row.RevokedAt = &now
+	require.True(t, row.view(now).Revoked)
+	sent := invitationRow{ID: uuid.Must(uuid.NewV7()), State: "sent", AccountSubject: &subject, ValidUntil: &now}
+	require.False(t, sent.view(now.Add(-time.Hour)).Revoked)
+}
+
+// L3: after Cancel or Give access committed, a failed disclosure must not say
+// an email may be on its way. Authority answers keep their meaning.
+func TestStaffLoginInvitationCommittedFollowUpNeverSaysAnEmailMayBeOnItsWay(t *testing.T) {
+	require.ErrorIs(t, committedError(staffclient.ErrUnavailable), platform.ErrStaffInvitationNotRetained)
+	require.ErrorIs(t, committedError(authz.ErrScopedCredentialRevoked), authz.ErrScopedCredentialRevoked)
+	require.ErrorIs(t, committedError(authz.ErrScopedCommandDenied), authz.ErrScopedCommandDenied)
+	require.NoError(t, committedError(nil))
+}

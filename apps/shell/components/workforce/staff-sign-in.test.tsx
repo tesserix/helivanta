@@ -38,6 +38,7 @@ function invitation(overrides: Partial<StaffLoginInvitation> = {}): StaffLoginIn
     staff_version: 8,
     state: "sent",
     version: 3,
+    revoked: false,
     valid_until: "2026-12-09T00:00:00Z",
     created_at: "2026-12-02T00:00:00Z",
     updated_at: "2026-12-02T00:00:00Z",
@@ -294,9 +295,9 @@ it.each([
   ],
   [
     "cancelled",
-    "Invitation cancelled",
-    ["Invite again"],
-    ["Cancel invitation", "Resend invitation"],
+    "We couldn't confirm the invitation link was cancelled.",
+    ["Try cancelling again"],
+    ["Cancel invitation", "Resend invitation", "Invite qa.invitee@example.invalid again"],
   ],
   [
     "unconfirmed",
@@ -500,7 +501,7 @@ it("shows the refreshed status, not an error, when the invitation changed under 
 
 it("offers a new invitation beside invite again, for a corrected email", async () => {
   const f = setup({
-    rows: [invitation({ state: "cancelled" })],
+    rows: [invitation(confirmedCancel)],
     invite: [{ status: 202, body: invitation({ id: "019f39c2-1738-7998-b5de-6d4214f614e1" }) }],
     prefill: true,
   });
@@ -513,20 +514,84 @@ it("offers a new invitation beside invite again, for a corrected email", async (
 });
 
 it("offers no new invitation beside invite again for inactive staff or a held link", async () => {
-  setup({ rows: [invitation({ state: "cancelled" })], staffActive: false });
-  await screen.findByRole("button", { name: "Invite again" });
+  setup({ rows: [invitation(confirmedCancel)], staffActive: false });
+  await screen.findByRole("button", { name: "Invite qa.invitee@example.invalid again" });
   expect(screen.queryByRole("button", { name: "Invite to sign in" })).toBeNull();
 });
 
-it("invites again from a cancelled invitation with a fresh delivery", async () => {
+const confirmedCancel = { state: "cancelled", revoked: true, version: 4 } as const;
+
+it("shows a confirmed cancel with its email and the ways to invite", async () => {
+  setup({ rows: [invitation(confirmedCancel)] });
+  expect(
+    await screen.findByText(/Invitation to qa\.invitee@example\.invalid cancelled /),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Invite qa.invitee@example.invalid again" }),
+  ).toBeVisible();
+  expect(screen.getByRole("button", { name: "Invite to sign in" })).toBeVisible();
+  expect(screen.queryByText("We couldn't confirm the invitation link was cancelled.")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try cancelling again" })).toBeNull();
+});
+
+it("asks which email before it invites again, and sends nothing until confirmed", async () => {
   const f = setup({
-    rows: [invitation({ state: "cancelled", version: 4 })],
+    rows: [invitation(confirmedCancel)],
     resend: [{ status: 200, body: invitation({ version: 6 }) }],
   });
-  await f.user.click(await screen.findByRole("button", { name: "Invite again" }));
+  await f.user.click(
+    await screen.findByRole("button", { name: "Invite qa.invitee@example.invalid again" }),
+  );
+  const dialog = await screen.findByRole("dialog");
+  expect(
+    within(dialog).getByRole("heading", {
+      name: "Send a new invitation to qa.invitee@example.invalid?",
+    }),
+  ).toBeVisible();
+  await f.user.click(within(dialog).getByRole("button", { name: "Keep cancelled" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(f.writes).toHaveLength(0);
+  await f.user.click(
+    screen.getByRole("button", { name: "Invite qa.invitee@example.invalid again" }),
+  );
+  await f.user.click(
+    within(await screen.findByRole("dialog")).getByRole("button", { name: "Send invitation" }),
+  );
   expect(await screen.findByText("Invitation sent")).toBeInTheDocument();
   expect(f.writes[0].url).toContain(`/login-invitations/${invitationID}/deliveries/`);
   expect(f.writes[0].body).toEqual({ expected_version: 4 });
+});
+
+it("offers to try cancelling again when the owner never confirmed the revoke", async () => {
+  const f = setup({
+    rows: [invitation({ state: "cancelled", revoked: false, version: 4 })],
+    cancel: [{ status: 200, body: invitation({ ...confirmedCancel, version: 4 }) }],
+  });
+  expect(
+    await screen.findByText("We couldn't confirm the invitation link was cancelled."),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Invite .* again$/ })).toBeNull();
+  await f.user.click(screen.getByRole("button", { name: "Try cancelling again" }));
+  expect(await screen.findByText("Invitation cancelled")).toBeInTheDocument();
+  expect(f.writes[0].url).toMatch(new RegExp(`/login-invitations/${invitationID}/cancellation$`));
+  expect(f.writes[0].body).toEqual({ expected_version: 4 });
+  expect(
+    await screen.findByRole("button", { name: "Invite qa.invitee@example.invalid again" }),
+  ).toBeVisible();
+});
+
+it("toasts a cancel only when the invitation is cancelled", async () => {
+  const f = setup({
+    rows: [invitation()],
+    cancel: [{ status: 200, body: invitation({ state: "joined", version: 4 }) }],
+  });
+  await f.user.click(await screen.findByRole("button", { name: "Cancel invitation" }));
+  await f.user.click(
+    within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel invitation" }),
+  );
+  await waitFor(() => expect(f.writes).toHaveLength(1));
+  await screen.findByText(/^Joined /);
+  expect(screen.queryByText("Invitation cancelled")).toBeNull();
 });
 
 it("gives access to a recipient waiting for an administrator, then toasts", async () => {

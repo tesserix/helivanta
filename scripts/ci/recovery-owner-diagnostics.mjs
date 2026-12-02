@@ -41,6 +41,15 @@ const stages = new Map([
     },
   ],
   [
+    // #1948: why an owner reset dispatch recorded "unconfirmed" (no line means
+    // the removal proof failed the dispatch time window instead).
+    "Staff MFA factor removal unconfirmed",
+    {
+      component: "native_removal",
+      allowed: new Set(["configuration", "list", "remove", "presence", "events"]),
+    },
+  ],
+  [
     "Staff MFA enrollment proof unavailable",
     {
       component: "native_enrollment",

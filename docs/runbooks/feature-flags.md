@@ -201,6 +201,24 @@ matches; neither catalogue synchronization nor provider configuration can bypass
 compiled eligibility. A future activation uses the normal product-wide Console
 procedure above and does not grant Staff account authority.
 
+### Staff sign-in invitations (`staff_login_invitations`, #1948)
+
+Created disabled by the catalogue job; `eligible: false`, `pilot_eligible: true`,
+dependent on `staff_core` and `team_accounts`. Its Console flag is
+`helivanta.release.staff_login_invitations`.
+
+- **Do not enable it for any tenant, pilot included, until slice 2 ships.** An
+  invitation whose inviter lost authority becomes `needs_admin` and holds its
+  Staff record until another administrator gives access or cancels it, and
+  neither action exists in slice 1.
+- The flag gates the routes, the Sign-in panel section **and automatic
+  membership**. Turning it off stops admission at once: the setup proxy and the
+  reconciler admit no one while it is off or its state is unknown, and the
+  recipient sees that access is pending. Invitations keep their state, so turning
+  it back on lets a later acceptance or reconcile admit them.
+- Turning it off does not cancel emails already sent; the recipient can still set
+  a password, but gets no membership.
+
 Hospital-owned pharmacy staff stay within their hospital tenant and employer.
 Independent pharmacy staff belong to their pharmacy tenant and employer. Shared
 email addresses and declared affiliations do not create cross-tenant authority.

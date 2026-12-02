@@ -2464,9 +2464,10 @@ IDs are canonical lowercase UUIDv7; bodies are at most 4 KiB, strictly decoded
 and run through the owner's `staffcontract.DecodeStaffContact`; responses are
 `no-store`. The invitation view carries `id`, `employer_kind`, `employer_id`,
 `staff_id`, `email`, `given_name`, `family_name`, `account_subject`,
-`inviter_subject`, `state` (`sending`, `unresolved`, `sent`, `expired`,
-`joined`, `needs_admin`, `rejected`, `abandoned`, `unconfirmed`), `version`,
-`valid_until`, `created_at` and `updated_at`.
+`inviter_subject`, `staff_version` (the bound Staff version, so the inviter's
+Check again can retry the exact invitation), `state` (`sending`, `unresolved`,
+`sent`, `expired`, `joined`, `needs_admin`, `rejected`, `abandoned`,
+`unconfirmed`), `version`, `valid_until`, `created_at` and `updated_at`.
 
 Authority is the reset's (`authorizeStaffRecovery`): five-minute authentication,
 current credential and membership, and a current tenant administrator; Workforce
@@ -2478,7 +2479,9 @@ Errors use the approved copy: 401 `fresh_auth_required`; 403 and 404
 `staffclient.ErrContactInUse`) or `invitation_exists`; 429 `rate_limited`
 (20 new invitations per administrator per hour, 100 per tenant per day, counted
 from the ledger before any owner call) or `resend_limited` (the owner's limit,
-with its `Retry-After`); 503 `invitation_unconfirmed`.
+with its `Retry-After`); 503 `invitation_unconfirmed` after the invitation was
+stored, or 503 `invitation_unavailable` ("Something went wrong. Try again.")
+when nothing was stored.
 
 IAM migration `0062_iam_staff_login_invitations` adds the ledger
 `iam_staff_login_invitations` and the append-only
@@ -2486,16 +2489,26 @@ IAM migration `0062_iam_staff_login_invitations` adds the ledger
 delivery ID commit with the authorization and `staff_login_invitation_requested`
 audit before any owner call. A database guard pins attribution
 (`app.actor_subject`), the legal state transitions and the immutable target,
-contact and account; a partial unique index allows one live invitation per Staff
-record and one invitation per owner account. The email and names stay in the
+contact and account; a partial unique index allows one open invitation per Staff
+record (`sending`, `unresolved`, `account_created`, `sent`, `needs_admin`; an
+`expired` one does not hold the record) and one invitation per owner account.
+`previous_delivery_id` holds the delivery a resend replaced, restored when the
+owner refuses, limits or does not confirm the resend, so the earlier `sent`
+state and validity stand and the unsent delivery ID is never retained. The email and names stay in the
 ledger only: audit rows carry identifiers and state, and no event is added.
 
-Only the administrator's own fresh request sends owner Create and Deliver. The
-reconciler (every minute, 20 due rows, exponential backoff to an hour) reads the
-owner's command receipt, replays the retained delivery ID only while the inviter
-is still a tenant administrator, and retries admission. Owner 404 on the receipt
-is `abandoned`; a recovery annotation, owner 400/409 or seven days unsettled is
-`unconfirmed`, for support.
+Only the administrator's own fresh request sends owner Create and Deliver: the
+inviting administrator's Check again repeats `PUT .../login-invitations/:invitation`
+with the same input, which replays the retained delivery ID. Only
+`*_action_required`, `complete` and `already_verified` count as sent; a delivery
+answered `expired`, `superseded` or `consumed` is `unconfirmed`, and
+`proof_unresolved` stays `unresolved`. The reconciler
+(`iam/staff_login_invitation_reconciler.go`, every minute, 20 due rows,
+exponential backoff to an hour) and the status list read the owner's command
+receipt only, record expiry and retry admission; neither requests a delivery,
+and both leave an invitation changed in the last 90 seconds to its own request.
+Owner 404 on the receipt is `abandoned`; a recovery annotation, owner 400/409 or
+seven days unsettled is `unconfirmed`, for support.
 
 Admission (D4): when the setup proxy (`POST /v1/auth/staff-setup/{email,password}`)
 receives a `complete` receipt, it asks IAM to admit the account. IAM requires a
@@ -2504,8 +2517,14 @@ with manager access to an active Staff record, and `MembershipEligible`. It then
 inserts one role-free `staff_member` membership through the enrollment path
 (enrollment ID = invitation ID, `membership_enroll` audit, `MemberGranted`),
 attributed to the inviter, and waits up to five seconds for the OpenFGA binding
-before parking the #1778 session. An expired invitation, or an inviter without
-that authority (`needs_admin`), answers the owner's receipt with
-`Helivanta-Workspace-Access: pending` and parks nothing. Cancel, another
+before parking the #1778 session. Admission also requires the tenant's effective
+`staff_login_invitations` capability: off or unknown admits no one. An account
+that is already a member becomes `joined` with no second membership; one with an
+ended earlier membership becomes `needs_admin`. An expired invitation, a
+disabled capability, or an inviter without that authority (`needs_admin`),
+answers the owner's receipt with `Helivanta-Workspace-Access: pending` and parks
+nothing. The flag must stay off for every tenant until slice 2 ships: a
+`needs_admin` invitation holds its Staff record until another administrator
+resolves it. Cancel, another
 administrator's resend or admission, and the one-person workspace rule are later
 slices.

@@ -109,7 +109,7 @@ The status line in the Sign-in section comes from Helivanta's own ledger, read o
 
 | State                    | Line                                                                   | Actions (permission-gated)                                                                        |
 | ------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `sending` / `unresolved` | "Sending invitation…" / "We couldn't confirm the invitation was sent." | **Check again** (read only)                                                                       |
+| `sending` / `unresolved` | "Sending invitation…" / "We couldn't confirm the invitation was sent." | **Check again** (the inviter's retries the same invitation, D2; anyone else's rereads)                                                                       |
 | `sent`                   | "Invitation sent to {email} · {date}"                                  | **Resend invitation**, **Cancel invitation**                                                      |
 | `joined`                 | "Joined {date}"                                                        | **Confirm account link** when no link exists (3.4)                                                |
 | `needs_admin`            | "Accepted, but the inviting admin can no longer give access."          | **Give access** (D4: re-admission under the current admin's own authority), **Cancel invitation** |
@@ -172,7 +172,7 @@ IAM already holds the owner client and membership. It owns a new append-only led
 **Storage rules:**
 
 - Forced RLS with the tenant boilerplate.
-- A unique partial index allows at most one live invitation (`sending|unresolved|sent|expired|needs_admin`) per staff record and one per account subject.
+- A unique partial index allows at most one open invitation (`sending|unresolved|account_created|sent|needs_admin`) per staff record and one per account subject. An `expired` invitation does not hold the staff record, so it can be invited again (security review M1). `needs_admin` does hold it until slice 2's **Give access** or cancel resolves it, so the release flag must not be enabled for any tenant before slice 2 ships.
 - The email is protected personal data. It goes into no log, audit column, outbox payload or error.
 
 **Workforce routes.** Workforce exposes the routes and resolves the staff target through a `platform` reader, the same pattern as `account-unlocks`. Modules never import each other. All paths are under `/v1/workforce/{hospitals|pharmacies|suppliers}/:employer/staff/:id/`:
@@ -208,8 +208,13 @@ IAM already holds the owner client and membership. It owns a new append-only led
 **The rule from the unlock security review applies.** Only the admin's own fresh request ever sends an owner _mutation_: Create, Deliver, or Revoke (O3). The status read and the reconciler only read:
 
 - owner `GET` receipt;
-- the delivery receipt, re-requested with the _same_ delivery ID, which the owner answers from its retained state without sending again (owner doc: "Duplicate delivery IDs return retained state without sending");
 - `MembershipEligible`.
+
+They never request a delivery. Re-requesting a retained delivery ID sends the email if the owner never claimed that ID, so it is a mutation. Only the inviter's own fresh request (the inviter's **Check again**, which retries the same invitation with its frozen input, or **Resend**) may make it. Another admin's **Check again** only rereads.
+
+**Delivery receipts (security review H1).** Only `email_action_required`, `password_action_required`, `complete` and `already_verified` count as sent and start the 7-day validity. A replayed delivery the owner answers `expired`, `superseded` or `consumed` proves no email reached the recipient from that request, because the mail may have failed before the link lapsed. It is recorded `unconfirmed`, for support. `proof_unresolved` and `delivery_unresolved` stay `unresolved`.
+
+**Resend refusals (security review M2, L3).** When the owner refuses (404/409), limits (429) or answers a resend with a non-sent receipt, the invitation keeps its earlier `sent` state, delivery ID and validity. The ledger keeps the replaced delivery ID in `previous_delivery_id` and restores it, so an unsent delivery ID is never the current one, and retrying it cannot answer "sent".
 
 **Re-invite after cancel (F5).** It reuses the cancelled row's owner command with a new delivery ID, and moves the same row to `sent`. If the owner command was closed or superseded by operator recovery, the row shows `unconfirmed`, for support.
 
@@ -299,7 +304,7 @@ The **Cancel invitation** button is not exposed until O3 is deployed. A cancel t
 
 ### D7 Rate limits
 
-- **Helivanta, new invitations:** at most 20 per admin per hour and 100 per tenant per day, using `pkg/ratelimit` like `staff_setup.go`. Limits are counted before any owner call. These are planning numbers from ADR-0004 (20 hires per tenant per month, bursts of 5 per second). OWNER may change them.
+- **Helivanta, new invitations:** at most 20 per admin per hour and 100 per tenant per day, counted from the invitation ledger itself under a per-tenant advisory lock, so every replica agrees and the count survives restarts (not `pkg/ratelimit`). Limits are counted before any owner call; a refusal answers 429 with `Retry-After`. These are planning numbers from ADR-0004 (20 hires per tenant per month, bursts of 5 per second). OWNER may change them.
 - **Resend and recipient actions:** the owner's 60 seconds per phase and 5 per account per day.
 - **The `/staff/accept` proxy:** keeps its per-IP limiter.
 
@@ -309,6 +314,7 @@ The **Cancel invitation** button is not exposed until O3 is deployed. A cancel t
 
 - `staff_login_invitation_requested`, `_account_created`, `_sent`, `_resent`, `_unresolved`;
 - `_cancelled`, `_revoked`, `_expired`, `_needs_admin`, `_admitted`, `_unconfirmed`;
+- `_already_member` when admission finds the account already a current member (security review L5);
 - `_read` for the audited list.
 
 **Membership.** Admission writes the existing `membership_enroll`.
@@ -348,17 +354,20 @@ The gate is already _configured_ in production (verified: the key is set and mat
 
 This follows the unlock model (`2026-11-29-admin-unlock-design.md` D3).
 
-**The intent commits before any owner call.** A lost Create or Deliver answer leaves the row `unresolved`. The admin's **Check again** and the reconciler (every minute, 20 rows, exponential backoff) only read:
+**The intent commits before any owner call.** A lost Create or Deliver answer leaves the row `unresolved`. The reconciler (every minute, 20 rows, exponential backoff capped at an hour) and the status list read only:
 
 - **owner `GET` receipt:** `created` → `account_created`. `prepared`/`dispatched` stays unresolved. A recovery annotation (`closed_unresolved`/`superseded`) → `unconfirmed`.
-- **the delivery receipt**, re-requested with the same delivery ID, which never sends: `sent`, `delivery_unresolved` (stays unresolved), or `expired`/`superseded`.
+
+An invitation whose email may not have gone out then waits, with no owner call, for the inviter's own **Check again** or **Resend** (D2). Without one it becomes `unconfirmed` at the 7-day horizon.
+
+**In-flight requests (security review L4).** Settling leaves alone any invitation changed in the last 90 seconds. That is well past its own request's 30-second deadline and the owner's 25-second timeout, so a create still being dispatched is never read as "never claimed" and abandoned. A new or changed invitation's first reconcile waits 2 minutes. These remaining checks run outside the state-changing transaction, so each transition is still guarded by the state and version it was read in: the request's elapsed-time guard, the reconciler's horizon and the admission eligibility read.
 
 **Final outcomes:**
 
 - An owner 404, meaning the command was never claimed, → `abandoned`, audited. The staff record is free to invite again.
 - No terminal answer within 7 days → `unconfirmed`, audited, for support.
 
-**Admission (D4)** has its own idempotent retry, keyed on the invitation ID.
+**Admission (D4)** has its own idempotent retry, keyed on the invitation ID. An admission that can never apply settles instead of retrying (security review L5). If the account is already a current member, the invitation becomes `joined` with no second membership (audit `staff_login_invitation_already_member`). If the account has an ended earlier membership, which first enrollment cannot replace, it becomes `needs_admin`.
 
 ## 7. Release capability
 
@@ -366,6 +375,8 @@ This follows the unlock model (`2026-11-29-admin-unlock-design.md` D3).
 - **Routes:** all five Workforce routes in D2, for each family, are classified to it.
 - **The `/staff/accept` proxy:** stays `baseline`, as an unchanged public route.
 - **The Sign-in panel section:** gated by the capability plus the permissions in D1.
+- **Automatic membership:** admission (the setup proxy and the reconciler) reads the tenant's effective capability and admits no one when it is off or unknown (security review M3). The proxy then answers with `Helivanta-Workspace-Access: pending`, and the invitation stays `sent`, so re-enabling the flag lets a later acceptance or reconcile admit it.
+- **Pilot activation:** do not enable the flag for any tenant until slice 2 ships, because a `needs_admin` invitation holds its staff record until another admin resolves it.
 - **When the capability is off:**
   - the panel keeps today's link, MFA and unlock sections;
   - the expert **Set up new staff login** flow keeps working as it does today. It is removed from the staff-record panel in the slice that turns the capability on, and stays on `/workforce/access` only for recovering old commands.

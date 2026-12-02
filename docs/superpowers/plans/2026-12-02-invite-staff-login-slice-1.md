@@ -24,9 +24,12 @@ unchanged.
 - Copy: only section 10 strings. Every refusal maps to one of them.
 - IAM owns the ledger and owner calls; Workforce owns the routes and resolves the
   Staff record through `platform.StaffInvitationTargets`. No module imports another.
-- Only the administrator's own fresh request sends owner Create/Deliver; the
-  reconciler reads receipts and replays the retained delivery ID only while the
-  inviter is still a tenant administrator.
+- Only the administrator's own fresh request sends owner Create/Deliver (spec
+  D2, section 6). The reconciler and the status list read the owner's command
+  receipt only and never request a delivery; an undelivered invitation waits for
+  the inviter's own Check again or Resend, or becomes unconfirmed at the horizon.
+- Automatic membership needs the tenant's effective `staff_login_invitations`
+  capability; the flag stays off for every tenant until slice 2 ships.
 
 ## Tasks
 

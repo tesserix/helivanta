@@ -19,6 +19,7 @@ import (
 	"github.com/tesserix/helivanta/internal/modules/iam"
 	"github.com/tesserix/helivanta/internal/modules/workforce"
 	"github.com/tesserix/helivanta/internal/platform"
+	"github.com/tesserix/helivanta/internal/release"
 	"github.com/tesserix/helivanta/internal/testinfra"
 	"github.com/tesserix/helivanta/internal/testutil"
 	"github.com/tesserix/helivanta/pkg/authz"
@@ -43,10 +44,16 @@ type inviteOwner struct {
 	created      map[string]string // command → user id, readable after a lost answer
 	actors       map[string]string // command → initiating actor, echoed in receipts
 	gets         int
-	// deliverStatus 0 accepts; 429 limits; 503 loses the answer.
+	// deliverStatus 0 accepts; 429 limits; 503 loses the answer; 404 and
+	// 409 refuse. deliverState, when set, is the receipt state for a 200.
 	deliverStatus int
+	deliverState  string
 	deliveries    []string
 }
+
+// createLostUnclaimed answers a create the owner never claimed: the answer
+// is lost and the receipt read is 404 (an in-flight or failed dispatch).
+const createLostUnclaimed = 599
 
 func (o *inviteOwner) roundTrip(r *http.Request) (*http.Response, error) {
 	o.mu.Lock()
@@ -85,6 +92,8 @@ func (o *inviteOwner) roundTrip(r *http.Request) (*http.Response, error) {
 			return answer(200, receipt(user))
 		case 409:
 			return answer(409, map[string]string{"type": "https://onboard.tesserix.app/problems/" + staffcontract.StaffContactInUseProblem})
+		case createLostUnclaimed:
+			return answer(503, map[string]string{"error": "x"})
 		default:
 			// The owner created the account, but the answer was lost.
 			o.created[command] = user
@@ -102,7 +111,11 @@ func (o *inviteOwner) roundTrip(r *http.Request) (*http.Response, error) {
 		if o.deliverStatus != 0 {
 			return answer(o.deliverStatus, map[string]string{"error": "x"})
 		}
-		return answer(200, map[string]any{"state": "email_action_required", "invitation_id": parts[7], "phase": "email", "expires_at": time.Now().Add(30 * time.Minute).UTC()})
+		state := "email_action_required"
+		if o.deliverState != "" {
+			state = o.deliverState
+		}
+		return answer(200, map[string]any{"state": state, "invitation_id": parts[7], "phase": "email", "expires_at": time.Now().Add(30 * time.Minute).UTC()})
 	}
 	o.t.Fatalf("unexpected owner call %s %s", r.Method, r.URL.Path)
 	return nil, nil
@@ -131,6 +144,7 @@ type inviteFixture struct {
 	owner             *inviteOwner
 	native            *mfaNativeIdentity
 	svc               platform.StaffLoginInvitationService
+	service           func(capabilities ...string) platform.StaffLoginInvitationService
 	base, staff, path string
 }
 
@@ -153,7 +167,7 @@ func newInviteFixture(t *testing.T) *inviteFixture {
 	r, db, bus, _ := testutil.NewHarness(t, testutil.HarnessOptions{StaffAccounts: client, GovernanceSources: testutil.GovernanceReviewProtocol,
 		Tokens: map[string]string{"manager": staffMFATenantA, "other": staffMFATenantA, "candidate": staffMFATenantA, "foreign": staffMFATenantB},
 		Perms: map[string][]authz.Permission{
-			"manager": {workforce.PermHospitalManage, workforce.PermLoginLinkManage, workforce.PermLoginLinkReview, workforce.PermIndependentLoginManage},
+			"manager": {workforce.PermHospitalManage, workforce.PermLoginLinkManage, workforce.PermLoginLinkReview, workforce.PermIndependentLoginManage, iam.PermMemberManage},
 			"other":   {workforce.PermHospitalManage, workforce.PermLoginLinkManage}, "candidate": {workforce.PermLoginLinkManage}, "foreign": {workforce.PermLoginLinkManage},
 		}, Roles: fga, Modules: modules,
 	})
@@ -161,7 +175,13 @@ func newInviteFixture(t *testing.T) *inviteFixture {
 		return tx.Exec(`INSERT INTO iam_members(tenant_id,subject,role_key) VALUES(?,'user-manager','tenant_admin'),(?,'user-other','tenant_admin'),(?,'user-candidate','staff_member')`, staffMFATenantA, staffMFATenantA, staffMFATenantA).Error
 	}))
 	f := &inviteFixture{t: t, r: r, db: db, owner: owner, native: native, base: "/v1/workforce/hospitals/" + uuid.NewString(), staff: uuid.NewString()}
-	f.svc = (&inviteIAM{native: native}).StaffLoginInvitations(platform.Deps{DB: db, Bus: bus, StaffAccounts: client, StaffInvitationTargets: platform.StaffInvitationTargetReader(modules, db), Roles: fga})
+	f.service = func(capabilities ...string) platform.StaffLoginInvitationService {
+		policy, err := release.DevelopmentFixture("dev", "http://auth.tesserix.localhost:20080", "true", capabilities...)
+		require.NoError(t, err)
+		require.NoError(t, policy.Refresh(t.Context()))
+		return (&inviteIAM{native: native}).StaffLoginInvitations(platform.Deps{DB: db, Bus: bus, StaffAccounts: client, StaffInvitationTargets: platform.StaffInvitationTargetReader(modules, db), Roles: fga, ReleasePolicy: policy})
+	}
+	f.svc = f.service()
 	f.call("PUT", f.base, "manager", `{"name":"Synthetic Invitation Hospital"}`, 200)
 	for _, actor := range []string{"manager", "other", "candidate"} {
 		f.call("PUT", f.base+"/access/user-"+actor, "manager", `{"level":"manager"}`, 200)
@@ -223,6 +243,17 @@ func (f *inviteFixture) audits(id string) []string {
 
 func (f *inviteFixture) exec(statement string, args ...any) error {
 	return f.db.WithTenant(f.t.Context(), staffMFATenantA, func(tx *gorm.DB) error { return tx.Exec(statement, args...).Error })
+}
+
+// past ages an invitation's last change, as if its own request had ended.
+// The guard keeps updated_at, so this runs as the owner, as other tests do.
+func (f *inviteFixture) past(id, interval string) {
+	f.t.Helper()
+	require.NoError(f.t, f.db.Migrate(f.t.Context(), []tenantdb.Migration{{ID: "test_invitation_past_" + strings.ReplaceAll(id, "-", ""), SQL: `
+ SELECT set_config('app.tenant_id','` + staffMFATenantA + `',true);
+ ALTER TABLE iam_staff_login_invitations DISABLE TRIGGER iam_staff_login_invitation_guard;
+ UPDATE iam_staff_login_invitations SET updated_at=clock_timestamp()-interval '` + interval + `' WHERE id='` + id + `';
+ ALTER TABLE iam_staff_login_invitations ENABLE TRIGGER iam_staff_login_invitation_guard;`}}))
 }
 
 // due makes every unsettled invitation's next reconcile due now.
@@ -372,28 +403,169 @@ func TestStaffLoginInvitationLostCreateIsSettledWithoutASecondCreate(t *testing.
 	id := uuid.Must(uuid.NewV7()).String()
 	require.Equal(t, "unresolved", f.invite(id, "manager", 202).State)
 	require.Len(t, f.owner.creates, 1)
+	f.past(id, "2 minutes")
 	f.due()
 	require.NoError(t, f.svc.Reconcile(t.Context()))
 	held := f.record(id)
-	require.Equal(t, "sent", held.State)
+	require.Equal(t, "account_created", held.State, "the reconciler records the owner's receipt")
 	require.Len(t, f.owner.creates, 1, "the reconciler only reads the owner's receipt")
 	require.Equal(t, 1, f.owner.gets)
-	require.Equal(t, []string{held.DeliveryID}, f.owner.deliveries)
+	require.Empty(t, f.owner.deliveries, "only the administrator's own request sends the email (#1948 D2)")
+	// The list read settles read-only as well.
+	f.call("GET", f.path, "manager", "", 200)
+	require.Empty(t, f.owner.deliveries)
+	// The inviter's own retry of the same invitation sends it.
+	require.Equal(t, "sent", f.invite(id, "manager", 202).State)
+	require.Equal(t, []string{f.record(id).DeliveryID}, f.owner.deliveries)
+	require.Len(t, f.owner.creates, 1)
 }
 
-// A lost delivery answer replays the same delivery ID, never a new one.
+// A lost delivery answer is never replayed by the reconciler; the inviter's
+// own retry replays the same delivery ID, never a new one.
 func TestStaffLoginInvitationLostDeliveryReplaysTheSameDelivery(t *testing.T) {
 	f := newInviteFixture(t)
 	f.owner.deliverStatus = 503
 	id := uuid.Must(uuid.NewV7()).String()
 	require.Equal(t, "unresolved", f.invite(id, "manager", 202).State)
 	f.owner.deliverStatus = 0
+	f.past(id, "2 minutes")
 	f.due()
 	require.NoError(t, f.svc.Reconcile(t.Context()))
+	require.Equal(t, "unresolved", f.record(id).State)
+	require.Len(t, f.owner.deliveries, 1, "the reconciler sends no delivery")
+	f.call("GET", f.path, "manager", "", 200)
+	require.Len(t, f.owner.deliveries, 1, "the list read sends no delivery")
+	require.Equal(t, "sent", f.invite(id, "manager", 202).State)
 	held := f.record(id)
-	require.Equal(t, "sent", held.State)
 	require.Equal(t, []string{held.DeliveryID, held.DeliveryID}, f.owner.deliveries)
 	require.Len(t, f.owner.creates, 1)
+}
+
+// H1: the email never went out (mail failed), and by the inviter's retry the
+// owner's link has expired. That is not a sent invitation.
+func TestStaffLoginInvitationMailFailedThenTheOwnerLinkExpired(t *testing.T) {
+	for _, state := range []string{"expired", "superseded", "consumed"} {
+		t.Run(state, func(t *testing.T) {
+			f := newInviteFixture(t)
+			f.owner.deliverStatus = 503
+			id := uuid.Must(uuid.NewV7()).String()
+			require.Equal(t, "unresolved", f.invite(id, "manager", 202).State)
+			f.owner.deliverStatus, f.owner.deliverState = 0, state
+			view := f.invite(id, "manager", 202)
+			require.Equal(t, "unconfirmed", view.State)
+			held := f.record(id)
+			require.Equal(t, "unconfirmed", held.State)
+			require.Nil(t, held.ValidUntil, "no validity without a sent email")
+			require.NotContains(t, f.audits(id), "staff_login_invitation_sent")
+		})
+	}
+	t.Run("proof_unresolved", func(t *testing.T) {
+		f := newInviteFixture(t)
+		f.owner.deliverState = "proof_unresolved"
+		id := uuid.Must(uuid.NewV7()).String()
+		require.Equal(t, "unresolved", f.invite(id, "manager", 202).State)
+		require.Nil(t, f.record(id).ValidUntil)
+	})
+}
+
+// M1: an expired invitation no longer blocks the Staff record.
+func TestStaffLoginInvitationExpiredDoesNotBlockANewInvitation(t *testing.T) {
+	f := newInviteFixture(t)
+	id := uuid.Must(uuid.NewV7()).String()
+	f.invite(id, "manager", 202)
+	require.NoError(t, f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+		if err := tx.Exec(`SELECT set_config('app.actor_subject','user-manager',true)`).Error; err != nil {
+			return err
+		}
+		return tx.Exec(`UPDATE iam_staff_login_invitations SET state='expired',valid_until=clock_timestamp()-interval '1 second' WHERE id=?`, id).Error
+	}))
+	response := f.call("PUT", f.path+"/"+uuid.Must(uuid.NewV7()).String(), "manager", inviteBody("corrected@example.invalid", 1), 202)
+	require.Contains(t, response.Body.String(), `"state":"sent"`)
+}
+
+// M2 and L3: a resend the owner refuses or limits keeps the invitation as it
+// was, including its delivery, so a retry of that delivery is never "sent".
+func TestStaffLoginInvitationRefusedResendKeepsTheSentInvitation(t *testing.T) {
+	for _, status := range []int{404, 409, 429} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			f := newInviteFixture(t)
+			id := uuid.Must(uuid.NewV7()).String()
+			f.invite(id, "manager", 202)
+			before := f.record(id)
+			f.owner.deliverStatus = status
+			delivery := uuid.Must(uuid.NewV7()).String()
+			f.call("PUT", f.path+"/"+id+"/deliveries/"+delivery, "manager", fmt.Sprintf(`{"expected_version":%d}`, before.Version), status)
+			after := f.record(id)
+			require.Equal(t, "sent", after.State, "a refused resend is not final")
+			require.Equal(t, before.DeliveryID, after.DeliveryID, "the unsent delivery is not retained")
+			require.Equal(t, before.ValidUntil.UTC(), after.ValidUntil.UTC())
+			f.owner.deliverStatus = 0
+			retry := mfaRequest(t, f.r, "PUT", f.path+"/"+id+"/deliveries/"+delivery, "manager", json.RawMessage(fmt.Sprintf(`{"expected_version":%d}`, before.Version)))
+			require.NotEqual(t, 200, retry.Code, "a retry of the unsent delivery must not answer sent: %s", retry.Body.String())
+		})
+	}
+}
+
+// L4: settling never treats a create still in flight as abandoned.
+func TestStaffLoginInvitationSettleWaitsForAnInFlightCreate(t *testing.T) {
+	f := newInviteFixture(t)
+	f.owner.createStatus = createLostUnclaimed
+	id := uuid.Must(uuid.NewV7()).String()
+	require.Equal(t, "unresolved", f.invite(id, "manager", 202).State)
+	f.due()
+	require.NoError(t, f.svc.Reconcile(t.Context()))
+	f.call("GET", f.path, "manager", "", 200)
+	require.Equal(t, "unresolved", f.record(id).State)
+	require.Zero(t, f.owner.gets, "a recent invitation is left to its own request")
+}
+
+// M3: turning the release flag off stops automatic membership.
+func TestStaffLoginInvitationAdmissionNeedsTheReleaseCapability(t *testing.T) {
+	f := newInviteFixture(t)
+	id := uuid.Must(uuid.NewV7()).String()
+	f.invite(id, "manager", 202)
+	subject := f.record(id).AccountSubject
+	off := f.service("team_accounts", "staff_core")
+	outcome, err := off.Admit(t.Context(), subject, "helivanta-"+staffMFATenantA)
+	require.NoError(t, err)
+	require.Equal(t, platform.StaffInvitationPending, outcome)
+	f.due()
+	require.NoError(t, off.Reconcile(t.Context()))
+	require.Zero(t, f.members(subject))
+	require.Equal(t, "sent", f.record(id).State)
+}
+
+// L5: an admission that can never succeed settles instead of retrying.
+func TestStaffLoginInvitationAdmissionSettlesWhenEnrollmentCannotApply(t *testing.T) {
+	for _, tc := range []struct {
+		name, state string
+		prepare     func(f *inviteFixture, subject string)
+		members     int64
+	}{
+		{"already a member", "joined", func(f *inviteFixture, subject string) {
+			require.NoError(f.t, f.exec(`INSERT INTO iam_members(tenant_id,subject,role_key) VALUES(?,?,'staff_member')`, staffMFATenantA, subject))
+		}, 1},
+		{"earlier membership removed", "needs_admin", func(f *inviteFixture, subject string) {
+			require.NoError(f.t, f.exec(`INSERT INTO iam_members(tenant_id,subject,role_key) VALUES(?,?,'staff_member')`, staffMFATenantA, subject))
+			var membership string
+			require.NoError(f.t, f.db.WithTenant(f.t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+				return tx.Raw(`SELECT id::text FROM iam_members WHERE subject=?`, subject).Scan(&membership).Error
+			}))
+			f.call("PUT", "/v1/iam/membership-commands/"+uuid.Must(uuid.NewV7()).String(), "manager", fmt.Sprintf(`{"operation":"remove","basis_id":%q,"subject":%q,"role_key":"staff_member","expected_membership_epoch":1,"reason":"Synthetic earlier membership ended"}`, membership, subject), 202)
+		}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newInviteFixture(t)
+			id := uuid.Must(uuid.NewV7()).String()
+			f.invite(id, "manager", 202)
+			subject := f.record(id).AccountSubject
+			tc.prepare(f, subject)
+			_, err := f.svc.Admit(t.Context(), subject, "helivanta-"+staffMFATenantA)
+			require.NoError(t, err)
+			require.Equal(t, tc.state, f.record(id).State)
+			require.Equal(t, tc.members, f.members(subject))
+		})
+	}
 }
 
 func TestStaffLoginInvitationAdmissionChecksCurrentAuthorityAndValidity(t *testing.T) {

@@ -26,8 +26,8 @@ async function identity(request: APIRequestContext, tenant: string) {
   };
 }
 export async function signInNativeStaff(page: Page, account: Credentials, tenant: string) {
+  // A workspace link starts the scoped sign-in on arrival (#1947 D5).
   await page.goto(`/login?workspace=${tenant}`);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.getByLabel("Email or username", { exact: true }).fill(account.email);
   await page.getByLabel("Password", { exact: true }).fill(account.password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();

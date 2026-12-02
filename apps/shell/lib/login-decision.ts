@@ -14,7 +14,7 @@ export type LoginDecision =
   | { kind: "redirect"; location: string }
   // "session": the client session check (POST /v1/auth/renew), which can
   // resume or rotate the session. "page": everything else the client card
-  // renders from the URL: the credential card, the finder or the landing.
+  // renders from the URL: the credential card or the landing.
   | { kind: "render"; view: "session" | "page"; ended?: SessionEnded }
   // A sign-out the API did not confirm (#915 C1): its own landing, never
   // the session check, which could resume the previous person's session.
@@ -49,10 +49,8 @@ export function decideLogin(
 
   if (first(query.signout) === "failed") return { kind: "render", view: "signoutFailed" };
   if (first(query.authRequest)) return page;
-  if (first(query.find) === "accounts") {
-    // As today: a live session answers the finder before it is shown.
-    return cookies.session && !endedPresent ? { kind: "render", view: "session" } : page;
-  }
+  // ?find=accounts has no row of its own any more (#1947 D4): the finder is
+  // not a sign-in page, so an old bookmark is decided like plain /login.
   const workspace = first(query.workspace);
   if (workspace !== undefined) {
     // A workspace start refuses can never be guessed into one; it renders the
@@ -61,7 +59,10 @@ export function decideLogin(
       purpose: "workspace-login",
       tenantId: workspace,
     }).success;
-    if (first(query.start) === "1" && valid) {
+    // A workspace link starts on arrival like plain /login (#1947 D5), except
+    // right after a session ended here, where the landing's button stays
+    // (#847). start=1 is a link just clicked, so it starts even then.
+    if (valid && (first(query.start) === "1" || !endedPresent)) {
       return {
         kind: "redirect",
         location: oidcStartHref({ purpose: "workspace-login", tenantId: workspace }),

@@ -35,8 +35,9 @@ describe("decideLogin", () => {
     );
   });
 
-  it("renders the finder, after a live session has had its say", () => {
-    expect(decideLogin({ find: "accounts" }, none)).toEqual({ kind: "render", view: "page" });
+  // #1947 D4: the finder is no sign-in page; an old bookmark is plain /login.
+  it("decides ?find=accounts exactly like plain /login", () => {
+    expect(decideLogin({ find: "accounts" }, none)).toEqual(EMAIL);
     expect(decideLogin({ find: "accounts" }, session)).toEqual({
       kind: "render",
       view: "session",
@@ -53,12 +54,31 @@ describe("decideLogin", () => {
       kind: "redirect",
       location: `${START}?purpose=workspace-login&tenant=${TENANT}`,
     });
+    // A link just clicked starts even right after a sign-out (#915).
+    expect(
+      decideLogin({ workspace: TENANT, start: "1" }, { ...none, ended: "signed_out" }),
+    ).toEqual({ kind: "redirect", location: `${START}?purpose=workspace-login&tenant=${TENANT}` });
   });
 
-  it("renders the workspace landing without start=1", () => {
-    expect(decideLogin({ workspace: TENANT }, none)).toEqual({ kind: "render", view: "page" });
-    // A workspace link never consults the session (only the URL pins it).
-    expect(decideLogin({ workspace: TENANT }, session)).toEqual({ kind: "render", view: "page" });
+  // #1947 D5: a workspace link starts on arrival, as plain /login does.
+  it("starts a workspace link without start=1 unless a session just ended", () => {
+    const start = {
+      kind: "redirect",
+      location: `${START}?purpose=workspace-login&tenant=${TENANT}`,
+    };
+    expect(decideLogin({ workspace: TENANT }, none)).toEqual(start);
+    // Only the URL pins it: a session cookie does not change the answer.
+    expect(decideLogin({ workspace: TENANT }, session)).toEqual(start);
+    // Right after a sign-out or idle teardown the landing's button stays (#847).
+    expect(decideLogin({ workspace: TENANT }, { ...session, ended: "idle" })).toEqual({
+      kind: "render",
+      view: "page",
+      ended: "idle",
+    });
+    expect(decideLogin({ workspace: TENANT }, { ...none, ended: "tampered" })).toEqual({
+      kind: "render",
+      view: "page",
+    });
   });
 
   it.each([
@@ -71,6 +91,7 @@ describe("decideLogin", () => {
   ])("never guesses a workspace the API would refuse: %j", (workspace) => {
     // Rendered, so its button can say why; never a start, never email-login.
     expect(decideLogin({ workspace, start: "1" }, none)).toEqual({ kind: "render", view: "page" });
+    expect(decideLogin({ workspace }, none)).toEqual({ kind: "render", view: "page" });
   });
 
   it("starts email-login for Sign in again without consulting the session", () => {

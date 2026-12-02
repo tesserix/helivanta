@@ -90,6 +90,37 @@ it("starts the workspace-pinned sign-in at once for an already set password", as
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
 
+// #1947 D8: a failed start leaves one full-width Sign in, to the workspace
+// link, which starts the scoped sign-in on arrival (#1947 D5).
+it("offers one Sign in button when sign-in cannot be opened", async () => {
+  const tenantId = "11111111-1111-4111-8111-111111111111";
+  window.history.replaceState(
+    null,
+    "",
+    "/signup/verify#phase=password&userId=owner-synthetic&code=used-proof",
+  );
+  signinRedirect.mockRejectedValue(new Error("start failed"));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json({
+        state: "ready",
+        tenantId,
+        name: "QA",
+        kind: "hospital",
+        resourceId: "1aee9771-66c3-445c-8b3e-b18f472ca409",
+      }),
+    ),
+  );
+  renderWithProviders(<SignupVerification />);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "We couldn't open sign-in. Try again.",
+  );
+  const signIn = screen.getByRole("link", { name: "Sign in" });
+  expect(signIn).toHaveAttribute("href", `/login?workspace=${tenantId}`);
+  expect(signIn).toHaveClass("w-full");
+});
+
 it("does not offer credential actions when the owner status is unavailable", async () => {
   window.history.replaceState(
     null,

@@ -126,9 +126,13 @@ export function StaffAcceptance() {
           Use the latest account setup link sent by your organisation. If it is missing, ask your
           administrator for another invitation.
         </p>
-        <a href="/login" className="underline">
-          Sign in
-        </a>
+        {/* One full-width action (#1947 D8). Never prefetched: plain /login
+            starts a sign-in (#915 I3). */}
+        <Button asChild size="lg" className="w-full">
+          <Link href="/login" prefetch={false}>
+            Sign in
+          </Link>
+        </Button>
       </div>
     );
   if (problem)
@@ -163,8 +167,9 @@ export function StaffAcceptance() {
             confirm your staff access.
           </p>
         )}
-        <Button asChild>
-          {/* Never prefetched: plain /login starts a sign-in (#915 I3). */}
+        {/* One full-width action (#1947 D8). Never prefetched: plain /login
+            starts a sign-in (#915 I3). */}
+        <Button asChild size="lg" className="w-full">
           <Link href="/login" prefetch={false}>
             Sign in
           </Link>
@@ -179,9 +184,13 @@ export function StaffAcceptance() {
         <p>
           Open the latest setup email. Older links cannot verify your email or change your password.
         </p>
-        <a className="font-medium underline" href="/login">
-          Sign in
-        </a>
+        {/* One full-width action (#1947 D8). Never prefetched: plain /login
+            starts a sign-in (#915 I3). */}
+        <Button asChild size="lg" className="w-full">
+          <Link href="/login" prefetch={false}>
+            Sign in
+          </Link>
+        </Button>
       </div>
     );
 
@@ -273,18 +282,32 @@ export function StaffAcceptance() {
               {...form.register("confirmation")}
             />
           </Field>
-          <Button type="submit" disabled={!!pending}>
+          <Button type="submit" size="lg" className="w-full" disabled={!!pending}>
             Set password
           </Button>
         </form>
       )}
       {uncertain && (
-        <Button type="button" disabled={!!pending} onClick={() => run("status")}>
+        <Button
+          type="button"
+          size="lg"
+          className="w-full"
+          disabled={!!pending}
+          onClick={() => run("status")}
+        >
           Check status
         </Button>
       )}
       {!password && (
-        <Button type="button" disabled={!!pending} onClick={freshDelivery}>
+        // One primary per card (#1947 D8): beside Check status this is secondary.
+        <Button
+          type="button"
+          size="lg"
+          variant={uncertain ? "outline" : "default"}
+          className="w-full"
+          disabled={!!pending}
+          onClick={freshDelivery}
+        >
           {verified && !sent
             ? "Send password setup email"
             : sent
@@ -354,9 +377,13 @@ function StaffSignin() {
     return (
       <div className="space-y-4">
         <p role="alert">We couldn&apos;t open sign-in. Try again.</p>
-        <a className="underline underline-offset-4" href="/login">
-          Sign in
-        </a>
+        {/* One full-width action (#1947 D8). Never prefetched: plain /login
+            starts a sign-in (#915 I3). */}
+        <Button asChild size="lg" className="w-full">
+          <Link href="/login" prefetch={false}>
+            Sign in
+          </Link>
+        </Button>
       </div>
     );
   return <p role="status">Opening sign-in…</p>;

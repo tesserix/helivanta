@@ -124,12 +124,47 @@ func (c *Client) ensureStore(ctx context.Context, name string) (string, error) {
 // smallestStoreID so it can be unit-tested without a running OpenFGA
 // container.
 func (c *Client) selectStore(ctx context.Context, name string) (string, bool, error) {
-	stores, err := c.api.ListStores(ctx).Execute()
+	stores, err := allStores(func(token string) ([]openfga.Store, string, error) {
+		opts := fgaclient.ClientListStoresOptions{}
+		if token != "" {
+			opts.ContinuationToken = &token
+		}
+		page, err := c.api.ListStores(ctx).Options(opts).Execute()
+		if err != nil {
+			return nil, "", err
+		}
+		return page.GetStores(), page.GetContinuationToken(), nil
+	})
 	if err != nil {
 		return "", false, fmt.Errorf("list stores: %w", err)
 	}
-	id, ok := smallestStoreID(stores.GetStores(), name)
+	id, ok := smallestStoreID(stores, name)
 	return id, ok, nil
+}
+
+// allStores reads every ListStores page. OpenFGA pages its answer, so a
+// store past the first page would otherwise look missing and ensureStore
+// would fail closed with "not found immediately after create". A repeated
+// continuation token fails rather than looping.
+func allStores(page func(token string) ([]openfga.Store, string, error)) ([]openfga.Store, error) {
+	var all []openfga.Store
+	seen := map[string]bool{}
+	token := ""
+	for {
+		stores, next, err := page(token)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, stores...)
+		if next == "" {
+			return all, nil
+		}
+		if seen[next] {
+			return nil, fmt.Errorf("repeated continuation token")
+		}
+		seen[next] = true
+		token = next
+	}
 }
 
 // smallestStoreID returns the lexicographically smallest ID among the

@@ -295,7 +295,7 @@ it("opens scoped HR onboarding without a manager grant or tenant-wide business p
     screen.queryByRole("button", { name: "Credentials for Synthetic Intake Target" }),
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: "Account link for Synthetic Intake Target" }),
+    screen.queryByRole("button", { name: "Sign-in access for Synthetic Intake Target" }),
   ).not.toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: "Identity details for Synthetic Intake Target" }),

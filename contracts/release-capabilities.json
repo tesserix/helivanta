@@ -31,6 +31,14 @@
       "review_after": "2027-02-16"
     },
     {
+      "key": "staff_login_invitations",
+      "owner": "workforce",
+      "dependencies": ["staff_core", "team_accounts"],
+      "eligible": false,
+      "review_after": "2027-02-16",
+      "pilot_eligible": true
+    },
+    {
       "key": "department_teams",
       "owner": "workforce",
       "dependencies": ["staff_core"],
@@ -6566,6 +6574,51 @@
       "method": "POST",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/prescriptions/:id/fulfilment-review-context",
       "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/deliveries/:delivery",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/deliveries/:delivery",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/deliveries/:delivery",
+      "capability": "staff_login_invitations"
     }
   ],
   "pages": [
@@ -7078,6 +7131,10 @@
     {
       "key": "pharmacy.low_stock.overview",
       "capability": "pharmacy_low_stock"
+    },
+    {
+      "key": "staff.sign_in.invitations",
+      "capability": "staff_login_invitations"
     }
   ],
   "models": {

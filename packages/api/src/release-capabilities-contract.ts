@@ -31,6 +31,14 @@ export const releaseDefinitions = [
     review_after: "2027-02-16",
   },
   {
+    key: "staff_login_invitations",
+    owner: "workforce",
+    dependencies: ["staff_core", "team_accounts"],
+    eligible: false,
+    review_after: "2027-02-16",
+    pilot_eligible: true,
+  },
+  {
     key: "department_teams",
     owner: "workforce",
     dependencies: ["staff_core"],
@@ -330,6 +338,7 @@ export const releasePanels = [
   { key: "staff.operating.pharmacy.stocktake_reviewer.v1", capability: "pharmacy_stocktake" },
   { key: "staff.assignments.pharmacy_stocktake", capability: "pharmacy_stocktake" },
   { key: "pharmacy.low_stock.overview", capability: "pharmacy_low_stock" },
+  { key: "staff.sign_in.invitations", capability: "staff_login_invitations" },
 ] as const;
 const identifier = z
   .string()
@@ -342,6 +351,7 @@ export const ReleaseCapabilityContract = z
       "team_accounts",
       "staff_core",
       "staff_mfa_recovery",
+      "staff_login_invitations",
       "department_teams",
       "pharmacy_setup",
       "pharmacy_staff",
@@ -384,7 +394,7 @@ export const ReleaseSnapshotContract = z
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     issued_at: z.string().datetime({ offset: true }),
     expires_at: z.string().datetime({ offset: true }),
-    capabilities: z.array(ReleaseCapabilityContract).min(25).max(25),
+    capabilities: z.array(ReleaseCapabilityContract).min(26).max(26),
   })
   .strict();
 export type ReleaseSnapshot = z.infer<typeof ReleaseSnapshotContract>;

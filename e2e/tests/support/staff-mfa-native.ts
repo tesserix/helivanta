@@ -383,7 +383,7 @@ export async function exerciseNativeStaffMFARecovery(
     await page.getByRole("option", { name, exact: true }).click();
     await page
       .getByRole("button", {
-        name: kind === "hospital" ? `Account link for ${staffName}` : `Edit ${staffName}`,
+        name: kind === "hospital" ? `Sign-in access for ${staffName}` : `Edit ${staffName}`,
         exact: true,
       })
       .click();

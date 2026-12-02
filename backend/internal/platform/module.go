@@ -56,6 +56,8 @@ type Deps struct {
 	GovernanceTopology        authz.CurrentGovernanceTopologyGuard
 	StaffAccounts             *staffclient.Client
 	StaffMFARecovery          StaffMFARecoveryService
+	StaffInvitationTargets    StaffInvitationTargets
+	StaffLoginInvitations     StaffLoginInvitationService
 	TradingEndpoints          suppliertrade.CurrentEndpointGuard
 	SourceChecks              suppliertrade.SourceChecker
 	TradingRelationships      suppliertrade.CurrentRelationshipGuard

@@ -43,3 +43,25 @@ it.each([
   );
   await expect(staffSetup("status", { invitation_id: invitation, ticket })).rejects.toThrow();
 });
+
+// #1948: the proxy keeps the owner's strict receipt and says in a header that
+// the invitation can no longer give access; only a complete receipt carries it.
+it.each([
+  [{ state: "complete" }, "pending", "pending"],
+  [{ state: "complete" }, null, undefined],
+  [{ state: "complete" }, "granted", undefined],
+])("reads workspace access pending only from a complete receipt", async (receipt, header, want) => {
+  const headers = new Headers();
+  if (header) headers.set("Helivanta-Workspace-Access", header);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify(receipt), { status: 200, headers })),
+  );
+  const result = await staffSetup("email", {
+    invitation_id: invitation,
+    ticket,
+    code: "opaque",
+    password: "private-password",
+  });
+  expect(result.workspaceAccess).toBe(want);
+});

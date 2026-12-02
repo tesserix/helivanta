@@ -536,7 +536,7 @@ function Directory({
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={`Account link for ${row.display_name}`}
+                      aria-label={`Sign-in access for ${row.display_name}`}
                       onClick={() =>
                         confirmLeave(() => {
                           setEditing(null);
@@ -549,7 +549,7 @@ function Directory({
                         })
                       }
                     >
-                      Account link
+                      Sign-in access
                     </Button>
                   )}
                 {manager && can("workforce.enrollment.manage") && (

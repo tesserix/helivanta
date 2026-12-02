@@ -40,11 +40,12 @@ import { StaffMFARecoveryPanel } from "@/components/workforce/staff-mfa-recovery
 import { StaffAccountUnlock } from "@/components/workforce/staff-account-unlock";
 
 import { StaffAccountInitiation } from "@/components/workforce/staff-account-initiation";
+import { StaffSignIn } from "@/components/workforce/staff-sign-in";
 
 type Props = { hospital: Hospital; staff: Staff; onClose: () => void };
 type Identity = { tenant_id: string; subject: string; data: string[] };
 type View =
-  | { kind: "propose"; subject?: string }
+  | { kind: "propose"; subject?: string; reason?: string }
   | { kind: "initiate" }
   | { kind: "history"; link: LoginLink }
   | { kind: "decide"; link: LoginLink; decision: LoginLinkDecisionInput["decision"] };
@@ -99,7 +100,7 @@ function LinkPanel({ hospital, staff, onClose, identity }: Props & { identity: I
             tabIndex={-1}
             className="text-xl font-semibold"
           >
-            Account link
+            Sign-in access
           </h3>
           <p className="text-sm text-muted-foreground">
             {staff.display_name} · {staff.employee_code} · {hospital.name}
@@ -125,6 +126,30 @@ function LinkPanel({ hospital, staff, onClose, identity }: Props & { identity: I
         Link a verified login to this staff record. A second person must review it. Linking does not
         grant application access or clinical authority.
       </p>
+      <StaffSignIn
+        scope={{
+          tenantId: identity.tenant_id,
+          subject: identity.subject,
+          employerKind: "hospital",
+          employerId: hospital.id,
+          staffId: staff.id,
+        }}
+        activeSubject={
+          links.filter((link) => link.status === "active").length === 1
+            ? links.find((link) => link.status === "active")?.subject
+            : undefined
+        }
+        linkHeld={records.isSuccess && current}
+        staffActive={staff.employment_status === "active"}
+        canManage={manage && records.isSuccess}
+        onConfirmLink={(subject, joinedAt) =>
+          setView({
+            kind: "propose",
+            subject,
+            reason: `Joined from invitation on ${formatDateTime(joinedAt)}`,
+          })
+        }
+      />
       <StaffMFARecoveryPanel
         scope={{
           tenantId: identity.tenant_id,
@@ -256,6 +281,7 @@ function LinkPanel({ hospital, staff, onClose, identity }: Props & { identity: I
               key={view.subject ?? "existing"}
               scope={scope}
               initialSubject={view.subject}
+              initialReason={view.reason}
               onClose={() => setView(null)}
             />
           )}
@@ -295,14 +321,20 @@ function ProposalForm({
   scope,
   onClose,
   initialSubject = "",
+  initialReason = "",
 }: {
   scope: LoginLinkScope;
   onClose: () => void;
   initialSubject?: string;
+  /** Editable; a joined invitation prefills it (#1948 3.4). */
+  initialReason?: string;
 }) {
   const [id] = useState(() => newLoginLinkId());
   const [submitted, setSubmitted] = useState<LoginLinkInput | null>(null);
-  const form = useZodForm(loginLinkInputContract, { subject: initialSubject, reason: "" });
+  const form = useZodForm(loginLinkInputContract, {
+    subject: initialSubject,
+    reason: initialReason,
+  });
   const save = useApiMutation((input: LoginLinkInput) => proposeLoginLink(scope, id, input), {
     invalidate: [loginLinksKey(scope)],
     onSuccess: onClose,

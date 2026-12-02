@@ -431,6 +431,7 @@ func run() error {
 		TradingEndpoints:            platform.TradingEndpoints(registry.All(), db, platform.DepartmentReferences(registry.All(), db)),
 		Membership:                  currentAuthorization,
 		StaffActors:                 platform.StaffActors(registry.All(), db),
+		StaffInvitationTargets:      platform.StaffInvitationTargetReader(registry.All(), db),
 		AssignmentTargets:           platform.AssignmentTargets(registry.All(), db),
 		PurchaseOrderActors:         platform.PurchaseOrderActors(registry.All(), db),
 		StocktakeActors:             platform.StocktakeActors(registry.All(), db),
@@ -486,6 +487,7 @@ func run() error {
 	deps.SupplierStockCancellation = platform.SupplierStockCancellation(registry.All(), deps)
 	deps.PartnerScopes = iam.NewPartnerScopeAuthorizer(deps)
 	deps.StaffMFARecovery = platform.StaffMFARecovery(registry.All(), deps)
+	deps.StaffLoginInvitations = platform.StaffLoginInvitations(registry.All(), deps)
 
 	if sourceCaller != nil {
 		srv.Engine.POST(suppliertrade.SourceCheckPath, supply.NewTradingSourceCheckHandler(deps, sourceCaller))
@@ -695,6 +697,8 @@ func run() error {
 	bootstrap.MountAccountDiscovery(srv.Engine, signupHandlers.DiscoverAccounts, signupHandlers.VerifyAccounts, signupHandlers.AccountChoices)
 	bootstrap.MountLoginResume(srv.Engine, loginUIHandlers.Resume)
 	signupHandlers.SetSessionParker(loginUIHandlers)
+	// #1948 D4: a completed invitation is admitted before the session is parked.
+	signupHandlers.SetInvitationAdmitter(deps.StaffLoginInvitations)
 	// #915 spec D1: the server-side OIDC start and callback. The callback
 	// runs loginHandlers' own decision and, for a signup, the same
 	// continuation POST /v1/auth/signup/sign-in runs; both share the one
@@ -765,6 +769,10 @@ func run() error {
 	go loginUIHandlers.RunAttemptSweeper(ctx)
 	// #855: records the owner outcome of an unlock whose answer was lost.
 	go iam.RunStaffAccountUnlockReconciler(ctx, deps)
+	// #1948: settles uncertain invitation answers and retries admission.
+	if deps.StaffLoginInvitations != nil {
+		go deps.StaffLoginInvitations.RunReconciler(ctx)
+	}
 
 	httpSrv := &http.Server{Addr: ":" + cfg.Port, Handler: srv.Engine, ReadHeaderTimeout: 10 * time.Second}
 	errCh := make(chan error, 1)

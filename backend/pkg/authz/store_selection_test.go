@@ -56,3 +56,37 @@ func TestSmallestStoreID(t *testing.T) {
 		require.Equal(t, "01HMMMMMMMMMMMMMMMMMMMMMMM", id)
 	})
 }
+
+// TestAllStoresReadsEveryPage: ListStores returns one page at a time. A
+// store past the first page must still be found, or ensureStore reports
+// "not found immediately after create" once more than one page of stores
+// exists (seen in CI with one store per integration test).
+func TestAllStoresReadsEveryPage(t *testing.T) {
+	pages := map[string]struct {
+		stores []openfga.Store
+		next   string
+	}{
+		"":   {[]openfga.Store{{Id: "01A", Name: "other"}}, "p2"},
+		"p2": {[]openfga.Store{{Id: "01B", Name: "other"}}, "p3"},
+		"p3": {[]openfga.Store{{Id: "01C", Name: "hms-test"}}, ""},
+	}
+	var asked []string
+	stores, err := allStores(func(token string) ([]openfga.Store, string, error) {
+		asked = append(asked, token)
+		p := pages[token]
+		return p.stores, p.next, nil
+	})
+	require.NoError(t, err)
+	require.Equal(t, []string{"", "p2", "p3"}, asked)
+	id, ok := smallestStoreID(stores, "hms-test")
+	require.True(t, ok)
+	require.Equal(t, "01C", id)
+}
+
+// A continuation token that repeats would loop forever; it fails instead.
+func TestAllStoresRefusesARepeatedToken(t *testing.T) {
+	_, err := allStores(func(string) ([]openfga.Store, string, error) {
+		return nil, "same", nil
+	})
+	require.ErrorContains(t, err, "repeated")
+}

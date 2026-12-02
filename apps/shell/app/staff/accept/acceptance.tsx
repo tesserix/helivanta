@@ -148,15 +148,25 @@ export function StaffAcceptance() {
       />
     );
   if (!receipt) return <p role="status">Checking your invitation…</p>;
-  if (receipt.state === "complete" && finished) return <StaffSignin />;
+  // The invitation can no longer give access here (#1948 D4): never start a
+  // sign-in that would be refused.
+  const pendingAccess = receipt.state === "complete" && receipt.workspaceAccess === "pending";
+  if (receipt.state === "complete" && finished && !pendingAccess) return <StaffSignin />;
   if (receipt.state === "complete")
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-medium">Your account is ready</h1>
-        <p>
-          Your email is verified and your password is set. Your organisation administrator will
-          confirm your staff access.
-        </p>
+        {pendingAccess ? (
+          <p>
+            Your administrator hasn&apos;t finished giving you access to this workspace. Ask them to
+            check your invitation.
+          </p>
+        ) : (
+          <p>
+            Your email is verified and your password is set. Your organisation administrator will
+            confirm your staff access.
+          </p>
+        )}
         {/* One full-width action (#1947 D8). Never prefetched: plain /login
             starts a sign-in (#915 I3). */}
         <Button asChild size="lg" className="w-full">

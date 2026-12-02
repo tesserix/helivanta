@@ -275,6 +275,31 @@ describe("/login", () => {
     expect(cleared).toMatch(/Max-Age=0(;|$)/);
   });
 
+  // #1947 D9: after POST /logout the rail's prefetches of protected pages are
+  // 307'd here before the browser navigates. Such a fetch must not consume
+  // the one-shot cookie, or the real navigation finds none and starts a
+  // sign-in on the shared terminal (#847; seen in signout.spec on CI).
+  it.each([
+    ["a stripped Next prefetch", { "sec-fetch-dest": "empty", "sec-fetch-mode": "cors" }],
+    ["an RSC fetch", { rsc: "1" }],
+    ["a router prefetch", { "next-router-prefetch": "1" }],
+  ] as [string, Record<string, string>][])(
+    "leaves the session-end cookie for the real visit after %s",
+    (_name, headers) => {
+      const fetched = middleware(
+        new NextRequest("https://helivanta.app/login", {
+          headers: { ...headers, cookie: "helivanta_ended=signed_out" },
+        }),
+      );
+      expect(ended(fetched)).toBeUndefined();
+      // The navigation that follows still renders the signed-out landing.
+      const visit = login("/login", "helivanta_ended=signed_out");
+      expect(visit.status).toBe(200);
+      expect(visit.headers.get("x-middleware-request-x-helivanta-ended")).toBe("signed_out");
+      expect(ended(visit)).toMatch(/Max-Age=0(;|$)/);
+    },
+  );
+
   it("expires the cookie on a redirect too, so it never outlives one visit", () => {
     const response = login("/login?again=1", "helivanta_ended=signed_out");
     expect(response.status).toBe(302);

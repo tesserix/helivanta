@@ -119,7 +119,7 @@ export function middleware(req: NextRequest) {
 // what it renders. helivanta_ended is one-shot: expired on this response, and
 // handed to the page in a request header this function always overwrites, so
 // a client cannot supply its own (Next can show the page a cookie this
-// response deletes as already gone).
+// response deletes as already gone). Only a document navigation consumes it.
 function login(
   req: NextRequest,
   withPolicy: (response: NextResponse) => NextResponse,
@@ -138,7 +138,8 @@ function login(
   // or RSC fetch that followed this 302 would mint a handshake cookie,
   // overwriting a sign-in in flight. It also leaves the session-end cookie
   // for the real visit.
-  if (decision.kind === "redirect" && !isDocumentNavigation(req)) {
+  const navigating = isDocumentNavigation(req);
+  if (decision.kind === "redirect" && !navigating) {
     return notStarted(withPolicy);
   }
   const response = noStore(
@@ -149,7 +150,12 @@ function login(
           if (ended !== undefined) headers.set(LOGIN_ENDED_HEADER, ended);
         }),
   );
-  if (ended !== undefined) {
+  // Only the real visit consumes the cookie (#1947 D9): a prefetch or RSC
+  // fetch that lands here (the rail's prefetches of protected pages are 307'd
+  // to /login once the session cookie is gone) would otherwise spend it, and
+  // the navigation right behind it would start a sign-in instead of showing
+  // the signed-out landing (#847).
+  if (ended !== undefined && navigating) {
     response.cookies.set(SESSION_ENDED_COOKIE, "", {
       path: "/login",
       maxAge: 0,

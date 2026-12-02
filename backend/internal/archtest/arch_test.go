@@ -945,8 +945,16 @@ var withAllTenantsAllowlist = map[string]bool{
 	// (tenant_id, command_id) of the outcomes; each intent is then read and
 	// settled read-only from the owner under its own WithTenant.
 	"internal/modules/iam/staff_account_unlock.go": true,
-	"pkg/events/bus.go":                            true,
-	"pkg/events/retention.go":                      true,
+	// #1948: the staff sign-in invitation reconciler finds due invitations
+	// across tenants (a lost owner answer or an acceptance outside the setup
+	// proxy belongs to no request, so there is no tenant to scope to). The
+	// system role holds SELECT on just (tenant_id, id, state,
+	// next_attempt_at); each invitation is then read and settled under its
+	// own WithTenant, never sending an owner mutation the administrator did
+	// not request.
+	"internal/modules/iam/staff_login_invitations.go": true,
+	"pkg/events/bus.go":       true,
+	"pkg/events/retention.go": true,
 	// The one _test.go entry, here because the ASSERTIONS need the bypass
 	// rather than the code under test. cmd/bootstrap/main.go uses
 	// WithTenant — its write is scoped by the policy, not exempt from it —

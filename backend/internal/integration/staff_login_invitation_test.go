@@ -41,6 +41,7 @@ type inviteOwner struct {
 	createStatus int
 	creates      []staffcontract.StaffIdentityCreateInput
 	created      map[string]string // command → user id, readable after a lost answer
+	actors       map[string]string // command → initiating actor, echoed in receipts
 	gets         int
 	// deliverStatus 0 accepts; 429 limits; 503 loses the answer.
 	deliverStatus int
@@ -63,7 +64,9 @@ func (o *inviteOwner) roundTrip(r *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: status, Header: header, Body: io.NopCloser(strings.NewReader(string(raw)))}, nil
 	}
 	receipt := func(user string) map[string]any {
-		out := map[string]any{"schema_version": 1, "command_id": command, "tenant_id": tenant, "product_key": "helivanta", "actor_subject": "user-manager", "command_state": "dispatched", "prepared_at": time.Now().Add(-time.Second).UTC()}
+		// The real owner binds every receipt to the command's initiating
+		// actor; the client refuses any other as unverifiable.
+		out := map[string]any{"schema_version": 1, "command_id": command, "tenant_id": tenant, "product_key": "helivanta", "actor_subject": o.actors[command], "command_state": "dispatched", "prepared_at": time.Now().Add(-time.Second).UTC()}
 		if user != "" {
 			out["command_state"], out["user_id"], out["created_at"] = "created", user, time.Now().Add(-time.Second).UTC()
 		}
@@ -74,6 +77,7 @@ func (o *inviteOwner) roundTrip(r *http.Request) (*http.Response, error) {
 		var in staffcontract.StaffIdentityCreateInput
 		require.NoError(o.t, json.NewDecoder(r.Body).Decode(&in))
 		o.creates = append(o.creates, in)
+		o.actors[command] = in.ActorSubject
 		user := fmt.Sprintf("invitee-%d", len(o.creates))
 		switch o.createStatus {
 		case 0:
@@ -132,7 +136,7 @@ type inviteFixture struct {
 
 func newInviteFixture(t *testing.T) *inviteFixture {
 	t.Helper()
-	owner := &inviteOwner{t: t, created: map[string]string{}}
+	owner := &inviteOwner{t: t, created: map[string]string{}, actors: map[string]string{}}
 	client, err := staffclient.New(staffclient.Config{Endpoint: "http://onboarding-api.onboarding.svc.cluster.local:8080", ProductKey: "helivanta", Tokens: mfaOwnerToken{}, HTTP: &http.Client{Transport: mfaOwnerTransport(owner.roundTrip)}})
 	require.NoError(t, err)
 	endpoint, err := url.Parse(testinfra.StartOpenFGA(t))
@@ -141,6 +145,9 @@ func newInviteFixture(t *testing.T) *inviteFixture {
 	t.Cleanup(proxy.Close)
 	fga, err := authz.NewClient(t.Context(), proxy.URL, "invite-"+uuid.NewString())
 	require.NoError(t, err)
+	// A login link names a current tenant account, as in the MFA fixture.
+	require.NoError(t, fga.GrantTenantRole(t.Context(), staffMFATenantA, authz.RoleStaffMember))
+	require.NoError(t, fga.GrantRole(t.Context(), staffMFATenantA, "user-candidate", authz.RoleStaffMember))
 	native := &mfaNativeIdentity{}
 	modules := []platform.Module{&inviteIAM{Module: iam.New(nil), native: native}, workforce.New()}
 	r, db, bus, _ := testutil.NewHarness(t, testutil.HarnessOptions{StaffAccounts: client, GovernanceSources: testutil.GovernanceReviewProtocol,

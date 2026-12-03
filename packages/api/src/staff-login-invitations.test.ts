@@ -141,7 +141,8 @@ it("lists a cancelled invitation", async () => {
 });
 
 it("requires the invitation to say whether the revoke was confirmed", async () => {
-  const { revoked: _revoked, ...withoutRevoked } = invitation;
+  const withoutRevoked: Record<string, unknown> = { ...invitation };
+  delete withoutRevoked.revoked;
   vi.stubGlobal(
     "fetch",
     vi.fn(

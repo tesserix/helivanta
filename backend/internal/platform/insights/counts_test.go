@@ -28,9 +28,10 @@ func TestCalendarWindows(t *testing.T) {
 		dates []string
 		hours float64
 	}{
-		{"from=2026-03-08&to=2026-03-08&timezone=America/Havana&interval=day", []string{"2026-03-08"}, 23},
+		{"from=2025-03-09&to=2025-03-09&timezone=America/Havana&interval=day", []string{"2025-03-09"}, 23},
 		{"from=2026-03-08&to=2026-03-08&timezone=America/New_York&interval=day", []string{"2026-03-08"}, 23},
-		{"from=2026-11-01&to=2026-11-01&timezone=America/Havana&interval=day", []string{"2026-11-01"}, 25},
+		// Past transitions only: Cuba skipped its 2026 fall-back in tzdata 2026f, so future-dated cases break when runner zone data updates.
+		{"from=2025-11-02&to=2025-11-02&timezone=America/Havana&interval=day", []string{"2025-11-02"}, 25},
 		{"from=2011-12-29&to=2011-12-31&timezone=Pacific/Apia&interval=day", []string{"2011-12-29", "2011-12-30", "2011-12-31"}, 48},
 		{"from=2011-12-30&to=2011-12-30&timezone=Pacific/Apia&interval=day", []string{"2011-12-30"}, 0},
 		{"from=2026-11-01&to=2026-11-01&timezone=America/New_York&interval=day", []string{"2026-11-01"}, 25},

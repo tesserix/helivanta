@@ -2466,7 +2466,10 @@ registers, with the authenticator reset's family permission
   Staff record, or while the owner's revoke is unconfirmed (`revoked` false), or
   when the Staff record changed since the invitation (409 `staff_changed`).
   A delivery the owner revoked or replaced is never reused (409);
-  an owner refusal of the new delivery leaves the invitation `cancelled`.
+  an owner refusal (400, 404, 409) of the new delivery leaves the invitation
+  `cancelled` and of a resend leaves it `sent`. An unreadable 200/202 answer is
+  not a refusal: the owner may have sent the email, so the invitation is
+  `unresolved` (200), settled only by replaying the same delivery.
 - `POST .../staff/:id/login-invitations/:invitation/cancellation` with
   `{expected_version}`: **Cancel invitation** for `sent`, `needs_admin` or
   expired invitations, 200 with the invitation. Helivanta moves first: a
@@ -2478,9 +2481,12 @@ registers, with the authenticator reset's family permission
   (audit `staff_login_invitation_revoked`). A lost answer leaves the invitation
   `cancelled`; it is retried with the same `revocation_id` only by an
   administrator's own later `POST .../cancellation` at the current version, never
-  by the reconciler or a read. Only a receipt naming the delivery current at
-  cancel confirms it; any other receipt, an owner 404 or an invalid answer is
-  logged as an error and leaves `revoked` false. A cancel of an invitation still sending, joined or
+  by the reconciler or a read. The owner revokes every delivery
+  through its latest attempt and names that attempt, which after an invitee
+  renewal is one Helivanta never stored, so any successful receipt for the stored
+  `revocation_id` that names a delivery confirms it (Invite again needs that
+  confirmation, so no later product delivery exists). An owner error or a receipt
+  naming no delivery is logged as an error and leaves `revoked` false. A cancel of an invitation still sending, joined or
   ended is 409.
 - `POST .../staff/:id/login-invitations/:invitation/admission` with
   `{expected_version}`: **Give access** for a `needs_admin` invitation. The
@@ -2505,7 +2511,7 @@ and run through the owner's `staffcontract.DecodeStaffContact`; responses are
 `inviter_subject`, `staff_version` (the bound Staff version, so the inviter's
 Check again can retry the exact invitation), `state` (`sending`, `unresolved`,
 `sent`, `expired`, `joined`, `needs_admin`, `cancelled`, `rejected`, `abandoned`,
-`unconfirmed`), `version`, `revoked` (the owner confirmed it revoked a cancelled invitation's link), `valid_until`, `created_at` and `updated_at`.
+`unconfirmed`), `version`, `revoked` (the invitation is `cancelled` and the owner confirmed it revoked the link; false in every other state), `valid_until`, `created_at` and `updated_at`.
 
 Authority is the reset's (`authorizeStaffRecovery`): five-minute authentication,
 current credential and membership, and a current tenant administrator; Workforce

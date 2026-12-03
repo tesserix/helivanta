@@ -129,7 +129,8 @@ func invitationReason(id uuid.UUID) string {
 
 // view presents the ledger row. account_created is still sending to an
 // administrator; a sent invitation past its validity has expired even before
-// the reconciler records it.
+// the reconciler records it. An invitation invited again keeps its earlier
+// revocation, so revoked is shown only for a cancelled one.
 func (r invitationRow) view(now time.Time) platform.StaffLoginInvitation {
 	state := r.State
 	switch {
@@ -143,7 +144,7 @@ func (r invitationRow) view(now time.Time) platform.StaffLoginInvitation {
 		u := r.ValidUntil.UTC()
 		until = &u
 	}
-	return platform.StaffLoginInvitation{ID: r.ID, EmployerKind: r.EmployerKind, EmployerID: r.EmployerID, StaffID: r.StaffID, Email: r.Email, GivenName: r.GivenName, FamilyName: r.FamilyName, AccountSubject: r.subject(), InviterSubject: r.InviterSubject, StaffVersion: r.StaffVersion, State: state, Version: r.Version, Revoked: r.RevokedAt != nil, ValidUntil: until, CreatedAt: r.CreatedAt.UTC(), UpdatedAt: r.UpdatedAt.UTC()}
+	return platform.StaffLoginInvitation{ID: r.ID, EmployerKind: r.EmployerKind, EmployerID: r.EmployerID, StaffID: r.StaffID, Email: r.Email, GivenName: r.GivenName, FamilyName: r.FamilyName, AccountSubject: r.subject(), InviterSubject: r.InviterSubject, StaffVersion: r.StaffVersion, State: state, Version: r.Version, Revoked: state == "cancelled" && r.RevokedAt != nil, ValidUntil: until, CreatedAt: r.CreatedAt.UTC(), UpdatedAt: r.UpdatedAt.UTC()}
 }
 
 func validInvitationScope(scope platform.StaffMFARecoveryScope) bool {
@@ -487,20 +488,23 @@ func (s *staffLoginInvitations) deliver(ctx context.Context, row invitationRow, 
 	switch {
 	case errors.As(err, &limited):
 		return s.refusedResend(ctx, row, actor, resend, limited)
-	case errors.Is(err, staffclient.ErrNotFound), errors.Is(err, staffclient.ErrConflict), errors.Is(err, staffclient.ErrInvalid), errors.Is(err, staffclient.ErrProtocol):
-		// An owner that refuses or cannot be understood is a hard failure,
-		// not an uncertain one: nothing will settle it by waiting (#1948 M4).
+	case errors.Is(err, staffclient.ErrNotFound), errors.Is(err, staffclient.ErrConflict), errors.Is(err, staffclient.ErrInvalid):
+		// An owner refusal is a hard failure, not an uncertain one: nothing
+		// will settle it by waiting (#1948 M4).
 		slog.ErrorContext(ctx, "identity owner refused a staff invitation delivery", "tenant_id", row.TenantID, "invitation_id", row.ID, "owner_not_found", errors.Is(err, staffclient.ErrNotFound))
 		if resend {
 			// The invitation already sent stands; only this resend is refused.
-			if errors.Is(err, staffclient.ErrProtocol) {
-				err = staffclient.ErrInvalid
-			}
 			return s.refusedResend(ctx, row, actor, resend, err)
 		}
 		// The owner no longer has a deliverable account for this command
 		// (closed or superseded by recovery): support must look.
 		return s.unconfirmed(ctx, row, actor)
+	case errors.Is(err, staffclient.ErrProtocol):
+		// The owner answered 200 or 202, so it did the work and may have sent
+		// the email; only the body is unreadable. That is an unknown outcome,
+		// never a refusal: only the same delivery's replay settles it.
+		slog.ErrorContext(ctx, "identity owner answer to a staff invitation delivery is unreadable", "tenant_id", row.TenantID, "invitation_id", row.ID)
+		return s.unresolved(ctx, row, actor)
 	case err != nil, outcome == "unresolved":
 		return s.unresolved(ctx, row, actor)
 	case outcome == "unconfirmed":

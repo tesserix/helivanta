@@ -315,8 +315,11 @@ function Resend({
         setConfirming(false);
         if (error instanceof ApiError && error.status < 500) {
           delivery.current = undefined;
-          // A changed invitation shows its refreshed status instead.
-          setMessage(error.status === 409 ? null : error.message);
+          // A changed invitation shows its refreshed status instead; a changed
+          // Staff record is its own refusal (#1948 §10).
+          if (error.code === "staff_changed")
+            setMessage("Staff changed since you opened this form. Reload before saving.");
+          else setMessage(error.status === 409 ? null : error.message);
         } else setMessage(uncertain);
       },
     },
@@ -370,7 +373,7 @@ function TryCancellingAgain({
     suppressErrorToast: true,
     invalidate: [staffLoginInvitationsKey(scope)],
     invalidateOnError: true,
-    successToast: (result) => (result.state === "cancelled" ? "Invitation cancelled" : undefined),
+    successToast: cancelledToast,
     onSuccess: () => setMessage(null),
     onError: (error) => setMessage(followUpMessage(error)),
   });
@@ -383,6 +386,12 @@ function TryCancellingAgain({
       {message && <p role="alert">{message}</p>}
     </div>
   );
+}
+
+// "Invitation cancelled" only once the owner confirmed it revoked the link;
+// otherwise the panel keeps saying it could not confirm that.
+function cancelledToast(result: StaffLoginInvitation) {
+  return result.state === "cancelled" && result.revoked ? "Invitation cancelled" : undefined;
 }
 
 // A refused follow-up says what the server said, which is approved copy. A
@@ -407,7 +416,7 @@ function CancelInvitation({
     suppressErrorToast: true,
     invalidate: [staffLoginInvitationsKey(scope)],
     invalidateOnError: true,
-    successToast: (result) => (result.state === "cancelled" ? "Invitation cancelled" : undefined),
+    successToast: cancelledToast,
     onSuccess: () => {
       setMessage(null);
       setConfirming(false);
@@ -453,7 +462,14 @@ function GiveAccess({
     invalidateOnError: true,
     successToast: () => "Access given",
     onSuccess: () => setMessage(null),
-    onError: (error) => setMessage(followUpMessage(error)),
+    // Every refusal of the request itself says it is giving access that is
+    // refused (#1948 §10).
+    onError: (error) =>
+      setMessage(
+        error instanceof ApiError && [400, 403, 404].includes(error.status)
+          ? "You can't give this person access"
+          : followUpMessage(error),
+      ),
   });
   return (
     <div className="space-y-1">

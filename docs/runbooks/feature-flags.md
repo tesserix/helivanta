@@ -220,8 +220,9 @@ false`; follow the pilot procedure above and the acceptance checklist).
   Without them every other-administrator resend and every cancel fails.
 - A cancel whose revoke the owner has not confirmed shows "We couldn't confirm
   the invitation link was cancelled." with **Try cancelling again**; the
-  invitation cannot be invited again until it is confirmed. An owner 404 or an
-  invalid answer to a revoke or delivery is logged at error level.
+  invitation cannot be invited again until it is confirmed. An owner refusal or an
+  unreadable answer to a revoke or delivery is logged at error level; an
+  unreadable delivery answer leaves the invitation uncertain, never refused.
 - **Slice 3 is still pending.** Do not pilot a one-person workspace (a single
   owner or a single hospital): the joined account's link needs a second reviewer,
   and the provisional-link rule (D3) is not built.

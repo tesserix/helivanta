@@ -120,10 +120,14 @@ func retainCancel(tx *gorm.DB, p authn.Principal, scope platform.StaffMFARecover
 }
 
 // revoke asks the owner to supersede the cancelled invitation's link, as the
-// requesting administrator. Only a receipt for the delivery that was current at
-// cancel confirms it (#1948 M2). Anything else leaves the row cancelled and
-// unconfirmed, for that administrator's own later request; an owner that refuses
-// or cannot be understood is logged as an error, never as a quiet retry (M4).
+// requesting administrator. The owner revokes every delivery of the command
+// through its latest attempt and names that attempt, which after an invitee's
+// own renewal is one Helivanta never stored. So any successful receipt for the
+// stored revocation that names a delivery confirms it: Invite again waits for
+// this confirmation, so no later product delivery can exist for it to miss
+// (#1948 M2). An error, or a receipt naming no delivery, leaves the row
+// cancelled and unconfirmed, for an administrator's own later request; an owner
+// that refuses or cannot be understood is logged as an error (M4).
 func (s *staffLoginInvitations) revoke(ctx context.Context, row invitationRow, requester string) {
 	receipt, err := s.owner.RevokeInvitation(ctx, row.scopeFor(requester), *row.RevocationID)
 	if err != nil {
@@ -136,8 +140,9 @@ func (s *staffLoginInvitations) revoke(ctx context.Context, row invitationRow, r
 		slog.Log(ctx, level, "staff invitation revocation unconfirmed", "tenant_id", row.TenantID, "invitation_id", row.ID, "refused_by_owner", hard)
 		return
 	}
-	if receipt.RevokedInvitationID == nil || *receipt.RevokedInvitationID != row.DeliveryID {
-		slog.ErrorContext(ctx, "staff invitation revocation names another delivery", "tenant_id", row.TenantID, "invitation_id", row.ID)
+	// Fail closed: a receipt naming no delivery does not prove a link was revoked.
+	if receipt.RevokedInvitationID == nil {
+		slog.ErrorContext(ctx, "staff invitation revocation names no delivery", "tenant_id", row.TenantID, "invitation_id", row.ID)
 		return
 	}
 	err = s.db.WithTenant(ctx, row.TenantID.String(), func(tx *gorm.DB) error {

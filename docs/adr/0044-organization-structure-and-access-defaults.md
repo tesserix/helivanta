@@ -57,12 +57,16 @@ Accepted by the product owner on 2026-12-02 as decision D3 option B of the
 (#1948). ORG-D7 now names Workforce account links explicitly, because a reviewed
 link is a precondition for hospital operational access (ADR-0049).
 
-- **When it applies.** Only to a hospital account link proposed by the tenant's
-  sole current owner for someone else's account, in a tenant that passes the
-  governance-bootstrap topology test (more than one hospital needs at least two
-  owners). Two or more owners, a multi-hospital tenant with one owner, an
-  owner's own account, and independent pharmacy or supplier links keep strict
-  two-person review.
+- **Approved scope.** The owner approved D3 for a tenant with one current
+  owner and one hospital or independent employer.
+- **Delivered scope (slice 3).** Hospital employers only, as a fail-closed
+  scope-down: a hospital account link proposed by the tenant's sole current
+  owner for someone else's account, in a tenant with exactly one hospital (the
+  database rechecks the hospital count; more than one hospital needs at least
+  two owners). Two or more owners, a multi-hospital tenant with one owner and
+  an owner's own account keep strict two-person review. Independent pharmacy
+  and supplier employers keep strict review until slice 4, tracked in #1965,
+  which is required before auth is locked.
 - **Outcome.** The link takes effect as `provisional_active` with
   `authorization_mode = single_owner_provisional`. In the same transaction a
   durable in-product notice is recorded that every current owner, and the
@@ -75,6 +79,11 @@ link is a precondition for hospital operational access (ADR-0049).
   link at once.
 - **Fail closed.** If the owner count or topology cannot be verified, the link
   is a strict `pending` proposal. Pending grants nothing.
+- **What the link grants.** Nothing durable outside its own row: every consumer
+  (Staff actor, posting and leave discovery, assignment-target qualification,
+  account recovery) reads the current `active` link at use. Rejection or
+  revocation therefore ends everything the link enabled; it writes no IAM
+  membership, assignment or session.
 
 Rejected: treating the invitee's mailbox proof as the second party (the
 recipient is the subject) and letting Helivanta support approve (no standing

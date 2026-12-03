@@ -229,8 +229,11 @@ false`; follow the pilot procedure above and the acceptance checklist).
   A second owner or an account-link reviewer must later approve or reject it;
   rejection ends the link. A tenant with two or more owners, more than one
   hospital, or an owner/topology state that cannot be verified gets a normal
-  pending link. Independent pharmacy and supplier links always need a second
-  reviewer, so a one-person independent workspace still cannot link the account.
+  pending link. The owner approved this for one hospital or independent
+  employer; slice 3 delivers hospital employers only, as a fail-closed
+  scope-down. Independent pharmacy and supplier links still need a second
+  reviewer, so a one-person independent workspace cannot link the account until
+  slice 4 (#1965), which is required before auth is locked.
 - The flag gates the routes, the Sign-in panel section **and automatic
   membership**. Turning it off stops admission at once: the setup proxy and the
   reconciler admit no one while it is off or its state is unknown, and the

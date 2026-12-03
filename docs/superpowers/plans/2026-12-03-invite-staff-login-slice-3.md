@@ -15,8 +15,9 @@ in the same transaction, and a different reviewer later approves or rejects it.
 Every other case, including an owner count or topology that cannot be verified,
 stays a strict `pending` proposal.
 
-Not in this slice: independent pharmacy and supplier links (they keep strict
-review), marking a notice as seen, and an auditor-facing queue screen.
+Not in this slice: independent pharmacy and supplier links (the owner approved
+D3 for them; they keep strict review until slice 4, #1965, a fail-closed
+scope-down required before auth is locked), marking a notice as seen, and an auditor-facing queue screen.
 
 ## Constraints
 

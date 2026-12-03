@@ -204,6 +204,79 @@ test("signup never reports readiness when its provisioner is unavailable", async
   await expect(page.getByText(/is ready$/)).toHaveCount(0);
 });
 
+test("pharmacy signup validates both steps and preserves the submission after a temporary refusal", async ({
+  page,
+}) => {
+  const submissions: unknown[] = [];
+  await page.route("**/api/v1/auth/signup", async (route) => {
+    if (route.request().method() !== "POST")
+      return route.fulfill({ json: { state: "not_started" } });
+    submissions.push(route.request().postDataJSON());
+    return route.fulfill(
+      submissions.length === 1
+        ? {
+            status: 503,
+            json: { error: "onboarding_unavailable", message: "Synthetic temporary refusal" },
+          }
+        : { status: 202, json: { state: "provisioning" } },
+    );
+  });
+  await page.goto("/signup");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByText("Enter your organisation's name.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Step 1 of 2")).toBeVisible();
+  expect(submissions).toEqual([]);
+
+  await page.getByLabel("Organisation name").fill("SYN Pharmacy onboarding validation");
+  await page.getByRole("combobox", { name: "Workspace type" }).click();
+  await page.getByRole("option", { name: "Independent pharmacy" }).click();
+  await page.getByRole("combobox", { name: "State", exact: true }).click();
+  await page.getByRole("option", { name: "Odisha", exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Create workspace", exact: true }).click();
+  await expect(page.getByText("Enter your given name.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Enter your family name.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Enter a valid email address.", { exact: true })).toBeVisible();
+  expect(submissions).toEqual([]);
+
+  await page.getByLabel("Given name").fill("Synthetic");
+  await page.getByLabel("Family name").fill("Owner");
+  await page.getByLabel("Owner email").fill("invalid-email");
+  await page.getByRole("button", { name: "Create workspace", exact: true }).click();
+  await expect(page.getByText("Enter a valid email address.", { exact: true })).toBeVisible();
+  expect(submissions).toEqual([]);
+  await page.getByLabel("Owner email").fill("owner@example.test");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByLabel("Organisation name")).toHaveValue(
+    "SYN Pharmacy onboarding validation",
+  );
+  await expect(page.getByRole("combobox", { name: "Workspace type" })).toHaveText(
+    "Independent pharmacy",
+  );
+  await expect(page.getByRole("combobox", { name: "State", exact: true })).toHaveText("Odisha");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Create workspace", exact: true }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "We could not submit your workspace." }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Given name")).toHaveValue("Synthetic");
+  await expect(page.getByLabel("Family name")).toHaveValue("Owner");
+  await expect(page.getByLabel("Owner email")).toHaveValue("owner@example.test");
+  await expect(page.getByRole("heading", { name: "Setting up your workspace" })).toHaveCount(0);
+  expect(submissions).toHaveLength(1);
+
+  await page.getByRole("button", { name: "Create workspace", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Setting up your workspace" })).toBeVisible();
+  const expected = {
+    name: "SYN Pharmacy onboarding validation",
+    kind: "pharmacy",
+    countryCode: "IN",
+    stateCode: "OD",
+    owner: { givenName: "Synthetic", familyName: "Owner", email: "owner@example.test" },
+  };
+  expect(submissions).toEqual([expected, expected]);
+});
+
 for (const kind of ["hospital", "pharmacy"] as const) {
   test(`${kind} signup takes two steps and sends no organisation profile`, async ({ page }) => {
     let submitted: unknown;

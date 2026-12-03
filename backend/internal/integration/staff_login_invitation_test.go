@@ -1143,6 +1143,9 @@ func TestStaffLoginInvitationInviteAgainRefusesAChangedStaffRecord(t *testing.T)
 	f.call("PUT", f.base+"/staff/"+f.staff, "other", `{"employee_code":"INV-01","display_name":"Synthetic Renamed","job_category":"nurse","employment_status":"active"}`, 200)
 	var version int64
 	require.NoError(t, f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+		if err := tx.Exec(`SELECT set_config('app.workforce_login_link_access','authorized',true)`).Error; err != nil {
+			return err
+		}
 		return tx.Raw(`SELECT version FROM workforce_staff WHERE id=?`, f.staff).Scan(&version).Error
 	}))
 	require.Greater(t, version, int64(1), "the Staff record changed")

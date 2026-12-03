@@ -315,14 +315,14 @@ func (f *provisionalLinkFixture) sql(root uuid.UUID, subject, command, proof str
 
 func (f *provisionalLinkFixture) staffID(root uuid.UUID) uuid.UUID {
 	f.t.Helper()
-	var id uuid.UUID
+	var row struct{ ID uuid.UUID }
 	require.NoError(f.t, f.db.WithTenant(f.ctx, testutil.TenantA, func(tx *gorm.DB) error {
 		if err := tx.Exec("SELECT set_config('app.workforce_subject','user-admin',true),set_config('app.workforce_hospital',?,true)", root.String()).Error; err != nil {
 			return err
 		}
-		return tx.Table("workforce_staff").Select("id").Where("tenant_id=? AND hospital_id=?", testutil.TenantA, root).Take(&id).Error
+		return tx.Table("workforce_staff").Select("id").Where("tenant_id=? AND hospital_id=?", testutil.TenantA, root).Take(&row).Error
 	}))
-	return id
+	return row.ID
 }
 
 // forgedProof is evidence shaped exactly like IAM's for one link; only the
@@ -436,8 +436,8 @@ func TestProvisionalLinkAdmissionAuditRecordsTheProof(t *testing.T) {
 	root, links := f.hospital()
 	_, body := f.propose(links, "user-reviewer")
 	require.NoError(t, f.db.WithTenant(f.ctx, testutil.TenantA, func(tx *gorm.DB) error {
-		var owner uuid.UUID
-		if err := tx.Table("iam_members").Select("id").Where("tenant_id=? AND subject='user-admin' AND role_key='tenant_admin'", testutil.TenantA).Take(&owner).Error; err != nil {
+		var member struct{ ID uuid.UUID }
+		if err := tx.Table("iam_members").Select("id").Where("tenant_id=? AND subject='user-admin' AND role_key='tenant_admin'", testutil.TenantA).Take(&member).Error; err != nil {
 			return err
 		}
 		var rows []struct{ Changes json.RawMessage }
@@ -449,7 +449,7 @@ func TestProvisionalLinkAdmissionAuditRecordsTheProof(t *testing.T) {
 		require.NoError(t, json.Unmarshal(rows[0].Changes, &proposal))
 		require.NoError(t, json.Unmarshal(rows[1].Changes, &admission))
 		require.Equal(t, map[string]any{"staff_id": f.staffID(root).String(), "version": float64(1), "status": "pending", "authorization_mode": "single_owner_provisional"}, proposal)
-		require.Equal(t, map[string]any{"staff_id": f.staffID(root).String(), "version": float64(2), "status": "active", "authorization_mode": "single_owner_provisional", "owner_membership_id": owner.String()}, admission)
+		require.Equal(t, map[string]any{"staff_id": f.staffID(root).String(), "version": float64(2), "status": "active", "authorization_mode": "single_owner_provisional", "owner_membership_id": member.ID.String()}, admission)
 		return nil
 	}))
 }

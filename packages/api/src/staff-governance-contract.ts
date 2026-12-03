@@ -237,3 +237,25 @@ export const GovernanceNoticeAcknowledgementInputContract = z
 export type GovernanceNoticeAcknowledgementInput = z.infer<
   typeof GovernanceNoticeAcknowledgementInputContract
 >;
+
+export const LoginLinkReviewNoticeContract = z
+  .object({
+    id: identifier,
+    tenant_id: identifier,
+    employer_id: identifier,
+    staff_id: identifier,
+    link_id: identifier,
+    proposer_subject: z
+      .string()
+      .min(1)
+      .refine((value) => value.length <= 200, "Use at most 200 UTF16 units.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    account_subject: z
+      .string()
+      .min(1)
+      .refine((value) => value.length <= 200, "Use at most 200 UTF16 units.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    created_at: z.string().datetime({ offset: true }),
+  })
+  .strict();
+export type LoginLinkReviewNotice = z.infer<typeof LoginLinkReviewNoticeContract>;

@@ -89,7 +89,12 @@ function LinkPanel({ hospital, staff, onClose, identity }: Props & { identity: I
   const links = isRefusal(records.error)
     ? []
     : (records.data?.pages.flatMap((page) => page.data) ?? []);
-  const current = links.some((link) => link.status === "pending" || link.status === "active");
+  // A sole owner's provisional link is in effect while it waits for review (#1948 D3).
+  const effective = links.filter(
+    (link) => link.status === "active" || link.status === "provisional_active",
+  );
+  const current = effective.length > 0 || links.some((link) => link.status === "pending");
+  const effectiveLink = effective.length === 1 ? effective[0] : undefined;
   return (
     <Panel aria-labelledby="account-link-heading" className="mt-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -134,11 +139,7 @@ function LinkPanel({ hospital, staff, onClose, identity }: Props & { identity: I
           employerId: hospital.id,
           staffId: staff.id,
         }}
-        activeSubject={
-          links.filter((link) => link.status === "active").length === 1
-            ? links.find((link) => link.status === "active")?.subject
-            : undefined
-        }
+        activeSubject={effectiveLink?.subject}
         linkHeld={records.isSuccess && current}
         staffActive={staff.employment_status === "active"}
         canManage={manage && records.isSuccess}
@@ -158,11 +159,7 @@ function LinkPanel({ hospital, staff, onClose, identity }: Props & { identity: I
           employerId: hospital.id,
           staffId: staff.id,
         }}
-        link={
-          links.filter((link) => link.status === "active").length === 1
-            ? links.find((link) => link.status === "active")
-            : undefined
-        }
+        link={effectiveLink}
       />
       <StaffAccountUnlock
         scope={{
@@ -172,11 +169,7 @@ function LinkPanel({ hospital, staff, onClose, identity }: Props & { identity: I
           employerId: hospital.id,
           staffId: staff.id,
         }}
-        link={
-          links.filter((link) => link.status === "active").length === 1
-            ? links.find((link) => link.status === "active")
-            : undefined
-        }
+        link={effectiveLink}
         refresh={[loginLinksKey(scope)]}
       />
       {records.isPending ? (
@@ -206,7 +199,7 @@ function LinkPanel({ hospital, staff, onClose, identity }: Props & { identity: I
                 <Button variant="outline" onClick={() => setView({ kind: "history", link })}>
                   History
                 </Button>
-                {link.status === "pending" &&
+                {(link.status === "pending" || link.status === "provisional_active") &&
                   review &&
                   identity.subject !== link.proposed_by_subject &&
                   identity.subject !== link.subject && (
@@ -234,14 +227,17 @@ function LinkPanel({ hospital, staff, onClose, identity }: Props & { identity: I
                       Withdraw
                     </Button>
                   )}
-                {(link.status === "pending" || link.status === "active") && manage && (
-                  <Button
-                    variant="outline"
-                    onClick={() => setView({ kind: "decide", link, decision: "revoke" })}
-                  >
-                    Revoke
-                  </Button>
-                )}
+                {(link.status === "pending" ||
+                  link.status === "active" ||
+                  link.status === "provisional_active") &&
+                  manage && (
+                    <Button
+                      variant="outline"
+                      onClick={() => setView({ kind: "decide", link, decision: "revoke" })}
+                    >
+                      Revoke
+                    </Button>
+                  )}
               </div>
             </Panel>
           ))}

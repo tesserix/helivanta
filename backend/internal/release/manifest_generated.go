@@ -220,6 +220,7 @@ var routeCapabilities = map[string]string{"POST /v1/workforce/hospitals/:hospita
 	"PUT /v1/iam/governance-grants/:id":                                                                  "department_teams",
 	"PUT /v1/iam/governance-grants/:id/decisions/:command":                                               "department_teams",
 	"GET /v1/iam/governance-notices":                                                                     "department_teams",
+	"GET /v1/iam/login-link-reviews":                                                                     "staff_core",
 	"GET /v1/iam/hospitals/:hospital/assignment-proposals":                                               "baseline",
 	"GET /v1/iam/hospitals/:hospital/assignment-proposals/:id":                                           "baseline",
 	"PUT /v1/iam/hospitals/:hospital/assignment-proposals/:id":                                           "baseline",

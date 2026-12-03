@@ -250,3 +250,66 @@ it("withdraws loaded account links once a refreshed read is refused", async () =
   expect(screen.queryByText(accountText(/QA Candidate/))).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /try again|refresh links/i })).toBeNull();
 });
+
+const provisional = {
+  ...link,
+  status: "provisional_active",
+  version: 2,
+  actor_subject: "proposer",
+};
+
+it("shows a sole owner's link as active while it waits for review (#1948 D3)", async () => {
+  let decision: unknown;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("permissions"))
+        return Response.json({ tenant_id: tenant, subject: "reviewer", data: perms });
+      if (init?.method === "POST") {
+        decision = JSON.parse(String(init.body));
+        return Response.json({ ...provisional, status: "rejected", version: 3 });
+      }
+      return Response.json(page([provisional]));
+    }),
+  );
+  const { user } = renderWithProviders(
+    <StaffLoginLinkPanel hospital={hospital} staff={staff} onClose={() => {}} />,
+  );
+  expect(await screen.findByText("Active, waiting for review · Version 2")).toBeInTheDocument();
+  // It is in effect, so no second link can be proposed and it can be revoked.
+  expect(screen.queryByRole("button", { name: "Propose account link" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Revoke" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Withdraw" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Reject" }));
+  await user.type(screen.getByLabelText("Reason"), "Not this person's account");
+  await user.click(screen.getByRole("button", { name: "Confirm reject" }));
+  await waitFor(() =>
+    expect(decision).toEqual({
+      expected_version: 2,
+      decision: "reject",
+      reason: "Not this person's account",
+    }),
+  );
+});
+
+it.each(["proposer", "candidate"])(
+  "never offers %s a review of a provisional link",
+  async (subject) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        Response.json(
+          url.includes("permissions")
+            ? { tenant_id: tenant, subject, data: perms }
+            : page([provisional]),
+        ),
+      ),
+    );
+    renderWithProviders(
+      <StaffLoginLinkPanel hospital={hospital} staff={staff} onClose={() => {}} />,
+    );
+    expect(await screen.findByText("Active, waiting for review · Version 2")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
+  },
+);

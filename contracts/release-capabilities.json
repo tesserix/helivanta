@@ -1132,6 +1132,11 @@
     },
     {
       "method": "GET",
+      "path": "/v1/iam/login-link-reviews",
+      "capability": "staff_core"
+    },
+    {
+      "method": "GET",
       "path": "/v1/iam/hospitals/:hospital/assignment-proposals",
       "capability": "baseline"
     },

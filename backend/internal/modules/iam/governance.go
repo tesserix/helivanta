@@ -64,6 +64,7 @@ func (m *Module) registerGovernance(g *platform.Router, deps platform.Deps) {
 	g.GET("/governance-grants/:id", PermGovernanceRead, h.get)
 	g.PUT("/governance-grants/:id/decisions/:command", PermGovernanceReview, h.decide)
 	platform.ListRoute(g, "/governance-notices", PermGovernanceRead, h.notices)
+	platform.ListRoute(g, "/login-link-reviews", PermGovernanceRead, h.linkReviews)
 }
 
 func governancePrincipal(c *gin.Context, permission authz.Permission) (authn.Principal, bool) {

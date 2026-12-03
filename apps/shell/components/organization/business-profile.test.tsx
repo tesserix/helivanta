@@ -64,12 +64,43 @@ it("reads back persisted business details only when the owner opens the panel", 
   expect(screen.getByRole("button", { name: "Edit details" })).toBeVisible();
 });
 
-it("asks for missing details and saves them as the first version", async () => {
+it.each(["hospital", "pharmacy"] as const)(
+  "requires an explicit state for a new %s profile",
+  async (kind) => {
+    const { calls } = api([{ status: 200, body: { profile: null, version: 0 } }]);
+    renderWithProviders(
+      <BusinessProfilePanel tenantId={tenantId} kind={kind} resourceId={resourceId} defaultOpen />,
+    );
+    const state = await screen.findByRole("combobox", { name: "State" });
+    expect(state).toHaveTextContent("Select a state");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Save details" }));
+    expect(await screen.findByText("Select the head office state.")).toBeVisible();
+    expect(calls.every((call) => call.method === "GET")).toBe(true);
+    await user.click(
+      screen.getByRole("checkbox", { name: "Main branch uses the head office address" }),
+    );
+    expect(screen.getByRole("combobox", { name: "Main branch state" })).toHaveTextContent(
+      "Select a state",
+    );
+    await user.click(screen.getByRole("button", { name: "Save details" }));
+    expect(await screen.findByText("Select the main branch state.")).toBeVisible();
+    expect(calls.every((call) => call.method === "GET")).toBe(true);
+  },
+);
+
+it.each([true, false])("saves first-version details with matching addresses: %s", async (same) => {
+  const odishaAddress = { ...address, stateCode: "OD" };
+  const savedProfile = {
+    ...profile,
+    headOffice: odishaAddress,
+    mainBranch: { name: "Main branch", address: same ? odishaAddress : address },
+  };
   const { calls } = api([
     { status: 200, body: { profile: null, version: 0 } },
     {
       status: 200,
-      body: { profile: { ...profile, mainBranch: { name: "Main branch", address } }, version: 1 },
+      body: { profile: savedProfile, version: 1 },
     },
   ]);
   renderPanel(true);
@@ -85,13 +116,30 @@ it("asks for missing details and saves them as the first version", async () => {
   await user.type(screen.getByLabelText("Head office city"), address.city);
   await user.type(screen.getByLabelText("Head office district"), address.district);
   await user.type(screen.getByLabelText("Head office PIN code"), address.postalCode);
+  await user.click(screen.getByRole("combobox", { name: "State" }));
+  await user.click(screen.getByRole("option", { name: "Odisha" }));
+  if (!same) {
+    await user.click(
+      screen.getByRole("checkbox", { name: "Main branch uses the head office address" }),
+    );
+    for (const [label, value] of [
+      ["Main branch address line 1", address.line1],
+      ["Main branch address line 2 (optional)", address.line2],
+      ["Main branch city", address.city],
+      ["Main branch district", address.district],
+      ["Main branch PIN code", address.postalCode],
+    ])
+      await user.type(screen.getByLabelText(label!), value!);
+    await user.click(screen.getByRole("combobox", { name: "Main branch state" }));
+    await user.click(screen.getByRole("option", { name: "Maharashtra" }));
+  }
   expect(screen.getByLabelText("Main branch name")).toHaveValue("Main branch");
   await user.click(screen.getByRole("button", { name: "Save details" }));
   expect(await screen.findByText("Organisation details saved.")).toBeVisible();
   expect(calls.at(-1)).toEqual({
     method: "PUT",
     body: {
-      profile: { ...profile, mainBranch: { name: "Main branch", address } },
+      profile: savedProfile,
       expectedVersion: 0,
     },
   });
@@ -195,6 +243,8 @@ it("keeps the entries and says so when a save fails", async () => {
   await user.type(screen.getByLabelText("Head office city"), address.city);
   await user.type(screen.getByLabelText("Head office district"), address.district);
   await user.type(screen.getByLabelText("Head office PIN code"), address.postalCode);
+  await user.click(screen.getByRole("combobox", { name: "State" }));
+  await user.click(screen.getByRole("option", { name: "Odisha" }));
   await user.click(screen.getByRole("button", { name: "Save details" }));
   expect(await screen.findByText("We could not save the details. Try again.")).toBeVisible();
   expect(screen.getByLabelText("Organisation phone")).toHaveValue("+919876543210");

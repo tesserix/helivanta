@@ -25,6 +25,13 @@ ALTER TABLE iam_login_link_reviews FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON iam_login_link_reviews
  USING(hms_tenant_visible(tenant_id) AND (iam_governance_owner(tenant_id) OR iam_governance_auditor_context(tenant_id)))
  WITH CHECK(tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid AND iam_governance_owner(tenant_id));
+-- Every IAM tenant table carries the Staff-selection purpose fence; the
+-- capture below re-seals its policy inventory with this table included.
+CREATE POLICY assignment_target_purpose ON iam_login_link_reviews AS RESTRICTIVE FOR ALL
+ USING(NULLIF(current_setting('app.iam_staff_selection',true),'') IS NULL)
+ WITH CHECK(NULLIF(current_setting('app.iam_staff_selection',true),'') IS NULL);
+CREATE POLICY assignment_target_delete ON iam_login_link_reviews AS RESTRICTIVE FOR DELETE
+ USING(NULLIF(current_setting('app.iam_staff_selection',true),'') IS NULL);
 
 -- The second-person rule is not relaxed here: an entry exists only for the one
 -- current owner's own proposal for someone else, and it records that review is
@@ -45,3 +52,4 @@ CREATE TRIGGER iam_login_link_review_guard BEFORE INSERT ON iam_login_link_revie
  FOR EACH ROW EXECUTE FUNCTION iam_login_link_review_guard();
 CREATE TRIGGER iam_login_link_reviews_preserve BEFORE UPDATE OR DELETE OR TRUNCATE ON iam_login_link_reviews
  FOR EACH STATEMENT EXECUTE FUNCTION iam_membership_preserve();
+SELECT iam_staff_selection_capture_integrity();

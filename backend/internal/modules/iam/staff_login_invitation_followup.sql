@@ -66,21 +66,13 @@ BEGIN
  IF OLD.state IN('joined','rejected','abandoned','unconfirmed') THEN
   RAISE EXCEPTION 'a settled invitation is final' USING ERRCODE='23514';
  END IF;
- -- A cancelled invitation re-opens only as an invite again, with the owner's
- -- revoke confirmed; a refused one returns to cancelled with its own revocation.
- IF NEW.state<>OLD.state AND OLD.state='cancelled' AND (OLD.revoked_at IS NULL OR NEW.resume_state IS DISTINCT FROM 'cancelled') THEN
-  RAISE EXCEPTION 'invite again needs a confirmed revocation' USING ERRCODE='23514';
- END IF;
- IF NEW.state='cancelled' AND OLD.state IN('sending','unresolved') AND (OLD.resume_state IS DISTINCT FROM 'cancelled' OR NEW.revocation_id IS DISTINCT FROM OLD.revocation_id) THEN
-  RAISE EXCEPTION 'only a refused invite again returns to cancelled' USING ERRCODE='23514';
- END IF;
- -- A revocation is chosen once, when a sent, expired or waiting invitation is
- -- cancelled, and the owner's confirmation is recorded once for it.
- IF NEW.revocation_id IS DISTINCT FROM OLD.revocation_id AND NOT (NEW.state='cancelled' AND OLD.state IN('sent','expired','needs_admin') AND NEW.revocation_id IS NOT NULL) THEN
+ -- A revocation is chosen once, when the invitation is cancelled, and the
+ -- owner's confirmation is recorded once for it.
+ IF NEW.revocation_id IS DISTINCT FROM OLD.revocation_id AND NOT (NEW.state='cancelled' AND OLD.state<>'cancelled' AND NEW.revocation_id IS NOT NULL) THEN
   RAISE EXCEPTION 'a revocation is chosen only when an invitation is cancelled' USING ERRCODE='23514';
  END IF;
  IF NEW.revoked_at IS DISTINCT FROM OLD.revoked_at AND NOT (
-   (NEW.state='cancelled' AND OLD.state IN('sent','expired','needs_admin') AND NEW.revoked_at IS NULL)
+   (NEW.state='cancelled' AND OLD.state<>'cancelled' AND NEW.revoked_at IS NULL)
    OR (NEW.state='cancelled' AND OLD.state='cancelled' AND OLD.revoked_at IS NULL AND NEW.revoked_at IS NOT NULL)) THEN
   RAISE EXCEPTION 'a revocation is confirmed once, for the cancelled invitation' USING ERRCODE='23514';
  END IF;

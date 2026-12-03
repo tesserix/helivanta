@@ -533,6 +533,34 @@ async function main() {
         await clearSecondFactors(pat, userId, `helivanta-${homeTenant}`, email);
       }
     }
+    // The two shared dev tenants are explicitly hospital fixtures, not public signups.
+    // Retain their initial registration without adding any hospital or product access.
+    for (const tenant of [TENANT_ID, SECOND_TENANT_ID]) {
+      const resource = "0199e000-0000-7000-8000-00000000c067";
+      await pg.query("BEGIN");
+      try {
+        await pg.query(
+          "SELECT set_config('app.tenant_id',$1,true),set_config('app.workforce_subject','synthetic-workspace-fixture',true)",
+          [tenant],
+        );
+        await pg.query(
+          `INSERT INTO workforce_hospitals(tenant_id,id,name,establishment_kind)
+           VALUES($1,$2,'TEST Initial Hospital Workspace','hospital') ON CONFLICT (tenant_id,id) DO NOTHING`,
+          [tenant, resource],
+        );
+        await pg.query(
+          `INSERT INTO audit_events(tenant_id,actor_subject,action,resource_type,resource_id)
+           SELECT $1,'system:serviceaccount:onboarding:onboarding-api','workspace_initialized','workforce_workspace_onboarding',$2
+           WHERE NOT EXISTS(SELECT 1 FROM audit_events WHERE tenant_id=$1 AND resource_id=$2
+             AND resource_type='workforce_workspace_onboarding' AND action='workspace_initialized')`,
+          [tenant, resource],
+        );
+        await pg.query("COMMIT");
+      } catch (error) {
+        await pg.query("ROLLBACK");
+        throw error;
+      }
+    }
   } finally {
     await pg.end();
   }

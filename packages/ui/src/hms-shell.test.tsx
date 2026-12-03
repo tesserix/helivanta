@@ -20,6 +20,12 @@ vi.mock("@helivanta/api", async (importOriginal) => ({
     error: null,
     refresh: vi.fn(),
   }),
+  useWorkspaceContext: () => ({
+    kind: "hospital",
+    isLoading: false,
+    error: null,
+    refresh: vi.fn(),
+  }),
 }));
 import { WARNING_LEAD_MS, type IdleTracker } from "./idle-timer";
 // Teardown ends in one POST /logout, which ends both sessions server-side and

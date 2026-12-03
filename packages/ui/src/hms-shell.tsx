@@ -21,6 +21,7 @@ import {
   apiFetch,
   usePermissions,
   useReleaseCapabilities,
+  useWorkspaceContext,
   capabilityForPage,
   useApiMutation,
   clearPermissionsCache,
@@ -377,7 +378,8 @@ export function HmsShell({
   const brandQuery = useApiQuery(["workspace", "branding"], "/workspace/branding");
   const parsedBrand = brandingSchema.safeParse(brandQuery.data);
   const branding = parsedBrand.success ? parsedBrand.data : DEFAULT_BRANDING;
-  const zones = visibleZones(can, release.available);
+  const workspace = useWorkspaceContext();
+  const zones = visibleZones(can, release.available, undefined, workspace.kind);
   // While permissions load, the zone comes from the route and the navigation
   // renders placeholders, never links: a partial list read as items appearing
   // at random, and showing a link before permissions are known fails open

@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -29,6 +30,10 @@ import (
 	"github.com/tesserix/onboarding-service/api/staffcontract"
 	"gorm.io/gorm"
 )
+
+// errLedgerAccepted marks a statement the ledger guard let through, so a refusal
+// test cannot pass on its own sentinel.
+var errLedgerAccepted = errors.New("the ledger accepted the statement")
 
 const inviteEmail = "synthetic.invitee@example.invalid"
 
@@ -1051,16 +1056,18 @@ func TestStaffLoginInvitationLedgerEnforcesItsStateMachine(t *testing.T) {
 		`UPDATE iam_staff_login_invitations SET email='rewritten@example.invalid' WHERE id=?`,
 		`UPDATE iam_staff_login_invitations SET state='abandoned' WHERE id=?`,
 	} {
-		require.Error(t, f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+		err := f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
 			if err := tx.Exec(`SELECT set_config('app.actor_subject','user-manager',true)`).Error; err != nil {
 				return err
 			}
 			result := tx.Exec(statement, id)
 			if result.Error == nil {
-				return fmt.Errorf("accepted %d rows", result.RowsAffected)
+				return errLedgerAccepted
 			}
 			return result.Error
-		}), statement)
+		})
+		require.Error(t, err, statement)
+		require.NotErrorIs(t, err, errLedgerAccepted, "the database accepted: "+statement)
 	}
 	// The legal move the guard allows, so the refusals above are the guard's.
 	require.NoError(t, f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
@@ -1153,16 +1160,18 @@ func TestStaffLoginInvitationLedgerRefusesIllegalFollowUpMoves(t *testing.T) {
 	f := newInviteFixture(t)
 	refuses := func(statement string, args ...any) {
 		t.Helper()
-		require.Error(t, f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+		err := f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
 			if err := tx.Exec(`SELECT set_config('app.actor_subject','user-manager',true)`).Error; err != nil {
 				return err
 			}
 			result := tx.Exec(statement, args...)
 			if result.Error == nil {
-				return fmt.Errorf("accepted %d rows", result.RowsAffected)
+				return errLedgerAccepted
 			}
 			return result.Error
-		}), statement)
+		})
+		require.Error(t, err, statement)
+		require.NotErrorIs(t, err, errLedgerAccepted, "the database accepted: "+statement)
 	}
 	joined := uuid.Must(uuid.NewV7()).String()
 	f.invite(joined, "manager", 202)

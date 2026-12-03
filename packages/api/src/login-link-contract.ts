@@ -4,6 +4,7 @@ import { z } from "zod";
 export const LOGIN_LINK_STATUSES = {
   pending: "Awaiting review",
   active: "Linked",
+  provisional_active: "Active, waiting for review",
   rejected: "Rejected",
   withdrawn: "Withdrawn",
   revoked: "Revoked",
@@ -11,6 +12,7 @@ export const LOGIN_LINK_STATUSES = {
 export const loginLinkStatusSchema = z.enum([
   "pending",
   "active",
+  "provisional_active",
   "rejected",
   "withdrawn",
   "revoked",

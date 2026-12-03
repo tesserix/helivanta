@@ -5,6 +5,7 @@ import {
   GovernanceGrantInputContract,
   GovernanceGrantReceiptContract,
   GovernanceOwnerNoticeContract,
+  LoginLinkReviewNoticeContract,
   GovernanceGrantDecisionInputContract,
   GovernanceGrantDecisionReceiptContract,
   type GovernanceGrantInput,
@@ -127,6 +128,44 @@ export function useGovernanceNotices(scope: GovernanceRequestScope, cursor: stri
   return useQuery({
     queryKey: ["governance-notices", scope.tenantId, scope.subject, cursor],
     queryFn: ({ signal }) => listGovernanceNotices(scope, cursor, signal),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+const linkReviewPage = z
+  .object({
+    data: z.array(LoginLinkReviewNoticeContract).max(50),
+    page: z.object({ has_more: z.boolean(), next_cursor: noticeCursor.nullable() }).strict(),
+  })
+  .strict();
+
+/** A sole owner's provisional account links waiting for a second reviewer (#1948 D3). */
+export async function listLoginLinkReviews(
+  scope: GovernanceRequestScope,
+  cursor: string | null = null,
+  signal?: AbortSignal,
+) {
+  const query = new URLSearchParams({ limit: "50" });
+  if (cursor !== null) query.set("cursor", noticeCursor.parse(cursor));
+  const result = linkReviewPage.parse(
+    await accountScopedRequest(scope, "/iam/login-link-reviews?" + query, signal),
+  );
+  if (
+    result.data.some((row) => row.tenant_id !== scope.tenantId.toLowerCase()) ||
+    new Set(result.data.map((row) => row.id)).size !== result.data.length ||
+    result.page.has_more !== Boolean(result.page.next_cursor) ||
+    (cursor !== null && result.page.next_cursor === cursor)
+  )
+    throw failure();
+  return result;
+}
+
+export function useLoginLinkReviews(scope: GovernanceRequestScope, cursor: string | null) {
+  return useQuery({
+    queryKey: ["login-link-reviews", scope.tenantId, scope.subject, cursor],
+    queryFn: ({ signal }) => listLoginLinkReviews(scope, cursor, signal),
     staleTime: 0,
     gcTime: 0,
     retry: false,

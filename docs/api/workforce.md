@@ -701,8 +701,20 @@ platform default 50 / maximum 200 rows and return `Cache-Control: no-store`.
 The client sends `X-Helivanta-Expected-Tenant`; if supplied, exactly one value must
 match the verified tenant or the handler returns 404. It never selects a tenant.
 
-Statuses are pending, active, rejected, withdrawn and revoked. Only one pending
-or active link may exist per staff member or per subject within a hospital.
+Statuses are pending, active, rejected, withdrawn and revoked, plus
+`provisional_active` (#1948 D3, ADR-0044 ORG-D7): when the tenant's sole current
+owner proposes someone else's account at a hospital and the tenant has exactly one
+hospital (rechecked by the database), the proposal is admitted at once as version 2. It is stored `active`, takes
+effect for every consumer and its event carries `active`; reads show
+`provisional_active` until a different reviewer approves (version 3 `active`) or
+rejects it (version 3 `rejected`, which ends the link). The proposer and the
+linked account cannot decide it. Any other owner count or topology, or one that
+cannot be verified, gives a normal `pending` proposal. IAM records the owners'
+notice (`GET /v1/iam/login-link-reviews`, see [governance](staff-governance.md)).
+The admission's audit row records `authorization_mode` and the IAM-verified
+`owner_membership_id` (the database does not recheck it against IAM). Hospital employers only: independent pharmacy and supplier
+links keep strict review until slice 4 (#1965).
+Only one pending or active link may exist per staff member or per subject within a hospital.
 Inactivation revokes pending/active links atomically, including through enrollment;
 reactivation does not restore them. Reusing a proposal ID with different content,
 conflicting bindings or stale decisions returns 409 `link_conflict`. Identical

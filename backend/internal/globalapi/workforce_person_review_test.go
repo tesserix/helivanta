@@ -47,10 +47,11 @@ import (
 
 type workforceBeforeDocumentProvenance struct{ *workforce.Module }
 
-// Served routes read 0088's registry column, so the legacy phase adds it and the upgrade drops it before the real 0088.
+// Served routes read 0088's registry column and 0125's link authorization mode, so the legacy
+// phase adds them and the upgrade drops them before the real migrations.
 var (
-	legacyEstablishmentKind        = tenantdb.Migration{ID: "test_legacy_establishment_kind", SQL: `ALTER TABLE workforce_hospitals ADD COLUMN establishment_kind text NOT NULL DEFAULT 'hospital'`}
-	legacyEstablishmentKindRemoval = tenantdb.Migration{ID: "test_legacy_establishment_kind_removal", SQL: `ALTER TABLE workforce_hospitals DROP COLUMN establishment_kind`}
+	legacyEstablishmentKind        = tenantdb.Migration{ID: "test_legacy_establishment_kind", SQL: `ALTER TABLE workforce_hospitals ADD COLUMN establishment_kind text NOT NULL DEFAULT 'hospital'; ALTER TABLE workforce_login_links ADD COLUMN authorization_mode text NOT NULL DEFAULT 'independent_review'`}
+	legacyEstablishmentKindRemoval = tenantdb.Migration{ID: "test_legacy_establishment_kind_removal", SQL: `ALTER TABLE workforce_hospitals DROP COLUMN establishment_kind; ALTER TABLE workforce_login_links DROP COLUMN authorization_mode`}
 )
 
 func (m *workforceBeforeDocumentProvenance) Migrations() []tenantdb.Migration {

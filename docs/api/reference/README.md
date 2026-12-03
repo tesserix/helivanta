@@ -52,6 +52,7 @@ Source: [backend/internal/modules/iam/module.go](../../../backend/internal/modul
 | GET | `/v1/iam/hospitals/:hospital/supplier-shipment-grants` | `public` | true | false |
 | GET | `/v1/iam/identity-assignment-proposals` | `public` | true | false |
 | GET | `/v1/iam/intake-assignment-proposals` | `public` | true | false |
+| GET | `/v1/iam/login-link-reviews` | `iam.governance.read` | true | false |
 | GET | `/v1/iam/me/hospital-pharmacy-stocktake-scopes` | `public` | true | false |
 | GET | `/v1/iam/me/permissions` | `no_tenant_membership` | false | false |
 | GET | `/v1/iam/me/pharmacy-stocktake-locations` | `public` | true | false |
@@ -176,6 +177,7 @@ Migration table declarations:
 - `0060_iam_oidc_handshakes`: `iam_oidc_handshakes`.
 - `0061_iam_staff_account_unlocks`: `iam_staff_account_unlocks`, `iam_staff_account_unlock_outcomes`, `iam_staff_account_unlock_attempts`.
 - `0062_iam_staff_login_invitations`: `iam_staff_login_invitations`, `iam_staff_login_invitation_history`.
+- `0064_iam_login_link_reviews`: `iam_login_link_reviews`.
 
 ## reference
 

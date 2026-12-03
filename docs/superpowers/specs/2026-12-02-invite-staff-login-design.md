@@ -1,7 +1,7 @@
 # Invite a staff member to sign in from Workforce
 
 **Issue:** [#1948](https://github.com/tesserix/helivanta/issues/1948). Related: #1777 (acceptance page), #1778 (continue after password), #1132 (staff-to-login link, Sam123ben), #855 (admin unlock, the owner-call ledger model), onboarding-service#12 (production product registration).
-**Status:** owner decisions accepted (below). Slice 1 is implemented by the [slice 1 plan](../plans/2026-12-02-invite-staff-login-slice-1.md). Slice 2 (cancel, invite again, other-administrator resend and Give access; migration `0063_iam_staff_login_invitation_followup`) is implemented; slice 3 (D3) is not.
+**Status:** owner decisions accepted (below). Slice 1 is implemented by the [slice 1 plan](../plans/2026-12-02-invite-staff-login-slice-1.md). Slice 2 (cancel, invite again, other-administrator resend and Give access; migration `0063_iam_staff_login_invitation_followup`) is implemented. Slice 3 (D3 option B; the owner approved D3 for one hospital or independent employer, and slice 3 delivers hospital employers only as a fail-closed scope-down; migrations `0125_workforce_login_link_provisional` and `0064_iam_login_link_reviews`) is implemented by the [slice 3 plan](../plans/2026-12-03-invite-staff-login-slice-3.md), with the [ADR-0044 amendment](../../adr/0044-organization-structure-and-access-defaults.md#org-d7-extended-to-staff-account-links--2026-12-03). Independent pharmacy and supplier employers are slice 4, tracked in [#1965](https://github.com/tesserix/helivanta/issues/1965), required before auth is locked.
 **Sources read:** helivanta `origin/main` at `c4b76bf2`. onboarding-service `origin/main` at `62a7052456c80fec4fca1cddea70d34bd329382a`, which is also the image running in production (`onboarding-api:sha-62a7052`). Production deployment env var _names_ were checked read-only. No secret values were printed.
 
 ## Owner decisions (2026-12-02)
@@ -232,6 +232,14 @@ The issue's blocker: a link needs a second person, and a workspace whose only pe
 
 **Recommendation: B, as its own slice.** It changes the link state machine, the SQL guards and the review queue, so it needs an ADR amendment to ADR-0044 that names links explicitly. Option A remains the behaviour until B ships. Invites still work then: the person signs in as a member with no operational access.
 
+**Slice 3 design, as built (2026-12-03).**
+
+- **Who and where.** The owner approved B for one hospital or independent employer. Slice 3 delivers hospital account links only, as a fail-closed scope-down. The proposer must be the sole current owner, proposing someone else's account. Independent pharmacy and supplier links keep strict review until slice 4, tracked in [#1965](https://github.com/tesserix/helivanta/issues/1965), which is required before auth is locked (section 9).
+- **Owner count and topology.** Workforce asks IAM through `authz.GovernanceProvisionalLinkGuard` inside the guarded owner-source callback. IAM's owner path already applies the bootstrap topology test (more than one hospital needs two owners) under the shared topology lock, so an owner source with `owner_count = 1` is the sole owner of a tenant with at most one hospital. The database does not trust that evidence for topology: `workforce_login_provisional_proof` rechecks that the tenant has exactly one hospital, and the admission's `workforce.login_link.changed` audit row records `authorization_mode` and the `owner_membership_id` IAM verified (the database does not recheck it against IAM) (identifiers only). Any other answer, including no guard, an unavailable owner list or topology, or another owner, gives a strict `pending` proposal.
+- **State machine.** The proposal is v1 `pending` with `authorization_mode = single_owner_provisional`; in the same transaction the owner admits it as v2 `active` (command `provisional`, checked against the sole-owner evidence by `workforce_login_link_guard`). The API reads that version as `provisional_active`. Stored as `active`, it takes effect for every existing consumer, including the reviewed-link checks that need version 2 or later; the `login_link_changed.v1` event also carries `active`. A deferred trigger refuses to commit a provisional proposal that was not admitted.
+- **Review.** A different person with account-link review authority (a later second owner, or an account-link reviewer) decides v2: approve gives v3 `active`, reject gives v3 `rejected`, which ends the link for every consumer. The link writes no IAM membership, assignment or session; every consumer (Staff actor, posting and leave discovery, assignment-target qualification, account recovery) reads the current `active` row at use, so the rejected status alone removes everything the link enabled. Revocation and Staff inactivation end a provisional link exactly as an active one. The unchanged guard refuses the proposer and the linked account, so a self-approval fails in the database even past the API. The governance auditor template reads the queue but holds no link-review source.
+- **Notice and queue.** IAM records one immutable `iam_login_link_reviews` row in the link's transaction; its insert guard rechecks a single `tenant_admin`. Every current owner (including one added later) and the governance auditor read it through `GET /v1/iam/login-link-reviews` (`iam.governance.read`, release capability `staff_core`). The owner's governance inbox shows it with the approved notice copy. The row is history: a decision does not remove it, and the link's current state is read from Workforce.
+
 ### D4 What the invitee gets on first sign-in: membership only, granted automatically on acceptance (OWNER decision)
 
 **Recommended.** Inviting means "this person may join as a member once they prove the mailbox". On owner `complete`, Helivanta admits `staff_member` in one transaction:
@@ -379,7 +387,7 @@ An invitation whose email may not have gone out then waits, with no owner call, 
 - **The `/staff/accept` proxy:** stays `baseline`, as an unchanged public route.
 - **The Sign-in panel section:** gated by the capability plus the permissions in D1.
 - **Automatic membership:** admission (the setup proxy and the reconciler) reads the tenant's effective capability and admits no one when it is off or unknown (security review M3). The proxy then answers with `Helivanta-Workspace-Access: pending`, and the invitation stays `sent`, so re-enabling the flag lets a later acceptance or reconcile admit it.
-- **Pilot activation:** slice 2 has shipped, so a `needs_admin` invitation can be resolved by Give access or Cancel and a pilot may be enabled. One-person workspaces wait for slice 3 (D3).
+- **Pilot activation:** slice 2 has shipped, so a `needs_admin` invitation can be resolved by Give access or Cancel and a pilot may be enabled. Slice 3 (D3) lets a one-person hospital workspace link the joined account provisionally; independent pharmacy and supplier workspaces still need a second reviewer for the link.
 - **When the capability is off:**
   - the panel keeps today's link, MFA and unlock sections;
   - the expert **Set up new staff login** flow keeps working as it does today. It is removed from the staff-record panel in the slice that turns the capability on, and stays on `/workforce/access` only for recovering old commands.
@@ -474,6 +482,8 @@ That is about 6–7 PRs across 3 repos.
 - **SMS or WhatsApp delivery.**
 - **Linking one person's accounts across workspaces (F7).**
 - **Owner self-recovery,** which stays with support (ORG-D7).
+- **D3 for independent pharmacy and supplier employers.** Approved by the owner but not delivered here: slice 3 is a fail-closed hospital-only scope-down, and their links keep strict two-person review until slice 4, tracked in [#1965](https://github.com/tesserix/helivanta/issues/1965), which is required before auth is locked.
+- **Marking a review notice as seen**, and an auditor-facing queue screen. The API serves the queue to the governance auditor; only the owner inbox renders it.
 
 ## 10. New user-visible strings (all need owner approval)
 

@@ -367,6 +367,15 @@
         },
         {
           "method": "GET",
+          "path": "/v1/iam/login-link-reviews",
+          "permission": "iam.governance.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
           "path": "/v1/iam/me/hospital-pharmacy-stocktake-scopes",
           "permission": "public",
           "authentication_required": true,
@@ -1577,6 +1586,13 @@
           "id": "0063_iam_staff_login_invitation_followup",
           "sql_sha256": "d9cbf18cc259b937ad47c182aad21e2dc9378dbd19641b3581d6bc6c3ba7e5b9",
           "creates_tables": []
+        },
+        {
+          "id": "0064_iam_login_link_reviews",
+          "sql_sha256": "dcb5e36f4012d1a48c38af5df1c90245633c148a164dccafe00df9238a950668",
+          "creates_tables": [
+            "iam_login_link_reviews"
+          ]
         }
       ]
     },
@@ -16678,6 +16694,11 @@
         {
           "id": "0124_workforce_business_profiles",
           "sql_sha256": "c004716281ceb75eefaab9198f5d8e1cfd37610c4267368541ce2ff9f5955feb",
+          "creates_tables": []
+        },
+        {
+          "id": "0125_workforce_login_link_provisional",
+          "sql_sha256": "5105751cb5e56dec02d6edbaec96b472c135794d96c5ecfdb86ca85d7ec21399",
           "creates_tables": []
         }
       ]

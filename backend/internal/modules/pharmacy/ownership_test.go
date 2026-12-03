@@ -1,6 +1,7 @@
 package pharmacy_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -102,6 +103,16 @@ func TestRegistryRejectsDuplicateIdentityInvalidTimezoneAndImplicitSharing(t *te
 	conflict = do(r, "PUT", root+"/outlets/"+pharmaOutlet, "editor", outletInput)
 	require.Equal(t, 409, conflict.Code)
 	require.Contains(t, conflict.Body.String(), "outlet registration already exists with different details")
+	retained := do(r, "GET", root+"/outlets/"+pharmaOutlet, "editor", "")
+	require.Equal(t, 200, retained.Code)
+	var original struct{ Name string }
+	require.NoError(t, json.Unmarshal(retained.Body.Bytes(), &original))
+	require.Equal(t, "TEST Main Outlet", original.Name)
+	outlets := do(r, "GET", root+"/outlets", "editor", "")
+	require.Equal(t, 200, outlets.Code)
+	var page struct{ Data []json.RawMessage }
+	require.NoError(t, json.Unmarshal(outlets.Body.Bytes(), &page))
+	require.Len(t, page.Data, 1)
 	for _, zone := range []string{"invalid/zone", "Local"} {
 		body := fmt.Sprintf(`{"code":"TEST-NEW","name":"TEST New","country_code":"IN","timezone":%q}`, zone)
 		require.Equal(t, 400, do(r, "PUT", root+"/outlets/"+uuid.Must(uuid.NewV7()).String(), "editor", body).Code)

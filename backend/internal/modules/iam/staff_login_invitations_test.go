@@ -161,6 +161,11 @@ func TestStaffLoginInvitationViewReportsAConfirmedRevoke(t *testing.T) {
 	require.True(t, row.view(now).Revoked)
 	sent := invitationRow{ID: uuid.Must(uuid.NewV7()), State: "sent", AccountSubject: &subject, ValidUntil: &now}
 	require.False(t, sent.view(now.Add(-time.Hour)).Revoked)
+	// An invitation invited again keeps its earlier revocation, but is not revoked.
+	for _, state := range []string{"sending", "unresolved", "sent", "joined", "needs_admin", "expired", "unconfirmed"} {
+		again := invitationRow{ID: uuid.Must(uuid.NewV7()), State: state, AccountSubject: &subject, ValidUntil: &now, RevocationID: &revocation, RevokedAt: &now}
+		require.False(t, again.view(now.Add(-time.Hour)).Revoked, state)
+	}
 }
 
 // L3: after Cancel or Give access committed, a failed disclosure must not say

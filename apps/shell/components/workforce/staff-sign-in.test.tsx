@@ -582,6 +582,52 @@ it("offers to try cancelling again when the owner never confirmed the revoke", a
   ).toBeVisible();
 });
 
+it("does not toast a cancel whose revoke the owner has not confirmed", async () => {
+  const f = setup({
+    rows: [invitation()],
+    cancel: [{ status: 200, body: invitation({ state: "cancelled", revoked: false, version: 4 }) }],
+  });
+  await f.user.click(await screen.findByRole("button", { name: "Cancel invitation" }));
+  await f.user.click(
+    within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel invitation" }),
+  );
+  expect(
+    await screen.findByText("We couldn't confirm the invitation link was cancelled."),
+  ).toBeInTheDocument();
+  await waitFor(() => expect(f.lists()).toBe(2));
+  expect(screen.queryByText("Invitation cancelled")).toBeNull();
+});
+
+it("keeps the unconfirmed line, without a toast, when trying again is still unconfirmed", async () => {
+  const f = setup({
+    rows: [invitation({ state: "cancelled", revoked: false, version: 4 })],
+    cancel: [{ status: 200, body: invitation({ state: "cancelled", revoked: false, version: 4 }) }],
+  });
+  await f.user.click(await screen.findByRole("button", { name: "Try cancelling again" }));
+  await waitFor(() => expect(f.writes).toHaveLength(1));
+  await waitFor(() => expect(f.lists()).toBe(2));
+  expect(screen.getByText("We couldn't confirm the invitation link was cancelled.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Try cancelling again" })).toBeVisible();
+  expect(screen.queryByText("Invitation cancelled")).toBeNull();
+});
+
+it("says the Staff record changed when invite again is refused for it", async () => {
+  const f = setup({
+    rows: [invitation(confirmedCancel)],
+    resend: [{ status: 409, body: { error: "staff_changed", message: "server copy" } }],
+  });
+  await f.user.click(
+    await screen.findByRole("button", { name: "Invite qa.invitee@example.invalid again" }),
+  );
+  await f.user.click(
+    within(await screen.findByRole("dialog")).getByRole("button", { name: "Send invitation" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Staff changed since you opened this form. Reload before saving.",
+  );
+  expect(screen.queryByText("Invitation sent")).toBeNull();
+});
+
 it("toasts a cancel only when the invitation is cancelled", async () => {
   const f = setup({
     rows: [invitation()],
@@ -615,15 +661,17 @@ it("gives access to a recipient waiting for an administrator, then toasts", asyn
   expect(screen.queryByRole("button", { name: "Give access" })).toBeNull();
 });
 
-it("shows a refused give access", async () => {
+it.each([
+  [400, "invalid_request"],
+  [403, "forbidden"],
+  [404, "not_found"],
+])("shows a refused give access (%s) with the give access copy", async (status, code) => {
   const f = setup({
     rows: [invitation({ state: "needs_admin" })],
-    admission: [
-      { status: 403, body: { error: "forbidden", message: "You can't invite this staff member" } },
-    ],
+    admission: [{ status, body: { error: code, message: "You can't invite this staff member" } }],
   });
   await f.user.click(await screen.findByRole("button", { name: "Give access" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("You can't invite this staff member");
+  expect(await screen.findByRole("alert")).toHaveTextContent("You can't give this person access");
   expect(screen.queryByText("Access given")).toBeNull();
 });
 

@@ -54,14 +54,18 @@ type inviteOwner struct {
 	// 409 refuse. deliverState, when set, is the receipt state for a 200.
 	deliverStatus int
 	deliverState  string
-	deliveries    []string
+	// deliverUnreadable answers a delivery 200 with a body the client cannot
+	// verify (staffclient.ErrProtocol): the owner did the work, the answer is unknown.
+	deliverUnreadable bool
+	deliveries        []string
 	// deliverers and getters hold the requested_by of each delivery and
 	// receipt read ("" when the original inviter asked, O2).
 	deliverers, getters []string
 	// revokeStatus 0 confirms; 503 loses the answer. revocations holds each
 	// revoke call, retries included; a repeated ID gets its retained answer.
 	revokeStatus int
-	// revokeDelivery, when set, is the delivery the owner says it superseded.
+	// revokeDelivery, when set, is the delivery the owner says it superseded;
+	// revokeNamesNoDelivery answers a receipt that names none.
 	revokeDelivery string
 	revocations    []inviteRevocation
 }
@@ -71,6 +75,8 @@ type inviteRevocation struct{ ID, Actor, RequestedBy, Delivery string }
 // createLostUnclaimed answers a create the owner never claimed: the answer
 // is lost and the receipt read is 404 (an in-flight or failed dispatch).
 const createLostUnclaimed = 599
+
+const revokeNamesNoDelivery = "none"
 
 func (o *inviteOwner) roundTrip(r *http.Request) (*http.Response, error) {
 	o.mu.Lock()
@@ -132,6 +138,9 @@ func (o *inviteOwner) roundTrip(r *http.Request) (*http.Response, error) {
 		if o.deliverStatus != 0 {
 			return answer(o.deliverStatus, map[string]string{"error": "x"})
 		}
+		if o.deliverUnreadable {
+			return answer(200, map[string]any{"state": "email_action_required", "invitation_id": parts[7], "unexpected": true})
+		}
 		state := "email_action_required"
 		if o.deliverState != "" {
 			state = o.deliverState
@@ -151,6 +160,9 @@ func (o *inviteOwner) roundTrip(r *http.Request) (*http.Response, error) {
 		receipt := map[string]any{"schema_version": 1, "revocation_id": parts[7], "command_id": command, "revoked_at": time.Now().UTC()}
 		if o.revokeDelivery != "" {
 			delivery = o.revokeDelivery
+		}
+		if delivery == revokeNamesNoDelivery {
+			delivery = ""
 		}
 		if delivery != "" {
 			receipt["revoked_invitation_id"] = delivery
@@ -307,6 +319,24 @@ func (f *inviteFixture) due() {
 		}
 		return tx.Exec(`UPDATE iam_staff_login_invitations SET next_attempt_at=clock_timestamp()-interval '1 second'`).Error
 	}))
+}
+
+// refuses proves the ledger guard refuses one attributed statement, and that
+// the refusal is the database's, not the test's sentinel.
+func (f *inviteFixture) refuses(statement string, args ...any) {
+	f.t.Helper()
+	err := f.db.WithTenant(f.t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+		if err := tx.Exec(`SELECT set_config('app.actor_subject','user-manager',true)`).Error; err != nil {
+			return err
+		}
+		result := tx.Exec(statement, args...)
+		if result.Error == nil {
+			return errLedgerAccepted
+		}
+		return result.Error
+	})
+	require.Error(f.t, err, statement)
+	require.NotErrorIs(f.t, err, errLedgerAccepted, "the database accepted: "+statement)
 }
 
 func (f *inviteFixture) members(subject string) int64 {
@@ -876,6 +906,7 @@ func TestStaffLoginInvitationInviteAgainReusesTheOwnerCommand(t *testing.T) {
 	// Another administrator invites again.
 	response := f.call("PUT", f.path+"/"+id+"/deliveries/"+delivery, "other", fmt.Sprintf(`{"expected_version":%d}`, cancelled.Version), 200)
 	require.Contains(t, response.Body.String(), `"state":"sent"`)
+	require.Contains(t, response.Body.String(), `"revoked":false`, "a sent invitation is not shown revoked")
 	again := f.record(id)
 	require.Equal(t, "sent", again.State)
 	require.Equal(t, delivery, again.DeliveryID)
@@ -1120,23 +1151,144 @@ func TestStaffLoginInvitationInviteAgainNeedsAConfirmedRevoke(t *testing.T) {
 	require.Equal(t, "sent", f.record(id).State)
 }
 
-// M2: a revoke receipt for any delivery but the one current at cancel is not a
-// confirmation.
-func TestStaffLoginInvitationRevokeOfAnotherDeliveryIsUnconfirmed(t *testing.T) {
+// The owner revokes every delivery of the command through its latest attempt
+// and names that attempt, which after the invitee renewed their own link is one
+// Helivanta never stored. Any successful receipt for the stored revocation that
+// names a delivery confirms it; Invite again already waits for that, so no later
+// product delivery can exist. A refusal, or a receipt naming none, does not.
+func TestStaffLoginInvitationRevokeAfterARenewalIsConfirmed(t *testing.T) {
 	f := newInviteFixture(t)
 	id := uuid.Must(uuid.NewV7()).String()
 	f.invite(id, "manager", 202)
-	f.owner.revokeDelivery = uuid.Must(uuid.NewV7()).String()
+	f.owner.revokeStatus = 404
 	view := f.command("cancellation", id, "manager", f.record(id).Version, 200)
 	require.Contains(t, view.Body.String(), `"revoked":false`)
 	held := f.record(id)
 	require.Equal(t, "cancelled", held.State)
 	require.Nil(t, held.RevokedAt)
-	f.call("PUT", f.path+"/"+id+"/deliveries/"+uuid.Must(uuid.NewV7()).String(), "other", fmt.Sprintf(`{"expected_version":%d}`, held.Version), 409)
-	// An owner that refuses the revoke outright is no confirmation either.
-	f.owner.revokeDelivery, f.owner.revokeStatus = "", 404
-	f.command("cancellation", id, "manager", held.Version, 200)
+	f.owner.revokeStatus, f.owner.revokeDelivery = 0, revokeNamesNoDelivery
+	view = f.command("cancellation", id, "manager", held.Version, 200)
+	require.Contains(t, view.Body.String(), `"revoked":false`)
 	require.Nil(t, f.record(id).RevokedAt)
+	f.call("PUT", f.path+"/"+id+"/deliveries/"+uuid.Must(uuid.NewV7()).String(), "other", fmt.Sprintf(`{"expected_version":%d}`, held.Version), 409)
+	// The invitee renewed their link: the owner names its own later attempt.
+	renewal := uuid.Must(uuid.NewV7()).String()
+	require.NotEqual(t, held.DeliveryID, renewal)
+	f.owner.revokeDelivery = renewal
+	view = f.command("cancellation", id, "other", held.Version, 200)
+	require.Contains(t, view.Body.String(), `"revoked":true`)
+	confirmed := f.record(id)
+	require.NotNil(t, confirmed.RevokedAt)
+	require.Equal(t, held.RevocationID, confirmed.RevocationID)
+	require.Len(t, f.owner.revocations, 3)
+	for _, revocation := range f.owner.revocations {
+		require.Equal(t, held.RevocationID, revocation.ID, "every retry carries the stored revocation")
+	}
+	require.Contains(t, f.audits(id), "staff_login_invitation_revoked")
+	f.call("PUT", f.path+"/"+id+"/deliveries/"+uuid.Must(uuid.NewV7()).String(), "other", fmt.Sprintf(`{"expected_version":%d}`, held.Version), 200)
+	require.Equal(t, "sent", f.record(id).State)
+}
+
+// An owner 400 refuses a delivery. An unreadable 200 is not a refusal: the owner
+// did the work and may have sent the email, so it is the unknown outcome, settled
+// only by an administrator's own replay of the same delivery.
+func TestStaffLoginInvitationUnreadableDeliveryIsUncertain(t *testing.T) {
+	t.Run("first delivery", func(t *testing.T) {
+		f := newInviteFixture(t)
+		f.owner.deliverStatus = 400
+		refused := uuid.Must(uuid.NewV7()).String()
+		require.Equal(t, "unconfirmed", f.invite(refused, "manager", 202).State)
+		f.owner.deliverStatus, f.owner.deliverUnreadable = 0, true
+		id := uuid.Must(uuid.NewV7()).String()
+		require.Equal(t, "unresolved", f.invite(id, "manager", 202).State)
+		held := f.record(id)
+		require.Equal(t, "unresolved", held.State)
+		require.Nil(t, held.ValidUntil, "no validity without a proven email")
+		f.owner.deliverUnreadable = false
+		require.Equal(t, "sent", f.invite(id, "manager", 202).State)
+		require.Equal(t, []string{held.DeliveryID, held.DeliveryID}, f.owner.deliveries[len(f.owner.deliveries)-2:], "the replay reuses the delivery")
+	})
+	t.Run("resend", func(t *testing.T) {
+		f := newInviteFixture(t)
+		id := uuid.Must(uuid.NewV7()).String()
+		f.invite(id, "manager", 202)
+		before := f.record(id)
+		body := fmt.Sprintf(`{"expected_version":%d}`, before.Version)
+		f.owner.deliverStatus = 400
+		f.call("PUT", f.path+"/"+id+"/deliveries/"+uuid.Must(uuid.NewV7()).String(), "manager", body, 400)
+		after := f.record(id)
+		require.Equal(t, "sent", after.State, "a refused resend keeps the sent invitation")
+		require.Equal(t, before.DeliveryID, after.DeliveryID)
+		body = fmt.Sprintf(`{"expected_version":%d}`, after.Version)
+		f.owner.deliverStatus, f.owner.deliverUnreadable = 0, true
+		delivery := uuid.Must(uuid.NewV7()).String()
+		response := f.call("PUT", f.path+"/"+id+"/deliveries/"+delivery, "manager", body, 200)
+		require.Contains(t, response.Body.String(), `"state":"unresolved"`)
+		held := f.record(id)
+		require.Equal(t, "unresolved", held.State)
+		require.Equal(t, delivery, held.DeliveryID, "the delivery the owner may have sent is retained")
+		f.owner.deliverUnreadable = false
+		response = f.call("PUT", f.path+"/"+id+"/deliveries/"+delivery, "manager", body, 200)
+		require.Contains(t, response.Body.String(), `"state":"sent"`)
+		require.Equal(t, delivery, f.record(id).DeliveryID)
+	})
+	t.Run("invite again", func(t *testing.T) {
+		f := newInviteFixture(t)
+		id := uuid.Must(uuid.NewV7()).String()
+		f.invite(id, "manager", 202)
+		f.command("cancellation", id, "manager", f.record(id).Version, 200)
+		cancelled := f.record(id)
+		require.NotNil(t, cancelled.RevokedAt)
+		body := fmt.Sprintf(`{"expected_version":%d}`, cancelled.Version)
+		f.owner.deliverStatus = 400
+		f.call("PUT", f.path+"/"+id+"/deliveries/"+uuid.Must(uuid.NewV7()).String(), "other", body, 400)
+		after := f.record(id)
+		require.Equal(t, "cancelled", after.State, "a refused invite again stays cancelled")
+		require.Equal(t, cancelled.DeliveryID, after.DeliveryID)
+		require.NotNil(t, after.RevokedAt)
+		body = fmt.Sprintf(`{"expected_version":%d}`, after.Version)
+		f.owner.deliverStatus, f.owner.deliverUnreadable = 0, true
+		response := f.call("PUT", f.path+"/"+id+"/deliveries/"+uuid.Must(uuid.NewV7()).String(), "other", body, 200)
+		require.Contains(t, response.Body.String(), `"state":"unresolved"`)
+		require.Contains(t, response.Body.String(), `"revoked":false`, "an uncertain invite again is not shown as a cancelled one")
+		held := f.record(id)
+		require.Equal(t, "unresolved", held.State)
+		// A return to cancelled keeps the revocation it was cancelled with (L2).
+		f.refuses(`UPDATE iam_staff_login_invitations SET state='cancelled',delivery_id=?,revocation_id=? WHERE id=?`, cancelled.DeliveryID, uuid.Must(uuid.NewV7()), id)
+		// Settling sends no owner mutation, admits no one and misreports nothing.
+		f.owner.deliverUnreadable = false
+		deliveries, revocations, creates, gets := len(f.owner.deliveries), len(f.owner.revocations), len(f.owner.creates), f.owner.gets
+		settled := func(state string) {
+			t.Helper()
+			f.due()
+			require.NoError(t, f.svc.Reconcile(t.Context()))
+			var page struct {
+				Data []platform.StaffLoginInvitation
+			}
+			require.NoError(t, json.Unmarshal(f.call("GET", f.path, "manager", "", 200).Body.Bytes(), &page))
+			require.Equal(t, state, page.Data[0].State)
+			require.False(t, page.Data[0].Revoked)
+			outcome, err := f.svc.Admit(t.Context(), held.AccountSubject, "helivanta-"+staffMFATenantA)
+			require.NoError(t, err)
+			require.NotEqual(t, platform.StaffInvitationAdmitted, outcome)
+			require.Zero(t, f.members(held.AccountSubject))
+			require.Equal(t, state, f.record(id).State)
+			require.Len(t, f.owner.deliveries, deliveries, "no delivery from a read or the reconciler")
+			require.Len(t, f.owner.revocations, revocations)
+			require.Len(t, f.owner.creates, creates)
+			require.Equal(t, gets, f.owner.gets, "the account exists; no receipt read is needed")
+		}
+		f.past(id, "2 minutes")
+		settled("unresolved")
+		// At the settle horizon it fails closed to unconfirmed, for support.
+		require.NoError(t, f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
+			if err := tx.Exec(`SELECT set_config('app.actor_subject','user-manager',true)`).Error; err != nil {
+				return err
+			}
+			return tx.Exec(`UPDATE iam_staff_login_invitations SET settle_by=clock_timestamp()-interval '1 second' WHERE id=?`, id).Error
+		}))
+		settled("unconfirmed")
+	})
 }
 
 // M3: Invite again re-sends to the frozen contact, so a Staff record that
@@ -1158,21 +1310,7 @@ func TestStaffLoginInvitationInviteAgainRefusesAChangedStaffRecord(t *testing.T)
 // L1 and L2: the database refuses the follow-up moves the service never makes.
 func TestStaffLoginInvitationLedgerRefusesIllegalFollowUpMoves(t *testing.T) {
 	f := newInviteFixture(t)
-	refuses := func(statement string, args ...any) {
-		t.Helper()
-		err := f.db.WithTenant(t.Context(), staffMFATenantA, func(tx *gorm.DB) error {
-			if err := tx.Exec(`SELECT set_config('app.actor_subject','user-manager',true)`).Error; err != nil {
-				return err
-			}
-			result := tx.Exec(statement, args...)
-			if result.Error == nil {
-				return errLedgerAccepted
-			}
-			return result.Error
-		})
-		require.Error(t, err, statement)
-		require.NotErrorIs(t, err, errLedgerAccepted, "the database accepted: "+statement)
-	}
+	refuses := f.refuses
 	joined := uuid.Must(uuid.NewV7()).String()
 	f.invite(joined, "manager", 202)
 	_, err := f.svc.Admit(t.Context(), f.record(joined).AccountSubject, "helivanta-"+staffMFATenantA)
@@ -1198,6 +1336,23 @@ func TestStaffLoginInvitationLedgerRefusesIllegalFollowUpMoves(t *testing.T) {
 	require.Nil(t, f.record(unconfirmed).RevokedAt)
 	refuses(`UPDATE iam_staff_login_invitations SET state='sending',delivery_id=?,resume_state='cancelled' WHERE id=?`, uuid.Must(uuid.NewV7()), unconfirmed)
 	f.owner.revokeStatus = 0
+
+	// An uncertain resend after an invite again still holds the old revocation,
+	// but only a refused invite again returns to cancelled.
+	resent := uuid.Must(uuid.NewV7()).String()
+	f.invite(resent, "manager", 202)
+	f.command("cancellation", resent, "manager", f.record(resent).Version, 200)
+	f.call("PUT", f.path+"/"+resent+"/deliveries/"+uuid.Must(uuid.NewV7()).String(), "manager", fmt.Sprintf(`{"expected_version":%d}`, f.record(resent).Version), 200)
+	f.owner.deliverStatus = 503
+	f.call("PUT", f.path+"/"+resent+"/deliveries/"+uuid.Must(uuid.NewV7()).String(), "manager", fmt.Sprintf(`{"expected_version":%d}`, f.record(resent).Version), 200)
+	f.owner.deliverStatus = 0
+	require.Equal(t, "unresolved", f.record(resent).State)
+	require.NotEmpty(t, f.record(resent).RevocationID)
+	refuses(`UPDATE iam_staff_login_invitations SET state='cancelled' WHERE id=?`, resent)
+	// Settle and cancel it, so it no longer holds the Staff record.
+	f.invite(resent, "manager", 202)
+	require.Equal(t, "sent", f.record(resent).State)
+	f.command("cancellation", resent, "manager", f.record(resent).Version, 200)
 
 	waiting := uuid.Must(uuid.NewV7()).String()
 	f.invite(waiting, "manager", 202)

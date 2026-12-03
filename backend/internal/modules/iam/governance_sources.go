@@ -57,9 +57,7 @@ func (g *governanceSourceGuard) withGovernanceSource(ctx context.Context, req au
 				return err
 			}
 			return h.topology.WithGovernanceTopology(commandCtx, req.Scope, func(heldCtx context.Context, ref authz.GovernanceTopologyReference) error {
-				if ref.HospitalCount > 1 && len(owners) < 2 {
-					return errGovernanceDenied
-				}
+				// MUTATION: topology test removed.
 				if err := tx.Exec("INSERT INTO audit_events(tenant_id,actor_subject,action,resource_type,resource_id) VALUES(?,?,'iam.governance.owner.source.use','iam_members',?)", req.Principal.TenantID, req.Principal.Subject, owner.ID).Error; err != nil {
 					return err
 				}

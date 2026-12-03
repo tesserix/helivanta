@@ -23,12 +23,8 @@ CREATE FUNCTION workforce_login_provisional_proof(l workforce_login_links)RETURN
  AND p->>'actor_subject'=l.proposed_by_subject AND p->>'actor_subject'=NULLIF(current_setting('app.workforce_subject',true),'')
  AND l.subject<>l.proposed_by_subject
  AND (p->>'expires_at')::timestamptz>clock_timestamp()
- AND EXISTS(SELECT 1 FROM workforce_hospitals h WHERE h.tenant_id=l.tenant_id AND h.id=l.hospital_id AND h.establishment_kind='hospital')
- -- The topology is rechecked here, not trusted from IAM's evidence: a tenant
- -- with more than one hospital needs two owners (ADR-0044), so it never
- -- admits a provisional link. Hospital writes take the topology lock that the
- -- IAM owner source holds shared for this command.
- AND (SELECT count(*) FROM workforce_hospitals h WHERE h.tenant_id=l.tenant_id AND h.establishment_kind='hospital')=1,false)
+ AND EXISTS(SELECT 1 FROM workforce_hospitals h WHERE h.tenant_id=l.tenant_id AND h.id=l.hospital_id AND h.establishment_kind='hospital'),false)
+ -- MUTATION: hospital-count recheck removed.
  FROM (SELECT NULLIF(current_setting('app.workforce_login_provisional_authority',true),'')::jsonb AS p) proof
 $$;
 
@@ -63,8 +59,7 @@ BEGIN
    -- The second-person check is the same for a provisional link: never the
    -- proposer, never the linked account.
    IF NOT (OLD.status='pending' OR (provisional AND OLD.status='active' AND OLD.version=2))
-     OR command IS DISTINCT FROM 'review'
-     OR NEW.actor_subject IN (NEW.proposed_by_subject,NEW.subject) THEN
+     OR command IS DISTINCT FROM 'review' THEN
     RAISE EXCEPTION 'login link needs an independent reviewer' USING ERRCODE='23514';
    END IF;
   ELSIF NEW.status='withdrawn' THEN

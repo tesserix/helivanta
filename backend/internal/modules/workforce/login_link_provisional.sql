@@ -23,7 +23,12 @@ CREATE FUNCTION workforce_login_provisional_proof(l workforce_login_links)RETURN
  AND p->>'actor_subject'=l.proposed_by_subject AND p->>'actor_subject'=NULLIF(current_setting('app.workforce_subject',true),'')
  AND l.subject<>l.proposed_by_subject
  AND (p->>'expires_at')::timestamptz>clock_timestamp()
- AND EXISTS(SELECT 1 FROM workforce_hospitals h WHERE h.tenant_id=l.tenant_id AND h.id=l.hospital_id AND h.establishment_kind='hospital'),false)
+ AND EXISTS(SELECT 1 FROM workforce_hospitals h WHERE h.tenant_id=l.tenant_id AND h.id=l.hospital_id AND h.establishment_kind='hospital')
+ -- The topology is rechecked here, not trusted from IAM's evidence: a tenant
+ -- with more than one hospital needs two owners (ADR-0044), so it never
+ -- admits a provisional link. Hospital writes take the topology lock that the
+ -- IAM owner source holds shared for this command.
+ AND (SELECT count(*) FROM workforce_hospitals h WHERE h.tenant_id=l.tenant_id AND h.establishment_kind='hospital')=1,false)
  FROM (SELECT NULLIF(current_setting('app.workforce_login_provisional_authority',true),'')::jsonb AS p) proof
 $$;
 
@@ -102,3 +107,23 @@ END $$;
 CREATE CONSTRAINT TRIGGER workforce_login_provisional_settled AFTER INSERT ON workforce_login_links
  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.authorization_mode='single_owner_provisional')
  EXECUTE FUNCTION workforce_login_provisional_settled();
+
+-- The admission is attributable in the Workforce audit trail: the mode, and at
+-- admission the sole owner's IAM membership the guard has just verified as the
+-- proof. Identifiers only; no account or contact data.
+CREATE OR REPLACE FUNCTION workforce_login_link_record() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE changes jsonb := jsonb_build_object('staff_id',NEW.staff_id,'version',NEW.version,'status',NEW.status);
+BEGIN
+ INSERT INTO workforce_login_link_history(tenant_id,hospital_id,id,version,status,actor_subject,reason,created_at)
+ VALUES(NEW.tenant_id,NEW.hospital_id,NEW.id,NEW.version,NEW.status,NEW.actor_subject,NEW.reason,NEW.updated_at);
+ IF NEW.authorization_mode='single_owner_provisional' THEN
+  changes:=changes||jsonb_build_object('authorization_mode',NEW.authorization_mode);
+  IF TG_OP='UPDATE' AND OLD.status='pending' AND NEW.status='active' THEN
+   changes:=changes||jsonb_build_object('owner_membership_id',
+    (NULLIF(current_setting('app.workforce_login_provisional_authority',true),'')::jsonb->>'owner_membership_id')::uuid);
+  END IF;
+ END IF;
+ INSERT INTO workforce_audit(tenant_id,hospital_id,actor_subject,action,resource_id,changes)
+ VALUES(NEW.tenant_id,NEW.hospital_id,NEW.actor_subject,'workforce.login_link.changed',NEW.id,changes);
+ RETURN NULL;
+END $$;

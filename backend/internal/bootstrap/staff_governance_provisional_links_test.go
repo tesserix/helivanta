@@ -228,8 +228,13 @@ func TestProvisionalLinkSoleOwnerSingleHospitalTakesEffectAndWaitsForReview(t *t
 func TestProvisionalLinkAuditorRejectionEndsTheLink(t *testing.T) {
 	f := newProvisionalLinkFixture(t, []string{"user-admin"}, nil)
 	root, links := f.hospital()
+	before := f.linkAuthority(root, "user-reviewer")
+	require.Zero(t, before.ActiveLinks)
 	link, body := f.propose(links, "user-reviewer")
 	require.Equal(t, "provisional_active", body.Status)
+	admitted := f.linkAuthority(root, "user-reviewer")
+	require.EqualValues(t, 1, admitted.ActiveLinks, "the linked account is the hospital's current Staff actor")
+	require.Equal(t, before.Memberships, admitted.Memberships, "admission grants no IAM membership")
 	// The sole owner appoints an account-link reviewer; that appointment is itself
 	// provisional and waits in the governance queue.
 	grant := uuid.Must(uuid.NewV7())
@@ -242,6 +247,9 @@ func TestProvisionalLinkAuditorRejectionEndsTheLink(t *testing.T) {
 	require.Equal(t, provisionalLinkBody{ID: body.ID, Status: "rejected", Version: 3}, rejected)
 	status, _, _ := f.stored(root, body.ID)
 	require.Equal(t, "rejected", status, "rejection ends the link for every consumer")
+	after := f.linkAuthority(root, "user-reviewer")
+	require.Zero(t, after.ActiveLinks, "no current-link consumer resolves the account after rejection")
+	require.Equal(t, before.Memberships, after.Memberships)
 	// The Staff record is free again: a new proposal is accepted.
 	_, next := f.propose(links, "user-reviewer")
 	require.Equal(t, "provisional_active", next.Status)
@@ -286,4 +294,186 @@ func TestProvisionalLinkStaysStrictOutsideTheSingleOwnerTopology(t *testing.T) {
 			}))
 		})
 	}
+}
+
+// sql runs statements as subject with the Workforce account-link GUCs a real
+// command sets, so the database guards are exercised without the API.
+func (f *provisionalLinkFixture) sql(root uuid.UUID, subject, command, proof string, statements ...func(*gorm.DB) error) error {
+	f.t.Helper()
+	return f.db.WithTenant(tenantdb.WithActor(f.ctx, subject), testutil.TenantA, func(tx *gorm.DB) error {
+		if err := tx.Exec("SELECT set_config('app.workforce_subject',?,true),set_config('app.actor_subject',?,true),set_config('app.workforce_hospital',?,true),set_config('app.workforce_login_link_access','authorized',true),set_config('app.workforce_login_link_command',?,true),set_config('app.workforce_login_provisional_authority',?,true)", subject, subject, root.String(), command, proof).Error; err != nil {
+			return err
+		}
+		for _, statement := range statements {
+			if err := statement(tx); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (f *provisionalLinkFixture) staffID(root uuid.UUID) uuid.UUID {
+	f.t.Helper()
+	var id uuid.UUID
+	require.NoError(f.t, f.db.WithTenant(f.ctx, testutil.TenantA, func(tx *gorm.DB) error {
+		if err := tx.Exec("SELECT set_config('app.workforce_subject','user-admin',true),set_config('app.workforce_hospital',?,true)", root.String()).Error; err != nil {
+			return err
+		}
+		return tx.Table("workforce_staff").Select("id").Where("tenant_id=? AND hospital_id=?", testutil.TenantA, root).Take(&id).Error
+	}))
+	return id
+}
+
+// forgedProof is evidence shaped exactly like IAM's for one link; only the
+// database rechecks can refuse it.
+func forgedProof(root, staff, link uuid.UUID) string {
+	raw, _ := json.Marshal(map[string]any{"capability": "workforce.account_link.provisional", "kind": "owner", "owner_count": 1, "owner_membership_id": uuid.New(), "tenant_id": testutil.TenantA, "employer_kind": "hospital", "employer_id": root, "staff_id": staff, "link_id": link, "actor_subject": "user-admin", "expires_at": time.Now().Add(time.Hour).UTC()})
+	return string(raw)
+}
+
+func insertProvisional(root, staff, link uuid.UUID) func(*gorm.DB) error {
+	return func(tx *gorm.DB) error {
+		return tx.Exec(`INSERT INTO workforce_login_links(tenant_id,hospital_id,staff_id,id,subject,status,version,proposed_by_subject,proposal_reason,actor_subject,reason,authorization_mode) VALUES(?,?,?,?,'user-reviewer','pending',1,'user-admin','Direct insert','user-admin','Direct insert','single_owner_provisional')`, testutil.TenantA, root, staff, link).Error
+	}
+}
+
+func admitProvisional(root, link uuid.UUID) func(*gorm.DB) error {
+	return func(tx *gorm.DB) error {
+		if err := tx.Exec(`SELECT set_config('app.workforce_login_link_command','provisional',true)`).Error; err != nil {
+			return err
+		}
+		return tx.Exec(`UPDATE workforce_login_links SET status='active',version=2,actor_subject='user-admin',reason='Direct insert' WHERE tenant_id=? AND hospital_id=? AND id=?`, testutil.TenantA, root, link).Error
+	}
+}
+
+func requireCheckViolation(t *testing.T, err error, message string) {
+	t.Helper()
+	var pg *pgconn.PgError
+	require.True(t, errors.As(err, &pg), "%v", err)
+	require.Equal(t, "23514", pg.Code)
+	require.Contains(t, pg.Message, message)
+}
+
+func TestProvisionalLinkDatabaseRefusesUnprovenSingleOwnerMode(t *testing.T) {
+	f := newProvisionalLinkFixture(t, []string{"user-admin"}, nil)
+	root, links := f.hospital()
+	staff := f.staffID(root)
+
+	link := uuid.Must(uuid.NewV7())
+	requireCheckViolation(t, f.sql(root, "user-admin", "manage", "", insertProvisional(root, staff, link)), "attributable proposal")
+	other := forgedProof(root, staff, uuid.Must(uuid.NewV7()))
+	requireCheckViolation(t, f.sql(root, "user-admin", "manage", other, insertProvisional(root, staff, link)), "attributable proposal")
+
+	// Evidence for this link inserted but never admitted: the deferred check refuses the commit.
+	proof := forgedProof(root, staff, link)
+	requireCheckViolation(t, f.sql(root, "user-admin", "manage", proof, insertProvisional(root, staff, link)), "admitted in its own transaction")
+
+	// Admission without evidence is refused; so is switching an independent link's mode.
+	requireCheckViolation(t, f.sql(root, "user-admin", "manage", proof, insertProvisional(root, staff, link), func(tx *gorm.DB) error {
+		if err := tx.Exec(`SELECT set_config('app.workforce_login_provisional_authority','',true)`).Error; err != nil {
+			return err
+		}
+		return admitProvisional(root, link)(tx)
+	}), "sole-owner evidence")
+	pending := uuid.Must(uuid.NewV7())
+	f.call(http.MethodPut, links+pending.String(), "admin", `{"subject":"user-auditor","reason":"Joined from invitation"}`, 200)
+	status, mode, _ := f.stored(root, pending)
+	require.Equal(t, []string{"active", "single_owner_provisional"}, []string{status, mode})
+	requireCheckViolation(t, f.sql(root, "user-admin", "review", "", func(tx *gorm.DB) error {
+		return tx.Exec(`UPDATE workforce_login_links SET authorization_mode='independent_review',status='active',version=3,actor_subject='user-admin',reason='Mode change' WHERE tenant_id=? AND hospital_id=? AND id=?`, testutil.TenantA, root, pending).Error
+	}), "immutable")
+}
+
+// Topology is rechecked by the database, not trusted from the evidence: a
+// second hospital makes the same well-formed proof unusable.
+func TestProvisionalLinkDatabaseRefusesProofOnMultiHospitalTenant(t *testing.T) {
+	f := newProvisionalLinkFixture(t, []string{"user-admin"}, nil)
+	root, _ := f.hospital()
+	f.hospital()
+	staff := f.staffID(root)
+	link := uuid.Must(uuid.NewV7())
+	proof := forgedProof(root, staff, link)
+	requireCheckViolation(t, f.sql(root, "user-admin", "manage", proof, insertProvisional(root, staff, link), admitProvisional(root, link)), "attributable proposal")
+}
+
+func TestProvisionalLinkReviewQueueRefusesWhenTwoOwnersExist(t *testing.T) {
+	f := newProvisionalLinkFixture(t, []string{"user-admin", "user-owner2"}, nil)
+	root, _ := f.hospital()
+	err := f.db.WithTenant(tenantdb.WithActor(f.ctx, "user-admin"), testutil.TenantA, func(tx *gorm.DB) error {
+		if err := tx.Exec(`SELECT set_config('app.actor_subject','user-admin',true),set_config('app.iam_governance_access','owner',true),set_config('app.iam_governance_command','provisional_link',true)`).Error; err != nil {
+			return err
+		}
+		return tx.Exec(`INSERT INTO iam_login_link_reviews(tenant_id,id,employer_kind,employer_id,staff_id,link_id,proposer_subject,account_subject,owner_count)VALUES(?,?,'hospital',?,?,?,'user-admin','user-reviewer',1)`, testutil.TenantA, uuid.Must(uuid.NewV7()), root, uuid.New(), uuid.Must(uuid.NewV7())).Error
+	})
+	requireCheckViolation(t, err, "sole current owner")
+}
+
+func TestProvisionalLinkEndsOnRevocationAndStaffInactivation(t *testing.T) {
+	f := newProvisionalLinkFixture(t, []string{"user-admin"}, nil)
+	root, links := f.hospital()
+	link, body := f.propose(links, "user-reviewer")
+	require.Equal(t, "provisional_active", body.Status)
+	var revoked provisionalLinkBody
+	require.NoError(t, json.Unmarshal(f.call(http.MethodPost, link+"/decision", "admin", `{"expected_version":2,"decision":"revoke","reason":"Wrong account"}`, 200), &revoked))
+	require.Equal(t, provisionalLinkBody{ID: body.ID, Status: "revoked", Version: 3}, revoked)
+	status, _, _ := f.stored(root, body.ID)
+	require.Equal(t, "revoked", status)
+
+	_, next := f.propose(links, "user-reviewer")
+	require.Equal(t, "provisional_active", next.Status)
+	staffPath := links[:len(links)-len("/login-links/")]
+	f.call(http.MethodPut, staffPath, "admin", `{"employee_code":"SYN-D3","display_name":"Synthetic invited colleague","job_category":"nurse","employment_status":"inactive"}`, 200)
+	status, _, version := f.stored(root, next.ID)
+	require.Equal(t, "revoked", status, "inactivating the Staff record ends a provisional link like an active one")
+	require.EqualValues(t, 3, version)
+}
+
+// The admission names its proof: the mode and the verified owner membership,
+// identifiers only.
+func TestProvisionalLinkAdmissionAuditRecordsTheProof(t *testing.T) {
+	f := newProvisionalLinkFixture(t, []string{"user-admin"}, nil)
+	root, links := f.hospital()
+	_, body := f.propose(links, "user-reviewer")
+	require.NoError(t, f.db.WithTenant(f.ctx, testutil.TenantA, func(tx *gorm.DB) error {
+		var owner uuid.UUID
+		if err := tx.Table("iam_members").Select("id").Where("tenant_id=? AND subject='user-admin' AND role_key='tenant_admin'", testutil.TenantA).Take(&owner).Error; err != nil {
+			return err
+		}
+		var rows []struct{ Changes json.RawMessage }
+		if err := tx.Table("workforce_audit").Select("changes").Where("tenant_id=? AND hospital_id=? AND resource_id=? AND action='workforce.login_link.changed'", testutil.TenantA, root, body.ID).Order("changes->>'version'").Find(&rows).Error; err != nil {
+			return err
+		}
+		require.Len(t, rows, 2)
+		var proposal, admission map[string]any
+		require.NoError(t, json.Unmarshal(rows[0].Changes, &proposal))
+		require.NoError(t, json.Unmarshal(rows[1].Changes, &admission))
+		require.Equal(t, map[string]any{"staff_id": f.staffID(root).String(), "version": float64(1), "status": "pending", "authorization_mode": "single_owner_provisional"}, proposal)
+		require.Equal(t, map[string]any{"staff_id": f.staffID(root).String(), "version": float64(2), "status": "active", "authorization_mode": "single_owner_provisional", "owner_membership_id": owner.String()}, admission)
+		return nil
+	}))
+}
+
+type linkAuthority struct {
+	// ActiveLinks counts what every link consumer resolves (Staff actor,
+	// posting and leave discovery, assignment-target qualification, account
+	// recovery): a current active link for this account at this hospital.
+	ActiveLinks int64
+	// Memberships is the account's IAM membership rows; a link never writes them.
+	Memberships []string
+}
+
+func (f *provisionalLinkFixture) linkAuthority(root uuid.UUID, subject string) linkAuthority {
+	f.t.Helper()
+	var out linkAuthority
+	require.NoError(f.t, f.db.WithTenant(f.ctx, testutil.TenantA, func(tx *gorm.DB) error {
+		if err := tx.Exec("SELECT set_config('app.workforce_subject','user-admin',true),set_config('app.workforce_hospital',?,true),set_config('app.workforce_login_link_access','authorized',true)", root.String()).Error; err != nil {
+			return err
+		}
+		if err := tx.Table("workforce_login_links").Where("tenant_id=? AND hospital_id=? AND subject=? AND status='active'", testutil.TenantA, root, subject).Count(&out.ActiveLinks).Error; err != nil {
+			return err
+		}
+		return tx.Table("iam_members").Where("tenant_id=? AND subject=?", testutil.TenantA, subject).Order("role_key").Pluck("role_key", &out.Memberships).Error
+	}))
+	return out
 }

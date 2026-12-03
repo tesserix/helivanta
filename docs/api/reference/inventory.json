@@ -1589,7 +1589,7 @@
         },
         {
           "id": "0064_iam_login_link_reviews",
-          "sql_sha256": "cfd7807f87d1319ce473ad0092c40db92808beaee46325308c4a5ef30f5e3a0a",
+          "sql_sha256": "dcb5e36f4012d1a48c38af5df1c90245633c148a164dccafe00df9238a950668",
           "creates_tables": [
             "iam_login_link_reviews"
           ]
@@ -16698,7 +16698,7 @@
         },
         {
           "id": "0125_workforce_login_link_provisional",
-          "sql_sha256": "b53a35bf2a7da2b3be3e6f2f10d9edd11b31f7ef59138d4df129711cfa7c63c5",
+          "sql_sha256": "5105751cb5e56dec02d6edbaec96b472c135794d96c5ecfdb86ca85d7ec21399",
           "creates_tables": []
         }
       ]

@@ -49,3 +49,33 @@ reachable through the template. Posting proposals depend on linking workforce st
 to login subjects. Rejected: letting postings grant access directly (an HR edit
 would become a clinical grant) and allowing a single owner to self-approve
 privileged grants (no second person ever sees them).
+
+## ORG-D7 extended to staff account links — 2026-12-03
+
+Accepted by the product owner on 2026-12-02 as decision D3 option B of the
+[staff sign-in invitation design](../superpowers/specs/2026-12-02-invite-staff-login-design.md)
+(#1948). ORG-D7 now names Workforce account links explicitly, because a reviewed
+link is a precondition for hospital operational access (ADR-0049).
+
+- **When it applies.** Only to a hospital account link proposed by the tenant's
+  sole current owner for someone else's account, in a tenant that passes the
+  governance-bootstrap topology test (more than one hospital needs at least two
+  owners). Two or more owners, a multi-hospital tenant with one owner, an
+  owner's own account, and independent pharmacy or supplier links keep strict
+  two-person review.
+- **Outcome.** The link takes effect as `provisional_active` with
+  `authorization_mode = single_owner_provisional`. In the same transaction a
+  durable in-product notice is recorded that every current owner, and the
+  tenant governance auditor, can read; it is the review queue entry.
+- **Review.** A different person with account-link review authority (a later
+  second owner or an account-link reviewer) approves or rejects it. Neither the
+  proposer nor the linked account can decide it; the database guard enforces
+  this, and the second-person rule is not relaxed. Provisional admission is a
+  distinct recorded outcome, never an independent approval. Rejection ends the
+  link at once.
+- **Fail closed.** If the owner count or topology cannot be verified, the link
+  is a strict `pending` proposal. Pending grants nothing.
+
+Rejected: treating the invitee's mailbox proof as the second party (the
+recipient is the subject) and letting Helivanta support approve (no standing
+operator authority inside a tenant).

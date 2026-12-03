@@ -223,9 +223,14 @@ false`; follow the pilot procedure above and the acceptance checklist).
   invitation cannot be invited again until it is confirmed. An owner refusal or an
   unreadable answer to a revoke or delivery is logged at error level; an
   unreadable delivery answer leaves the invitation uncertain, never refused.
-- **Slice 3 is still pending.** Do not pilot a one-person workspace (a single
-  owner or a single hospital): the joined account's link needs a second reviewer,
-  and the provisional-link rule (D3) is not built.
+- **One-person hospital workspaces (slice 3, D3).** When the sole owner of a
+  tenant with at most one hospital links a joined account, the link takes effect
+  as "Active, waiting for review" and every owner's governance inbox records it.
+  A second owner or an account-link reviewer must later approve or reject it;
+  rejection ends the link. A tenant with two or more owners, more than one
+  hospital, or an owner/topology state that cannot be verified gets a normal
+  pending link. Independent pharmacy and supplier links always need a second
+  reviewer, so a one-person independent workspace still cannot link the account.
 - The flag gates the routes, the Sign-in panel section **and automatic
   membership**. Turning it off stops admission at once: the setup proxy and the
   reconciler admit no one while it is off or its state is unknown, and the

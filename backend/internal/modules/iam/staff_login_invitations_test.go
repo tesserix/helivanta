@@ -49,6 +49,12 @@ func TestStaffLoginInvitationRejectsInvalidAuthorityBeforeWorkforceOrOwnerIO(t *
 			out, err = svc.Resend(t.Context(), p, scope, id, delivery, 1)
 			require.ErrorIs(t, err, tc.want)
 			require.Empty(t, out.State)
+			out, err = svc.Cancel(t.Context(), p, scope, id, 1)
+			require.ErrorIs(t, err, tc.want)
+			require.Empty(t, out.State)
+			out, err = svc.GiveAccess(t.Context(), p, scope, id, 1)
+			require.ErrorIs(t, err, tc.want)
+			require.Empty(t, out.State)
 		})
 	}
 }
@@ -91,6 +97,9 @@ func TestStaffLoginInvitationViewPresentsAdministratorStates(t *testing.T) {
 		{"expired", &past, "expired"},
 		{"joined", &future, "joined"},
 		{"needs_admin", &future, "needs_admin"},
+		{"cancelled", &future, "cancelled"},
+		// Cancelling an expired invitation shows cancelled, not expired.
+		{"cancelled", &past, "cancelled"},
 	} {
 		row := invitationRow{ID: uuid.Must(uuid.NewV7()), State: tc.state, ValidUntil: tc.until, AccountSubject: &subject, Email: "synthetic@example.invalid"}
 		require.Equal(t, tc.want, row.view(now).State, tc.state)
@@ -129,4 +138,41 @@ func TestStaffLoginInvitationDeliveryOutcomeCountsOnlyProvenDeliveries(t *testin
 	} {
 		require.Equal(t, want, deliveryOutcome(state), state)
 	}
+}
+
+// O2: the original inviter stays the immutable scope key, and a different
+// current administrator is recorded as the requester. Create takes none.
+func TestStaffLoginInvitationOwnerScopeNamesTheRequestingAdministrator(t *testing.T) {
+	row := invitationRow{TenantID: uuid.New(), OwnerCommandID: uuid.Must(uuid.NewV7()), InviterSubject: "inviter"}
+	require.Equal(t, staffclient.Scope{TenantID: row.TenantID, CommandID: row.OwnerCommandID, ActorSubject: "inviter"}, row.scope())
+	require.Equal(t, row.scope(), row.scopeFor("inviter"), "the inviter's own request names no other requester")
+	other := row.scopeFor("current-admin")
+	require.Equal(t, "inviter", other.ActorSubject)
+	require.Equal(t, "current-admin", other.RequestedBy)
+}
+
+// M1: the view says whether the owner confirmed a cancelled invitation's revoke.
+func TestStaffLoginInvitationViewReportsAConfirmedRevoke(t *testing.T) {
+	now := time.Now()
+	subject, revocation := "invitee", uuid.Must(uuid.NewV7())
+	row := invitationRow{ID: uuid.Must(uuid.NewV7()), State: "cancelled", AccountSubject: &subject, RevocationID: &revocation}
+	require.False(t, row.view(now).Revoked)
+	row.RevokedAt = &now
+	require.True(t, row.view(now).Revoked)
+	sent := invitationRow{ID: uuid.Must(uuid.NewV7()), State: "sent", AccountSubject: &subject, ValidUntil: &now}
+	require.False(t, sent.view(now.Add(-time.Hour)).Revoked)
+	// An invitation invited again keeps its earlier revocation, but is not revoked.
+	for _, state := range []string{"sending", "unresolved", "sent", "joined", "needs_admin", "expired", "unconfirmed"} {
+		again := invitationRow{ID: uuid.Must(uuid.NewV7()), State: state, AccountSubject: &subject, ValidUntil: &now, RevocationID: &revocation, RevokedAt: &now}
+		require.False(t, again.view(now.Add(-time.Hour)).Revoked, state)
+	}
+}
+
+// L3: after Cancel or Give access committed, a failed disclosure must not say
+// an email may be on its way. Authority answers keep their meaning.
+func TestStaffLoginInvitationCommittedFollowUpNeverSaysAnEmailMayBeOnItsWay(t *testing.T) {
+	require.ErrorIs(t, committedError(staffclient.ErrUnavailable), platform.ErrStaffInvitationNotRetained)
+	require.ErrorIs(t, committedError(authz.ErrScopedCredentialRevoked), authz.ErrScopedCredentialRevoked)
+	require.ErrorIs(t, committedError(authz.ErrScopedCommandDenied), authz.ErrScopedCommandDenied)
+	require.NoError(t, committedError(nil))
 }

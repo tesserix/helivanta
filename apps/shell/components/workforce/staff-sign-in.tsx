@@ -14,6 +14,7 @@ import {
 } from "@tesserix/web";
 import {
   AccountName,
+  ConfirmDialog,
   Field,
   RefreshButton,
   formatDateTime,
@@ -29,9 +30,11 @@ import {
   ENROLLMENT_REQUEST_CONTEXT_PROJECTION,
   accountProfileSchema,
   apiFetch,
+  cancelStaffLoginInvitation,
   capabilityForPanel,
   enrollmentRequestOptions,
   getPharmacyEnrollment,
+  giveStaffLoginInvitationAccess,
   inviteStaffToSignIn,
   listStaffLoginInvitations,
   newStaffInvitationResendId,
@@ -121,17 +124,14 @@ function SignInSection({ scope, activeSubject, linkHeld, staffActive, onConfirmL
         <Invitation
           scope={scope}
           invitation={current}
-          checkAgain={
-            // Only the inviter's own fresh request may send an email that may
-            // not have gone out (#1948 D2); anyone else rereads the status.
-            current.inviter_subject === scope.subject ? (
-              <SendAgain scope={scope} invitation={current} />
-            ) : (
-              readAgain
-            )
-          }
+          // Any current administrator's own fresh request may retry an email
+          // that may not have gone out (#1948 D2, O2).
+          checkAgain={<SendAgain scope={scope} invitation={current} />}
           linkHeld={linkHeld}
           onConfirmLink={onConfirmLink}
+          // A cancelled invitation no longer holds the Staff record, so a
+          // corrected email is a new invitation (D5).
+          onInviteNew={staffActive && !linkHeld ? () => setInviting(true) : undefined}
         />
       ) : (
         staffActive &&
@@ -148,12 +148,14 @@ function Invitation({
   checkAgain,
   linkHeld,
   onConfirmLink,
+  onInviteNew,
 }: {
   scope: StaffLoginInvitationScope;
   invitation: StaffLoginInvitation;
   checkAgain: React.ReactNode;
   linkHeld: boolean;
   onConfirmLink?: Props["onConfirmLink"];
+  onInviteNew?: () => void;
 }) {
   switch (invitation.state) {
     case "sending":
@@ -177,6 +179,7 @@ function Invitation({
             Invitation sent to {invitation.email} · {formatDateTime(invitation.updated_at)}
           </p>
           <Resend scope={scope} invitation={invitation} />
+          <CancelInvitation scope={scope} invitation={invitation} />
         </>
       );
     case "expired":
@@ -186,6 +189,25 @@ function Invitation({
             Invitation expired {formatDateTime(invitation.valid_until ?? invitation.updated_at)}
           </p>
           <Resend scope={scope} invitation={invitation} />
+          <CancelInvitation scope={scope} invitation={invitation} />
+        </>
+      );
+    case "cancelled":
+      return (
+        <>
+          <p>
+            Invitation to {invitation.email} cancelled {formatDateTime(invitation.updated_at)}
+          </p>
+          {invitation.revoked ? (
+            <Resend scope={scope} invitation={invitation} again />
+          ) : (
+            <TryCancellingAgain scope={scope} invitation={invitation} />
+          )}
+          {onInviteNew && (
+            <Button variant="outline" onClick={onInviteNew}>
+              Invite to sign in
+            </Button>
+          )}
         </>
       );
     case "joined":
@@ -202,7 +224,13 @@ function Invitation({
         </>
       );
     case "needs_admin":
-      return <p>Accepted, but the inviting admin can no longer give access.</p>;
+      return (
+        <>
+          <p>Accepted, but the inviting admin can no longer give access.</p>
+          <GiveAccess scope={scope} invitation={invitation} />
+          <CancelInvitation scope={scope} invitation={invitation} />
+        </>
+      );
     case "unconfirmed":
       return <p>We couldn&apos;t confirm this invitation. Contact Helivanta support.</p>;
     default:
@@ -234,7 +262,10 @@ function SendAgain({
       invalidate: [staffLoginInvitationsKey(scope)],
       invalidateOnError: true,
       successToast: (result) => (result.state === "sent" ? "Invitation sent" : undefined),
-      onSuccess: () => setMessage(null),
+      // Another administrator's retry cannot send a create, so the email may
+      // still be on hold: say so instead of showing nothing.
+      onSuccess: (result) =>
+        setMessage(result.state === "sending" || result.state === "unresolved" ? uncertain : null),
       onError: (error) => setMessage(refusal(error) ?? uncertain),
     },
   );
@@ -248,15 +279,20 @@ function SendAgain({
   );
 }
 
-// Resend is the inviter's until owner change O2 ships (#1948 D5). A retry
-// after an unconfirmed answer reuses the same delivery.
+// Any current administrator may resend (#1948 D5, O2). A cancelled
+// invitation is invited again the same way. A retry after an unconfirmed
+// answer reuses the same delivery.
 function Resend({
   scope,
   invitation,
+  again = false,
 }: {
   scope: StaffLoginInvitationScope;
   invitation: StaffLoginInvitation;
+  /** Invite again: asks which email first, because it re-sends to the frozen one. */
+  again?: boolean;
 }) {
+  const [confirming, setConfirming] = useState(false);
   const delivery = useRef<string | undefined>(undefined);
   const [message, setMessage] = useState<string | null>(null);
   const resend = useApiMutation(
@@ -268,35 +304,177 @@ function Resend({
       suppressErrorToast: true,
       invalidate: [staffLoginInvitationsKey(scope)],
       invalidateOnError: true,
-      successToast: (result) => (result.state === "sent" ? "Invitation resent" : undefined),
+      successToast: (result) =>
+        result.state === "sent" ? (again ? "Invitation sent" : "Invitation resent") : undefined,
       onSuccess: (result) => {
         delivery.current = undefined;
+        setConfirming(false);
         setMessage(result.state === "sent" ? null : uncertain);
       },
       onError: (error) => {
+        setConfirming(false);
         if (error instanceof ApiError && error.status < 500) {
           delivery.current = undefined;
-          // A changed invitation shows its refreshed status instead.
-          setMessage(error.status === 409 ? null : error.message);
+          // A changed invitation shows its refreshed status instead; a changed
+          // Staff record is its own refusal (#1948 §10).
+          if (error.code === "staff_changed")
+            setMessage("Staff changed since you opened this form. Reload before saving.");
+          else setMessage(error.status === 409 ? null : error.message);
         } else setMessage(uncertain);
       },
     },
   );
-  if (invitation.inviter_subject !== scope.subject)
-    return (
-      <div className="space-y-1">
-        <Button variant="outline" disabled>
-          Resend invitation
-        </Button>
-        <p className="text-sm text-muted-foreground">
-          Only <AccountName subject={invitation.inviter_subject} /> can resend this invitation
-        </p>
-      </div>
-    );
   return (
     <div className="space-y-1">
-      <Button variant="outline" disabled={resend.isPending} onClick={() => resend.mutate()}>
-        Resend invitation
+      <Button
+        variant="outline"
+        disabled={resend.isPending}
+        onClick={() => (again ? setConfirming(true) : resend.mutate())}
+      >
+        {again ? `Invite ${invitation.email} again` : "Resend invitation"}
+      </Button>
+      {message && <p role="alert">{message}</p>}
+      {again && (
+        <Dialog open={confirming} onOpenChange={(open) => !resend.isPending && setConfirming(open)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Send a new invitation to {invitation.email}?</DialogTitle>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                disabled={resend.isPending}
+                onClick={() => setConfirming(false)}
+              >
+                Keep cancelled
+              </Button>
+              <Button disabled={resend.isPending} onClick={() => resend.mutate()}>
+                Send invitation
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+// The owner never confirmed it revoked the link, so the invitation cannot be
+// invited again yet: the same cancel at the current version tries once more.
+function TryCancellingAgain({
+  scope,
+  invitation,
+}: {
+  scope: StaffLoginInvitationScope;
+  invitation: StaffLoginInvitation;
+}) {
+  const [message, setMessage] = useState<string | null>(null);
+  const retry = useApiMutation(() => cancelStaffLoginInvitation(scope, invitation), {
+    suppressErrorToast: true,
+    invalidate: [staffLoginInvitationsKey(scope)],
+    invalidateOnError: true,
+    successToast: cancelledToast,
+    onSuccess: () => setMessage(null),
+    onError: (error) => setMessage(followUpMessage(error)),
+  });
+  return (
+    <div className="space-y-1">
+      <p>We couldn&apos;t confirm the invitation link was cancelled.</p>
+      <Button variant="outline" disabled={retry.isPending} onClick={() => retry.mutate()}>
+        Try cancelling again
+      </Button>
+      {message && <p role="alert">{message}</p>}
+    </div>
+  );
+}
+
+// "Invitation cancelled" only once the owner confirmed it revoked the link;
+// otherwise the panel keeps saying it could not confirm that.
+function cancelledToast(result: StaffLoginInvitation) {
+  return result.state === "cancelled" && result.revoked ? "Invitation cancelled" : undefined;
+}
+
+// A refused follow-up says what the server said, which is approved copy. A
+// changed invitation (409) shows its refreshed status instead; anything the
+// server could not settle is the product's generic retry copy.
+function followUpMessage(error: Error) {
+  if (!(error instanceof ApiError) || error.status >= 500)
+    return "Something went wrong. Try again.";
+  return error.status === 409 ? null : error.message;
+}
+
+function CancelInvitation({
+  scope,
+  invitation,
+}: {
+  scope: StaffLoginInvitationScope;
+  invitation: StaffLoginInvitation;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const cancel = useApiMutation(() => cancelStaffLoginInvitation(scope, invitation), {
+    suppressErrorToast: true,
+    invalidate: [staffLoginInvitationsKey(scope)],
+    invalidateOnError: true,
+    successToast: cancelledToast,
+    onSuccess: () => {
+      setMessage(null);
+      setConfirming(false);
+    },
+    onError: (error) => {
+      setMessage(followUpMessage(error));
+      setConfirming(false);
+    },
+  });
+  return (
+    <div className="space-y-1">
+      <Button variant="outline" onClick={() => setConfirming(true)}>
+        Cancel invitation
+      </Button>
+      {message && <p role="alert">{message}</p>}
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={(open) => !cancel.isPending && setConfirming(open)}
+        title="Cancel invitation?"
+        description={`${invitation.given_name} ${invitation.family_name} won't be able to use their invitation to join. You can invite them again later.`}
+        confirmLabel="Cancel invitation"
+        cancelLabel="Keep invitation"
+        busy={cancel.isPending}
+        onConfirm={() => cancel.mutate()}
+      />
+    </div>
+  );
+}
+
+// The current administrator re-admits an accepted recipient under their own
+// authority (#1948 D4); the server rechecks every condition.
+function GiveAccess({
+  scope,
+  invitation,
+}: {
+  scope: StaffLoginInvitationScope;
+  invitation: StaffLoginInvitation;
+}) {
+  const [message, setMessage] = useState<string | null>(null);
+  const give = useApiMutation(() => giveStaffLoginInvitationAccess(scope, invitation), {
+    suppressErrorToast: true,
+    invalidate: [staffLoginInvitationsKey(scope)],
+    invalidateOnError: true,
+    successToast: () => "Access given",
+    onSuccess: () => setMessage(null),
+    // Every refusal of the request itself says it is giving access that is
+    // refused (#1948 §10).
+    onError: (error) =>
+      setMessage(
+        error instanceof ApiError && [400, 403, 404].includes(error.status)
+          ? "You can't give this person access"
+          : followUpMessage(error),
+      ),
+  });
+  return (
+    <div className="space-y-1">
+      <Button disabled={give.isPending} onClick={() => give.mutate()}>
+        Give access
       </Button>
       {message && <p role="alert">{message}</p>}
     </div>

@@ -54,12 +54,16 @@ type StaffLoginInvitation struct {
 	InviterSubject string    `json:"inviter_subject"`
 	// StaffVersion is the Staff record version the invitation bound, so the
 	// inviter's Check again can retry the exact invitation.
-	StaffVersion int64      `json:"staff_version"`
-	State        string     `json:"state"`
-	Version      int64      `json:"version"`
-	ValidUntil   *time.Time `json:"valid_until,omitempty"`
-	CreatedAt    time.Time  `json:"created_at"`
-	UpdatedAt    time.Time  `json:"updated_at"`
+	StaffVersion int64  `json:"staff_version"`
+	State        string `json:"state"`
+	Version      int64  `json:"version"`
+	// Revoked is true once the identity owner confirmed it revoked a cancelled
+	// invitation's link; a cancelled invitation without it waits for a retry.
+	Revoked bool `json:"revoked"`
+
+	ValidUntil *time.Time `json:"valid_until,omitempty"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
 func (v StaffLoginInvitation) PageKey() (time.Time, uuid.UUID) { return v.CreatedAt, v.ID }
@@ -106,6 +110,10 @@ type StaffLoginInvitationService interface {
 	Invite(ctx context.Context, p authn.Principal, scope StaffMFARecoveryScope, id uuid.UUID, in StaffLoginInvitationInput) (StaffLoginInvitation, error)
 	List(ctx context.Context, p authn.Principal, scope StaffMFARecoveryScope, page pagination.Params) ([]StaffLoginInvitation, error)
 	Resend(ctx context.Context, p authn.Principal, scope StaffMFARecoveryScope, id, delivery uuid.UUID, expectedVersion int64) (StaffLoginInvitation, error)
+	// Cancel stops a sent, expired or waiting invitation: Helivanta first, then the owner's revoke.
+	Cancel(ctx context.Context, p authn.Principal, scope StaffMFARecoveryScope, id uuid.UUID, expectedVersion int64) (StaffLoginInvitation, error)
+	// GiveAccess admits an accepted recipient under the current administrator's own authority.
+	GiveAccess(ctx context.Context, p authn.Principal, scope StaffMFARecoveryScope, id uuid.UUID, expectedVersion int64) (StaffLoginInvitation, error)
 	// Admit runs automatic membership for a recipient who just completed setup.
 	Admit(ctx context.Context, subject, organization string) (StaffInvitationAdmission, error)
 	// RunReconciler settles uncertain owner answers and retries admission until ctx ends.

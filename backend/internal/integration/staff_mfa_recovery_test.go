@@ -62,7 +62,11 @@ func TestStaffMFAFixtureTenantsReachTheCanonicalOwnerClient(t *testing.T) {
 	}
 }
 
-type mfaNativeIdentity struct{ ineligible atomic.Bool }
+type mfaNativeIdentity struct {
+	ineligible atomic.Bool
+	// blocked names one account the owner reports ineligible; others stay eligible.
+	blocked atomic.Pointer[string]
+}
 
 func (*mfaNativeIdentity) UserState(context.Context, string, string) (loginclient.UserState, error) {
 	return loginclient.UserStateActive, nil
@@ -71,7 +75,10 @@ func (*mfaNativeIdentity) UserCredentialState(context.Context, string, string) (
 	return loginclient.CredentialStatus{State: loginclient.UserStateActive, MFARecovery: &customercontract.StaffMFARecoveryRequirement{State: "none"}}, nil
 }
 
-func (n *mfaNativeIdentity) MembershipEligible(context.Context, string, string) (bool, error) {
+func (n *mfaNativeIdentity) MembershipEligible(_ context.Context, _, subject string) (bool, error) {
+	if blocked := n.blocked.Load(); blocked != nil && *blocked == subject {
+		return false, nil
+	}
 	return !n.ineligible.Load(), nil
 }
 

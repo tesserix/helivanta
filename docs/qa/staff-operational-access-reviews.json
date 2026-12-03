@@ -1225,7 +1225,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+          "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
           "symbol": "func (m *Module) Routes("
         },
         {
@@ -1255,7 +1255,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+          "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
           "symbol": "func (m *Module) Routes("
         },
         {
@@ -1284,7 +1284,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+          "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
           "symbol": "func (m *Module) Routes("
         },
         {
@@ -1839,7 +1839,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+          "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
           "symbol": "m.registerPartnerGrantDrafts(g, deps)"
         },
         {
@@ -1871,7 +1871,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+          "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
           "symbol": "m.registerPartnerGrantDrafts(g, deps)"
         },
         {
@@ -1903,7 +1903,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+          "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
           "symbol": "m.registerPartnerGrantDrafts(g, deps)"
         },
         {
@@ -4623,7 +4623,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+          "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
           "symbol": "func (m *Module) Routes("
         },
         {
@@ -4657,7 +4657,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+          "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
           "symbol": "func (m *Module) Routes("
         },
         {
@@ -4686,7 +4686,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+          "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
           "symbol": "func (m *Module) Routes("
         },
         {
@@ -4715,7 +4715,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/iam/module.go",
-          "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+          "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
           "symbol": "func (m *Module) Routes("
         },
         {

@@ -54,3 +54,33 @@ func TestStaffInvitationErrorsUseApprovedCopy(t *testing.T) {
 		})
 	}
 }
+
+// L5: Give access refusals say so; the other copy is the invitation's.
+func TestStaffInvitationAdmissionRefusalsUseGiveAccessCopy(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		err    error
+		status int
+		code   string
+	}{
+		{"not an administrator or a failed condition", authz.ErrScopedCommandDenied, 403, "forbidden"},
+		{"foreign or inactive record", gorm.ErrRecordNotFound, 404, "not_found"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+			staffInvitationAccessError(c, tc.err)
+			require.Equal(t, tc.status, w.Code)
+			var body struct{ Error, Message string }
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+			require.Equal(t, tc.code, body.Error)
+			require.Equal(t, "You can't give this person access", body.Message)
+		})
+	}
+	// Other answers keep the invitation copy.
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	staffInvitationAccessError(c, authz.ErrScopedCredentialRevoked)
+	require.Equal(t, 401, w.Code)
+	require.Contains(t, w.Body.String(), "Sign in again to invite staff")
+}

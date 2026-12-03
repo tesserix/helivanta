@@ -18,6 +18,7 @@ export const STAFF_LOGIN_INVITATION_STATES = [
   "expired",
   "joined",
   "needs_admin",
+  "cancelled",
   "rejected",
   "abandoned",
   "unconfirmed",
@@ -37,6 +38,8 @@ export const staffLoginInvitationSchema = z
     staff_version: z.number().int().positive(),
     state: z.enum(STAFF_LOGIN_INVITATION_STATES),
     version: z.number().int().positive(),
+    // The owner confirmed it revoked a cancelled invitation's link.
+    revoked: z.boolean(),
     valid_until: instant.optional(),
     created_at: instant,
     updated_at: instant,
@@ -128,17 +131,44 @@ export async function inviteStaffToSignIn(
   return result;
 }
 
+// Resend an invitation that is sent or expired. For a cancelled one it is
+// Invite again: the same owner command, a new delivery and a new validity.
 export async function resendStaffLoginInvitation(
   scope: StaffLoginInvitationScope,
   invitation: StaffLoginInvitation,
   delivery: string,
 ) {
+  return versionedCommand(scope, invitation, "PUT", `deliveries/${id.parse(delivery)}`);
+}
+
+/** Cancels a sent, expired or waiting invitation; the owner's revoke follows. */
+export async function cancelStaffLoginInvitation(
+  scope: StaffLoginInvitationScope,
+  invitation: StaffLoginInvitation,
+) {
+  return versionedCommand(scope, invitation, "POST", "cancellation");
+}
+
+/** Gives an accepted recipient access under the current administrator's authority. */
+export async function giveStaffLoginInvitationAccess(
+  scope: StaffLoginInvitationScope,
+  invitation: StaffLoginInvitation,
+) {
+  return versionedCommand(scope, invitation, "POST", "admission");
+}
+
+async function versionedCommand(
+  scope: StaffLoginInvitationScope,
+  invitation: StaffLoginInvitation,
+  method: "PUT" | "POST",
+  action: string,
+) {
   const result = bound(
     await accountScopedRequest(
       scope,
-      `${invitationsPath(scope)}/${id.parse(invitation.id)}/deliveries/${id.parse(delivery)}`,
+      `${invitationsPath(scope)}/${id.parse(invitation.id)}/${action}`,
       undefined,
-      { method: "PUT", body: { expected_version: invitation.version } },
+      { method, body: { expected_version: invitation.version } },
     ),
     scope,
   );

@@ -32,6 +32,8 @@ func registerStaffLoginInvitations(root *platform.Router, kind string, permissio
 	root.PUT(base+"/:invitation", permission, h.inviteStaff)
 	platform.ListRoute(root, base, permission, h.staffInvitations)
 	root.PUT(base+"/:invitation/deliveries/:delivery", permission, h.resendStaffInvitation)
+	root.POST(base+"/:invitation/cancellation", permission, h.cancelStaffInvitation)
+	root.POST(base+"/:invitation/admission", permission, h.giveStaffInvitationAccess)
 }
 
 // StaffInvitationTargets reads an invitation's Staff record for IAM under one
@@ -188,6 +190,45 @@ func (h *handlers) resendStaffInvitation(c *gin.Context) {
 	respond.OK(c, view)
 }
 
+// followUpStaffInvitation runs one expected-version command on an invitation:
+// cancellation and admission share the strict body and the answer.
+func (h *handlers) followUpStaffInvitation(c *gin.Context, fail func(*gin.Context, error), run func(p authn.Principal, scope platform.StaffMFARecoveryScope, id uuid.UUID, version int64) (platform.StaffLoginInvitation, error)) {
+	p, scope, invitation, _, ok := staffInvitationRoute(c)
+	if !ok {
+		return
+	}
+	var body staffResendBody
+	if !strictBody(c, &body) {
+		return
+	}
+	if body.ExpectedVersion == nil || *body.ExpectedVersion < 1 {
+		respond.Error(c, 400, "invalid_request", "You can't invite this staff member")
+		return
+	}
+	if h.staffLoginInvitations == nil {
+		fail(c, platform.ErrStaffInvitationNotRetained)
+		return
+	}
+	view, err := run(p, scope, invitation, *body.ExpectedVersion)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	respond.OK(c, view)
+}
+
+func (h *handlers) cancelStaffInvitation(c *gin.Context) {
+	h.followUpStaffInvitation(c, staffInvitationError, func(p authn.Principal, scope platform.StaffMFARecoveryScope, id uuid.UUID, version int64) (platform.StaffLoginInvitation, error) {
+		return h.staffLoginInvitations.Cancel(c.Request.Context(), p, scope, id, version)
+	})
+}
+
+func (h *handlers) giveStaffInvitationAccess(c *gin.Context) {
+	h.followUpStaffInvitation(c, staffInvitationAccessError, func(p authn.Principal, scope platform.StaffMFARecoveryScope, id uuid.UUID, version int64) (platform.StaffLoginInvitation, error) {
+		return h.staffLoginInvitations.GiveAccess(c.Request.Context(), p, scope, id, version)
+	})
+}
+
 func (h *handlers) staffInvitations(c *gin.Context, page pagination.Params) ([]platform.StaffLoginInvitation, error) {
 	p, scope, _, _, ok := staffInvitationRoute(c)
 	if !ok {
@@ -203,6 +244,25 @@ func (h *handlers) staffInvitations(c *gin.Context, page pagination.Params) ([]p
 		return nil, nil
 	}
 	return rows, nil
+}
+
+// staffInvitationAccessError is Give access's answer: a refusal says it is the
+// giving of access that is refused (#1948 §10). Every other answer is the
+// invitation's.
+func staffInvitationAccessError(c *gin.Context, err error) {
+	if p, ok := authn.PrincipalFrom(c); ok && !time.Now().Before(p.IdleDeadline) {
+		err = authz.ErrScopedCredentialRevoked
+	}
+	switch {
+	case errors.Is(err, authz.ErrScopedCommandDenied):
+		c.Header("Cache-Control", "no-store")
+		respond.Error(c, 403, "forbidden", "You can't give this person access")
+	case errors.Is(err, staffclient.ErrNotFound), errors.Is(err, gorm.ErrRecordNotFound):
+		c.Header("Cache-Control", "no-store")
+		respond.Error(c, 404, "not_found", "You can't give this person access")
+	default:
+		staffInvitationError(c, err)
+	}
 }
 
 // staffInvitationError uses the copy approved for Workforce (#1948 §10). A

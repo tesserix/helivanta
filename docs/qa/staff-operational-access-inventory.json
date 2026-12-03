@@ -1,10 +1,10 @@
 {
   "format_version": 1,
-  "registry_sha256": "e83a0f6b5b628ac0813f24dc22fdc7c770b25acb37f449cc88b6ef40b92a345e",
+  "registry_sha256": "1aea0f6e24a666af47e1b27e78eabcc4e9bf0936ffe9be6255e9ca88ccf14456",
   "scope": "Registered HTTP routes, unauthenticated allowlist entries, async consumers and broadcasts only. This is a source-review ledger, not proof of runtime cutoff or a complete inventory of timers, external integrations and unregistered background work.",
   "summary": {
-    "total": 1360,
-    "unclassified": 1197
+    "total": 1366,
+    "unclassified": 1203
   },
   "entries": [
     {
@@ -3187,7 +3187,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+            "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -3236,7 +3236,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+            "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -4269,7 +4269,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+            "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
             "symbol": "m.registerPartnerGrantDrafts(g, deps)"
           },
           {
@@ -4316,7 +4316,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+            "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
             "symbol": "m.registerPartnerGrantDrafts(g, deps)"
           },
           {
@@ -4619,7 +4619,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+            "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -4664,7 +4664,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+            "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -4799,7 +4799,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+            "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -4977,7 +4977,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+            "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -5021,7 +5021,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+            "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
             "symbol": "func (m *Module) Routes("
           },
           {
@@ -5373,7 +5373,7 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/module.go",
-            "sha256": "e1ba019feb4aff8cdf9001c22faa3b40ee784575534a6b6daac30b2df540b452",
+            "sha256": "34512e2479210a4ad7caa69d93a2d346b20f7ebfbd723a43ff854db0f4895e68",
             "symbol": "m.registerPartnerGrantDrafts(g, deps)"
           },
           {
@@ -25000,6 +25000,38 @@
       "review": null
     },
     {
+      "id": "http workforce POST /v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/admission",
+      "kind": "http",
+      "module": "workforce",
+      "registration": {
+        "source": "backend/internal/modules/workforce/module.go",
+        "method": "POST",
+        "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/admission",
+        "permission": "workforce.login_links.manage",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": null
+    },
+    {
+      "id": "http workforce POST /v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/cancellation",
+      "kind": "http",
+      "module": "workforce",
+      "registration": {
+        "source": "backend/internal/modules/workforce/module.go",
+        "method": "POST",
+        "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/cancellation",
+        "permission": "workforce.login_links.manage",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": null
+    },
+    {
       "id": "http workforce POST /v1/workforce/hospitals/:hospital/staff/:id/login-links/:link/decision",
       "kind": "http",
       "module": "workforce",
@@ -25198,6 +25230,38 @@
       "review": null
     },
     {
+      "id": "http workforce POST /v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/admission",
+      "kind": "http",
+      "module": "workforce",
+      "registration": {
+        "source": "backend/internal/modules/workforce/module.go",
+        "method": "POST",
+        "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/admission",
+        "permission": "workforce.independent_login.manage",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": null
+    },
+    {
+      "id": "http workforce POST /v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/cancellation",
+      "kind": "http",
+      "module": "workforce",
+      "registration": {
+        "source": "backend/internal/modules/workforce/module.go",
+        "method": "POST",
+        "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/cancellation",
+        "permission": "workforce.independent_login.manage",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": null
+    },
+    {
       "id": "http workforce POST /v1/workforce/pharmacies/:pharmacy/staff/:id/mfa-recoveries/:command/cancel",
       "kind": "http",
       "module": "workforce",
@@ -25250,6 +25314,38 @@
           "Obtain named migration and QA-reset approval, deploy owner/schema first through Kargo, and verify deployed UI before release."
         ]
       }
+    },
+    {
+      "id": "http workforce POST /v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/admission",
+      "kind": "http",
+      "module": "workforce",
+      "registration": {
+        "source": "backend/internal/modules/workforce/module.go",
+        "method": "POST",
+        "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/admission",
+        "permission": "workforce.independent_login.manage",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": null
+    },
+    {
+      "id": "http workforce POST /v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/cancellation",
+      "kind": "http",
+      "module": "workforce",
+      "registration": {
+        "source": "backend/internal/modules/workforce/module.go",
+        "method": "POST",
+        "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/cancellation",
+        "permission": "workforce.independent_login.manage",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": null
     },
     {
       "id": "http workforce POST /v1/workforce/suppliers/:supplier/staff/:id/mfa-recoveries/:command/cancel",

@@ -2440,7 +2440,7 @@ IAM migration `0061_iam_staff_account_unlocks` is additive, tenant-isolated and
 append-only, and grants the system pool only the identifier columns the
 reconciler selects.
 
-## Staff sign-in invitations, slice 1 (#1948)
+## Staff sign-in invitations, slices 1 and 2 (#1948)
 
 Design: [invite a staff member to sign in](../superpowers/specs/2026-12-02-invite-staff-login-design.md).
 Gate `staff_login_invitations` (owner `workforce`, dependencies `staff_core` and
@@ -2457,8 +2457,52 @@ registers, with the authenticator reset's family permission
 - `GET .../staff/:id/login-invitations`: cursor page, newest first, audited
   (`staff_login_invitation_read`).
 - `PUT .../staff/:id/login-invitations/:invitation/deliveries/:delivery` with
-  `{expected_version}`: resend by the inviting administrator only (owner change
-  O2 is not used in this slice). It extends validity by seven days.
+  `{expected_version}`: resend by any current authorised administrator (owner
+  change O2: the owner scope keeps the original inviter and records the
+  requester). It extends validity by seven days. For a `cancelled` invitation it
+  is **Invite again**: the same owner command (one command per email per
+  workspace), a new delivery and a new validity, refused with 409
+  `invitation_exists` while another invitation or an account link holds the
+  Staff record, or while the owner's revoke is unconfirmed (`revoked` false), or
+  when the Staff record changed since the invitation (409 `staff_changed`).
+  A delivery the owner revoked or replaced is never reused (409);
+  an owner refusal (400, 404, 409) of the new delivery leaves the invitation
+  `cancelled` and of a resend leaves it `sent`. An unreadable 200/202 answer is
+  not a refusal: the owner may have sent the email, so the invitation is
+  `unresolved` (200), settled only by replaying the same delivery.
+- `POST .../staff/:id/login-invitations/:invitation/cancellation` with
+  `{expected_version}`: **Cancel invitation** for `sent`, `needs_admin` or
+  expired invitations, 200 with the invitation. Helivanta moves first: a
+  status-guarded transition to `cancelled` (audit
+  `staff_login_invitation_cancelled`) blocks admission at once. The owner's
+  revoke (`staffclient.RevokeInvitation`, scope `ActorSubject` the original
+  inviter and `RequestedBy` the cancelling administrator) follows with the
+  UUIDv7 `revocation_id` stored on the row. A confirmed revoke sets `revoked_at`
+  (audit `staff_login_invitation_revoked`). A lost answer leaves the invitation
+  `cancelled`; it is retried with the same `revocation_id` only by an
+  administrator's own later `POST .../cancellation` at the current version, never
+  by the reconciler or a read. The owner revokes every delivery
+  through its latest attempt and names that attempt, which after an invitee
+  renewal is one Helivanta never stored, so any successful receipt for the stored
+  `revocation_id` that names a delivery confirms it (Invite again needs that
+  confirmation, so no later product delivery exists). An owner error or a receipt
+  naming no delivery is logged as an error and leaves `revoked` false. A cancel of an invitation still sending, joined or
+  ended is 409.
+- `POST .../staff/:id/login-invitations/:invitation/admission` with
+  `{expected_version}`: **Give access** for a `needs_admin` invitation. The
+  current administrator (their own five-minute authentication, tenant admin,
+  manager access to an active Staff record) re-admits the recipient as role-free
+  `staff_member`, attributed to them (`membership_enroll` actor and
+  `staff_login_invitation_admitted` audit), after rechecking in one request the
+  state and version, the stored account subject (never the administrator
+  themselves), the active Staff record, `MembershipEligible` and the
+  `staff_login_invitations` capability. Any failure, or an unknown answer, adds
+  no membership: 401 stale sign-in, 403 not an administrator, an ineligible
+  account, a disabled capability or an ended earlier membership (Cancel is then
+  the only exit), 404 foreign or inactive record; every 403 and 404 says "You
+  can't give this person access". 409 stale version or another state, 503 "Something went wrong.
+  Try again." when nothing was stored. There is no `valid_until` bound: the
+  recipient already accepted within validity.
 
 IDs are canonical lowercase UUIDv7; bodies are at most 4 KiB, strictly decoded
 and run through the owner's `staffcontract.DecodeStaffContact`; responses are
@@ -2466,8 +2510,8 @@ and run through the owner's `staffcontract.DecodeStaffContact`; responses are
 `staff_id`, `email`, `given_name`, `family_name`, `account_subject`,
 `inviter_subject`, `staff_version` (the bound Staff version, so the inviter's
 Check again can retry the exact invitation), `state` (`sending`, `unresolved`,
-`sent`, `expired`, `joined`, `needs_admin`, `rejected`, `abandoned`,
-`unconfirmed`), `version`, `valid_until`, `created_at` and `updated_at`.
+`sent`, `expired`, `joined`, `needs_admin`, `cancelled`, `rejected`, `abandoned`,
+`unconfirmed`), `version`, `revoked` (the invitation is `cancelled` and the owner confirmed it revoked the link; false in every other state), `valid_until`, `created_at` and `updated_at`.
 
 Authority is the reset's (`authorizeStaffRecovery`): five-minute authentication,
 current credential and membership, and a current tenant administrator; Workforce
@@ -2485,6 +2529,15 @@ with its `Retry-After`); 503 `invitation_unconfirmed` after the invitation was
 stored, or 503 `invitation_unavailable` ("Something went wrong. Try again.")
 when nothing was stored.
 
+IAM migration `0063_iam_staff_login_invitation_followup` (slice 2, additive)
+widens the ledger: state `cancelled`; `revocation_id`, `revoked_at` and
+`resume_state` (where a refused resend or invite again puts the invitation back);
+`needs_admin` is no longer final (`needs_admin` to `joined` or `cancelled`),
+`sent`, `expired`, `sending` and `unresolved` may reach `cancelled`, and
+`cancelled` may return to `sending`. A revocation is chosen only when the
+invitation is cancelled and confirmed once; `joined` stays final. RLS, the
+no-delete triggers and the append-only history are unchanged.
+
 IAM migration `0062_iam_staff_login_invitations` adds the ledger
 `iam_staff_login_invitations` and the append-only
 `iam_staff_login_invitation_history`. The intent, its owner command ID and
@@ -2499,9 +2552,13 @@ owner refuses, limits or does not confirm the resend, so the earlier `sent`
 state and validity stand and the unsent delivery ID is never retained. The email and names stay in the
 ledger only: audit rows carry identifiers and state, and no event is added.
 
-Only the administrator's own fresh request sends owner Create and Deliver: the
-inviting administrator's Check again repeats `PUT .../login-invitations/:invitation`
-with the same input, which replays the retained delivery ID. Only
+Only an administrator's own fresh request sends an owner mutation (Create,
+Deliver or Revoke). Any current administrator's Check again repeats
+`PUT .../login-invitations/:invitation` with the same input, which replays the
+retained delivery ID as that administrator (`RequestedBy`); Create takes no
+requester, so only the inviter's own request retries a lost Create, and another
+administrator's request waits for the reconciler's read-only receipt to record
+the account. Only
 `*_action_required`, `complete` and `already_verified` count as sent; a delivery
 answered `expired`, `superseded` or `consumed` is `unconfirmed`, and
 `proof_unresolved` stays `unresolved`. The reconciler
@@ -2527,6 +2584,7 @@ disabled capability, or an inviter without that authority (`needs_admin`),
 answers the owner's receipt with `Helivanta-Workspace-Access: pending` and parks
 nothing. The flag must stay off for every tenant until slice 2 ships: a
 `needs_admin` invitation holds its Staff record until another administrator
-resolves it. Cancel, another
-administrator's resend or admission, and the one-person workspace rule are later
-slices.
+resolves it, which slice 2's Give access and Cancel invitation now do. The
+one-person workspace rule (D3, slice 3) is not implemented: in a workspace with
+a single owner or hospital, the joined account's link still needs a second
+reviewer who does not exist.

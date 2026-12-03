@@ -82,8 +82,10 @@ link is a precondition for hospital operational access (ADR-0049).
 - **What the link grants.** Nothing durable outside its own row: every consumer
   (Staff actor, posting and leave discovery, assignment-target qualification,
   account recovery) reads the current `active` link at use. Rejection or
-  revocation therefore ends everything the link enabled; it writes no IAM
-  membership, assignment or session.
+  revocation therefore ends every capability the link enabled; it writes no IAM
+  membership, assignment or session. Actions already completed under the link
+  (for example stocktake evidence or posting approvals) keep their attribution,
+  because history is preserved, not erased.
 
 Rejected: treating the invitee's mailbox proof as the second party (the
 recipient is the subject) and letting Helivanta support approve (no standing

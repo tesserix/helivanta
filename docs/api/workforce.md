@@ -711,8 +711,8 @@ rejects it (version 3 `rejected`, which ends the link). The proposer and the
 linked account cannot decide it. Any other owner count or topology, or one that
 cannot be verified, gives a normal `pending` proposal. IAM records the owners'
 notice (`GET /v1/iam/login-link-reviews`, see [governance](staff-governance.md)).
-The admission's audit row records `authorization_mode` and the verified
-`owner_membership_id`. Hospital employers only: independent pharmacy and supplier
+The admission's audit row records `authorization_mode` and the IAM-verified
+`owner_membership_id` (the database does not recheck it against IAM). Hospital employers only: independent pharmacy and supplier
 links keep strict review until slice 4 (#1965).
 Only one pending or active link may exist per staff member or per subject within a hospital.
 Inactivation revokes pending/active links atomically, including through enrollment;

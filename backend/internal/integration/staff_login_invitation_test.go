@@ -1228,6 +1228,7 @@ func TestStaffLoginInvitationUnreadableDeliveryIsUncertain(t *testing.T) {
 		require.Equal(t, "unresolved", held.State)
 		require.Equal(t, delivery, held.DeliveryID, "the delivery the owner may have sent is retained")
 		f.owner.deliverUnreadable = false
+		// The stale expected_version is deliberate: a replay of the held delivery settles before the version check.
 		response = f.call("PUT", f.path+"/"+id+"/deliveries/"+delivery, "manager", body, 200)
 		require.Contains(t, response.Body.String(), `"state":"sent"`)
 		require.Equal(t, delivery, f.record(id).DeliveryID)

@@ -7116,6 +7116,10 @@
       "capability": "pharmacy_payables"
     },
     {
+      "key": "pharmacy.licence_setup",
+      "capability": "pharmacy_catalogue"
+    },
+    {
       "key": "pharmacy.tally_export",
       "capability": "pharmacy_payables"
     },

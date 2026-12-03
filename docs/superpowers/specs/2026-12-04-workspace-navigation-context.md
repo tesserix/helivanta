@@ -26,6 +26,15 @@ effective account capability snapshot; no subscription-management workflow is
 introduced. Existing independent employer/Staff actions retain their current
 source checks. The registration is immutable and this slice adds no migration.
 
+The owner clarified the subsequent scopes: a hospital sees the complete HMS
+catalogue with greyed modules until entitled, enabled by its owner and set up;
+standalone products see only their subscribed product modules. The current
+platform release flags do not represent tenant subscriptions or owner enablement.
+Those catalogue/configuration/readiness owners and their transitions need their
+own completed slices, including authoritative entitlement checks. See the
+[scope-by-scope acceptance cases](../../../test%20cases/workspace-module-onboarding-cases.md).
+Ambulance signup is not part of the current hospital/pharmacy onboarding contract.
+
 Verify hospital/pharmacy kinds, unchanged kind after later registrations, ordinary
 members, tenant/subject drift, unknown/ambiguous source, dependency failures,
 release-off behavior and account switching. Observe the rendered regression fail

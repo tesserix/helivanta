@@ -78,7 +78,7 @@ export type ZoneHue = "rose" | "amber" | "violet";
 export type ZoneGroup = "overview" | "care" | "operations" | "admin";
 
 export type Zone = {
-  workspaceKinds?: WorkspaceKind[];
+  workspaceKinds: WorkspaceKind[] | "shared";
   key: string;
   label: string;
   /** Shown under the icon on a collapsed rail; at most 9 characters (#1286 D2). */
@@ -101,6 +101,7 @@ export type Zone = {
 export const ZONES: Zone[] = [
   {
     key: "dashboard",
+    workspaceKinds: "shared",
     width: "full",
     label: "Dashboard",
     railLabel: "Dashboard",
@@ -575,6 +576,7 @@ export const ZONES: Zone[] = [
   },
   {
     key: "docs",
+    workspaceKinds: "shared",
     label: "Documentation",
     railLabel: "Docs",
     icon: BookOpen,
@@ -587,6 +589,7 @@ export const ZONES: Zone[] = [
   },
   {
     key: "settings",
+    workspaceKinds: "shared",
     label: "Settings",
     railLabel: "Settings",
     icon: Settings,
@@ -641,7 +644,7 @@ export function visibleZones(
   can: (permission: string) => boolean,
   released: (key: ReleaseCapabilityKey | "baseline" | undefined) => boolean,
   zones: Zone[] = ZONES,
-  workspaceKind?: WorkspaceKind | null,
+  workspaceKind: WorkspaceKind | null = null,
 ): Zone[] {
   return zones
     .map((zone) => {
@@ -649,9 +652,7 @@ export function visibleZones(
         const capability = capabilityForPage(page.href);
         const kinds = page.workspaceKinds ?? zone.workspaceKinds;
         return (
-          (workspaceKind === undefined ||
-            !kinds ||
-            (workspaceKind !== null && kinds.includes(workspaceKind))) &&
+          (kinds === "shared" || (workspaceKind !== null && kinds.includes(workspaceKind))) &&
           capability !== undefined &&
           released(capability) &&
           (can(page.permission) || page.alternativePermissions?.some(can))

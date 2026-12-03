@@ -3,7 +3,7 @@ import { ZONES, activePage, railName, visibleZones, type Zone } from "./zones";
 const permissionZones = (
   can: Parameters<typeof visibleZones>[0],
   zones?: Parameters<typeof visibleZones>[2],
-) => visibleZones(can, () => true, zones);
+) => visibleZones(can, () => true, zones, "hospital");
 
 // Mirrors the real can() semantics (packages/api/src/permissions.tsx):
 // "public" always resolves true, everything else must be explicitly

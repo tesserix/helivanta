@@ -39,6 +39,7 @@ func TestWorkspaceContextUsesOnlyTheTenantOnboardingRegistration(t *testing.T) {
 	require.Equal(t, "no-store", got.Header().Get("Cache-Control"))
 	require.Equal(t, 503, read("foreign").Code)
 	require.Equal(t, 401, read("unknown").Code)
+	require.Equal(t, 400, testutil.Do(r, "GET", "/v1/workforce/workspace-context?tenant_id="+testutil.TenantB, "member", "").Code)
 	second := uuid.Must(uuid.NewV7()).String()
 	require.Equal(t, 200, testutil.Do(r, "PUT", "/v1/workforce/hospitals/"+second, "owner", `{"name":"SYN Later Hospital"}`).Code)
 	require.JSONEq(t, got.Body.String(), read("member").Body.String(), "later modules do not redefine onboarding")

@@ -5,23 +5,25 @@ import { WorkspaceConnections } from "./workspace-connections";
 
 afterEach(() => vi.unstubAllGlobals());
 
-function permissions(data: string[], released?: string[]) {
+function permissions(data: string[], released?: string[], kind = "hospital") {
   const scope = {
     tenantId: "11111111-1111-1111-1111-111111111111",
     subject: "TEST-workspace-user",
   };
   const fetcher = vi.fn(async (url: string) =>
-    url.endsWith("/workspace/release-capabilities")
-      ? Response.json(releaseSnapshotForTest(scope, released))
-      : url.endsWith("/iam/me/permissions")
-        ? new Response(
-            JSON.stringify({
-              tenant_id: "11111111-1111-1111-1111-111111111111",
-              subject: "TEST-workspace-user",
-              data,
-            }),
-          )
-        : new Response(null, { status: 404 }),
+    url.endsWith("/workforce/workspace-context")
+      ? Response.json({ tenant_id: scope.tenantId, subject: scope.subject, kind })
+      : url.endsWith("/workspace/release-capabilities")
+        ? Response.json(releaseSnapshotForTest(scope, released))
+        : url.endsWith("/iam/me/permissions")
+          ? new Response(
+              JSON.stringify({
+                tenant_id: "11111111-1111-1111-1111-111111111111",
+                subject: "TEST-workspace-user",
+                data,
+              }),
+            )
+          : new Response(null, { status: 404 }),
   );
   vi.stubGlobal("fetch", fetcher);
   return fetcher;
@@ -52,9 +54,11 @@ it("explains reviewer-only access without requesting pharmacy data", async () =>
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
   expect(
     fetcher.mock.calls.every(([url]) =>
-      ["/iam/me/permissions", "/workspace/release-capabilities"].some((path) =>
-        String(url).endsWith(path),
-      ),
+      [
+        "/iam/me/permissions",
+        "/workspace/release-capabilities",
+        "/workforce/workspace-context",
+      ].some((path) => String(url).endsWith(path)),
     ),
   ).toBe(true);
 });
@@ -77,5 +81,21 @@ it("does not advertise unreleased supplier work even to a permission-eligible ow
     ).toBe(true),
   );
   expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+  expect(screen.queryByRole("link")).not.toBeInTheDocument();
+});
+
+it("does not advertise hospital supplier modules to a standalone pharmacy with broad permissions", async () => {
+  const fetcher = permissions(
+    ["supply.directory.read", "pharmacy.catalogue.read"],
+    undefined,
+    "pharmacy",
+  );
+  renderWithProviders(<WorkspaceConnections current="pharmacy" />);
+  await waitFor(() =>
+    expect(fetcher.mock.calls.some(([url]) => url.endsWith("/workforce/workspace-context"))).toBe(
+      true,
+    ),
+  );
+  expect(screen.queryByRole("heading", { name: "Supply Connect" })).not.toBeInTheDocument();
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
 });

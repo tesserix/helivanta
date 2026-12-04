@@ -27,6 +27,8 @@ type pharmacyOrganization struct {
 	OrganizationFields `gorm:"embedded"`
 	OnboardingStatus   string    `json:"onboarding_status"`
 	CreatedAt          time.Time `json:"created_at" gorm:"autoCreateTime:false;default:now()"`
+	// Set only by the list, so the dashboard can prompt without an audited profile read (#1767).
+	BusinessProfileComplete *bool `json:"business_profile_complete,omitempty" gorm:"->"`
 }
 
 func (pharmacyOrganization) TableName() string                 { return "pharmacy_organizations" }
@@ -72,9 +74,11 @@ func registryRoutes(g *platform.Router, deps platform.Deps) {
 		c.Header("Cache-Control", "no-store")
 		respond.OK(c, countryprofile.Configuration())
 	})
-	platform.ListRoute(g, "/pharmacies", PermCatalogueRead, h.listOrganizations)
+	platform.QueryListRoute(g, "/pharmacies", PermCatalogueRead, []platform.QueryFilter{{Key: "business_profile"}}, h.listOrganizations)
+	g.GET("/pharmacies/:pharmacy", PermCatalogueRead, h.getOrganization)
 	g.PUT("/pharmacies/:pharmacy", PermAccessManage, h.putOrganization)
 	g.GET("/pharmacies/:pharmacy/business-profile", PermAccessManage, h.getBusinessProfile)
+	g.PUT("/pharmacies/:pharmacy/business-profile", PermAccessManage, h.putBusinessProfile)
 	platform.ListRoute(g, "/pharmacies/:pharmacy/outlets", PermCatalogueRead, h.listOutlets)
 	g.GET("/pharmacies/:pharmacy/outlets/:outlet", PermCatalogueRead, h.getOutlet)
 	g.PUT("/pharmacies/:pharmacy/outlets/:outlet", PermAccessManage, h.putOutlet)
@@ -122,9 +126,27 @@ func (h *catalogueHandlers) listOrganizations(c *gin.Context, params pagination.
 	if !ok {
 		return nil, nil
 	}
+	missing := false
+	switch c.Query("business_profile") {
+	case "":
+	case "missing":
+		missing = true
+	default:
+		respond.Error(c, 400, "invalid_request", "business_profile must be missing")
+		return nil, nil
+	}
 	var rows []pharmacyOrganization
+	// Only a registry manager can save details, so only a manager has pharmacies to complete (#1767).
+	if missing && !registryManager(c) {
+		return rows, nil
+	}
 	err := h.db.WithTenant(c.Request.Context(), p.TenantID, func(tx *gorm.DB) error {
-		return tenantdb.ApplyKeyset(tx, params).Select(organizationColumns).Where(`tenant_id=? AND (? OR EXISTS (
+		q := tx
+		if missing {
+			q = tx.Where(`NOT EXISTS (SELECT 1 FROM pharmacy_business_profiles m WHERE m.tenant_id=pharmacy_organizations.tenant_id AND m.pharmacy_id=pharmacy_organizations.id)`)
+		}
+		return tenantdb.ApplyKeyset(q, params).Select(organizationColumns+`,EXISTS (SELECT 1 FROM pharmacy_business_profiles b
+  WHERE b.tenant_id=pharmacy_organizations.tenant_id AND b.pharmacy_id=pharmacy_organizations.id) AS business_profile_complete`).Where(`tenant_id=? AND (? OR EXISTS (
   SELECT 1 FROM pharmacy_outlets o JOIN pharmacy_outlet_access a ON a.tenant_id=o.tenant_id AND a.outlet_id=o.id
   WHERE o.tenant_id=pharmacy_organizations.tenant_id AND o.pharmacy_id=pharmacy_organizations.id AND a.subject=?))`, p.TenantID, registryManager(c), p.Subject).Find(&rows).Error
 	})
@@ -133,6 +155,44 @@ func (h *catalogueHandlers) listOrganizations(c *gin.Context, params pagination.
 	}
 	return rows, nil
 }
+
+// getOrganization is one pharmacy the caller can see, for a page that must name it (#1938):
+// the list's row and visibility rule, bounded to one id, with the caller's access level.
+// A pharmacy outside that rule, or another tenant's, is not found.
+func (h *catalogueHandlers) getOrganization(c *gin.Context) {
+	p, _, ok := pharmacyPrincipal(c)
+	if !ok {
+		return
+	}
+	id, ok := registryID(c, "pharmacy")
+	if !ok {
+		return
+	}
+	manager := registryManager(c)
+	var row pharmacyOrganization
+	err := h.db.WithTenant(c.Request.Context(), p.TenantID, func(tx *gorm.DB) error {
+		if err := pharmacyVisible(tx, p, id, manager); err != nil {
+			return err
+		}
+		return tx.Select(organizationColumns+`,EXISTS (SELECT 1 FROM pharmacy_business_profiles b
+  WHERE b.tenant_id=pharmacy_organizations.tenant_id AND b.pharmacy_id=pharmacy_organizations.id) AS business_profile_complete`).
+			Where("tenant_id=? AND id=?", p.TenantID, id).Take(&row).Error
+	})
+	if err != nil {
+		catalogueError(c, err)
+		return
+	}
+	// Only a registry manager may change the pharmacy or its details.
+	level := "reader"
+	if manager {
+		level = "manager"
+	}
+	respond.OK(c, struct {
+		pharmacyOrganization
+		AccessLevel string `json:"access_level"`
+	}{row, level})
+}
+
 func (h *catalogueHandlers) putOrganization(c *gin.Context) {
 	p, _, ok := pharmacyPrincipal(c)
 	if !ok {
@@ -169,7 +229,7 @@ func (h *catalogueHandlers) putOrganization(c *gin.Context) {
 		return tx.Create(&result).Error
 	})
 	if err != nil {
-		stockError(c, err)
+		registryWriteError(c, err, "pharmacy")
 		return
 	}
 	respond.OK(c, result)
@@ -272,7 +332,7 @@ func (h *catalogueHandlers) putOutlet(c *gin.Context) {
 		return tx.Create(&result).Error
 	})
 	if err != nil {
-		stockError(c, err)
+		registryWriteError(c, err, "outlet")
 		return
 	}
 	respond.OK(c, result)

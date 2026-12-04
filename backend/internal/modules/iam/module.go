@@ -57,6 +57,9 @@ type Module struct {
 	profiles           UserProfileReader
 	assignmentIdentity AssignmentIdentityReader
 	membershipIdentity MembershipIdentityReader
+	// sessions ends the Zitadel session on sign-out (#915 spec D4). See
+	// SetZitadelSessionEnder.
+	sessions ZitadelSessionEnder
 }
 
 func New(checker *RevocationChecker) *Module { return &Module{checker: checker} }
@@ -75,6 +78,17 @@ func (m *Module) SetUserStateChecker(u UserStateChecker) *Module {
 	m.userState = u
 	return m
 }
+
+// SetZitadelSessionEnder wires sign-out's Zitadel session delete (#915 spec
+// D4). Unset, sign-out still revokes and logs the skipped delete at error
+// level, the same direction as a failed one.
+func (m *Module) SetZitadelSessionEnder(e ZitadelSessionEnder) *Module {
+	m.sessions = e
+	return m
+}
+
+// ZitadelSessionEnderForTest exposes bootstrap's sign-out dependency.
+func (m *Module) ZitadelSessionEnderForTest() ZitadelSessionEnder { return m.sessions }
 
 // SetUserProfileReader wires GET /me/profile's Zitadel read; unset, the route answers 503.
 func (m *Module) SetAssignmentIdentityReader(r AssignmentIdentityReader) *Module {
@@ -181,6 +195,27 @@ var hospitalStocktakeTemplatesAfterSchema string
 
 //go:embed staff_mfa_fences.sql
 var staffMFAFencesSchema string
+
+//go:embed staff_login_invitation_followup.sql
+var staffLoginInvitationFollowupSchema string
+
+//go:embed staff_account_unlocks.sql
+var staffAccountUnlocksSchema string
+
+//go:embed security_keys.sql
+var securityKeysSchema string
+
+//go:embed parked_sessions.sql
+var parkedSessionsSchema string
+
+//go:embed oidc_handshakes.sql
+var oidcHandshakesSchema string
+
+//go:embed security_keys_guard.sql
+var securityKeysGuardSchema string
+
+//go:embed staff_selection_audit_recapture.sql
+var staffSelectionAuditRecaptureSchema string
 
 func (m *Module) Migrations() []tenantdb.Migration {
 	return []tenantdb.Migration{{
@@ -364,7 +399,7 @@ CREATE TABLE IF NOT EXISTS login_account_choice (
 );
 CREATE INDEX IF NOT EXISTS login_account_choice_expires_at_idx ON login_account_choice (expires_at);
 `,
-	}, {ID: "0054_iam_staff_mfa_fences", SQL: staffMFAFencesSchema}, {ID: "0055_iam_stocktake_operating_templates", SQL: stocktakeTemplatesBeforeSchema + operatingTemplatesStocktakeSchema + stocktakeTemplatesAfterSchema}, {ID: "0056_iam_pharmacy_stocktake_templates", SQL: hospitalStocktakeTemplatesBeforeSchema + hospitalStocktakeTemplatesSchema + hospitalStocktakeTemplatesAfterSchema}}
+	}, {ID: "0054_iam_staff_mfa_fences", SQL: staffMFAFencesSchema}, {ID: "0055_iam_stocktake_operating_templates", SQL: stocktakeTemplatesBeforeSchema + operatingTemplatesStocktakeSchema + stocktakeTemplatesAfterSchema}, {ID: "0056_iam_pharmacy_stocktake_templates", SQL: hospitalStocktakeTemplatesBeforeSchema + hospitalStocktakeTemplatesSchema + hospitalStocktakeTemplatesAfterSchema}, {ID: "0057_iam_security_keys", SQL: staffSelectionAuditRecaptureSchema + securityKeysSchema + securityKeysGuardSchema}, {ID: "0058_iam_manual_person_source_import", SQL: manualPersonSourceBeforeSchema + manualPersonSourceContractSchema + manualPersonSourceSchema}, {ID: "0059_iam_parked_sessions", SQL: parkedSessionsSchema}, {ID: "0060_iam_oidc_handshakes", SQL: oidcHandshakesSchema}, {ID: "0061_iam_staff_account_unlocks", SQL: staffAccountUnlocksSchema}, {ID: "0062_iam_staff_login_invitations", SQL: staffLoginInvitationsSchema}, {ID: "0063_iam_staff_login_invitation_followup", SQL: staffLoginInvitationFollowupSchema}, {ID: "0064_iam_login_link_reviews", SQL: loginLinkReviewsSchema}}
 }
 
 type role struct {
@@ -582,7 +617,7 @@ func (m *Module) Routes(r *platform.Router, deps platform.Deps) {
 	m.registerMembershipEnrollments(g, deps)
 	registerStaffAccounts(g, deps)
 
-	rev := &revocationHandlers{db: deps.DB, bus: deps.Bus, checker: m.checker, roles: deps.Roles}
+	rev := &revocationHandlers{db: deps.DB, bus: deps.Bus, checker: m.checker, roles: deps.Roles, sessions: m.sessions}
 	// NoTenantMembership: a member whose membership was just revoked must
 	// still be able to end their own session (#781). adminRevoke is the
 	// opposite — it requires both PermCredentialRevoke (membership

@@ -34,12 +34,6 @@ import { AccountPresentationsProvider } from "./account-identity";
 import { BrandLogo, TesserixFooter } from "./branding";
 import { HelivantaMark } from "./brand-mark.generated";
 import { BrandThemeContext } from "./brand-theme";
-import {
-  endZitadelSession,
-  IDLE_ENDED_MARK,
-  SIGNED_OUT_MARK,
-  type SessionEndMark,
-} from "./zitadel-session";
 import { createIdleTracker, WARNING_LEAD_MS, type IdleTracker } from "./idle-timer";
 import { IdleWarning } from "./idle-warning";
 import { AccountMenu } from "./account-menu";
@@ -47,6 +41,41 @@ import { CHROME_FLAG_ATTRIBUTES, NAVIGATION_KEY, flagAttributeValue } from "./ch
 
 // Navigation stays within the unified app. Sign-out remains a POST because
 // it revokes server-side credentials.
+
+// How a session ended, for the wording /login shows (#915 spec D5). The shell's
+// POST /logout sets the helivanta_ended cookie from it: `signed_out` is its
+// default, `idle` is #848 D6's inactivity, and `none` sets nothing, for a
+// session that ended for another reason (a revoked membership, a lapsed exp)
+// that neither wording describes.
+type SessionEnd = "signed_out" | "idle" | "none";
+
+// Ends this browser's session through the shell's POST /logout, which revokes
+// it (#781), ends the Zitadel session server-side (#915 spec D4) and sets the
+// session-end cookie, then lands on /login. Nothing in the browser holds an
+// IdP token any more, so there is no Zitadel redirect to make.
+//
+// Only the route's own `{ ok: true }` counts as signed out. Anything else, an
+// unreachable /logout included, lands on /login?signout=failed (#915 C1),
+// except idle teardown (below):
+// plain /login would run the session check, which could resume the previous
+// person's session if the revoke never happened. The person must still be
+// able to leave a shared workstation, so the navigation always happens.
+async function endBrowserSession(ended: SessionEnd): Promise<void> {
+  let confirmed = false;
+  try {
+    const res = await fetch(ended === "signed_out" ? "/logout" : `/logout?ended=${ended}`, {
+      method: "POST",
+    });
+    confirmed = res.ok && ((await res.json()) as { ok?: unknown }).ok === true;
+  } catch {
+    // Unconfirmed: the failure landing below.
+  }
+  // Idle teardown ends only this session (#848 D6): its token is already
+  // refused by its own deadline, so nothing can resume it, and the failure
+  // page's retry would revoke every session of the person. It always lands
+  // on the inactivity wording, which /logout sets either way.
+  window.location.href = confirmed || ended === "idle" ? "/login" : "/login?signout=failed";
+}
 
 // Same-tab writes fire no `storage` event, and unwritable storage keeps the flag in memory.
 const flagListeners = new Set<() => void>();
@@ -329,16 +358,11 @@ export function HmsShell({
   tenantPicker?: ReactNode;
   /**
    * An override for the ENTIRE sign-out sequence, for a caller that needs
-   * something this package's own default cannot express. Not needed for
-   * ordinary Zitadel-ending sign-out any more — see the default path's
-   * comment below for why that turned out to be true everywhere, not only
-   * in the shell app.
+   * something this package's own default cannot express.
    *
-   * A caller-supplied `onSignOut` owns navigation end to end and must not
-   * return normally on success if it navigates: `handleSignOut` below
-   * does not navigate after it, specifically so a redirect it starts
-   * (e.g. through an IdP's own logout) is never raced by a second,
-   * competing navigation to `/login`.
+   * A caller-supplied `onSignOut` owns navigation end to end:
+   * `handleSignOut` below does not navigate after it, so a navigation it
+   * starts is never raced by a second, competing one to `/login`.
    */
   onSignOut?: () => void | Promise<void>;
   children: ReactNode;
@@ -370,8 +394,8 @@ export function HmsShell({
   const closeOverlays = () => setMenuOpen(false);
 
   // Idle-session tracking (design spec D2/D4/D7). Mounted here, not in
-  // apps/shell, for the exact reason endZitadelSession's doc comment
-  // records for sign-out: every app that renders HmsShell — medicore,
+  // apps/shell, for the same reason as sign-out: every app that renders
+  // HmsShell — medicore,
   // pharmacy, lab, not only the shell's own dashboard — must count as
   // "active" while a clinician works in it, or they get signed out
   // mid-consultation while the feature looks implemented.
@@ -421,26 +445,26 @@ export function HmsShell({
   // idle expiry, #781's revocation watermark, or a lapsed `exp`, so
   // teardown always runs. `mark` is separate from "should teardown run at
   // all": it is ONLY about which wording `/login` shows afterwards, and
-  // is `IDLE_ENDED_MARK` for onExpire (a client timer reaching the
+  // is `"idle"` for onExpire (a client timer reaching the
   // deadline is definitionally idle) and for a 401 whose `ApiError.code`
-  // is specifically `"session_idle"`, `undefined` for any other 401 code
+  // is specifically `"session_idle"`, `"none"` for any other 401 code
   // (review finding: tearing down is correct for those too, but claiming
   // inactivity when the real cause was a revoked membership or an
   // ordinary token lapse is its own false claim, so those get /login's
   // neutral wording instead — see reportActivity's catch for the code
   // check).
   //
-  // Deliberately NOT subject-wide revocation (that is sign-out's #781
-  // semantics, driven through handleSignOut below): ending every device's
-  // session because ONE ward terminal sat idle would sign a clinician out
-  // of their office desktop and phone too.
+  // This-browser-only (#848 D6): POST /logout?ended=idle asks the API to end
+  // only this session (sign-out with scope=session), which deletes this
+  // token's Zitadel session and writes no watermark, so the person's other
+  // sessions, on other devices, stay signed in. The API admits an idle
+  // session to that route alone (#915 I1).
   //
   // tornDownRef guards against running this twice — onExpire's timer and a
   // 401 from a THEN-in-flight activity call can both fire once the
-  // deadline has passed, and endZitadelSession() must only ever be asked
-  // to navigate once.
+  // deadline has passed, and teardown must only ever navigate once.
   const tornDownRef = useRef(false);
-  const endIdleSession = useCallback((mark: SessionEndMark | undefined) => {
+  const endIdleSession = useCallback((mark: Exclude<SessionEnd, "signed_out">) => {
     if (tornDownRef.current) return;
     tornDownRef.current = true;
     // Same reasoning as handleSignOut's calls below: an idle timeout ends
@@ -455,22 +479,8 @@ export function HmsShell({
     clearPermissionsCache();
     clearRenewAt();
     notifySessionChanged();
-    void (async () => {
-      try {
-        await fetch("/logout", { method: "POST" });
-      } catch {
-        // Same reasoning as handleSignOut below: the browser must still
-        // end up on a signed-out-looking page even if the Helivanta session
-        // revoke call itself is unreachable.
-      }
-      // endZitadelSession() itself does the sessionStorage.setItem for
-      // `mark`, immediately before it navigates — see that function's own
-      // doc comment for why it, and only it, may ever set one of these
-      // marks (review finding: two call sites each stamping their own
-      // mark is what previously left BOTH marks in sessionStorage at
-      // once).
-      await endZitadelSession(mark);
-    })();
+    // One request names one wording, so two marks can never coexist.
+    void endBrowserSession(mark);
   }, []);
 
   // Reports genuine interaction to the server and folds the response back
@@ -502,7 +512,7 @@ export function HmsShell({
         // inactivity did it, so those pass `undefined` and get the
         // neutral greeting instead.
         if (err instanceof ApiError && err.status === 401) {
-          endIdleSession(err.code === "session_idle" ? IDLE_ENDED_MARK : undefined);
+          endIdleSession(err.code === "session_idle" ? "idle" : "none");
         }
       });
   }, [endIdleSession]);
@@ -527,9 +537,9 @@ export function HmsShell({
       // teardown a server-side 401 (reportActivity's catch, above) does —
       // see endIdleSession's own comment for why both triggers exist and
       // why running it twice is guarded against there, not here. Always
-      // IDLE_ENDED_MARK: a client timer reaching the deadline IS idle
+      // "idle": a client timer reaching the deadline IS idle
       // expiry, unlike a 401 whose cause could be something else.
-      onExpire: () => endIdleSession(IDLE_ENDED_MARK),
+      onExpire: () => endIdleSession("idle"),
       // D5's "or any interaction … the modal closes" (review finding):
       // the deadline can move forward from THIS tab's own activity (a
       // keydown/scroll fired while the modal happens to be open) or from
@@ -597,26 +607,15 @@ export function HmsShell({
   // round-trip so a slow or failed revoke can never leave stale
   // permissions visible.
   //
-  // The default path ends BOTH sessions — the Helivanta one (POST /logout) and
-  // Zitadel's own SSO cookie (zitadel-session.ts's endZitadelSession) —
-  // from EVERY app, not only the shell's dashboard. That used to be
-  // shell-only, on the same "only the shell carries Zitadel client
-  // config" reasoning `tenantPicker` still uses — and it was wrong for
-  // sign-out specifically: signing out from a zone page hit only the POST
-  // below, leaving Zitadel's SSO session alive, so the very next login on
-  // that browser (even for a DIFFERENT identity) completed silently with
-  // no credential prompt. Found live driving the real e2e suite, not
-  // theorised — see zitadel-session.ts's doc comment for the full trace.
+  // The default path ends BOTH sessions — the Helivanta one and Zitadel's
+  // own SSO session — from EVERY app, not only the shell's dashboard: a
+  // surviving Zitadel session once let the very next login on that browser
+  // (even for a DIFFERENT identity) complete with no credential prompt.
+  // Both now end on the server in one POST /logout (#915 spec D4); see
+  // endBrowserSession above.
   //
-  // Navigation only happens in the `else` branch. A caller-supplied
-  // `onSignOut` (see its doc comment) owns navigation itself, and
-  // endZitadelSession() ALSO owns navigation on its own success path
-  // (signoutRedirect() is a real cross-origin redirect) — forcing
-  // `/login` after either would cancel an in-flight navigation and
-  // replace it with a same-origin one, undoing the whole point.
-  // endZitadelSession() already falls back to a same-origin `/login`
-  // redirect itself when it can't reach Zitadel, so there is nothing left
-  // for this function to do in either case.
+  // A caller-supplied `onSignOut` (see its doc comment) owns navigation
+  // itself, so nothing navigates after it.
   async function handleSignOut(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     clearPermissionsCache();
@@ -632,17 +631,12 @@ export function HmsShell({
       await onSignOut();
       return;
     }
-    try {
-      await fetch("/logout", { method: "POST" });
-    } catch {
-      // The user must still be able to leave a shared workstation even
-      // if the revoke call itself is unreachable.
-    }
-    await endZitadelSession(SIGNED_OUT_MARK);
+    await endBrowserSession("signed_out");
   }
 
   const currentPage = activePage(activeZone(pathname), pathname);
-  const hasPagePanel = zone.pages.length > 1;
+  const isDocumentation = activeZone(pathname).key === "docs";
+  const hasPagePanel = !isDocumentation && zone.pages.length > 1;
 
   return (
     <NavigationGuardProvider>
@@ -651,101 +645,107 @@ export function HmsShell({
           <IdleCountdown deadline={warningDeadline} onStay={handleStayLoggedIn} />
         )}
         <div data-brand-theme={branding.theme} className="flex h-screen overflow-hidden">
-          <PhoneMenu
-            open={menuOpen}
-            onClose={() => setMenuOpen(false)}
-            zones={zones}
-            zone={zone}
-            currentHref={currentPage?.href}
-            isLoading={isLoading}
-            returnFocusTo={menuButtonRef}
-          />
-          <aside
-            // A flat, full-height ink column from md (#1836 D1). The rail is
-            // never a card; below md it is not rendered (the phone menu is).
-            className={`hms-rail hidden shrink-0 flex-col bg-(--sidebar-rail) md:flex md:h-full ${navigationOpen ? "absolute inset-y-0 left-0 z-40 w-52 shadow-xl md:relative md:inset-auto md:shadow-none" : "w-16 md:w-20"}`}
-          >
-            <div className={`flex h-16 items-center ${navigationOpen ? "px-4" : "justify-center"}`}>
-              <GuardedLink
-                href="/dashboard"
-                aria-label="Helivanta home"
-                className="flex h-9 items-center gap-2 rounded-lg text-lg font-semibold text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--sidebar-ring)"
+          {!isDocumentation && (
+            <>
+              <PhoneMenu
+                open={menuOpen}
+                onClose={() => setMenuOpen(false)}
+                zones={zones}
+                zone={zone}
+                currentHref={currentPage?.href}
+                isLoading={isLoading}
+                returnFocusTo={menuButtonRef}
+              />
+              <aside
+                // A flat, full-height ink column from md (#1836 D1). The rail is
+                // never a card; below md it is not rendered (the phone menu is).
+                className={`hms-rail hidden shrink-0 flex-col bg-(--sidebar-rail) md:flex md:h-full ${navigationOpen ? "absolute inset-y-0 left-0 z-40 w-52 shadow-xl md:relative md:inset-auto md:shadow-none" : "w-16 md:w-20"}`}
               >
-                {/* The platform's own mark, alone (#1835 D4); a tenant logo is
+                <div
+                  className={`flex h-16 items-center ${navigationOpen ? "px-4" : "justify-center"}`}
+                >
+                  <GuardedLink
+                    href="/dashboard"
+                    aria-label="Helivanta home"
+                    className="flex h-9 items-center gap-2 rounded-lg text-lg font-semibold text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--sidebar-ring)"
+                  >
+                    {/* The platform's own mark, alone (#1835 D4); a tenant logo is
                     designed for a light surface and goes in the header row
                     (#1836 D1). */}
-                <span className="flex h-9 w-9 items-center justify-center">
-                  <HelivantaMark onInk className="size-7" />
-                </span>
-                {navigationOpen && (
-                  <span className="text-sm text-sidebar-foreground">Helivanta</span>
-                )}
-              </GuardedLink>
-            </div>
-            <div className="hms-sidebar-border mx-2 border-t" />
-            <nav
-              id="hms-zone-navigation"
-              aria-label="Zones"
-              aria-busy={isLoading || undefined}
-              className={`flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-4 ${navigationOpen ? "px-3" : "items-center"}`}
-            >
-              {isLoading
-                ? ZONES.filter((z) => z.group !== "admin").map((z) => (
-                    <NavPlaceholder key={z.key} wide={navigationOpen} />
-                  ))
-                : zones
-                    .filter((z) => z.group !== "admin")
-                    .map((z, index, list) => (
-                      <Fragment key={z.key}>
-                        {index > 0 && list[index - 1].group !== z.group && (
-                          <div
-                            aria-hidden="true"
-                            className="hms-sidebar-border my-2 w-8 self-center border-t"
-                          />
-                        )}
+                    <span className="flex h-9 w-9 items-center justify-center">
+                      <HelivantaMark onInk className="size-7" />
+                    </span>
+                    {navigationOpen && (
+                      <span className="text-sm text-sidebar-foreground">Helivanta</span>
+                    )}
+                  </GuardedLink>
+                </div>
+                <div className="hms-sidebar-border mx-2 border-t" />
+                <nav
+                  id="hms-zone-navigation"
+                  aria-label="Zones"
+                  aria-busy={isLoading || undefined}
+                  className={`flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-4 ${navigationOpen ? "px-3" : "items-center"}`}
+                >
+                  {isLoading
+                    ? ZONES.filter((z) => z.group !== "admin").map((z) => (
+                        <NavPlaceholder key={z.key} wide={navigationOpen} />
+                      ))
+                    : zones
+                        .filter((z) => z.group !== "admin")
+                        .map((z, index, list) => (
+                          <Fragment key={z.key}>
+                            {index > 0 && list[index - 1].group !== z.group && (
+                              <div
+                                aria-hidden="true"
+                                className="hms-sidebar-border my-2 w-8 self-center border-t"
+                              />
+                            )}
+                            <ZoneLink
+                              zone={z}
+                              active={z.key === zone.key}
+                              expanded={navigationOpen}
+                              onNavigate={closeOverlays}
+                            />
+                          </Fragment>
+                        ))}
+                </nav>
+                {/* The foot of the rail: admin zones, then the collapse control, which
+              is chrome rather than a destination (#1270 D1, D3). */}
+                <div
+                  className={`hms-sidebar-border mx-2 flex flex-col gap-1 border-t py-3 ${navigationOpen ? "px-1" : "items-center"}`}
+                >
+                  {!isLoading &&
+                    zones
+                      .filter((z) => z.group === "admin")
+                      .map((z) => (
                         <ZoneLink
+                          key={z.key}
                           zone={z}
                           active={z.key === zone.key}
                           expanded={navigationOpen}
                           onNavigate={closeOverlays}
                         />
-                      </Fragment>
-                    ))}
-            </nav>
-            {/* The foot of the rail: admin zones, then the collapse control, which
-              is chrome rather than a destination (#1270 D1, D3). */}
-            <div
-              className={`hms-sidebar-border mx-2 flex flex-col gap-1 border-t py-3 ${navigationOpen ? "px-1" : "items-center"}`}
-            >
-              {!isLoading &&
-                zones
-                  .filter((z) => z.group === "admin")
-                  .map((z) => (
-                    <ZoneLink
-                      key={z.key}
-                      zone={z}
-                      active={z.key === zone.key}
-                      expanded={navigationOpen}
-                      onNavigate={closeOverlays}
-                    />
-                  ))}
-              <button
-                type="button"
-                aria-controls="hms-zone-navigation"
-                aria-expanded={navigationOpen}
-                aria-label={navigationOpen ? "Collapse navigation" : "Expand navigation"}
-                title={navigationOpen ? "Collapse navigation" : "Expand navigation"}
-                onClick={() => setNavigationOpen(!navigationOpen)}
-                className={`flex h-9 w-9 items-center justify-center rounded-lg text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--sidebar-ring) ${navigationOpen ? "ml-2" : ""}`}
-              >
-                {navigationOpen ? (
-                  <ChevronsLeft className="size-4" aria-hidden="true" />
-                ) : (
-                  <ChevronsRight className="size-4" aria-hidden="true" />
-                )}
-              </button>
-            </div>
-          </aside>
+                      ))}
+                  <button
+                    type="button"
+                    aria-controls="hms-zone-navigation"
+                    aria-expanded={navigationOpen}
+                    aria-label={navigationOpen ? "Collapse navigation" : "Expand navigation"}
+                    title={navigationOpen ? "Collapse navigation" : "Expand navigation"}
+                    onClick={() => setNavigationOpen(!navigationOpen)}
+                    className={`flex h-9 w-9 items-center justify-center rounded-lg text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--sidebar-ring) ${navigationOpen ? "ml-2" : ""}`}
+                  >
+                    {navigationOpen ? (
+                      <ChevronsLeft className="size-4" aria-hidden="true" />
+                    ) : (
+                      <ChevronsRight className="size-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </aside>
+            </>
+          )}
 
           {/* Right of the rail: the header row spans the panel and the page, and
             the panel and page sit below it (#1836 D2, D3). The header is outside
@@ -754,17 +754,19 @@ export function HmsShell({
             <header className="z-30 shrink-0 border-b border-border bg-background">
               <div className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
                 <div className="flex min-w-0 items-center gap-2">
-                  <button
-                    ref={menuButtonRef}
-                    type="button"
-                    onClick={() => setMenuOpen(true)}
-                    aria-label="Open menu"
-                    aria-expanded={menuOpen}
-                    aria-controls="hms-phone-menu"
-                    className="mr-1 flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:hidden"
-                  >
-                    <Menu className="h-5 w-5" aria-hidden="true" />
-                  </button>
+                  {!isDocumentation && (
+                    <button
+                      ref={menuButtonRef}
+                      type="button"
+                      onClick={() => setMenuOpen(true)}
+                      aria-label="Open menu"
+                      aria-expanded={menuOpen}
+                      aria-controls="hms-phone-menu"
+                      className="mr-1 flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:hidden"
+                    >
+                      <Menu className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                  )}
                   <HeaderLogo key={branding.logo_url} branding={branding} />
                   {/* The header names the hospital on every page, so the tenant is
                       never off screen. */}
@@ -782,6 +784,22 @@ export function HmsShell({
                   </h1>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
+                  {!isDocumentation && (
+                    <GuardedLink
+                      href={activeZone(pathname).key === "pharmacy" ? "/docs/pharmacy" : "/docs"}
+                      className="text-sm font-medium underline underline-offset-4"
+                    >
+                      Help and documentation
+                    </GuardedLink>
+                  )}
+                  {isDocumentation && (
+                    <GuardedLink
+                      href="/dashboard"
+                      className="text-sm font-medium underline underline-offset-4"
+                    >
+                      Back to workspace
+                    </GuardedLink>
+                  )}
                   {tenantPicker}
                   <AccountMenu hospitalName={branding.display_name} onSignOut={handleSignOut} />
                 </div>

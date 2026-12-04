@@ -242,12 +242,19 @@ async function main() {
     console.log(`Created project "${PROJECT_NAME}" (${project.id})`);
   }
 
+  // The API's server-side OIDC callback (#915) is the only redirect URI.
+  // #915 slice 4 removed the browser-era /api/auth/callback; the full
+  // oidc_config PUT in provisionApp drops it from an existing app on rerun.
+  // provisionApp takes the login origin from the first entry.
+  const callbacks = (port) => [`${webOrigin(port)}/api/v1/auth/oidc/callback`];
+
   // helivanta-web: the real app every human developer and every e2e spec other
   // than idle-timeout.spec.ts signs in through.
   //
-  // The real redirect URI #838 Task 7 (apps/shell) serves:
-  // app/api/auth/callback/page.tsx for the full redirect flow. There
-  // used to be a second one, app/api/auth/silent-renew/page.tsx, for a
+  // The redirect URI is the API's callback, reached through the shell's
+  // proxy. There used to be a browser-side one (#838 Task 7,
+  // app/api/auth/callback, removed by #915 slice 4) and a
+  // silent-renew page, app/api/auth/silent-renew/page.tsx, for a
   // hidden-iframe renewal flow (design spec D4a) — deleted by #916
   // (design spec D1): that flow depended on Zitadel's SameSite=Lax
   // session cookie travelling on a cross-site iframe request, which it
@@ -256,7 +263,7 @@ async function main() {
   // it needs no redirect_uri here.
   const clientId = await provisionApp(pat, project, {
     appName: "helivanta-web",
-    redirectUris: [`${webOrigin(4301)}/api/auth/callback`],
+    redirectUris: callbacks(4301),
     postLogoutRedirectUris: [`${webOrigin(4301)}/login`],
     envOutPath: `${SECRETS_DIR}zitadel.env`,
   });
@@ -267,7 +274,7 @@ async function main() {
   // wholly separate OIDC app rather than reusing helivanta-web's.
   const idleTimeoutClientId = await provisionApp(pat, project, {
     appName: "helivanta-web-idle-timeout",
-    redirectUris: [`${webOrigin(4399)}/api/auth/callback`],
+    redirectUris: callbacks(4399),
     postLogoutRedirectUris: [`${webOrigin(4399)}/login`],
     envOutPath: `${SECRETS_DIR}zitadel-idle-timeout.env`,
   });
@@ -280,7 +287,7 @@ async function main() {
   // borrowing either of the other two's registration.
   const renewalClientId = await provisionApp(pat, project, {
     appName: "helivanta-web-renewal",
-    redirectUris: [`${webOrigin(4398)}/api/auth/callback`],
+    redirectUris: callbacks(4398),
     postLogoutRedirectUris: [`${webOrigin(4398)}/login`],
     envOutPath: `${SECRETS_DIR}zitadel-renewal.env`,
   });

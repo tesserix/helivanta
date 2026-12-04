@@ -125,7 +125,11 @@ export function LoginSurface({
           )}
           <div className={`flex min-w-0 flex-col ${story ? "" : "lg:col-span-2"}`}>
             <main className="flex flex-1 flex-col items-center justify-center py-10 sm:py-14">
-              <div className="login-content w-full max-w-[400px]">{children}</div>
+              {/* The one card every auth page draws in (#1937 D1). The column
+                  is the 400px form plus the card's 2rem padding on each side. */}
+              <div className="login-content w-full max-w-[464px]">
+                <div className="login-card">{children}</div>
+              </div>
             </main>
             {story && <TesserixFooter />}
           </div>

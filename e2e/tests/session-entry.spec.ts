@@ -48,28 +48,49 @@ test("marketing sign-in resumes the same authenticated tenant without credential
 
 // #1751 spec D1: with no session and no sign-out, sign-in starts on its own.
 // It is unscoped even though this browser just used a workspace (#1820 spec
-// D1), and offers the remembered email. prompt=login keeps it deliberate: it
-// reaches the card and nothing is granted, no email code is sent and no
-// credential is checked, until a password is typed.
-test("a missing app session reopens the email card with the remembered name and no challenge", async ({
-  page,
-}) => {
-  const user = specAdmin();
-  await login(page, user);
+// D1), and nothing this browser stored fills the card (#1947 D3: no remembered
+// username on a shared terminal). prompt=login keeps it deliberate: it reaches the card and
+// nothing is granted, no email code is sent and no credential is checked,
+// until a password is typed. With no session cookie, /login decides on the
+// server and 302s straight to the API's start (#915 spec D3), so there is no
+// session check to refuse.
+test("a missing app session reopens an empty email card with no challenge", async ({ page }) => {
+  await login(page, specAdmin());
+  // Leave the dashboard before clearing: its mount-time POST
+  // /auth/session/activity, sent with the cookie, re-mints the session, and
+  // a response landing after the clear put the cookie back (CI, #1927). The
+  // public home page runs no activity or renewal, and once it has loaded
+  // every request the dashboard started is finished or cancelled.
+  await page.goto("/");
   await page.context().clearCookies({ name: "helivanta_session" });
   const challenges = observeChallenges(page);
-  const refused = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === "/api/v1/auth/renew" &&
-      response.request().method() === "POST",
-  );
+  const renewals: string[] = [];
+  const loginAnswers: number[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/v1/auth/renew") renewals.push(request.url());
+  });
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (
+      response.request().isNavigationRequest() &&
+      url.pathname === "/login" &&
+      !url.search.includes("authRequest")
+    ) {
+      loginAnswers.push(response.status());
+    }
+  });
   await page.goto("/login?start=1");
-  expect((await refused).status()).toBe(401);
-  await expect(page.getByLabel("Email or username", { exact: true })).toHaveValue(user.email, {
+  await expect(page.getByText("Sign in with your email and password.")).toBeVisible({
     timeout: 30_000,
   });
-  await expect(page.getByText("Sign in with your email and password.")).toBeVisible();
+  // The previous person's name is not offered, and nothing stores it.
+  await expect(page.getByLabel("Email or username", { exact: true })).toHaveValue("");
+  expect(
+    await page.evaluate(() => window.localStorage.getItem("helivanta.login.remembered-username")),
+  ).toBeNull();
   await expect(page).toHaveURL(/\/login\?authRequest=/);
+  expect(loginAnswers, "/login answered with a redirect, not a page").toEqual([302]);
+  expect(renewals, "no session cookie, so no session check").toEqual([]);
   expect(challenges.filter((path) => path !== "/oauth/v2/authorize")).toEqual([]);
   const probe = await page.request.get("/api/v1/iam/me/permissions");
   expect(probe.status()).toBe(401);

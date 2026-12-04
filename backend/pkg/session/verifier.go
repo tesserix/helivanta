@@ -22,8 +22,16 @@ var ErrNoVerificationKey = errors.New("session: no verification key configured")
 // checking *why* a token was refused, in order to decide differently,
 // is a caller finding a way to treat some refusals as more valid than
 // others. There is no such thing here — every case means "not
-// authenticated."
+// authenticated." The one refinement, ErrTokenExpired, still wraps this
+// error and only lets a caller treat a token as MORE dead (nothing left
+// to revoke), never as more valid.
 var ErrInvalidToken = errors.New("session: invalid token")
+
+// ErrTokenExpired is an otherwise valid token past its exp: the signature and
+// key held, so the token is dead everywhere rather than unrecognised (#915:
+// a sign-out can then know nothing is left to revoke). It is still an
+// ErrInvalidToken to every other caller.
+var ErrTokenExpired = fmt.Errorf("%w: token expired", ErrInvalidToken)
 
 // Verifier checks Helivanta session tokens minted by the Signer holding the
 // matching private key.
@@ -96,6 +104,7 @@ func (v *Verifier) Verify(raw string) (Claims, error) {
 		AuthTime:           time.Unix(claims.AuthTime, 0).UTC(),
 		IdleDeadline:       time.Unix(claims.IdleDeadline, 0).UTC(),
 		RecoveryGeneration: string(claims.RecoveryGeneration),
+		ZitadelSessionID:   claims.ZitadelSessionID,
 		IssuedAt:           issuedAt,
 		ExpiresAt:          expiresAt,
 		Issuer:             claims.Issuer,
@@ -186,6 +195,11 @@ func (v *Verifier) parse(raw string, checkExpiry bool) (tokenClaims, error) {
 		return v.key, nil
 	}, opts...)
 	if err != nil {
+		// jwt checks the signature before any claim, so an expiry error
+		// here means the token was genuinely ours.
+		if errors.Is(err, jwt.ErrTokenExpired) {
+			return tokenClaims{}, fmt.Errorf("%w: %v", ErrTokenExpired, err)
+		}
 		return tokenClaims{}, fmt.Errorf("%w: %v", ErrInvalidToken, err)
 	}
 	if !token.Valid {

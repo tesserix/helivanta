@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -149,5 +150,37 @@ func TestEmailSessionsRefuseAResolverAnswerOverTheBound(t *testing.T) {
 	c := native.client(t, targets)
 	if _, err := c.CreatePasswordSessionForRequest(t.Context(), "V2_test", "web", "same@example.test", "right"); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("over-bound answer used: %v", err)
+	}
+}
+
+// #915 spec D4: sign-out ends an OIDC sign-in's Zitadel session by its id
+// on the PAT alone, with the `{}` body spike 1 proved, while a session
+// Helivanta created keeps sending its own token.
+func TestDeleteSessionSendsATokenOnlyWhenItHasOne(t *testing.T) {
+	type call struct{ path, auth, body string }
+	var calls []call
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		calls = append(calls, call{r.Method + " " + r.URL.Path, r.Header.Get("Authorization"), string(body)})
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	t.Cleanup(server.Close)
+	c := New(server.URL, "pat", server.Client())
+
+	if err := c.EndZitadelSession(context.Background(), "386477864129658887"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.DeleteSession(context.Background(), Session{ID: "s-own", Token: "t-own"}); err != nil {
+		t.Fatal(err)
+	}
+	want := []call{
+		{"DELETE /v2/sessions/386477864129658887", "Bearer pat", `{}`},
+		{"DELETE /v2/sessions/s-own", "Bearer pat", `{"sessionToken":"t-own"}`},
+	}
+	if fmt.Sprint(calls) != fmt.Sprint(want) {
+		t.Fatalf("calls = %v, want %v", calls, want)
+	}
+	if err := c.EndZitadelSession(context.Background(), "a/b"); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("a session id with a path separator must be refused, got %v", err)
 	}
 }

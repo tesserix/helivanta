@@ -197,8 +197,8 @@ func (c *Client) createPasswordSession(ctx context.Context, user map[string]any,
 
 // finalize hands the created session to the auth request (POST
 // /v2/oidc/auth_requests/{id}, body shape from the spike §1) and returns
-// the callbackUrl Zitadel computes — the SAME callback
-// apps/shell/app/api/auth/callback/page.tsx already handles (spike §1),
+// the callbackUrl Zitadel computes — the API's own OIDC callback,
+// GET /v1/auth/oidc/callback (#915, spike §1),
 // so this method's return value needs no further transformation by the
 // caller; it can be redirected to as-is.
 //
@@ -432,6 +432,15 @@ func (c *Client) VerifyTOTPEnrollment(ctx context.Context, sessionID, code strin
 type Factors struct {
 	Password bool
 	TOTP     bool
+	WebAuthN bool
+}
+
+// SecondFactorProven reports whether the session carries a verified second
+// factor Helivanta can collect: TOTP, or a security key (WebAuthN) alongside
+// the password. A key alone never counts: fail closed, so a session that
+// somehow lacks the password proof is not treated as fully signed in.
+func (f Factors) SecondFactorProven() bool {
+	return f.TOTP || (f.Password && f.WebAuthN)
 }
 
 // SessionFactors reads GET /v2/sessions/{id} (MFA spike §1 — see
@@ -449,6 +458,9 @@ func (c *Client) SessionFactors(ctx context.Context, sessionID string) (Factors,
 				TOTP *struct {
 					VerifiedAt string `json:"verifiedAt"`
 				} `json:"totp"`
+				WebAuthN *struct {
+					VerifiedAt string `json:"verifiedAt"`
+				} `json:"webAuthN"`
 			} `json:"factors"`
 		} `json:"session"`
 	}
@@ -458,6 +470,7 @@ func (c *Client) SessionFactors(ctx context.Context, sessionID string) (Factors,
 	return Factors{
 		Password: wire.Session.Factors.Password != nil,
 		TOTP:     wire.Session.Factors.TOTP != nil,
+		WebAuthN: wire.Session.Factors.WebAuthN != nil,
 	}, nil
 }
 

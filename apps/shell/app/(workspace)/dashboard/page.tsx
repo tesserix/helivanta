@@ -3,11 +3,13 @@
 import { usePermissions, useReleaseCapabilities } from "@helivanta/api";
 import { PanelLink, visibleZones, type Zone, type ZoneHue } from "@helivanta/ui";
 import { StocktakeWorkShortcut } from "@/components/pharmacy/stocktake-work-shortcut";
+import { BusinessProfilePrompt } from "@/components/organization/business-profile-prompt";
 import { OperationalDashboard } from "@/components/dashboard/operational-dashboard";
 
 // Per-page descriptions, keyed by href — the registry (packages/ui/src/zones.ts)
 // owns titles and hrefs, this map only supplies the dashboard-card copy.
 const DESCRIPTIONS: Record<string, string> = {
+  "/docs": "Workflow guides, pharmacy concepts and manual test procedures",
   "/patients": "Hospital-scoped registration, patient search and consent receipts",
   "/workforce": "Hospital teams, staff profiles and employment status",
   "/settings/branding": "Your logo, medical theme and sign-in experience",
@@ -86,6 +88,7 @@ export default function Dashboard() {
   return (
     <>
       {release.available("unreleased") && <OperationalDashboard />}
+      <BusinessProfilePrompt />
       <StocktakeWorkShortcut />
       <div className="mb-6 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
         <h2 className="text-sm font-semibold text-muted-foreground">Jump into a department</h2>

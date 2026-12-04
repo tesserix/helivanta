@@ -31,6 +31,14 @@
       "review_after": "2027-02-16"
     },
     {
+      "key": "staff_login_invitations",
+      "owner": "workforce",
+      "dependencies": ["staff_core", "team_accounts"],
+      "eligible": false,
+      "review_after": "2027-02-16",
+      "pilot_eligible": true
+    },
+    {
       "key": "department_teams",
       "owner": "workforce",
       "dependencies": ["staff_core"],
@@ -239,6 +247,51 @@
     },
     {
       "method": "GET",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/account-lock-state",
+      "capability": "staff_mfa_recovery"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/account-unlocks/:command",
+      "capability": "baseline"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/account-unlocks/:command",
+      "capability": "staff_mfa_recovery"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/account-lock-state",
+      "capability": "staff_mfa_recovery"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command",
+      "capability": "baseline"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command",
+      "capability": "staff_mfa_recovery"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/account-lock-state",
+      "capability": "staff_mfa_recovery"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/account-unlocks/:command",
+      "capability": "baseline"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/account-unlocks/:command",
+      "capability": "staff_mfa_recovery"
+    },
+    {
+      "method": "GET",
       "path": "/healthz",
       "capability": "baseline"
     },
@@ -269,11 +322,6 @@
     },
     {
       "method": "POST",
-      "path": "/v1/auth/login",
-      "capability": "baseline"
-    },
-    {
-      "method": "POST",
       "path": "/v1/auth/login/enroll",
       "capability": "baseline"
     },
@@ -298,8 +346,23 @@
       "capability": "baseline"
     },
     {
+      "method": "POST",
+      "path": "/v1/auth/login/resume",
+      "capability": "baseline"
+    },
+    {
       "method": "GET",
       "path": "/v1/auth/login/request/:id",
+      "capability": "baseline"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/auth/oidc/start",
+      "capability": "baseline"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/auth/oidc/callback",
       "capability": "baseline"
     },
     {
@@ -1066,6 +1129,11 @@
       "method": "GET",
       "path": "/v1/iam/governance-notices",
       "capability": "department_teams"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/iam/login-link-reviews",
+      "capability": "staff_core"
     },
     {
       "method": "GET",
@@ -2254,6 +2322,16 @@
     },
     {
       "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy",
+      "capability": "pharmacy_setup"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/business-profile",
+      "capability": "pharmacy_setup"
+    },
+    {
+      "method": "PUT",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/business-profile",
       "capability": "pharmacy_setup"
     },
@@ -2445,6 +2523,16 @@
     {
       "method": "POST",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/categories/:id/retire",
+      "capability": "pharmacy_catalogue"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/barcodes/:gtin",
+      "capability": "pharmacy_catalogue"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/barcodes/:gtin",
       "capability": "pharmacy_catalogue"
     },
     {
@@ -3773,6 +3861,11 @@
       "capability": "staff_core"
     },
     {
+      "method": "GET",
+      "path": "/v1/workforce/hospitals/:hospital",
+      "capability": "staff_core"
+    },
+    {
       "method": "DELETE",
       "path": "/v1/workforce/hospitals/:hospital/access/:subject",
       "capability": "staff_core"
@@ -3784,6 +3877,11 @@
     },
     {
       "method": "GET",
+      "path": "/v1/workforce/hospitals/:hospital/business-profile",
+      "capability": "staff_core"
+    },
+    {
+      "method": "PUT",
       "path": "/v1/workforce/hospitals/:hospital/business-profile",
       "capability": "staff_core"
     },
@@ -5643,6 +5741,11 @@
       "capability": "baseline"
     },
     {
+      "method": "POST",
+      "path": "/v1/auth/password-recovery/adopt",
+      "capability": "baseline"
+    },
+    {
       "method": "GET",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/drugmaster",
       "capability": "pharmacy_catalogue"
@@ -6111,6 +6214,446 @@
       "method": "PUT",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/payables/:id/purchase-tax/:evidence",
       "capability": "pharmacy_payables"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/qualifications/:qualification/revisions/:revision/evidence/:file/content",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/:practitioner/qualifications/:qualification/revisions/:revision/evidence/:file/content",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/:practitioner/qualifications/:qualification/revisions/:revision/evidence/:file/revocations/:revocation",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/:practitioner/qualifications/:qualification/revisions/:revision/evidence/:file/scan-retries/:retry",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/qualifications/:qualification/revisions/:revision/evidence/:file",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/:practitioner/qualifications/:qualification/revisions/:revision/evidence/:file",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/qualifications/:qualification/revisions/:revision/evidence",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/qualifications/:qualification/revisions/:revision/reviews/:review",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/:practitioner/qualifications/:qualification/revisions/:revision/reviews/:review",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/qualifications/:qualification/revisions/:revision/reviews",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/qualifications/:qualification/revisions/:revision",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/:practitioner/qualifications/:qualification/revisions/:revision",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/qualifications/:qualification/revisions",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/qualifications/:qualification",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/:practitioner/qualifications/:qualification",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/qualifications",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/revisions/:revision/evidence/:file/content",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/revisions/:revision/evidence/:file/content",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/revisions/:revision/evidence/:file/revocations/:revocation",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/revisions/:revision/evidence/:file/scan-retries/:retry",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/revisions/:revision/evidence/:file",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/revisions/:revision/evidence/:file",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/revisions/:revision/evidence",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/revisions/:revision/reviews/:review",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/revisions/:revision/reviews/:review",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/revisions/:revision/reviews",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/revisions/:revision/verifications/:verification",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/revisions/:revision/verifications/:verification",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/revisions/:revision",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/revisions/:revision",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/revisions",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/source-reconciliations/:reconciliation/withdrawals/:withdrawal",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/source-reconciliations/:reconciliation/withdrawals/:withdrawal",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/source-reconciliations/:reconciliation/withdrawals",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/source-reconciliations/:reconciliation",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/source-reconciliations/:reconciliation",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/source-reconciliations",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/verification-revocations/:revocation",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/verification-revocations/:revocation",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/verification",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration/verifications",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/:practitioner/registrations/:registration",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner/registrations",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/:practitioner",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/:practitioner",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/my/steward-appointment",
+      "capability": "unreleased"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/practitioners/my/steward-appointments/:appointment/accept",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/my/steward-appointments/:appointment/history",
+      "capability": "unreleased"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/practitioners/my/steward-appointments/:appointment/withdraw",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/my/steward-appointments/:appointment",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/my/steward-appointments",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/registration-policies/:policy/revisions/:revision",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/registration-policies/:policy/revisions/:revision",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/registration-policies/:policy/revisions",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/registration-policies/:policy",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/registration-policies/:policy",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/registration-policies",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/specialties/:specialty/retirements/:retirement",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/specialties/:specialty/retirements/:retirement",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/specialties/:specialty",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/specialties/:specialty",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/specialties",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/steward-appointments/:appointment/history",
+      "capability": "unreleased"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/practitioners/steward-appointments/:appointment/revoke",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/steward-appointments/:appointment",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/practitioners/steward-appointments/:appointment",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/practitioners/steward-appointments",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/verification-policy-drafts/:policy/revisions/:revision",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/verification-policy-drafts/:policy/revisions/:revision",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/verification-policy-drafts/:policy/revisions",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/verification-policy-drafts",
+      "capability": "unreleased"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/prescriptions/:id/fulfilment-review-context",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/deliveries/:delivery",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/admission",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/cancellation",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/deliveries/:delivery",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/admission",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/cancellation",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/deliveries/:delivery",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/admission",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/cancellation",
+      "capability": "staff_login_invitations"
     }
   ],
   "pages": [
@@ -6227,6 +6770,10 @@
       "capability": "pharmacy_setup"
     },
     {
+      "path": "/pharmacy/setup/:pharmacy/details",
+      "capability": "pharmacy_setup"
+    },
+    {
       "path": "/pharmacy/staff",
       "capability": "pharmacy_staff"
     },
@@ -6308,6 +6855,10 @@
     },
     {
       "path": "/workforce/employment-reviews",
+      "capability": "staff_core"
+    },
+    {
+      "path": "/workforce/hospitals/:hospital/details",
       "capability": "staff_core"
     },
     {
@@ -6413,6 +6964,38 @@
     {
       "path": "/pharmacy/low-stock",
       "capability": "pharmacy_low_stock"
+    },
+    {
+      "path": "/docs",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/:module",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/:module/:article",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/:module/tests",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/:module/tests/:caseId",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/:module/downloads",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/search",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/glossary",
+      "capability": "baseline"
     }
   ],
   "panels": [
@@ -6525,6 +7108,10 @@
       "capability": "staff_mfa_recovery"
     },
     {
+      "key": "staff.accounts.unlock",
+      "capability": "staff_mfa_recovery"
+    },
+    {
       "key": "pharmacy.supplier_return_history",
       "capability": "pharmacy_payables"
     },
@@ -6579,6 +7166,10 @@
     {
       "key": "pharmacy.low_stock.overview",
       "capability": "pharmacy_low_stock"
+    },
+    {
+      "key": "staff.sign_in.invitations",
+      "capability": "staff_login_invitations"
     }
   ],
   "models": {

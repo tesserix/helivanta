@@ -2,7 +2,6 @@ package iam_test
 
 import (
 	"context"
-	"net/http"
 	"testing"
 	"time"
 
@@ -28,21 +27,22 @@ func TestLoginAdmitsOnlyCurrentOwnerVerifiedNativeRecovery(t *testing.T) {
 	const later = "019f39c2-1738-7998-b5de-6d4214f614e1"
 	for _, tc := range []struct {
 		name, state, sid string
-		status, calls    int
+		stage            string
+		calls            int
 	}{
-		{"new_enrollment", "enrollment_required", "verified-native-sid", 200, 1},
-		{"later_native_login", "completed", "verified-native-sid", 200, 1},
-		{"missing_signed_sid", "completed", "", 401, 0},
-		{"password_only", "enrollment_required", "", 401, 0},
-		{"pending_reset", "blocked", "verified-native-sid", 401, 0},
-		{"provider_refusal", "completed", "verified-native-sid", 401, 1},
-		{"provider_outage", "completed", "verified-native-sid", 503, 1},
-		{"wrong_receipt", "completed", "verified-native-sid", 503, 1},
-		{"reset_during_admission", "completed", "verified-native-sid", 401, 1},
-		{"reset_unconfirmed_during_admission", "completed", "verified-native-sid", 401, 1},
-		{"membership_removed", "completed", "verified-native-sid", 404, 1},
-		{"password_changed", "completed", "verified-native-sid", 401, 1},
-		{"credential_source_lost", "completed", "verified-native-sid", 503, 1},
+		{"new_enrollment", "enrollment_required", "verified-native-sid", "", 1},
+		{"later_native_login", "completed", "verified-native-sid", "", 1},
+		{"missing_signed_sid", "completed", "", "credential_not_current", 0},
+		{"password_only", "enrollment_required", "", "credential_not_current", 0},
+		{"pending_reset", "blocked", "verified-native-sid", "credential_not_current", 0},
+		{"provider_refusal", "completed", "verified-native-sid", "credential_not_current", 1},
+		{"provider_outage", "completed", "verified-native-sid", "identity_unavailable", 1},
+		{"wrong_receipt", "completed", "verified-native-sid", "identity_unavailable", 1},
+		{"reset_during_admission", "completed", "verified-native-sid", "credential_not_current", 1},
+		{"reset_unconfirmed_during_admission", "completed", "verified-native-sid", "credential_not_current", 1},
+		{"membership_removed", "completed", "verified-native-sid", "no_accessible_tenant", 1},
+		{"password_changed", "completed", "verified-native-sid", "credential_not_current", 1},
+		{"credential_source_lost", "completed", "verified-native-sid", "identity_unavailable", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			authenticated := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
@@ -77,10 +77,10 @@ func TestLoginAdmitsOnlyCurrentOwnerVerifiedNativeRecovery(t *testing.T) {
 				return customercontract.StaffMFAAdmissionReceipt{GenerationID: generation}, nil
 			}}
 			router, verifier := loginHarnessWithIdentity(t, fakeZitadelVerifier{subject: "user-1", authTime: authenticated, nativeSessionID: tc.sid}, roles, nil, ratelimit.Rule{}, identity, owner)
-			response := doLogin(t, router, `{"id_token":"good","nativeSessionId":"browser-injected","generationId":"`+later+`"}`)
-			require.Equal(t, tc.status, response.Code, response.Body.String())
+			response := signIn(t, router, "")
+			require.Equal(t, tc.stage, refusalOf(response))
 			require.Equal(t, tc.calls, owner.calls)
-			if tc.status != http.StatusOK {
+			if tc.stage != "" {
 				require.Empty(t, sessionCookies(response))
 				return
 			}
@@ -90,7 +90,6 @@ func TestLoginAdmitsOnlyCurrentOwnerVerifiedNativeRecovery(t *testing.T) {
 			require.Equal(t, authenticated, claims.AuthTime)
 			require.Equal(t, 2, identity.calls, "generation must be re-read after owner native I/O")
 			require.Equal(t, 2, roles.calls, "membership must be re-read before signing")
-			require.NotContains(t, response.Body.String(), tc.sid)
 		})
 	}
 }
@@ -99,9 +98,8 @@ func TestLoginFailsClosedWhenRecoveryAdmissionIsNotConfigured(t *testing.T) {
 	roles := &fakeRoleListerLogin{bindings: map[string][]authz.RoleBinding{"user-1": {{TenantID: tenantA, Role: authz.RoleNurse}}}}
 	identity := &loginCredentialState{observation: loginclient.CredentialStatus{State: loginclient.UserStateActive, MFARecovery: &customercontract.StaffMFARecoveryRequirement{State: "completed", GenerationID: "019f39c2-1738-7998-b5de-6d4214f614e0"}}}
 	router, _ := loginHarnessWithIdentity(t, fakeZitadelVerifier{subject: "user-1", authTime: time.Now(), nativeSessionID: "signed-native-session"}, roles, nil, ratelimit.Rule{}, identity)
-	response := doLogin(t, router, `{"id_token":"good"}`)
-	require.Equal(t, http.StatusServiceUnavailable, response.Code)
-	require.Empty(t, sessionCookies(response))
+	response := signIn(t, router, "")
+	requireRefused(t, response, "identity_unavailable")
 }
 
 func TestOrdinaryLoginDoesNotRequireRecoveryAdmission(t *testing.T) {
@@ -112,8 +110,8 @@ func TestOrdinaryLoginDoesNotRequireRecoveryAdmission(t *testing.T) {
 		return customercontract.StaffMFAAdmissionReceipt{}, nil
 	}}
 	router, verifier := loginHarnessWithIdentity(t, fakeZitadelVerifier{subject: "user-1", authTime: time.Now()}, roles, nil, ratelimit.Rule{}, identity, owner)
-	response := doLogin(t, router, `{"id_token":"good"}`)
-	require.Equal(t, http.StatusOK, response.Code)
+	response := signIn(t, router, "")
+	requireIssued(t, response)
 	claims, err := verifier.Verify(sessionCookie(t, response))
 	require.NoError(t, err)
 	require.Empty(t, claims.RecoveryGeneration)

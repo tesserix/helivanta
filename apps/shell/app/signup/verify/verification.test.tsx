@@ -1,11 +1,12 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@helivanta/api/testing";
 import { SignupVerification } from "./verification";
 
+// The start URL each helper navigates to is pinned in lib/signup-signin.test.ts.
 const signinRedirect = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/oidc", () => ({ getUserManager: () => ({ signinRedirect }) }));
+vi.mock("@/lib/signup-signin", () => ({ signinForCustomerSignup: signinRedirect }));
 
 async function setPassword(
   user: ReturnType<typeof userEvent.setup>,
@@ -15,11 +16,6 @@ async function setPassword(
   await user.type(screen.getByLabelText("Confirm password"), secret);
   await user.click(screen.getByRole("button", { name: "Set password" }));
 }
-
-beforeEach(() => {
-  // oidc-client-ts resolves once the browser is navigating away.
-  signinRedirect.mockResolvedValue(undefined);
-});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -89,15 +85,40 @@ it("starts the workspace-pinned sign-in at once for an already set password", as
   renderWithProviders(<SignupVerification />);
   expect(await screen.findByRole("heading", { name: "Signing you in" })).toBeVisible();
   await waitFor(() => expect(signinRedirect).toHaveBeenCalledTimes(1));
-  expect(signinRedirect).toHaveBeenCalledWith(
-    expect.objectContaining({
-      prompt: "login",
-      scope: `openid profile email urn:zitadel:iam:org:id:helivanta-${tenantId}`,
-      state: { purpose: "customer-signup-login", tenantId },
-    }),
-  );
+  expect(signinRedirect).toHaveBeenCalledWith(tenantId);
   expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
   expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+// #1947 D8: a failed start leaves one full-width Sign in, to the workspace
+// link, which starts the scoped sign-in on arrival (#1947 D5).
+it("offers one Sign in button when sign-in cannot be opened", async () => {
+  const tenantId = "11111111-1111-4111-8111-111111111111";
+  window.history.replaceState(
+    null,
+    "",
+    "/signup/verify#phase=password&userId=owner-synthetic&code=used-proof",
+  );
+  signinRedirect.mockRejectedValue(new Error("start failed"));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json({
+        state: "ready",
+        tenantId,
+        name: "QA",
+        kind: "hospital",
+        resourceId: "1aee9771-66c3-445c-8b3e-b18f472ca409",
+      }),
+    ),
+  );
+  renderWithProviders(<SignupVerification />);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "We couldn't open sign-in. Try again.",
+  );
+  const signIn = screen.getByRole("link", { name: "Sign in" });
+  expect(signIn).toHaveAttribute("href", `/login?workspace=${tenantId}`);
+  expect(signIn).toHaveClass("w-full");
 });
 
 it("does not offer credential actions when the owner status is unavailable", async () => {
@@ -356,4 +377,85 @@ it("shows one button on the password form until the link is refused", async () =
   expect(screen.getAllByRole("button")).toHaveLength(1);
   await setPassword(userEvent.setup());
   expect(await screen.findByRole("button", { name: "Send a new link" })).toBeVisible();
+});
+
+const currentStep = () =>
+  screen.getByRole("list", { name: "Signup progress" }).querySelector('[aria-current="step"]');
+
+// #1937 D2: the email link's form is Verify email, the password link's form is
+// Password.
+it.each([
+  ["email", "Verify email"],
+  ["password", "Password"],
+] as const)("marks the %s link's form as %s in signup progress", async (phase, step) => {
+  window.history.replaceState(
+    null,
+    "",
+    `/signup/verify#phase=${phase}&userId=owner-synthetic&code=proof`,
+  );
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            state: phase === "email" ? "email_action_required" : "password_action_required",
+          }),
+          { status: 200 },
+        ),
+    ),
+  );
+  renderWithProviders(<SignupVerification />);
+  expect(await screen.findByRole("heading", { name: "Set your password" })).toBeVisible();
+  expect(currentStep()).toHaveTextContent(step);
+});
+
+// #1937 D2, D3: after the password, the wait and the handoff are Secure
+// account, and the handoff is one "Signing you in" heading with a spinner.
+it("shows secure account through setup and sign-in, with one handoff message", async () => {
+  const tenantId = "11111111-1111-4111-8111-111111111111";
+  window.sessionStorage.clear();
+  window.history.replaceState(
+    null,
+    "",
+    "/signup/verify#phase=email&userId=owner-synthetic&code=valid-proof",
+  );
+  let state = "email_action_required";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) => {
+      if (path.includes("?userId="))
+        return new Response(
+          JSON.stringify(
+            state === "ready"
+              ? {
+                  state,
+                  tenantId,
+                  name: "QA",
+                  kind: "hospital",
+                  resourceId: "1aee9771-66c3-445c-8b3e-b18f472ca409",
+                }
+              : { state },
+          ),
+          { status: 200 },
+        );
+      state = "provisioning";
+      return new Response(JSON.stringify({ state }), { status: 202 });
+    }),
+  );
+  renderWithProviders(<SignupVerification />);
+  await setPassword(userEvent.setup());
+  expect(await screen.findByRole("heading", { name: "Setting up your workspace" })).toBeVisible();
+  expect(currentStep()).toHaveTextContent("Secure account");
+  state = "ready";
+  expect(
+    await screen.findByRole("heading", { name: "Signing you in" }, { timeout: 5000 }),
+  ).toBeVisible();
+  expect(currentStep()).toHaveTextContent("Secure account");
+  await waitFor(() => expect(signinRedirect).toHaveBeenCalledWith(tenantId));
+  expect(screen.getByRole("status")).toHaveTextContent("Loading");
+  expect(screen.queryByText(/Opening sign-in/)).not.toBeInTheDocument();
+  // The tab tells /login which journey parked the session.
+  expect(window.sessionStorage.getItem("helivanta.setupResume")).toBe("signup");
+  window.sessionStorage.clear();
 });

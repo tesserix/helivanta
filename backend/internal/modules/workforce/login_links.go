@@ -22,7 +22,12 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-const loginLinkColumns = "id,staff_id,subject,status,version,proposed_by_subject,proposal_reason,actor_subject,reason,created_at,updated_at"
+// A sole owner's admitted link (ADR-0044 ORG-D7) is stored `active` at version 2, so
+// every effect consumer treats it as current; it reads as provisional_active until a
+// different reviewer decides it (version 3).
+const loginLinkColumns = "id,staff_id,subject,CASE WHEN status='active' AND authorization_mode='single_owner_provisional' AND version=2 THEN 'provisional_active' ELSE status END AS status,version,proposed_by_subject,proposal_reason,actor_subject,reason,created_at,updated_at"
+
+const provisionalLinkStatus = "provisional_active"
 
 var errLoginLinkConflict = errors.New("login link state changed or command was reused")
 
@@ -141,7 +146,12 @@ func (h *handlers) publishLoginLink(tx *gorm.DB, p authn.Principal, hospital uui
 		return gorm.ErrRecordNotFound
 	}
 
-	data, err := json.Marshal(workforcecontract.LoginLinkChangedData{HospitalID: hospital.String(), StaffID: row.StaffID.String(), LinkID: row.ID.String(), Version: row.Version, Status: row.Status})
+	status := row.Status
+	if status == provisionalLinkStatus {
+		// The event carries the stored status: a provisional link is in effect.
+		status = "active"
+	}
+	data, err := json.Marshal(workforcecontract.LoginLinkChangedData{HospitalID: hospital.String(), StaffID: row.StaffID.String(), LinkID: row.ID.String(), Version: row.Version, Status: status})
 	if err != nil {
 		return err
 	}
@@ -204,7 +214,7 @@ func (h *handlers) proposeLoginLink(c *gin.Context) {
 		return
 	}
 	var result loginLink
-	err := h.loginLinkTransaction(c, p, hospital, staffID, "manage", func(tx *gorm.DB, person staff) error {
+	create := func(tx *gorm.DB, person staff, admission *provisionalAdmission) error {
 		current, err := loadLoginLink(tx, p, hospital, staffID, id)
 		if err == nil {
 			if current.Subject != in.Subject || current.ProposalReason != in.Reason || current.ProposedBySubject != p.Subject {
@@ -219,15 +229,41 @@ func (h *handlers) proposeLoginLink(c *gin.Context) {
 		if person.EmploymentStatus != "active" {
 			return errLoginLinkConflict
 		}
-		if err := tx.Exec(`INSERT INTO workforce_login_links(tenant_id,hospital_id,staff_id,id,subject,status,version,proposed_by_subject,proposal_reason,actor_subject,reason) VALUES(?,?,?,?,?,'pending',1,?,?,?,?)`, p.TenantID, hospital, staffID, id, in.Subject, p.Subject, in.Reason, p.Subject, in.Reason).Error; err != nil {
+		mode := "independent_review"
+		if admission != nil {
+			mode = "single_owner_provisional"
+			if err := tx.Exec(`SELECT set_config('app.workforce_login_provisional_authority',?,true)`, admission.proof).Error; err != nil {
+				return err
+			}
+		}
+		if err := tx.Exec(`INSERT INTO workforce_login_links(tenant_id,hospital_id,staff_id,id,subject,status,version,proposed_by_subject,proposal_reason,actor_subject,reason,authorization_mode) VALUES(?,?,?,?,?,'pending',1,?,?,?,?,?)`, p.TenantID, hospital, staffID, id, in.Subject, p.Subject, in.Reason, p.Subject, in.Reason, mode).Error; err != nil {
 			return err
+		}
+		if admission != nil {
+			admitted := tx.Exec(`SELECT set_config('app.workforce_login_link_command','provisional',true)`)
+			if admitted.Error == nil {
+				admitted = tx.Exec(`UPDATE workforce_login_links SET status='active',version=2,actor_subject=?,reason=? WHERE tenant_id=? AND hospital_id=? AND staff_id=? AND id=? AND status='pending' AND version=1`, p.Subject, in.Reason, p.TenantID, hospital, staffID, id)
+			}
+			if admitted.Error != nil {
+				return admitted.Error
+			}
+			if admitted.RowsAffected != 1 {
+				return errLoginLinkConflict
+			}
+			if err := admission.record(); err != nil {
+				return err
+			}
 		}
 		result, err = loadLoginLink(tx, p, hospital, staffID, id)
 		if err != nil {
 			return err
 		}
 		return h.publishLoginLink(tx, p, hospital, result)
-	})
+	}
+	handled, err := h.proposeProvisionalLoginLink(c, p, hospital, staffID, id, in.Subject, create)
+	if !handled {
+		err = h.loginLinkTransaction(c, p, hospital, staffID, "manage", func(tx *gorm.DB, person staff) error { return create(tx, person, nil) })
+	}
 	if err != nil {
 		respondLoginLinkError(c, err)
 		return
@@ -292,7 +328,7 @@ func (h *handlers) decideLoginLink(c *gin.Context) {
 			result = row
 			return nil
 		}
-		if row.Version != *in.ExpectedVersion || (row.Status != "pending" && (row.Status != "active" || next != "revoked")) {
+		if row.Version != *in.ExpectedVersion || !loginLinkTransition(row.Status, next) {
 			return errLoginLinkConflict
 		}
 		if next == "active" && person.EmploymentStatus != "active" {
@@ -347,8 +383,17 @@ func (h *handlers) loginLinkHistory(c *gin.Context, params pagination.Params) ([
 		if _, err := loadLoginLink(tx, p, hospital, staffID, id); err != nil {
 			return err
 		}
+		var mode string
+		if err := tx.Table("workforce_login_links").Select("authorization_mode").Where("tenant_id=? AND hospital_id=? AND staff_id=? AND id=?", p.TenantID, hospital, staffID, id).Take(&mode).Error; err != nil {
+			return err
+		}
 		if err := tenantdb.ApplyKeyset(tx, params).Table("workforce_login_link_history").Select("id,version,status,actor_subject,reason,created_at").Where("tenant_id=? AND hospital_id=? AND id=?", p.TenantID, hospital, id).Find(&rows).Error; err != nil {
 			return err
+		}
+		for i := range rows {
+			if mode == "single_owner_provisional" && rows[i].Version == 2 && rows[i].Status == "active" {
+				rows[i].Status = provisionalLinkStatus
+			}
 		}
 		return loginLinkReadAudit(tx, p, hospital, id, "history")
 	})
@@ -379,4 +424,77 @@ func (h *handlers) revokeInactiveStaffLinks(tx *gorm.DB, p authn.Principal, hosp
 		}
 	}
 	return nil
+}
+
+// loginLinkTransition mirrors workforce_login_link_guard, which decides.
+func loginLinkTransition(from, to string) bool {
+	switch to {
+	case "active", "rejected":
+		return from == "pending" || from == provisionalLinkStatus
+	case "withdrawn":
+		return from == "pending"
+	case "revoked":
+		return from == "pending" || from == "active" || from == provisionalLinkStatus
+	}
+	return false
+}
+
+// provisionalAdmission is the sole-owner evidence and queue recorder, valid only
+// inside IAM's guarded owner-source callback.
+type provisionalAdmission struct {
+	proof  string
+	record func() error
+}
+
+// proposeProvisionalLoginLink applies ADR-0044 ORG-D7 to account links (#1948
+// D3 option B). It reports false when the proposal must take the strict
+// two-person path instead. That is the fail-closed direction: `pending` grants
+// nothing, so whenever IAM cannot prove a sole current owner on a tenant that
+// passes the governance-bootstrap topology test (no guard, another owner, more
+// than one hospital without two owners, an unavailable owner list or
+// topology), the link waits for an independent reviewer as before. An owner's
+// proposal for their own account is never admitted provisionally.
+func (h *handlers) proposeProvisionalLoginLink(c *gin.Context, p authn.Principal, hospital, staffID, link uuid.UUID, subject string, create func(*gorm.DB, staff, *provisionalAdmission) error) (bool, error) {
+	guard, supported := h.governanceSources.(authz.GovernanceProvisionalLinkGuard)
+	if !supported || subject == p.Subject {
+		return false, nil
+	}
+	root := establishment{kind: hospitalEstablishmentKind, id: hospital}
+	called := false
+	err := guard.WithGovernanceProvisionalLink(c.Request.Context(), authz.GovernanceSourceRequest{
+		Principal: p, Capability: authz.GovernanceAccountLinkReview,
+		Scope: authz.GovernanceEstablishmentScope{TenantID: p.TenantID, Kind: hospitalEstablishmentKind, ID: &hospital},
+	}, func(commandCtx context.Context, source authz.GovernanceSourceEvidence, recorder authz.ProvisionalLinkRecorder) error {
+		called = true
+		if source.Kind != authz.GovernanceOwnerSource || source.OwnerCount != 1 || recorder == nil || !validLoginReviewSource(p, root, source) {
+			return authz.ErrScopedAuthorizationUnavailable
+		}
+		proof, err := json.Marshal(map[string]any{"capability": "workforce.account_link.provisional", "kind": source.Kind, "owner_count": source.OwnerCount, "owner_membership_id": source.OwnerMembershipID, "tenant_id": p.TenantID, "employer_kind": hospitalEstablishmentKind, "employer_id": hospital, "staff_id": staffID, "link_id": link, "actor_subject": p.Subject, "expires_at": source.ExpiresAt})
+		if err != nil {
+			return err
+		}
+		admission := &provisionalAdmission{proof: string(proof), record: func() error {
+			return recorder.RecordProvisionalLink(commandCtx, authz.ProvisionalAccountLink{EmployerID: hospital, StaffID: staffID, LinkID: link, AccountSubject: subject})
+		}}
+		return h.transaction(commandCtx, p, hospital, func(tx *gorm.DB) error {
+			if err := tx.Exec(`SELECT set_config('app.workforce_login_link_access','authorized',true),set_config('app.workforce_login_link_command','manage',true)`).Error; err != nil {
+				return err
+			}
+			if err := requireStaffAccess(tx, p.TenantID, hospital, true); err != nil {
+				return err
+			}
+			var person staff
+			if err := tx.Table("workforce_staff").Select(staffColumns).Where("tenant_id=? AND hospital_id=? AND id=?", p.TenantID, hospital, staffID).Clauses(clause.Locking{Strength: "UPDATE"}).Take(&person).Error; err != nil {
+				return err
+			}
+			return create(tx, person, admission)
+		})
+	})
+	if called {
+		return true, err
+	}
+	if errors.Is(err, authz.ErrScopedCommandDenied) || errors.Is(err, authz.ErrScopedAuthorizationUnavailable) {
+		return false, nil
+	}
+	return true, err
 }

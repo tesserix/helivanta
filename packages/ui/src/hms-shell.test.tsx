@@ -22,19 +22,9 @@ vi.mock("@helivanta/api", async (importOriginal) => ({
   }),
 }));
 import { WARNING_LEAD_MS, type IdleTracker } from "./idle-timer";
-import { IDLE_ENDED_MARK, SIGNED_OUT_MARK } from "./zitadel-session";
-
-const endZitadelSession = vi.hoisted(() => vi.fn());
-// Real SIGNED_OUT_MARK/IDLE_ENDED_MARK/SessionEndMark from the actual
-// module, only endZitadelSession replaced — review finding (Minor): a
-// hoisted literal re-declaration here would keep passing even if the
-// real exported constant's VALUE changed while login/page.tsx (a
-// different module, reading the real export) moved with it, silently
-// decoupling this test from what ships.
-vi.mock("./zitadel-session", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./zitadel-session")>();
-  return { ...actual, endZitadelSession };
-});
+// Teardown ends in one POST /logout, which ends both sessions server-side and
+// sets the session-end cookie (#915 spec D4/D5), then navigates to /login.
+const landedOnLogin = () => window.location.href === "/login";
 
 // Wraps the real createIdleTracker so tests can observe what HmsShell
 // actually passes to noteDeadline — the shell test previously used a
@@ -105,10 +95,27 @@ async function signOut(user: ReturnType<typeof renderWithProviders>["user"]) {
 }
 
 describe("HmsShell", () => {
+  it("keeps the account and session in a dedicated documentation reader", async () => {
+    pathname.current = "/docs/pharmacy/stock";
+    grantPharmacyPages();
+    renderWithProviders(
+      <HmsShell>
+        <p>Protected stock guide</p>
+      </HmsShell>,
+    );
+    expect(screen.getByText("Protected stock guide")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to workspace" })).toHaveAttribute(
+      "href",
+      "/dashboard",
+    );
+    expect(screen.queryByRole("navigation", { name: "Zones" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Account/ })).toBeInTheDocument();
+    expect(createdTrackers.length).toBeGreaterThan(0);
+  });
   it("notifies other tabs before waiting for remote logout", async () => {
     let complete: () => void = () => {};
     const pending = new Promise<Response>((resolve) => {
-      complete = () => resolve(new Response(null, { status: 200 }));
+      complete = () => resolve(Response.json({ ok: true }));
     });
     vi.stubGlobal(
       "fetch",
@@ -120,18 +127,16 @@ describe("HmsShell", () => {
     try {
       await signOut(user);
       expect(window.localStorage.getItem("hms.session-change.v1")).not.toBeNull();
-      expect(endZitadelSession).not.toHaveBeenCalled();
+      expect(landedOnLogin()).toBe(false);
     } finally {
       complete();
     }
-    await waitFor(() => expect(endZitadelSession).toHaveBeenCalledOnce());
+    await waitFor(() => expect(landedOnLogin()).toBe(true));
   });
   beforeEach(() => {
     window.localStorage.clear();
     window.sessionStorage.clear();
     vi.restoreAllMocks();
-    endZitadelSession.mockReset();
-    endZitadelSession.mockResolvedValue(true);
     noteDeadlineSpy.mockReset();
     createdTrackers.length = 0;
     pathname.current = "/dashboard";
@@ -202,27 +207,23 @@ describe("HmsShell", () => {
   });
 
   // Regresses #781: EVERY app — every zone, not only the shell — must
-  // revoke the Helivanta session server-side AND end Zitadel's own SSO session
-  // by default, with no `onSignOut` override needed any more. That used
-  // to be shell-only; found broken live via the e2e suite (signing out
-  // from a zone page left Zitadel's SSO cookie alive, so the next login —
-  // even for a different identity — completed silently with no
-  // credential prompt) and fixed by moving the Zitadel-ending step into
-  // this package's own default (zitadel-session.ts).
-  it("POSTs to /logout AND ends the Zitadel session by default when no onSignOut is supplied", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+  // revoke the Helivanta session AND end Zitadel's own SSO session by
+  // default. Both happen on the server behind POST /logout (#915 spec D4).
+  it("POSTs to /logout as a sign-out, then lands on /login, when no onSignOut is supplied", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ ok: true }));
     vi.stubGlobal("fetch", fetchMock);
     const { user } = renderWithProviders(<HmsShell>content</HmsShell>);
 
     await signOut(user);
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/logout", { method: "POST" }));
-    // A deliberate sign-out asks for SIGNED_OUT_MARK specifically — never
-    // IDLE_ENDED_MARK, and never with no mark (review finding: the two
-    // teardown paths must each ask for their own mark, or the wrong one
-    // can end up set).
-    await waitFor(() => expect(endZitadelSession).toHaveBeenCalledWith(SIGNED_OUT_MARK));
-    expect(endZitadelSession).toHaveBeenCalledTimes(1);
+    // A deliberate sign-out is the plain POST, never ?ended=idle or none:
+    // the route words it "signed out" (#915 spec D5).
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      expect.stringContaining("/logout?"),
+      expect.anything(),
+    );
+    await waitFor(() => expect(landedOnLogin()).toBe(true));
     expect(window.localStorage.getItem("hms.session-change.v1")).not.toBeNull();
   });
 
@@ -235,7 +236,10 @@ describe("HmsShell", () => {
   // test on clearRenewAt() proves only that the function works, not that
   // sign-out ever calls it.
   it("drops the stored renewal schedule on sign-out", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200 }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ ok: true })),
+    );
     storeRenewAt(new Date(Date.now() + 60_000).toISOString());
     expect(window.sessionStorage.getItem(RENEW_AT_KEY)).not.toBeNull();
 
@@ -245,19 +249,23 @@ describe("HmsShell", () => {
     await waitFor(() => expect(window.sessionStorage.getItem(RENEW_AT_KEY)).toBeNull());
   });
 
-  // endZitadelSession() itself owns the same-origin fallback when it
-  // can't reach Zitadel (no config, or the RP-initiated logout failed) —
-  // see zitadel-session.ts. HmsShell must not ALSO navigate in that case,
-  // or it would race whatever endZitadelSession() already started.
-  it("does not navigate itself even when ending the Zitadel session falls back", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200 }));
-    endZitadelSession.mockResolvedValue(false);
+  // #915 C1: a sign-out the shell did not confirm must never land on plain
+  // /login, whose session check could resume the previous person's
+  // session. It lands on the failure landing, which never checks one.
+  it.each([
+    [
+      "a 502",
+      () => vi.fn(async () => Response.json({ error: "sign_out_failed" }, { status: 502 })),
+    ],
+    ["a 200 without confirmation", () => vi.fn(async () => Response.json({}))],
+    ["an unreachable /logout", () => vi.fn().mockRejectedValue(new TypeError("Failed to fetch"))],
+  ])("lands on the failed sign-out landing after %s", async (_name, fetcher) => {
+    vi.stubGlobal("fetch", fetcher());
     const { user } = renderWithProviders(<HmsShell>content</HmsShell>);
 
     await signOut(user);
 
-    await waitFor(() => expect(endZitadelSession).toHaveBeenCalledTimes(1));
-    expect(window.location.href).toBe("");
+    await waitFor(() => expect(window.location.href).toBe("/login?signout=failed"));
   });
 
   // A caller that DOES supply onSignOut (an extension point this package
@@ -345,7 +353,6 @@ describe("HmsShell", () => {
       // resembling sign-out/teardown happened.
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(fetchMock).not.toHaveBeenCalledWith("/logout", { method: "POST" });
-      expect(endZitadelSession).not.toHaveBeenCalled();
       expect(window.location.href).toBe("");
     });
 
@@ -652,8 +659,8 @@ describe("HmsShell", () => {
             json: async () => ({ idle_deadline: deadlines().toISOString() }),
           });
         }
-        if (url === "/logout") {
-          return Promise.resolve({ ok: true, status: 200 });
+        if (url.startsWith("/logout")) {
+          return Promise.resolve(Response.json({ ok: true }));
         }
         return Promise.resolve({ ok: true, status: 200, json: async () => ({ data: [] }) });
       });
@@ -670,7 +677,7 @@ describe("HmsShell", () => {
       renderWithProviders(<HmsShell>content</HmsShell>);
 
       // Two advances: the first crosses the deadline and fires onExpire,
-      // whose async body (fetch("/logout") → endZitadelSession(mark))
+      // whose async body (fetch("/logout?ended=idle") → navigate)
       // resolves purely through microtasks the fake-timer flush already
       // drains; the second is a zero-length flush for any leftover tick.
       await act(async () => {
@@ -678,15 +685,11 @@ describe("HmsShell", () => {
         await vi.advanceTimersByTimeAsync(0);
       });
 
-      expect(fetchMock).toHaveBeenCalledWith("/logout", { method: "POST" });
       // A client timer reaching the deadline IS idle expiry — see
-      // hms-shell.tsx's onExpire comment. endZitadelSession itself owns
-      // the actual sessionStorage.setItem for this mark (proved directly
-      // in zitadel-session.test.ts, since this module mocks
-      // endZitadelSession wholesale); this test's job is only to prove
-      // HmsShell asks for the right mark.
-      expect(endZitadelSession).toHaveBeenCalledWith(IDLE_ENDED_MARK);
-      expect(endZitadelSession).toHaveBeenCalledTimes(1);
+      // hms-shell.tsx's onExpire comment. The route sets the idle wording
+      // from ?ended=idle (app/logout/route.ts, tested there).
+      expect(fetchMock).toHaveBeenCalledWith("/logout?ended=idle", { method: "POST" });
+      expect(landedOnLogin()).toBe(true);
     });
 
     // The idle path is the SECOND of the three teardown paths that must
@@ -727,11 +730,9 @@ describe("HmsShell", () => {
       ).toBeNull();
     });
 
-    // D6 explicitly forbids subject-wide revocation here — that is
-    // sign-out's #781 semantics. Nothing in this teardown path may call
-    // anything resembling a global/subject revoke; the only server call is
-    // the same-origin, this-browser-only POST /logout.
-    it("never calls anything beyond this-browser teardown on expiry", async () => {
+    // The only call teardown makes beyond the activity seed is the shell's
+    // own POST /logout?ended=idle, which ends this session alone (#848 D6).
+    it("makes no call on expiry beyond POST /logout?ended=idle", async () => {
       vi.useFakeTimers();
       const fetchMock = stubActivityFetch(() => new Date(Date.now() + 5_000));
       renderWithProviders(<HmsShell>content</HmsShell>);
@@ -741,7 +742,7 @@ describe("HmsShell", () => {
         await vi.advanceTimersByTimeAsync(0);
       });
 
-      expect(endZitadelSession).toHaveBeenCalledTimes(1);
+      expect(landedOnLogin()).toBe(true);
       // POSTs beyond the mount seed's activity call: exactly one, to
       // same-origin /logout — nothing resembling a subject-wide revoke
       // endpoint.
@@ -751,7 +752,7 @@ describe("HmsShell", () => {
         return init?.method === "POST" && !url.includes("/auth/session/activity");
       });
       expect(postCallsOtherThanActivity).toHaveLength(1);
-      expect(postCallsOtherThanActivity[0]?.[0]).toBe("/logout");
+      expect(postCallsOtherThanActivity[0]?.[0]).toBe("/logout?ended=idle");
     });
 
     // The other trigger: a 401 `session_idle` from the activity endpoint
@@ -769,17 +770,45 @@ describe("HmsShell", () => {
             json: async () => ({ error: "session_idle", message: "session expired" }),
           });
         }
-        if (url === "/logout") {
-          return Promise.resolve({ ok: true, status: 200 });
+        if (url.startsWith("/logout")) {
+          return Promise.resolve(Response.json({ ok: true }));
         }
         return Promise.resolve({ ok: true, status: 200, json: async () => ({ data: [] }) });
       });
       vi.stubGlobal("fetch", fetchMock);
       renderWithProviders(<HmsShell>content</HmsShell>);
 
-      await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/logout", { method: "POST" }));
-      await waitFor(() => expect(endZitadelSession).toHaveBeenCalledWith(IDLE_ENDED_MARK));
-      expect(endZitadelSession).toHaveBeenCalledTimes(1);
+      await waitFor(() =>
+        expect(fetchMock).toHaveBeenCalledWith("/logout?ended=idle", { method: "POST" }),
+      );
+      await waitFor(() => expect(landedOnLogin()).toBe(true));
+    });
+
+    // #848 D6: idle teardown never lands on the failed sign-out page. Its
+    // token is already refused by its own deadline, so nothing can resume
+    // it, and that page's retry would revoke every session of the person.
+    it("lands on the inactivity landing even when the idle teardown is unconfirmed", async () => {
+      const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input.toString();
+        if (url.includes("/auth/session/activity")) {
+          return Promise.resolve({
+            ok: false,
+            status: 401,
+            json: async () => ({ error: "session_idle", message: "session expired" }),
+          });
+        }
+        if (url.startsWith("/logout")) {
+          return Promise.resolve(Response.json({ error: "sign_out_failed" }, { status: 502 }));
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ data: [] }) });
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      renderWithProviders(<HmsShell>content</HmsShell>);
+
+      await waitFor(() =>
+        expect(fetchMock).toHaveBeenCalledWith("/logout?ended=idle", { method: "POST" }),
+      );
+      await waitFor(() => expect(landedOnLogin()).toBe(true));
     });
 
     // Important review finding: tearing down is correct for ANY 401 (the
@@ -787,9 +816,9 @@ describe("HmsShell", () => {
     // #781's revocation watermark or an ordinary lapsed `exp` is not
     // inactivity, and claiming it is sends the clinician looking for the
     // wrong explanation. Only `ApiError.code === "session_idle"` may set
-    // IDLE_ENDED_MARK; endZitadelSession must still run (this-browser
-    // teardown is still correct), just with no mark, so /login falls back
-    // to its neutral greeting rather than either specific claim.
+    // the idle wording; teardown must still run (this-browser teardown is
+    // still correct), just with ?ended=none, so /login falls back to its
+    // neutral greeting rather than either specific claim.
     it("tears down on a differently-coded 401 but does not claim inactivity", async () => {
       const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {
         const url = typeof input === "string" ? input : input.toString();
@@ -800,19 +829,19 @@ describe("HmsShell", () => {
             json: async () => ({ error: "revoked", message: "session revoked" }),
           });
         }
-        if (url === "/logout") {
-          return Promise.resolve({ ok: true, status: 200 });
+        if (url.startsWith("/logout")) {
+          return Promise.resolve(Response.json({ ok: true }));
         }
         return Promise.resolve({ ok: true, status: 200, json: async () => ({ data: [] }) });
       });
       vi.stubGlobal("fetch", fetchMock);
       renderWithProviders(<HmsShell>content</HmsShell>);
 
-      await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/logout", { method: "POST" }));
-      // Teardown ran (endZitadelSession was called), but with no mark —
-      // neither wording is true here.
-      await waitFor(() => expect(endZitadelSession).toHaveBeenCalledWith(undefined));
-      expect(endZitadelSession).toHaveBeenCalledTimes(1);
+      // Teardown ran, but with no wording — neither is true here.
+      await waitFor(() =>
+        expect(fetchMock).toHaveBeenCalledWith("/logout?ended=none", { method: "POST" }),
+      );
+      await waitFor(() => expect(landedOnLogin()).toBe(true));
     });
 
     // A transient failure (network error, 5xx, rate limit) must NEVER
@@ -844,8 +873,7 @@ describe("HmsShell", () => {
       );
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(fetchMock).not.toHaveBeenCalledWith("/logout", { method: "POST" });
-      expect(endZitadelSession).not.toHaveBeenCalled();
-      expect(window.sessionStorage.getItem(IDLE_ENDED_MARK)).toBeNull();
+      expect(landedOnLogin()).toBe(false);
     });
   });
 });

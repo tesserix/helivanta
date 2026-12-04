@@ -187,3 +187,19 @@ it("sets a tenant logo on a light chip inside the ink panel", () => {
   const header = container.querySelector("header") as HTMLElement;
   expect(within(header).getByRole("img").parentElement!.className).not.toContain("bg-card");
 });
+
+// #1937 D1: the card is structural. Every auth page renders through
+// LoginSurface, so one .login-card holds whatever the page passes.
+it("draws one card around the page's content", () => {
+  const { container } = render(
+    <LoginSurface branding={{ ...DEFAULT_BRANDING, login_layout: "split" }} entry>
+      <h1>Sign in</h1>
+    </LoginSurface>,
+  );
+  const cards = container.querySelectorAll(".login-card");
+  expect(cards).toHaveLength(1);
+  expect(cards[0]!.parentElement).toHaveClass("login-content");
+  expect(cards[0]).toContainElement(screen.getByRole("heading", { name: "Sign in" }));
+  // The ink story panel stays outside the card, in its own column.
+  expect(cards[0]!.closest("aside")).toBeNull();
+});

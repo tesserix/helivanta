@@ -42,12 +42,20 @@ type AssignmentIdentityReader interface {
 	AssignmentCandidateIdentity(context.Context, string, string) (*customercontract.AssignmentCandidateIdentity, error)
 }
 
-// IdentityProvider is the shared Zitadel client for identity reads.
+// IdentityProvider is the shared Zitadel client for identity reads, and for
+// ending the Zitadel session behind a Helivanta sign-out.
 type IdentityProvider interface {
 	UserStateChecker
 	UserProfileReader
 	MembershipIdentityReader
 	AssignmentIdentityReader
+	ZitadelSessionEnder
+}
+
+// ZitadelSessionEnder ends a Zitadel session by id on the login-client PAT
+// (loginclient.Client.EndZitadelSession, #915 spec D4).
+type ZitadelSessionEnder interface {
+	EndZitadelSession(ctx context.Context, sessionID string) error
 }
 
 // renewalFraction renews short sessions after a third of their lifetime.
@@ -323,7 +331,7 @@ func (h *renewalHandlers) renew(c *gin.Context) {
 			"session_unavailable", "could not renew the session")
 		return
 	}
-	token, err := h.signer.Mint(p.Subject, tenantID, p.AuthTime, p.IdleDeadline, p.RecoveryGeneration)
+	token, err := h.signer.Mint(p.Subject, tenantID, p.AuthTime, p.IdleDeadline, p.RecoveryGeneration, p.ZitadelSessionID)
 	if err != nil {
 		logger.ErrorContext(c.Request.Context(), "renew: mint session failed", "err", err)
 		respond.Error(c, http.StatusServiceUnavailable,

@@ -154,7 +154,7 @@ func (f *pcFixture) client(t *testing.T) *loginclient.Client {
 			_, _ = w.Write([]byte(`{}`))
 			return
 		}
-		_, _ = w.Write([]byte(`{"callbackUrl":"https://hms.test/api/auth/callback?code=pc&state=pc"}`))
+		_, _ = w.Write([]byte(`{"callbackUrl":"https://hms.test/api/v1/auth/oidc/callback?code=pc&state=pc"}`))
 	})
 	return newZitadelTestClient(t, mux)
 }
@@ -228,7 +228,7 @@ func TestPasswordChangeCompletesTheLogin(t *testing.T) {
 
 	w := doPasswordChange(t, r, loginUITestAuthRequestID, pcTyped, pcReplacement)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	require.JSONEq(t, `{"callback_url":"https://hms.test/api/auth/callback?code=pc&state=pc"}`, w.Body.String())
+	require.JSONEq(t, `{"callback_url":"https://hms.test/api/v1/auth/oidc/callback?code=pc&state=pc"}`, w.Body.String())
 
 	setPassword, _, finalize := f.counts()
 	require.Equal(t, 1, setPassword)

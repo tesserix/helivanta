@@ -520,9 +520,12 @@ on the enforcement ladder's "boot failure" rung deliberately.
 sign-in the API cannot complete — an unsupported enrolled factor, or MFA
 required with nothing enrolled — is refused with a reasoned 403 in Helivanta's
 own words and logged with `refusal_reason`; an unreadable policy or factor set
-is a retryable 503. `ZITADEL_HOSTED_LOGIN_URL`, `HELIVANTA_WEB_ORIGIN` and
+is a retryable 503. `ZITADEL_HOSTED_LOGIN_URL` and
 `RequireDistinctHostedLoginOrigin` existed only for the deleted handoff and are
 gone; do not reintroduce a redirect to Zitadel's hosted login.
+`HELIVANTA_WEB_ORIGIN` returned with #915 for one purpose only: the origin of
+the server-side OIDC `redirect_uri` (`config.ValidatedWebOrigin`), never
+derived from the request's Host.
 
 The one call this credential can make that matters most — finalising an
 auth request — sits behind `loginclient.Client.CompleteIfSufficient`, the

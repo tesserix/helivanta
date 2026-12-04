@@ -3,11 +3,9 @@ package iam_test
 import (
 	"context"
 	"crypto/ed25519"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
@@ -43,10 +41,11 @@ const (
 	tenantB = testutil.TenantB
 )
 
-// fakeZitadelVerifier stands in for authn.NewZitadelVerifier: raw ==
-// "good" verifies to the fixed principal below, anything else fails.
-// Verifying real OIDC discovery/JWKS/RS256 is pkg/authn/zitadel_test.go's
-// job; this test's job is what Login does ONCE it holds a verified
+// fakeZitadelVerifier is the principal the callback's verifier produced:
+// raw == "good" verifies to the fixed principal below. Verifying real OIDC
+// discovery/JWKS/RS256 is pkg/authn/zitadel_test.go's job, and the
+// callback's refusal of an unverifiable id_token is oidc_handshake_test.go's;
+// this file tests what the sign-in decision does ONCE it holds a verified
 // Principal — resolving membership and minting, or refusing to.
 type fakeZitadelVerifier struct {
 	nativeSessionID string
@@ -106,8 +105,7 @@ func (f *fakeRoleListerLogin) ListRoles(_ context.Context, subject string) ([]au
 // fakeZitadelVerifier and fakeRoleListerLogin, exactly mirroring what
 // cmd/api/main.go wires in production minus the network calls. limiter is
 // nil — every test in this file except the #841 rate-limit tests below is
-// about what Login does once it holds a verified Principal, not about the
-// budget, and a nil limiter fails open (Login admits unconditionally),
+// about the decision, not the budget, and a nil limiter fails open,
 // which is exactly "no rate limiting" for these tests' purposes.
 func loginHarness(t *testing.T, zv authn.TokenVerifier, roles *fakeRoleListerLogin) (*gin.Engine, *session.Verifier) {
 	t.Helper()
@@ -131,8 +129,8 @@ func loginHarnessWithIdentity(t *testing.T, zv authn.TokenVerifier, roles *fakeR
 
 	// Sessions is the SAME verifier the assertions below decode minted
 	// cookies with, exactly as cmd/api/main.go passes the SAME
-	// sessionVerifier the /v1 chain uses: it is what lets Login recognise
-	// its own previously-minted session on a renewal (spec D3).
+	// sessionVerifier the /v1 chain uses: it is what lets the decision
+	// recognise its own previously-minted session on a re-sign-in (spec D3).
 	// IdleTimeout is testIdleTimeout, a stated constant pinned against
 	// config.DefaultIdleTimeout — never config.Load(), which an ambient
 	// IDLE_TIMEOUT would silently change out from under these tests.
@@ -142,7 +140,6 @@ func loginHarnessWithIdentity(t *testing.T, zv authn.TokenVerifier, roles *fakeR
 	}
 	h := iam.NewLoginHandlers(iam.LoginDeps{
 		RecoveryAdmission: recovery,
-		Zitadel:           zv,
 		Roles:             roles,
 		Signer:            signer,
 		Sessions:          verifier,
@@ -154,22 +151,61 @@ func loginHarnessWithIdentity(t *testing.T, zv authn.TokenVerifier, roles *fakeR
 		Limit:             rule,
 	})
 
-	gin.SetMode(gin.TestMode)
-	r := gin.New()
-	// Mounted directly on the engine, exactly as cmd/api/main.go mounts
-	// it — outside any authn.Middleware/authz gate, because there is no
-	// Helivanta session yet for either of those to check.
-	r.POST("/v1/auth/login", h.Login)
-	return r, verifier
+	return signInRouter(h, zv), verifier
 }
 
-func doLogin(t *testing.T, r *gin.Engine, body string) *httptest.ResponseRecorder {
+// refusalHeader carries signInRouter's refusal stage back to the test.
+const refusalHeader = "X-Test-Refusal"
+
+// signInRouter stands in for the OIDC callback once it has verified
+// Zitadel's id_token: zv supplies that verified principal and ?tenant= the
+// tenant a workspace handshake pinned. Verifying the token, and turning a
+// refusal into the start-again redirect, are the callback's to test
+// (oidc_handshake_test.go); this file tests the decision itself, which is
+// what POST /v1/auth/login used to wrap before #915 slice 4 removed it.
+func signInRouter(h *iam.LoginHandlers, zv authn.TokenVerifier) *gin.Engine {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.GET("/sign-in", func(c *gin.Context) {
+		p, err := zv.Verify(c.Request.Context(), "good")
+		if err != nil {
+			c.Status(http.StatusInternalServerError)
+			return
+		}
+		c.Header(refusalHeader, h.IssueSessionForTest(c, p, c.Query("tenant")))
+		c.Status(http.StatusOK)
+	})
+	return r
+}
+
+// signIn runs the decision for tenant ("" for the first binding), with any
+// Helivanta session cookie the browser still holds.
+func signIn(t *testing.T, r *gin.Engine, tenant string, session ...string) *httptest.ResponseRecorder {
 	t.Helper()
 	w := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/v1/auth/login", strings.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
+	req := httptest.NewRequest(http.MethodGet, "/sign-in?tenant="+tenant, nil)
+	for _, value := range session {
+		req.AddCookie(&http.Cookie{Name: authn.SessionCookie, Value: value})
+	}
 	r.ServeHTTP(w, req)
+	require.Equal(t, http.StatusOK, w.Code, "the test adapter itself failed")
 	return w
+}
+
+func refusalOf(w *httptest.ResponseRecorder) string { return w.Header().Get(refusalHeader) }
+
+// requireIssued asserts the decision admitted and set exactly one session.
+func requireIssued(t *testing.T, w *httptest.ResponseRecorder) {
+	t.Helper()
+	require.Empty(t, refusalOf(w), "the sign-in was refused")
+	require.Len(t, sessionCookies(w), 1)
+}
+
+// requireRefused asserts the decision refused at stage and set no session.
+func requireRefused(t *testing.T, w *httptest.ResponseRecorder, stage string) {
+	t.Helper()
+	require.Equal(t, stage, refusalOf(w))
+	require.Empty(t, sessionCookies(w), "a refused sign-in must set no session cookie")
 }
 
 // sessionCookie extracts the Helivanta session cookie value from a login
@@ -196,8 +232,8 @@ func TestLogin_MintsSessionWithRightSubjectTenantAndAuthTime(t *testing.T) {
 	}}
 	r, verifier := loginHarness(t, fakeZitadelVerifier{subject: "user-1", authTime: authTime}, roles)
 
-	w := doLogin(t, r, `{"id_token":"good"}`)
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	w := signIn(t, r, "")
+	requireIssued(t, w)
 	var discoveryCleared, recoveryCleared, commandCleared bool
 	for _, cookie := range w.Result().Cookies() {
 		if cookie.Name == authn.AccountDiscoveryCookie {
@@ -213,12 +249,6 @@ func TestLogin_MintsSessionWithRightSubjectTenantAndAuthTime(t *testing.T) {
 	require.True(t, discoveryCleared, "successful sign-in must clear mailbox discovery from shared terminals")
 	require.True(t, recoveryCleared, "successful sign-in must clear password recovery on shared terminals")
 	require.True(t, commandCleared, "successful sign-in must clear recovery command selectors on shared terminals")
-
-	var body struct {
-		TenantID string `json:"tenant_id"`
-	}
-	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
-	require.Equal(t, tenantA, body.TenantID)
 
 	claims, err := verifier.Verify(sessionCookie(t, w))
 	require.NoError(t, err)
@@ -242,8 +272,8 @@ func TestLogin_AuthTimeIsNotMintTime(t *testing.T) {
 	}}
 	r, verifier := loginHarness(t, fakeZitadelVerifier{subject: "user-1", authTime: longAgo}, roles)
 
-	w := doLogin(t, r, `{"id_token":"good"}`)
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	w := signIn(t, r, "")
+	requireIssued(t, w)
 
 	claims, err := verifier.Verify(sessionCookie(t, w))
 	require.NoError(t, err)
@@ -258,33 +288,7 @@ func TestLogin_RefusesSubjectWithNoTenantMembership(t *testing.T) {
 	roles := &fakeRoleListerLogin{bindings: map[string][]authz.RoleBinding{}}
 	r, _ := loginHarness(t, fakeZitadelVerifier{subject: "ghost", authTime: time.Now()}, roles)
 
-	w := doLogin(t, r, `{"id_token":"good"}`)
-	require.Equal(t, http.StatusNotFound, w.Code)
-	require.Empty(t, sessionCookies(w), "no session cookie may be set on a refused login")
-}
-
-// TestLogin_RefusalBodyDoesNotDistinguishNoAccountFromNoMembership is the
-// explicit non-disclosure proof: two subjects that ListRoles answers
-// identically for (empty bindings, whether that is because Helivanta has never
-// heard of the subject or because every membership was revoked — a
-// distinction this handler structurally cannot see, since ListRoles is
-// its only signal) must produce byte-identical response bodies. If a
-// future change added a second lookup (e.g. "does this subject appear in
-// iam_members at all") that branched the message, this test is what
-// would catch it.
-func TestLogin_RefusalBodyDoesNotDistinguishNoAccountFromNoMembership(t *testing.T) {
-	roles := &fakeRoleListerLogin{bindings: map[string][]authz.RoleBinding{}}
-
-	r1, _ := loginHarness(t, fakeZitadelVerifier{subject: "never-seen", authTime: time.Now()}, roles)
-	w1 := doLogin(t, r1, `{"id_token":"good"}`)
-
-	r2, _ := loginHarness(t, fakeZitadelVerifier{subject: "revoked-everywhere", authTime: time.Now()}, roles)
-	w2 := doLogin(t, r2, `{"id_token":"good"}`)
-
-	require.Equal(t, http.StatusNotFound, w1.Code)
-	require.Equal(t, w1.Code, w2.Code)
-	require.Equal(t, w1.Body.String(), w2.Body.String(),
-		"the refusal must not disclose which of the two cases occurred")
+	requireRefused(t, signIn(t, r, ""), "no_accessible_tenant")
 }
 
 // --- 4. a subject is refused a tenant they are not a member of ----------
@@ -295,13 +299,11 @@ func TestLogin_RefusesRequestedTenantCallerIsNotMemberOf(t *testing.T) {
 	}}
 	r, _ := loginHarness(t, fakeZitadelVerifier{subject: "user-1", authTime: time.Now()}, roles)
 
-	w := doLogin(t, r, `{"id_token":"good","tenant_id":"`+tenantB+`"}`)
-	require.Equal(t, http.StatusNotFound, w.Code)
-	require.Empty(t, sessionCookies(w), "no session cookie may be set when the requested tenant is refused")
+	requireRefused(t, signIn(t, r, tenantB), "no_accessible_tenant")
 }
 
-// TestLogin_HonoursExplicitTenantWhenCallerIsAMember proves the
-// tenant_id field is not just validated-and-ignored: naming a real
+// TestLogin_HonoursExplicitTenantWhenCallerIsAMember proves the pinned
+// tenant is not just validated-and-ignored: naming a real
 // membership among several must select THAT tenant, not silently fall
 // back to bindings[0].
 func TestLogin_HonoursExplicitTenantWhenCallerIsAMember(t *testing.T) {
@@ -313,37 +315,26 @@ func TestLogin_HonoursExplicitTenantWhenCallerIsAMember(t *testing.T) {
 	}}
 	r, verifier := loginHarness(t, fakeZitadelVerifier{subject: "user-1", authTime: time.Now()}, roles)
 
-	w := doLogin(t, r, `{"id_token":"good","tenant_id":"`+tenantB+`"}`)
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	w := signIn(t, r, tenantB)
+	requireIssued(t, w)
 
 	claims, err := verifier.Verify(sessionCookie(t, w))
 	require.NoError(t, err)
 	require.Equal(t, tenantB, claims.TenantID)
 }
 
-// --- 5. renewal (spec D4a) re-checks membership on every call, not only
-//        at first login ---------------------------------------------------
+// --- 5. every sign-in re-checks membership, not only the first ---------
 
-// TestLogin_RenewalForSinceRevokedMemberIsRefused is the D4a proof: this
-// endpoint IS the renewal mechanism (spec D4a — "renewal is the login
-// exchange, run again with a fresh Zitadel token"; there is no separate
-// renewal endpoint), so it must re-check membership on EVERY call, not
-// only the first one a session is minted from. A first call succeeds
-// while user-1 is a member of tenantA; membership is then revoked FROM
-// TENANT A SPECIFICALLY, while user-1 keeps an unrelated membership in
-// tenantB — bindings is non-empty, so this exercises hasBindingForTenant's
-// per-tenant check, not the separate "len(bindings) == 0" no-account gate
-// (an earlier version of this test cleared bindings to nil entirely and
-// passed even with the per-tenant check removed, because the empty-bindings
-// gate caught it first for the wrong reason; see the task report's
-// mutation-testing section for the reproduction). A second call — same
-// subject, same tenant_id, the shape of a browser's silent prompt=none
-// renewal naming the tenant it is currently in — must be refused exactly
-// like a first-time non-member of that tenant would be. If this endpoint
-// only checked membership once (e.g. by caching the bindings, or by
-// trusting a previously-issued session instead of the fresh Zitadel
-// token), a revoked member would keep renewing indefinitely and the TTL
-// bound spec D4/D4a promises would be false.
+// TestLogin_RenewalForSinceRevokedMemberIsRefused: the decision must
+// re-check membership on EVERY sign-in, never trust a session it minted
+// earlier. A first sign-in succeeds while user-1 is a member of tenantA;
+// membership is then revoked FROM TENANT A SPECIFICALLY, while user-1
+// keeps an unrelated membership in tenantB — bindings stays non-empty, so
+// this exercises hasBindingForTenant's per-tenant check, not the separate
+// "len(bindings) == 0" no-account gate (an earlier version cleared
+// bindings entirely and passed even with the per-tenant check removed).
+// A second sign-in pinned to tenantA, carrying the first session's
+// cookie, must be refused like any other non-member.
 func TestLogin_RenewalForSinceRevokedMemberIsRefused(t *testing.T) {
 	roles := &fakeRoleListerLogin{bindings: map[string][]authz.RoleBinding{
 		"user-1": {{TenantID: tenantA, Role: authz.RoleNurse}},
@@ -351,9 +342,10 @@ func TestLogin_RenewalForSinceRevokedMemberIsRefused(t *testing.T) {
 	r, verifier := loginHarness(t, fakeZitadelVerifier{subject: "user-1", authTime: time.Now()}, roles)
 
 	// The original sign-in: user-1 is a member of tenantA, and succeeds.
-	w1 := doLogin(t, r, `{"id_token":"good","tenant_id":"`+tenantA+`"}`)
-	require.Equal(t, http.StatusOK, w1.Code, w1.Body.String())
-	_, err := verifier.Verify(sessionCookie(t, w1))
+	w1 := signIn(t, r, tenantA)
+	requireIssued(t, w1)
+	first := sessionCookie(t, w1)
+	_, err := verifier.Verify(first)
 	require.NoError(t, err)
 	admittedCalls := roles.calls
 	require.Positive(t, admittedCalls, "precondition: the first login consulted OpenFGA")
@@ -366,48 +358,24 @@ func TestLogin_RenewalForSinceRevokedMemberIsRefused(t *testing.T) {
 	// separate "no accessible tenant anywhere" gate above it.
 	roles.bindings["user-1"] = []authz.RoleBinding{{TenantID: tenantB, Role: authz.RoleNurse}}
 
-	// The silent renewal: the browser re-authenticated against Zitadel
-	// (prompt=none) and posts a FRESH ID token — fakeZitadelVerifier
-	// still accepts raw=="good" for this test's purposes, standing in for
-	// a genuinely fresh Zitadel token — naming the SAME tenant (A) it was
-	// last in, exactly as D4a describes.
-	w2 := doLogin(t, r, `{"id_token":"good","tenant_id":"`+tenantA+`"}`)
-	require.Equal(t, http.StatusNotFound, w2.Code,
-		"a renewal for a since-revoked member must be refused, the same as any other non-member")
-	require.Empty(t, sessionCookies(w2), "no session may be re-issued for a revoked member")
+	// The next sign-in, pinned to the same tenant and carrying the
+	// session the first one minted.
+	requireRefused(t, signIn(t, r, tenantA, first), "no_accessible_tenant")
 	require.Equal(t, admittedCalls+1, roles.calls,
-		"the renewal must consult OpenFGA again, not trust a cached or previously-issued answer")
-}
-
-// --- invalid credentials never reach the membership gate ----------------
-
-func TestLogin_RefusesInvalidZitadelToken(t *testing.T) {
-	roles := &fakeRoleListerLogin{bindings: map[string][]authz.RoleBinding{
-		"user-1": {{TenantID: tenantA, Role: authz.RoleNurse}},
-	}}
-	r, _ := loginHarness(t, fakeZitadelVerifier{subject: "user-1", authTime: time.Now()}, roles)
-
-	w := doLogin(t, r, `{"id_token":"evil"}`)
-	require.Equal(t, http.StatusUnauthorized, w.Code)
-	require.Zero(t, roles.calls, "an unverified token must never reach the membership lookup")
-	require.Empty(t, sessionCookies(w))
-}
-
-func TestLogin_RejectsMalformedRequestBody(t *testing.T) {
-	roles := &fakeRoleListerLogin{}
-	r, _ := loginHarness(t, fakeZitadelVerifier{subject: "user-1", authTime: time.Now()}, roles)
-
-	w := doLogin(t, r, `not json`)
-	require.Equal(t, http.StatusBadRequest, w.Code)
+		"the sign-in must consult OpenFGA again, not trust a cached or previously-issued answer")
 }
 
 // --- #841: rate limit between token verification and ListRoles ----------
 
-// TestLogin_RefusesOverBudget proves the budget actually refuses: rate 6
-// with burst 1 (mirroring internal/archtest/ratelimit_test.go's
-// TestThrottledRequestMakesNoOpenFGACall arithmetic) admits exactly one
-// request and 429s the second, with a Retry-After header a client can
-// act on.
+// TestLogin_RefusesOverBudget proves the per-subject budget actually
+// refuses: rate 6 with burst 1 (mirroring internal/archtest/
+// ratelimit_test.go's TestThrottledRequestMakesNoOpenFGACall arithmetic)
+// admits exactly one sign-in and refuses the second with no session. It
+// replaces e2e/tests/ratelimit.spec.ts, which flooded POST /v1/auth/login:
+// the callback cannot be flooded deterministically in e2e (each attempt is
+// a full password sign-in, slower than the bucket's 3s refill), and its
+// refusal is the start-again redirect, so there is no Retry-After to check.
+// Refill at the rule's rate is pkg/ratelimit's TestBucketAllowsBurstThenRefillsAtRate.
 func TestLogin_RefusesOverBudget(t *testing.T) {
 	roles := &fakeRoleListerLogin{bindings: map[string][]authz.RoleBinding{
 		"user-1": {{TenantID: tenantA, Role: authz.RoleNurse}},
@@ -416,14 +384,8 @@ func TestLogin_RefusesOverBudget(t *testing.T) {
 	rule := ratelimit.Rule{Rate: 6, Burst: 1, Per: time.Minute}
 	r, _ := loginHarnessRL(t, fakeZitadelVerifier{subject: "user-1", authTime: time.Now()}, roles, limiter, rule)
 
-	w1 := doLogin(t, r, `{"id_token":"good"}`)
-	require.Equal(t, http.StatusOK, w1.Code, w1.Body.String())
-
-	w2 := doLogin(t, r, `{"id_token":"good"}`)
-	require.Equal(t, http.StatusTooManyRequests, w2.Code)
-	require.NotEmpty(t, w2.Header().Get("Retry-After"),
-		"a refused login must tell the client when to retry")
-	require.Empty(t, sessionCookies(w2), "no session may be issued for a throttled login")
+	requireIssued(t, signIn(t, r, ""))
+	requireRefused(t, signIn(t, r, ""), "rate_limited")
 }
 
 // TestLoginThrottledMakesNoRolesListCall is this endpoint's equivalent of
@@ -444,11 +406,11 @@ func TestLoginThrottledMakesNoRolesListCall(t *testing.T) {
 	rule := ratelimit.Rule{Rate: 6, Burst: 1, Per: time.Minute}
 	r, _ := loginHarnessRL(t, fakeZitadelVerifier{subject: "user-1", authTime: time.Now()}, roles, limiter, rule)
 
-	require.Equal(t, http.StatusOK, doLogin(t, r, `{"id_token":"good"}`).Code)
+	requireIssued(t, signIn(t, r, ""))
 	admittedCalls := roles.calls
 	require.Positive(t, admittedCalls, "the first, admitted login must have consulted OpenFGA")
 
-	require.Equal(t, http.StatusTooManyRequests, doLogin(t, r, `{"id_token":"good"}`).Code)
+	requireRefused(t, signIn(t, r, ""), "rate_limited")
 	require.Equal(t, admittedCalls, roles.calls,
 		"a throttled login must not reach OpenFGA: it would exhaust ListRoles before the limiter refused anything")
 }
@@ -469,12 +431,11 @@ func TestLogin_BudgetIsPerSubject(t *testing.T) {
 	rule := ratelimit.Rule{Rate: 6, Burst: 1, Per: time.Minute}
 
 	r1, _ := loginHarnessRL(t, fakeZitadelVerifier{subject: "user-1", authTime: time.Now()}, roles, limiter, rule)
-	require.Equal(t, http.StatusOK, doLogin(t, r1, `{"id_token":"good"}`).Code)
-	require.Equal(t, http.StatusTooManyRequests, doLogin(t, r1, `{"id_token":"good"}`).Code,
-		"precondition: user-1's budget is exhausted")
+	requireIssued(t, signIn(t, r1, ""))
+	require.Equal(t, "rate_limited", refusalOf(signIn(t, r1, "")), "precondition: user-1's budget is exhausted")
 
 	r2, _ := loginHarnessRL(t, fakeZitadelVerifier{subject: "user-2", authTime: time.Now()}, roles, limiter, rule)
-	require.Equal(t, http.StatusOK, doLogin(t, r2, `{"id_token":"good"}`).Code,
+	require.Empty(t, refusalOf(signIn(t, r2, "")),
 		"user-2's login must not be affected by user-1 exhausting its own budget")
 }
 
@@ -495,8 +456,7 @@ func TestLoginAdmitsWhenLimiterUnavailable(t *testing.T) {
 	// would have refused well before this many. A nil limiter must
 	// admit every single one.
 	for i := 0; i < 20; i++ {
-		w := doLogin(t, r, `{"id_token":"good"}`)
-		require.Equal(t, http.StatusOK, w.Code, "attempt %d: nil limiter must fail open, not deny", i+1)
+		require.Empty(t, refusalOf(signIn(t, r, "")), "attempt %d: nil limiter must fail open, not deny", i+1)
 	}
 }
 
@@ -582,7 +542,6 @@ func newLoginEnv(t *testing.T) *loginEnv {
 	cfg := config.Config{IdleTimeout: testIdleTimeout}
 	clock := time.Now()
 	h := iam.NewLoginHandlers(iam.LoginDeps{
-		Zitadel:         mutableZitadelVerifier{subject: "user-1", authTime: &zitadelAuthTime},
 		CurrentIdentity: &loginCredentialState{observation: loginclient.CredentialStatus{MFARecovery: &customercontract.StaffMFARecoveryRequirement{State: "none"}, State: loginclient.UserStateActive}},
 		Roles:           roles,
 		Signer:          signer,
@@ -592,12 +551,9 @@ func newLoginEnv(t *testing.T) *loginEnv {
 		SecureCookie:    true,
 		Now:             func() time.Time { return clock },
 	})
-	gin.SetMode(gin.TestMode)
-	r := gin.New()
-	r.POST("/v1/auth/login", h.Login)
-
+	zitadel := mutableZitadelVerifier{subject: "user-1", authTime: &zitadelAuthTime}
 	return &loginEnv{
-		cfg: cfg, r: r, signer: signer, verifier: verifier, priv: priv, roles: roles,
+		cfg: cfg, r: signInRouter(h, zitadel), signer: signer, verifier: verifier, priv: priv, roles: roles,
 		authTime: authTime, zitadelAuthTime: &zitadelAuthTime, clock: &clock,
 	}
 }
@@ -615,27 +571,23 @@ func (e *loginEnv) reauthenticate(at time.Time) { *e.zitadelAuthTime = at }
 // is exactly how the handler tells it apart from a renewal.
 func (e *loginEnv) login(t *testing.T) string {
 	t.Helper()
-	w := doLogin(t, e.r, `{"id_token":"good"}`)
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	w := signIn(t, e.r, "")
+	requireIssued(t, w)
 	return sessionCookie(t, w)
 }
 
-// renewWith is spec D4a's silent renewal: the SAME endpoint, a fresh
-// Zitadel ID token, and — the part that matters — the session cookie the
-// browser attaches automatically, carrying the deadline this session is
-// already running against.
+// renewWith is a re-sign-in five minutes later from a browser that still
+// holds a session: the same decision, a freshly verified principal, and —
+// the part that matters — the session cookie the browser attaches,
+// carrying the deadline this session is already running against.
 func (e *loginEnv) renewWith(t *testing.T, current string) string {
 	t.Helper()
 	// Five minutes later, the real renewal cadence. Without this the
 	// handler's clock never moves and the assertion cannot fail — see
 	// loginEnv.clock.
 	*e.clock = e.clock.Add(5 * time.Minute)
-	w := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/v1/auth/login", strings.NewReader(`{"id_token":"good"}`))
-	req.Header.Set("Content-Type", "application/json")
-	req.AddCookie(&http.Cookie{Name: authn.SessionCookie, Value: current})
-	e.r.ServeHTTP(w, req)
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	w := signIn(t, e.r, "", current)
+	requireIssued(t, w)
 	return sessionCookie(t, w)
 }
 
@@ -661,7 +613,7 @@ func TestRenewalDoesNotMoveTheIdleDeadline(t *testing.T) {
 	original := env.deadlineOf(t, first)
 
 	for i := 0; i < 3; i++ {
-		next := env.renewWith(t, first) // POST /v1/auth/login carrying the session cookie
+		next := env.renewWith(t, first) // a sign-in carrying the session cookie
 		got := env.deadlineOf(t, next)
 		if !got.Equal(original) {
 			t.Fatalf("renewal %d moved the idle deadline: got %v, want %v unchanged — "+
@@ -696,7 +648,7 @@ func TestGenuineLoginSetsAFreshIdleDeadline(t *testing.T) {
 func TestRenewalDoesNotResurrectAnAlreadyLapsedSession(t *testing.T) {
 	env := newLoginEnv(t)
 	lapsed := time.Now().Add(-2 * time.Minute).UTC().Truncate(time.Second)
-	stale, err := env.signer.Mint("user-1", tenantA, env.authTime, lapsed, "")
+	stale, err := env.signer.Mint("user-1", tenantA, env.authTime, lapsed, "", "")
 	require.NoError(t, err)
 
 	renewed := env.renewWith(t, stale)
@@ -718,7 +670,7 @@ func TestRenewalDoesNotResurrectAnAlreadyLapsedSession(t *testing.T) {
 func TestGenuineReAuthenticationAfterALapsedSessionGetsAFreshWindow(t *testing.T) {
 	env := newLoginEnv(t)
 	lapsed := time.Now().Add(-2 * time.Minute).UTC().Truncate(time.Second)
-	stale, err := env.signer.Mint("user-1", tenantA, env.authTime, lapsed, "")
+	stale, err := env.signer.Mint("user-1", tenantA, env.authTime, lapsed, "", "")
 	require.NoError(t, err)
 
 	// A NEW authentication: auth_time strictly after the one the stale
@@ -747,7 +699,7 @@ func TestGenuineLoginByADifferentSubjectDoesNotInheritTheOtherSessionsDeadline(t
 	// terminal. user-1 is the subject this env's Zitadel verifier
 	// authenticates.
 	nearlyOut := time.Now().Add(20 * time.Second).UTC().Truncate(time.Second)
-	othersCookie, err := env.signer.Mint("user-2", tenantA, env.authTime, nearlyOut, "")
+	othersCookie, err := env.signer.Mint("user-2", tenantA, env.authTime, nearlyOut, "", "")
 	require.NoError(t, err)
 
 	tok := env.renewWith(t, othersCookie) // same request shape; different subject's cookie
@@ -774,18 +726,12 @@ func TestLoginFailsClosedWithoutASessionVerifier(t *testing.T) {
 	// Sessions deliberately left unset — its zero value (nil) is what
 	// this test exercises.
 	h := iam.NewLoginHandlers(iam.LoginDeps{
-		Zitadel: fakeZitadelVerifier{subject: "user-1", authTime: time.Now()},
-		Roles:   roles, Signer: signer, TTL: loginTestTTL,
+		Roles: roles, Signer: signer, TTL: loginTestTTL,
 		IdleTimeout: 15 * time.Minute, SecureCookie: true,
 	})
-	gin.SetMode(gin.TestMode)
-	r := gin.New()
-	r.POST("/v1/auth/login", h.Login)
+	r := signInRouter(h, fakeZitadelVerifier{subject: "user-1", authTime: time.Now()})
 
-	w := doLogin(t, r, `{"id_token":"good"}`)
-	require.Equal(t, http.StatusServiceUnavailable, w.Code)
-	require.Empty(t, sessionCookies(w),
-		"no session may be minted when the renewal discriminator is unwired")
+	requireRefused(t, signIn(t, r, ""), "session_unavailable")
 }
 
 func sessionCookies(w *httptest.ResponseRecorder) []*http.Cookie {

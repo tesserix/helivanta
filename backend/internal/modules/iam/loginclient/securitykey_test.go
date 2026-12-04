@@ -17,11 +17,11 @@ func TestSecurityKeyContinuationRequiresNativeProofAndAnActiveMatchingRequest(t 
 		status                  int
 		want                    error
 	}{
-		{"missing password", `null`, `{"id":"V2_req","clientId":"app","redirectUri":"https://helivanta.app/api/auth/callback"}`, 200, ErrUnavailable},
-		{"empty password proof", `{}`, `{"id":"V2_req","clientId":"app","redirectUri":"https://helivanta.app/api/auth/callback"}`, 200, ErrUnavailable},
-		{"malformed proof", `{"verifiedAt":"not-a-time"}`, `{"id":"V2_req","clientId":"app","redirectUri":"https://helivanta.app/api/auth/callback"}`, 200, ErrUnavailable},
+		{"missing password", `null`, `{"id":"V2_req","clientId":"app","redirectUri":"https://helivanta.app/api/v1/auth/oidc/callback"}`, 200, ErrUnavailable},
+		{"empty password proof", `{}`, `{"id":"V2_req","clientId":"app","redirectUri":"https://helivanta.app/api/v1/auth/oidc/callback"}`, 200, ErrUnavailable},
+		{"malformed proof", `{"verifiedAt":"not-a-time"}`, `{"id":"V2_req","clientId":"app","redirectUri":"https://helivanta.app/api/v1/auth/oidc/callback"}`, 200, ErrUnavailable},
 		{"foreign client", `{"verifiedAt":"2026-11-11T07:00:00Z"}`, `{"id":"V2_req","clientId":"other-app","redirectUri":"https://other.example.test/callback"}`, 200, ErrAuthRequestInvalid},
-		{"mismatched request", `{"verifiedAt":"2026-11-11T07:00:00Z"}`, `{"id":"V2_other","clientId":"app","redirectUri":"https://helivanta.app/api/auth/callback"}`, 200, ErrUnavailable},
+		{"mismatched request", `{"verifiedAt":"2026-11-11T07:00:00Z"}`, `{"id":"V2_other","clientId":"app","redirectUri":"https://helivanta.app/api/v1/auth/oidc/callback"}`, 200, ErrUnavailable},
 		{"incomplete request", `{"verifiedAt":"2026-11-11T07:00:00Z"}`, `{"id":"V2_req"}`, 200, ErrUnavailable},
 		{"expired request", `{"verifiedAt":"2026-11-11T07:00:00Z"}`, `{}`, 404, ErrAuthRequestInvalid},
 		{"identity unavailable", `{"verifiedAt":"2026-11-11T07:00:00Z"}`, `{}`, 503, ErrUnavailable},

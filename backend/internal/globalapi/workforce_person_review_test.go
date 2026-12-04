@@ -47,10 +47,11 @@ import (
 
 type workforceBeforeDocumentProvenance struct{ *workforce.Module }
 
-// Served routes read 0088's registry column, so the legacy phase adds it and the upgrade drops it before the real 0088.
+// Served routes read 0088's registry column and 0125's link authorization mode, so the legacy
+// phase adds them and the upgrade drops them before the real migrations.
 var (
-	legacyEstablishmentKind        = tenantdb.Migration{ID: "test_legacy_establishment_kind", SQL: `ALTER TABLE workforce_hospitals ADD COLUMN establishment_kind text NOT NULL DEFAULT 'hospital'`}
-	legacyEstablishmentKindRemoval = tenantdb.Migration{ID: "test_legacy_establishment_kind_removal", SQL: `ALTER TABLE workforce_hospitals DROP COLUMN establishment_kind`}
+	legacyEstablishmentKind        = tenantdb.Migration{ID: "test_legacy_establishment_kind", SQL: `ALTER TABLE workforce_hospitals ADD COLUMN establishment_kind text NOT NULL DEFAULT 'hospital'; ALTER TABLE workforce_login_links ADD COLUMN authorization_mode text NOT NULL DEFAULT 'independent_review'`}
+	legacyEstablishmentKindRemoval = tenantdb.Migration{ID: "test_legacy_establishment_kind_removal", SQL: `ALTER TABLE workforce_hospitals DROP COLUMN establishment_kind; ALTER TABLE workforce_login_links DROP COLUMN authorization_mode`}
 )
 
 func (m *workforceBeforeDocumentProvenance) Migrations() []tenantdb.Migration {
@@ -153,7 +154,7 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 	tokens := map[string]string{}
 	var sessionInputs sync.Map
 	mintSession := func(subject string, authTime, idleDeadline time.Time) string {
-		token, mintErr := signer.Mint(subject, testutil.TenantA, authTime, idleDeadline, "")
+		token, mintErr := signer.Mint(subject, testutil.TenantA, authTime, idleDeadline, "", "")
 		require.NoError(t, mintErr)
 		claims, verifyErr := verifier.Verify(token)
 		require.NoError(t, verifyErr)
@@ -167,7 +168,7 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 		original, ok := sessionInputs.Load(tokens[subject])
 		require.True(t, ok, "the test must retain its original signed authentication and idle bounds")
 		claims := original.(session.Claims)
-		renewed, mintErr := signer.Mint(claims.Subject, claims.TenantID, claims.AuthTime, claims.IdleDeadline, claims.RecoveryGeneration)
+		renewed, mintErr := signer.Mint(claims.Subject, claims.TenantID, claims.AuthTime, claims.IdleDeadline, claims.RecoveryGeneration, "")
 		require.NoError(t, mintErr)
 		return renewed
 	}
@@ -366,7 +367,7 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 		require.NoError(t, platform.ReconcileTenant(ctx, registry, graph, testutil.TenantB))
 		require.NoError(t, graph.GrantTenantRole(ctx, testutil.TenantB, authz.RoleStaffMember))
 		require.NoError(t, graph.GrantRole(ctx, testutil.TenantB, reviewer, authz.RoleStaffMember))
-		foreignToken, e := signer.Mint(reviewer, testutil.TenantB, time.Now(), time.Now().Add(time.Hour), "")
+		foreignToken, e := signer.Mint(reviewer, testutil.TenantB, time.Now(), time.Now().Add(time.Hour), "", "")
 		require.NoError(t, e)
 		r := httptest.NewRequest("GET", "/v1/workforce/person-review-scopes", nil)
 		r.Header.Set("Authorization", "Bearer "+foreignToken)
@@ -458,7 +459,7 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 	var generationMigration tenantdb.Migration
 	upgrade, partnerGroupScope := false, false
 	for _, migration := range workforce.New().Migrations() {
-		if migration.ID == "0102_workforce_governance_topology" || migration.ID == "0103_workforce_login_review_authority" || migration.ID == "0104_workforce_person_review_authority" || migration.ID == "0105_workforce_employment_review_authority" || migration.ID == "0106_workforce_employment_activation_authority" || migration.ID == "0107_workforce_employment_authority_inbox" || migration.ID == "0108_workforce_employment_inbox_staff_index" || migration.ID == "0109_workforce_employment_governance_findings" || migration.ID == "0110_workforce_employment_preparation" || migration.ID == "0111_workforce_employment_preparation_receipt" || migration.ID == "0112_workforce_employment_preparation_targets" || migration.ID == "0113_workforce_employment_document_preparation" || migration.ID == "0114_workforce_employment_binding_preparation" || migration.ID == "0115_workforce_finding_file_isolation" || migration.ID == "0116_workforce_operating_staff_choices" || migration.ID == "0118_workforce_operating_selection_plans" || migration.ID == "0119_workforce_assignment_targets" || migration.ID == "0120_workforce_staff_policy_plans" || migration.ID == "0121_workforce_staff_generic_plans" || migration.ID == "0122_workforce_stocktake_actor_history" || migration.ID == "0123_workforce_stocktake_actor_history_index" {
+		if migration.ID == "0102_workforce_governance_topology" || migration.ID == "0103_workforce_login_review_authority" || migration.ID == "0104_workforce_person_review_authority" || migration.ID == "0105_workforce_employment_review_authority" || migration.ID == "0106_workforce_employment_activation_authority" || migration.ID == "0107_workforce_employment_authority_inbox" || migration.ID == "0108_workforce_employment_inbox_staff_index" || migration.ID == "0109_workforce_employment_governance_findings" || migration.ID == "0110_workforce_employment_preparation" || migration.ID == "0111_workforce_employment_preparation_receipt" || migration.ID == "0112_workforce_employment_preparation_targets" || migration.ID == "0113_workforce_employment_document_preparation" || migration.ID == "0114_workforce_employment_binding_preparation" || migration.ID == "0115_workforce_finding_file_isolation" || migration.ID == "0116_workforce_operating_staff_choices" || migration.ID == "0118_workforce_operating_selection_plans" || migration.ID == "0119_workforce_assignment_targets" || migration.ID == "0120_workforce_staff_policy_plans" || migration.ID == "0121_workforce_staff_generic_plans" || migration.ID == "0122_workforce_stocktake_actor_history" || migration.ID == "0123_workforce_stocktake_actor_history_index" || migration.ID == "0124_workforce_business_profiles" {
 			continue
 		}
 		if migration.ID == "0066_workforce_employment_generations" {

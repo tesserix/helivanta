@@ -1,13 +1,17 @@
 {
   "extends": "@helivanta/config/tsconfig.base.json",
   "compilerOptions": {
-    "types": ["@playwright/test", "node"]
+    "types": ["@playwright/test", "node"],
+    "allowImportingTsExtensions": true
   },
   "include": [
     "playwright.config.ts",
     "tests/**/*.ts",
     "playwright.emergency.config.ts",
-    "emergency-intake/**/*.ts"
+    "emergency-intake/**/*.ts",
+    "playwright.oidc-spike.config.ts",
+    "oidc-spike/**/*.ts",
+    "unit/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

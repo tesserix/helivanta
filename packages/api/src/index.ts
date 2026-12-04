@@ -230,6 +230,7 @@ export * from "./use-release-capabilities";
 export * from "./account-recovery";
 
 export * from "./staff-mfa-recovery";
+export * from "./staff-login-invitations";
 export {
   CatalogueProductContract,
   CatalogueImportContract,
@@ -314,3 +315,7 @@ export * from "./pharmacy-stock-holds";
 export * from "./supplier-shipment-sources";
 
 export * from "./pharmacy-purchase-tax";
+
+export * from "./pharmacy-verification-policies";
+
+export * from "./pharmacy-fulfilment-review";

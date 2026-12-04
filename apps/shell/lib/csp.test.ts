@@ -8,7 +8,7 @@ import { EMPTY_STYLE_HASH, SONNER_STYLE_HASH, contentSecurityPolicy, createNonce
 
 describe("contentSecurityPolicy", () => {
   it("builds the production policy", () => {
-    expect(contentSecurityPolicy("abc", { dev: false, issuerOrigin: "https://auth.example" })).toBe(
+    expect(contentSecurityPolicy("abc", { dev: false })).toBe(
       [
         "default-src 'self'",
         "script-src 'self' 'nonce-abc' 'strict-dynamic'",
@@ -16,7 +16,7 @@ describe("contentSecurityPolicy", () => {
         "style-src-attr 'unsafe-inline'",
         "img-src 'self' data: blob: https:",
         "font-src 'self'",
-        "connect-src 'self' https://auth.example",
+        "connect-src 'self'",
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
@@ -28,7 +28,7 @@ describe("contentSecurityPolicy", () => {
 
   it("adds unsafe-eval only in development", () => {
     const scriptSrc = (dev: boolean) =>
-      contentSecurityPolicy("abc", { dev, issuerOrigin: "https://auth.example" })
+      contentSecurityPolicy("abc", { dev })
         .split("; ")
         .find((directive) => directive.startsWith("script-src "));
     expect(scriptSrc(true)).toContain("'unsafe-eval'");

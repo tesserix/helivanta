@@ -13,10 +13,9 @@
  * them out mid-consultation, failing the feature's own acceptance criterion
  * while looking implemented. (When MediCore, Pharmacy and Lab were separate
  * Next apps, before #933, this was the reason it could not live in
- * `apps/shell`.) `zitadel-session.ts`'s doc comment records the
- * exact same mistake already made once for sign-out: shell-only tracking
- * silently did the wrong thing on the majority path (working inside a
- * zone, not the dashboard). This module exists so every app gets the
+ * `apps/shell`.) Sign-out made the exact same mistake once: shell-only
+ * handling silently did the wrong thing on the majority path (working
+ * inside a zone, not the dashboard). This module exists so every app gets the
  * SAME tracker by rendering `HmsShell`, not a shell-only copy.
  */
 

@@ -319,6 +319,50 @@
         "max": 9007199254740991,
         "binding": "required,min=1,max=9007199254740991"
       }
+    ],
+    "LoginLinkReviewNotice": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "binding": "required"
+      },
+      {
+        "name": "tenant_id",
+        "type": "uuid",
+        "binding": "required"
+      },
+      {
+        "name": "employer_id",
+        "type": "uuid",
+        "binding": "required"
+      },
+      {
+        "name": "staff_id",
+        "type": "uuid",
+        "binding": "required"
+      },
+      {
+        "name": "link_id",
+        "type": "uuid",
+        "binding": "required"
+      },
+      {
+        "name": "proposer_subject",
+        "type": "string",
+        "min": 1,
+        "max_ref": "subject"
+      },
+      {
+        "name": "account_subject",
+        "type": "string",
+        "min": 1,
+        "max_ref": "subject"
+      },
+      {
+        "name": "created_at",
+        "type": "time",
+        "binding": "required"
+      }
     ]
   },
   "time_precision_digits": 6,

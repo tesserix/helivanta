@@ -47,10 +47,10 @@ func newTestLoginAttemptStore(t *testing.T) (*loginAttemptStore, context.Context
 
 // loginAttemptMigrationIDs is every migration that shapes login_attempt:
 // the table (0004_iam), its enrolling column (0006_iam, #948) and its stage
-// column (0007_iam, #856), plus login_account_choice (0053, #1751), which the
-// same store and sweep own. Tests apply exactly these, in order — the store
+// column (0007_iam, #856), plus login_account_choice (0053, #1751) and
+// iam_oidc_handshakes (0059, #915), which the same sweep owns. Tests apply exactly these, in order — the store
 // depends on nothing else in the module.
-var loginAttemptMigrationIDs = []string{"0004_iam", "0006_iam", "0007_iam", "0053_iam_login_account_choice"}
+var loginAttemptMigrationIDs = []string{"0004_iam", "0006_iam", "0007_iam", "0053_iam_login_account_choice", "0059_iam_parked_sessions", "0060_iam_oidc_handshakes"}
 
 // migrateLoginAttempt applies loginAttemptMigrationIDs to db, failing the
 // test if any of them is missing from the module.
@@ -66,6 +66,12 @@ func migrateLoginAttempt(t *testing.T, db *tenantdb.DB) {
 		require.True(t, ok, "precondition: %s shapes login_attempt", id)
 		migs = append(migs, m)
 	}
+	// 0057_iam_security_keys also re-pins operating governance, which this
+	// slim schema does not have; its table half is applied alone. The
+	// guarded whole migration is exercised in security_keys_migration_test.go.
+	migs = append(migs, tenantdb.Migration{ID: "test_0057_iam_security_keys_tables", SQL: securityKeysSchema})
+	// 0059 (#1778) widens the stage check for parked setup sessions.
+	migs = append(migs, byID["0059_iam_parked_sessions"])
 	require.NoError(t, db.Migrate(context.Background(), migs))
 }
 

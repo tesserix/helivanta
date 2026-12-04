@@ -5,6 +5,8 @@ import { ApplicationProviders } from "@/components/application-providers";
 import { CHROME_INIT_SCRIPT } from "@helivanta/ui";
 import { SessionRenewal } from "@/components/session-renewal";
 import { StyleNonce } from "@/components/style-nonce";
+// Evaluated while Next prerenders, so a build without the issuer fails (lib/env.ts).
+import "@/lib/env";
 import "./globals.css";
 
 // The deployed origin (#863), so the social image URL is absolute (#1835 D6).

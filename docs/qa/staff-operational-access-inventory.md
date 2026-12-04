@@ -6,6 +6,15 @@
 This is source-review tooling. No employment guard, grant classification in a live
 database, migration, account change or runtime activation is performed by it.
 
+## Registry response wording recheck — 4 December 2026
+
+For #1972, the only `registry.go` changes select registration-specific error
+wording for pharmacy and outlet PUTs. Their principal, transaction, identity and
+tenant checks remain unchanged. The two pinned business-profile registrations,
+permissions, handlers, visibility checks and audited queries are unchanged. Their
+source pins were refreshed after that comparison; remaining runtime acceptance
+obligations are preserved. The new mapper changes conflict messages only.
+
 ## Retained catalogue source frame recheck — 22 November 2026
 
 The stock-reference registration, permission, barcode validation and current
@@ -96,6 +105,23 @@ registrations, authority and remaining runtime obligations are unchanged. The ne
 review pins the candidate scan/filter, authority union, scoped guard and shared
 filtered-pagination implementation. This source review grants no operational
 access and does not establish full onboarding or production acceptance.
+
+## Business-profile edit source review — 30 November 2026
+
+#1767 adds `PUT /v1/workforce/hospitals/:hospital/business-profile` and
+`PUT /v1/pharmacy/pharmacies/:pharmacy/business-profile`. Both are classified
+`governance_recovery` with the same permission and scope as their reads. The pins
+cover:
+
+- the owner handler;
+- the scope check;
+- the version-trigger migration.
+
+Pinned sources changed by the onboarding-service pin in `go.mod`, the appended
+migrations (Workforce 0124, Pharmacy 0078), the list completeness flags and the
+reads' move to the current profile (hospital columns, pharmacy table). Each was rechecked, and the reviewed
+registrations and permissions are unchanged. Authenticated save and read-back for
+both tenant kinds is a new acceptance obligation.
 
 ## Business-profile source review — 11 November 2026
 

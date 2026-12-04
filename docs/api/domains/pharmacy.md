@@ -38,6 +38,34 @@ retain the existing 403/404 behavior.
 
 [Contract index](../README.md) · descriptive current slices plus outstanding contracts
 
+### Proposed prescription fulfilment (#169, unreleased candidate)
+
+`POST /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/prescriptions/:id/fulfilment-review-context`
+is an audited no-store projection with the same `pharmacy.prescription.read`
+permission and current outlet scope. It accepts `source_state_hash` and distinct
+`lines` of `line_number` and positive integral `quantity_units`. Unknown fields,
+including product/clinical authority assertions, are rejected. The server derives
+products from the prescription owner and serializes the balance read against the
+same parent row locked by active sale constraints.
+
+A changed source returns `409 review_source_changed`; an unknown, exhausted or
+overfilled selection returns `409 fulfilment_not_available`. Invalid input is 400,
+missing permission 403, invisible parent 404 and unavailable/audit failure 503.
+The response contains `source`, normalized `lines`, `fulfilment_state_hash`,
+`state: proposed`, `stock_reservation: not_reserved` and
+`clinical_authority: not_evaluated`. Its hash binds exact owner/source/quantities,
+not the reader, so separate authorized reviewers can inspect the same proposal.
+It is not the clinical `reviewed_state_hash`, an approval or a stock-availability
+promise. No sale, tender, stock movement or clinical privilege is created.
+
+Canonical Go/Zod models remain in `contracts/pharmacy-verification.json`.
+The account-bound SDK validates every source/selection coordinate. The existing
+unreleased review panel requires explicit quantities and clears results on edits,
+source refresh or account transitions. See the
+[component specification](../../superpowers/specs/2026-11-27-prescription-fulfilment-review.md).
+Qualified verified-person authority, policy approval, decisions, second check,
+prescriber resolution and enforcement at actual dispensing remain unfinished.
+
 ## What the domain covers
 
 The `pharmacy` module is pharmacy management, not a hospital add-on. It runs a
@@ -57,6 +85,15 @@ How a patient pays differs, and the module does not own that difference:
 ## Scope and authority
 
 The hierarchy is tenant → pharmacy organization → outlet, with optional hospital affiliations. Independent pharmacies do not need a fake hospital. Route permission and a current explicit outlet grant are separate. An affiliation, even a verified one, is neither patient consent nor prescription/stock authority. See [ADR-0024](../../adr/0024-pharmacy-ownership-and-outlet-tenancy.md), [country/trading boundaries](../../adr/0026-pharmaconnect-country-and-trading-boundaries.md) and [existing API detail](../../architecture/pharmaconnect-api.md).
+
+Pharmacy and outlet registration PUTs keep their caller-supplied registration ID
+on retry. Duplicate codes or registration references return `409 conflict` with
+`pharmacy code or registration reference already exists` or
+`outlet code or registration reference already exists`. Reusing an existing ID
+with changed details returns `409 conflict` naming the pharmacy/outlet
+registration. These messages describe registration rather than inventory;
+normalization, uniqueness, tenant visibility and no implicit outlet grant remain
+unchanged (#1972).
 
 The [runtime reference](../reference/README.md#pharmacy) lists every implemented path. The outlet root is `/v1/pharmacy/pharmacies/{pharmacy}/outlets/{outlet}`. Organization/outlet administration and the legacy `/medications`/`dispenses` surfaces are separate route families; do not equate the legacy dispense task with the outlet stock ledger.
 
@@ -245,6 +282,38 @@ separately named approval.
 Canonical request fields and constraints live in [contracts/pharmacy.json](../../../contracts/pharmacy.json), generated `input_types.go` and `pharmacy-contract.ts`. Queries and response projections live in their owning handlers. Existing [API documentation](../../architecture/pharmaconnect-api.md), [stock-register delivery](../../delivery/2026-10-17-pharmacy-inventory.md), [batch-safety acceptance](../../delivery/2026-10-18-batch-safety-acceptance.md) and [stock export](../../delivery/2026-10-18-pharmacy-stock-export.md) provide detailed slice evidence.
 
 Use client resource IDs and exact `expected_version` semantics of each handler; supplying a valid-looking UUID does not make every PUT replaceable or every POST retry-safe. The optional expected-tenant header returns `409 session_changed` if session context drifted. Never retry an in-flight action under a newly selected tenant.
+
+### Desktop barcode input (#1688, unreleased)
+
+The counter sale and quarantine receiving screens accept a keyboard-wedge USB or
+Bluetooth scanner in the labelled Barcode field, with Enter as the terminator.
+The Find product button also supports manual entry. There is no global key
+capture or camera scanning (#569).
+
+`GET …/catalogue/barcodes/{gtin}` resolves one active outlet product through an explicit link or the drug master's exact GTIN search and its current pinned product/formulation import references;
+`PUT` on the same path accepts `{product_id}` to link an unknown GTIN. Existing
+catalogue read/write permissions and current outlet reader/editor grants apply,
+with tenant expectations on client requests. GTIN-8/12/13/14 check digits are
+validated and equivalent zero-padded forms share a GTIN-14 key. Links belong to
+one tenant/outlet, are immutable and audited, and identical retries replay.
+Reassignment is `409 barcode_conflict`; an inactive explicit match is `409 barcode_inactive`.
+Ambiguous current imports are `409 barcode_ambiguous`; a reference-source failure
+is `503 catalogue_unavailable`, rather than an unknown barcode.
+Only an authorized missing mapping returns `404 barcode_unknown`, offering the
+paged active-product linker to catalogue editors or instructions to ask an editor.
+A known identifier never creates a drug-master or catalogue product automatically. The routes retain the pharmacy_catalogue release gate; this change enables no capability.
+
+At the counter each scan adds one full pack using its catalogue pack size;
+repeat scans increase that product's quantity and invalidate the quote. Current
+availability and schedule are checked. Regulated medicines prefill the existing
+prescription workflow instead of inferring a prescription. Held or uncertain
+payments block scans; stale lookup and pricing results cannot alter a new context
+or restore an old quote. Receiving selects the product and clears the previous
+lot through the unsaved-work guard; the exact manufacturer lot, quarantine
+location, quantity and receipt evidence remain explicit. No scan posts a sale,
+stock movement or payment. Supplier-shipment and independent operating-duty
+receiving retain their separate contracts. See the
+[design](../../superpowers/specs/2026-11-28-pharmacy-barcode-input.md).
 
 ### Outlet drug licences (#1386 A1)
 
@@ -782,7 +851,7 @@ The source is Drugs Rules 1945, Rule 65 (CDSCO 2022 compilation): Schedule H and
 
   Each refusal is 409 `not_sellable` with its reason. A sale whose allocation spans several batches is one dispensing. A replay dispenses nothing more.
 
-- **Released image evidence (#1467).** New G/H/H1 quotes and sales require at least one terminal `available` image for the exact tenant/outlet/prescription. Missing, pending, rejected or failed scans refuse with `409 not_sellable`. The new insert guard enforces the same rule independently of the handler. Images are retained and available status cannot be revoked under the existing lifecycle. Migration `0076_pharmacy_prescription_sale_evidence` preserves historical invoices and replay. Deploy only after #1406 worker acceptance.
+- **Released image evidence (#1467).** New G/H/H1 quotes and sales require at least one terminal `available` image for the exact tenant/outlet/prescription. Missing, pending, rejected or failed scans refuse with `409 not_sellable`. The new insert guard enforces the same rule independently of the handler. Images are retained and available status cannot be revoked under the existing lifecycle. Migration `0079_pharmacy_prescription_sale_evidence` preserves historical invoices and replay. Merge only after the two-person production licence journey (#1391) passes; release also requires #1406 worker acceptance and explicit migration approval.
 - **Database guarantees.** The sale-line guard locks the cited prescription line and checks product, date, units, dispensings and addresses itself. A line carries a citation exactly when its class is not `none`. A bug in the handler cannot dispense more than the prescriber allowed.
 - **Walk-in buyer.** A sale takes an optional `buyer: {name?, phone?}` (phone `^\+?[0-9]{6,15}$`). It is shown with the invoice to `pharmacy.sale.read` holders and never published.
 - **Not covered.** Directions to dispense at intervals (the pharmacist records the number of dispensings), an age limit (the rules set none), Schedule X and NDPS (#165, #171), and the H1 register report (#1062).
@@ -1117,11 +1186,31 @@ Migration `0044_pharmacy_business_profile` adds the nullable bounded
 the initial outlet in `pending_review`, using the organisation UUIDv7 in its own
 outlet scope and the branch's supplied name.
 
+Since #1767 the organisation row's `onboarding_profile` is signup intake only:
+`pharmacy_organizations` refuses every update. Migration
+`0078_pharmacy_business_profiles` holds the current details in
+`pharmacy_business_profiles`, one versioned row per pharmacy, with existing intake
+backfilled as version 1. A signup without a profile creates no initial outlet;
+the owner registers it in Outlets setup.
+
 `GET /v1/pharmacy/pharmacies/:pharmacy/business-profile` requires
 `pharmacy.access.manage`, verified tenant membership and pharmacy visibility. It
-returns `{profile: object | null}`, enforces the optional expected-tenant
-precondition, disables caching and audits the read. Historical records can return
-null. The read schema is generated from the onboarding-service owner contract.
+returns `{profile: object | null, version}`, enforces the optional expected-tenant
+precondition, disables caching and audits the read.
+
+`PUT` on the same path takes `{profile, expectedVersion}` with the same scope. It
+applies the hospital rules: equal content at the expected or next version is a
+no-op, any other mismatch is 409, and the audit records changed field names only.
+It never creates or changes an outlet. `GET /v1/pharmacy/pharmacies` rows carry
+`business_profile_complete`. With `?business_profile=missing` a registry manager
+gets only organisations with no profile, and anyone else gets an empty page.
+Cursors are bound to the filter. The read schema is generated from the onboarding-service owner contract.
+`GET /v1/pharmacy/pharmacies/:pharmacy` (#1938) requires `pharmacy.catalogue.read`
+and returns that one organisation with the list's visibility rule (a registry
+manager sees every pharmacy of the tenant, anyone else only one holding an outlet
+grant), adding `business_profile_complete` and `access_level` (`manager` for a
+`pharmacy.access.manage` holder, otherwise `reader`); otherwise 404. It is not
+audited and discloses nothing the list does not.
 [Automated onboarding](../../design/automated-customer-onboarding.md)
 
 ## Add an outlet product from the medicine master (#1683)

@@ -72,6 +72,14 @@ type Config struct {
 	ZitadelIssuerURL string
 	ZitadelClientID  string
 
+	// WebAuthnRPID is the WebAuthn relying-party ID (WEBAUTHN_RP_ID); see
+	// ValidatedWebAuthnRPID. Deliberately no default.
+	WebAuthnRPID string
+	// WebOrigin is HELIVANTA_WEB_ORIGIN, the browser origin of the
+	// server-side OIDC redirect_uri (#915); see ValidatedWebOrigin.
+	// Deliberately no default outside dev.
+	WebOrigin string
+
 	// ZitadelLoginClientToken is the raw value of
 	// ZITADEL_LOGIN_CLIENT_TOKEN — an instance-level Zitadel Personal
 	// Access Token for a machine user holding the IAM_LOGIN_CLIENT role
@@ -178,6 +186,12 @@ type Config struct {
 	// drawing from Principal. See bootstrap.RenewRateLimitRule for the
 	// arithmetic behind the default.
 	RateLimitRenewPerMin int
+	// RateLimitSignInIPPerMin bounds the sign-in page's routes that have no
+	// verified subject yet (auth request, password, account choice, password
+	// change), keyed on client IP. Separate from RateLimitLoginPerMin, which
+	// is one subject's budget: every person behind one hospital address
+	// shares this one (#1278). See bootstrap.SignInIPRateLimitRule.
+	RateLimitSignInIPPerMin int
 
 	// TrustedProxyCIDRs is the raw value of TRUSTED_PROXY_CIDRS, a
 	// comma-separated list of CIDR blocks — e.g. the production pod
@@ -283,6 +297,8 @@ func Load() Config {
 		OpenFGAStore:                         getenv("OPENFGA_STORE", "helivanta"),
 
 		ZitadelIssuerURL: getenv("ZITADEL_ISSUER_URL", "http://auth.tesserix.localhost:20080"),
+		WebAuthnRPID:     os.Getenv("WEBAUTHN_RP_ID"),
+		WebOrigin:        os.Getenv("HELIVANTA_WEB_ORIGIN"),
 		ZitadelClientID:  getenv("ZITADEL_CLIENT_ID", ""),
 
 		// os.Getenv, not getenv(): mirrors SessionSigningKey immediately
@@ -307,6 +323,7 @@ func Load() Config {
 		RateLimitActivityPerMin:  getenvInt("RATE_LIMIT_ACTIVITY_PER_MIN", 10),
 		RateLimitFactorPerMin:    getenvInt("RATE_LIMIT_FACTOR_PER_MIN", 10),
 		RateLimitRenewPerMin:     getenvInt("RATE_LIMIT_RENEW_PER_MIN", 6),
+		RateLimitSignInIPPerMin:  getenvInt("RATE_LIMIT_SIGNIN_IP_PER_MIN", 300),
 
 		TrustedProxyCIDRs: getenvCIDRList("TRUSTED_PROXY_CIDRS"),
 	}

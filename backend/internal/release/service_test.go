@@ -148,7 +148,7 @@ func TestMissingFlagsAreOffAndUnknownRoutesNeverInheritBaseline(t *testing.T) {
 	}
 	_, ok := RouteCapability("POST", "/v1/new-untested-command")
 	require.False(t, ok)
-	key, ok := RouteCapability("POST", "/v1/auth/login")
+	key, ok := RouteCapability("GET", "/v1/auth/oidc/callback")
 	require.True(t, ok)
 	require.Equal(t, "baseline", key)
 }

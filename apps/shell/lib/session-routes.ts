@@ -1,20 +1,21 @@
-import { AUTH_CALLBACK_PATH } from "@/lib/oidc";
+// PUBLIC_PAGES are the pages a person with no session uses. middleware.ts
+// admits them without a session and SessionRenewal never renews on them, so
+// both read this one list: when they were two copies, /recover-password and
+// /roadmap were missing here and a signed-out reset was sent to /login by the
+// first renewal, 30 s in (#1944). Plain data, so the Edge middleware and the
+// browser can both import it.
+export const PUBLIC_PAGES: readonly string[] = [
+  "/",
+  "/workspace",
+  "/roadmap",
+  "/signup",
+  "/signup/verify",
+  "/staff/accept",
+  "/recover-password",
+  "/ambulance",
+];
 
-// PUBLIC_PATHS mirrors middleware.ts's own list, minus "/login" (which
-// this component also skips, for the same "no session yet" reason) — kept
-// as a literal here rather than imported, since middleware.ts runs in the
-// Edge runtime and this component runs in the browser; sharing a
-// constant across that boundary is not worth the coupling for a short
-// path prefix.
+// isPublicPath also skips /login, which has no session yet by definition.
 export function isPublicPath(pathname: string): boolean {
-  return (
-    pathname === "/" ||
-    pathname === "/workspace" ||
-    pathname === "/signup" ||
-    pathname === "/signup/verify" ||
-    pathname === "/staff/accept" ||
-    pathname === "/ambulance" ||
-    pathname.startsWith("/login") ||
-    pathname.startsWith(AUTH_CALLBACK_PATH)
-  );
+  return PUBLIC_PAGES.includes(pathname) || pathname.startsWith("/login");
 }

@@ -26,8 +26,8 @@ test("native reset revokes old access, refuses the old password and signs in wit
   expect(allowed.status()).toBe(200);
   await allowed.dispose();
 
+  // A workspace link starts the scoped sign-in on arrival (#1947 D5).
   await page.goto("/login?workspace=11111111-1111-1111-1111-111111111111");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByLabel("Email or username", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Forgot password?" }).click();
   await expect(page.getByRole("heading", { name: "Recover your password" })).toBeVisible();
@@ -80,12 +80,14 @@ test("native reset revokes old access, refuses the old password and signs in wit
   const group = page.getByRole("group", { name: "Recovery email code" });
   await expect(group.getByRole("textbox")).toHaveCount(8);
   await group.getByRole("textbox", { name: "Digit 1", exact: true }).pressSequentially(code);
-  await page.getByRole("button", { name: "Choose a new password", exact: true }).click();
   const newPassword = `Native-recovery-${randomUUID()}!`;
   await page.getByLabel("New password", { exact: true }).fill(newPassword);
   await page.getByLabel("Confirm new password", { exact: true }).fill(newPassword);
   await page.getByRole("button", { name: "Set new password", exact: true }).click();
-  const signIn = page.getByRole("link", { name: "Sign in with your new password", exact: true });
+  await expect(page.getByRole("heading", { name: "Password updated" })).toBeVisible({
+    timeout: 35000,
+  });
+  const signIn = page.getByRole("link", { name: "Sign in", exact: true });
   await expect(signIn).toBeVisible({ timeout: 35000 });
   await expect(page.getByRole("button", { name: "Send a new code" })).toHaveCount(0);
 

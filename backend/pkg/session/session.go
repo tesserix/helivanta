@@ -64,6 +64,12 @@ type Claims struct {
 	// RecoveryGeneration is the exact owner generation admitted at verified login.
 	// It stays empty only when no account recovery requirement exists.
 	RecoveryGeneration string
+	// ZitadelSessionID is the id_token's `sid` the server-side sign-in
+	// recorded (#915 spec D4), so sign-out can end that Zitadel session
+	// without the browser holding an id_token. Carried forward by every
+	// re-mint like AuthTime. Empty for a session minted before #915 or by a
+	// path that never saw an id_token; such a token still verifies.
+	ZitadelSessionID string
 	// IssuedAt and ExpiresAt are this token's own mint/expiry times,
 	// distinct from AuthTime.
 	IssuedAt  time.Time
@@ -84,5 +90,6 @@ type tokenClaims struct {
 	AuthTime           int64           `json:"auth_time"`
 	IdleDeadline       int64           `json:"idle_deadline"`
 	RecoveryGeneration generationClaim `json:"recovery_generation,omitempty"`
+	ZitadelSessionID   string          `json:"zitadel_sid,omitempty"`
 	jwt.RegisteredClaims
 }

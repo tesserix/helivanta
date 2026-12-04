@@ -9,14 +9,19 @@ for the current fixture pin and deployed-provider acceptance limits.
 
 ## Password recovery
 
-1. Start sign-in and choose your organization. Separate hospital and independent
-   pharmacy accounts remain separate, even when they share an email address.
-   From the initial email-and-password screen, **Forgot password?** opens the
-   email account finder first. Verify the mailbox code and choose the relevant
-   organization, then use **Forgot password?** on that account's password screen.
-2. On the password screen, choose **Forgot password?** Enter that account's email.
-   Helivanta verifies your mailbox before checking whether its selected account
-   can recover. A delivery receipt does not guarantee inbox delivery.
+1. Start sign-in. Separate hospital and independent pharmacy accounts remain
+   separate, even when they share an email address. **Forgot password?** opens
+   the same recovery page from either sign-in screen (#1939).
+2. From the initial email-and-password screen, enter your email and the one
+   emailed code ("Reset your password"). Helivanta then shows only the accounts
+   that email owns; with one account it is chosen for you, with several you pick
+   one. One code resets one account. From an organization's own password screen,
+   enter that account's email instead; if this browser still holds a valid reset
+   code from the first route, no new code is sent. A "Your sign-in code" email
+   from **Find my accounts by email** never resets a password; that route asks
+   for a reset code. Helivanta verifies your mailbox before checking whether the
+   selected account can recover. A delivery receipt does not guarantee inbox
+   delivery.
 3. Enter the eight-digit email code in the same browser. It expires ten minutes
    after reservation and permits five verification attempts. You may request up
    to three codes per hour and ten per day for an email address; source and global
@@ -72,6 +77,49 @@ Password reset does not remove an authenticator or weaken organization MFA.
 The separate audited Staff MFA reset is still under development. Do not treat
 this screen as that capability or bypass authentication to complete acceptance.
 Owner access loss retains the verified support/JIT path from ADR-0044.
+
+## Locked account
+
+- **What locks an account.** 10 wrong passwords or authenticator codes in a row
+  (`maxPasswordAttempts` and `maxOtpAttempts` in the tesserix-k8s
+  `zitadel-bootstrap` policy). Both count toward one lock on the person, not
+  the factor. The lock never expires by time.
+- **Who unlocks it, and where.** A tenant administrator (`iam.member.manage`)
+  who signed in within the last five minutes. In Workforce, open the Staff
+  record's reviewed account link (hospital: **Account link for {name}**;
+  independent pharmacy or supplier: the Staff record's reviewed accounts) and
+  choose **Unlock account**. Administrators cannot unlock their own account.
+- **A reason is required.** 1 to 500 characters. It is recorded with the
+  administrator, the account and the time in Helivanta
+  (`iam_staff_account_unlocks`, audit action `staff_account_unlocked`) and in
+  the identity owner's command record. The clinician never sees it.
+- **What it does.** It clears the lock and the attempt counter. The password,
+  the authenticator and any security keys stay the same, and nobody is signed
+  in. A forgotten password still uses password recovery; a lost authenticator
+  still needs an authenticator reset.
+- **Outcomes.** "Account unlocked": the owner confirmed the account is active.
+  "This account is not locked": there was nothing to clear. "You can't unlock
+  this account": the account is outside your organisation, is an owner or
+  privileged account, or the identity service refused. "The unlock could not
+  be confirmed": choose **Unlock account** again; it resends the same command
+  and never unlocks twice. If you close the dialog instead, Helivanta reads the
+  identity service's record of that command within a few minutes and records
+  what happened. It never unlocks again on your behalf.
+- **For support: unsettled unlocks.** An unlock whose outcome could not be read
+  within seven days is recorded as unconfirmed (audit
+  `staff_account_unlock_unconfirmed`). Check the account's state in the
+  identity service and the command in its record. An unlock the identity
+  service never received is recorded as abandoned
+  (`staff_account_unlock_abandoned`); nothing changed, and the administrator
+  can unlock again.
+- **Owners and privileged accounts** (tenant owner, governance delegate,
+  pharmacy or supply owner, supply administrator) go to Helivanta support, as
+  for authenticator reset.
+- **What Workforce shows.** A **Locked** badge appears on the reviewed account
+  link only while the identity owner reports the account locked. **Unlock
+  account** appears beside it only for an ordinary member; a locked owner or
+  privileged account shows the badge alone. If the lock state cannot be read,
+  neither appears; refresh the Staff record or try again later.
 
 ## Release evidence
 
@@ -132,9 +180,12 @@ activation affects the product's production environment across all tenants.
 2. Choose **Reset authenticator**. The panel reads the current versioned Staff
    record; it does not assume a version from an old directory list. Enter a reason
    and explicitly confirm the identity check and reset.
-3. Submit once. Only an acknowledged `awaiting_enrollment` result means the native
-   authenticator removal was confirmed. Ask the Staff member to sign in and enroll
-   the replacement authenticator on their own device. The administrator does not
+3. Submit once. The reset removes the Staff member's authenticator app and every
+   security key, and Helivanta forgets those keys. Only an acknowledged
+   `awaiting_enrollment` result means every removal was confirmed; a removal that
+   failed part way stays `unconfirmed` (step 5). Ask the Staff member to sign in
+   and set up a new authenticator app or security key on their own device. They
+   are admitted only after signing in with the factor they just set up. The administrator does not
    receive the enrollment secret or an authenticated Staff session.
 4. If the response is lost, leave the selected request in place. Reopening the
    same Staff screen under the same account retains only its opaque command marker

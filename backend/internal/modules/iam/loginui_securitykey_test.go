@@ -25,7 +25,7 @@ func TestPasswordOffersExplicitNativeSecurityKeyContinuationWithoutFinalizing(t 
 		_, _ = w.Write([]byte(`{"authMethodTypes":["AUTHENTICATION_METHOD_TYPE_U2F","AUTHENTICATION_METHOD_TYPE_PASSWORD","AUTHENTICATION_METHOD_TYPE_IDP"]}`))
 	})
 	mux.HandleFunc("GET /v2/oidc/auth_requests/"+loginUITestAuthRequestID, func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{"authRequest": map[string]any{"id": loginUITestAuthRequestID, "clientId": "helivanta-web", "redirectUri": "https://helivanta.app/api/auth/callback"}})
+		_ = json.NewEncoder(w).Encode(map[string]any{"authRequest": map[string]any{"id": loginUITestAuthRequestID, "clientId": "helivanta-web", "redirectUri": "https://helivanta.app/api/v1/auth/oidc/callback"}})
 	})
 	mux.HandleFunc("POST /v2/oidc/auth_requests/"+loginUITestAuthRequestID, func(w http.ResponseWriter, _ *http.Request) { finalized = true; w.WriteHeader(500) })
 	native := httptest.NewTLSServer(mux)

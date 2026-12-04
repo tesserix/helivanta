@@ -32,7 +32,9 @@ test("reopened verified email shows password setup without reusing its code", as
 });
 
 // #1763 D4: once the workspace is ready the page starts the pinned sign-in at
-// once, with prompt=login and max_age=0, instead of a seven-second countdown.
+// once, instead of a seven-second countdown. The API starts it (#915 D1):
+// prompt=login, with freshness enforced by the callback's auth_time check
+// rather than the browser flow's max_age=0.
 test("password setup starts its confirmed workspace's sign-in at once", async ({ page }) => {
   const tenantId = "11111111-1111-4111-8111-111111111111";
   let passwordSet = false;
@@ -69,7 +71,20 @@ test("password setup starts its confirmed workspace's sign-in at once", async ({
       body: "<p>Captured sign-in request</p>",
     }),
   );
+  const resumeMarks: string[] = [];
+  await page.exposeFunction("recordSetupResume", (value: string) => resumeMarks.push(value));
+  await page.addInitScript(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (this === window.sessionStorage && key === "helivanta.setupResume")
+        void (
+          window as unknown as { recordSetupResume(v: string): Promise<void> }
+        ).recordSetupResume(value);
+      return set.call(this, key, value);
+    };
+  });
   await page.goto("/signup/verify#phase=password&userId=owner-synthetic&code=one-use-proof");
+  const origin = new URL(page.url()).origin;
   await page.getByLabel("New password", { exact: true }).fill("Synthetic-password-only-42!");
   await page.getByLabel("Confirm password", { exact: true }).fill("Synthetic-password-only-42!");
   const preparing = page.waitForResponse(
@@ -90,7 +105,12 @@ test("password setup starts its confirmed workspace's sign-in at once", async ({
     `urn:zitadel:iam:org:id:helivanta-${tenantId}`,
   );
   expect(url.searchParams.get("prompt")).toBe("login");
-  expect(url.searchParams.get("max_age")).toBe("0");
+  expect(url.searchParams.get("redirect_uri")).toBe(
+    new URL("/api/v1/auth/oidc/callback", origin).toString(),
+  );
+  // #1778: the tab is marked so /login resumes the session the server parked.
+  // Recorded as it is written: by now the page has left for the authorize URL.
+  expect(resumeMarks).toEqual(["signup"]);
 });
 
 test("new tenant signup requires its own account instead of adopting another organisation's user", async ({
@@ -142,26 +162,29 @@ test("ready workspace sign-in pins the native organisation with PKCE", async ({ 
   expect(url.searchParams.get("scope")?.split(" ")).toContain(
     `urn:zitadel:iam:org:id:helivanta-${tenant}`,
   );
+  // Started by the API (#915): prompt=login and its auth_time check force a
+  // fresh authentication, and the code returns to the API's own callback.
   expect(url.searchParams.get("prompt")).toBe("login");
-  expect(url.searchParams.get("max_age")).toBe("0");
   expect(url.searchParams.get("code_challenge_method")).toBe("S256");
   expect(url.searchParams.get("code_challenge")).toBeTruthy();
   expect(url.searchParams.get("redirect_uri")).toBe(
-    new URL("/api/auth/callback", origin).toString(),
+    new URL("/api/v1/auth/oidc/callback", origin).toString(),
   );
 });
 
 test("new owners can reach signup and choose their own independent pharmacy", async ({ page }) => {
   await page.goto("/signup");
-  await expect(page.getByRole("heading", { name: "Create your workspace" })).toBeVisible();
+  await expect(page.getByText("Step 1 of 2")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your organisation", exact: true })).toBeVisible();
   await page.getByRole("combobox", { name: "Workspace type" }).click();
   await page.getByRole("option", { name: "Independent pharmacy" }).click();
   await page.getByRole("combobox", { name: "State" }).click();
   await page.getByRole("option", { name: "Odisha" }).click();
-  await expect(page.getByLabel("Owner email")).toBeVisible();
-  await expect(page.getByLabel("Head office address line 1")).toBeVisible();
-  await expect(page.getByLabel("Organisation phone")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Create workspace" })).toBeVisible();
+  // #1767 D3: contacts and addresses are asked for after sign-in, not here.
+  await expect(page.getByLabel("Head office address line 1")).toHaveCount(0);
+  await expect(page.getByLabel("Organisation phone")).toHaveCount(0);
+  await expect(page.getByLabel("Owner email")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
   await expect(page.getByText("Self-service signup is coming soon")).toHaveCount(0);
 });
 
@@ -181,10 +204,81 @@ test("signup never reports readiness when its provisioner is unavailable", async
   await expect(page.getByText(/is ready$/)).toHaveCount(0);
 });
 
+test("pharmacy signup validates both steps and preserves the submission after a temporary refusal", async ({
+  page,
+}) => {
+  const submissions: unknown[] = [];
+  await page.route("**/api/v1/auth/signup", async (route) => {
+    if (route.request().method() !== "POST")
+      return route.fulfill({ json: { state: "not_started" } });
+    submissions.push(route.request().postDataJSON());
+    return route.fulfill(
+      submissions.length === 1
+        ? {
+            status: 503,
+            json: { error: "onboarding_unavailable", message: "Synthetic temporary refusal" },
+          }
+        : { status: 202, json: { state: "provisioning" } },
+    );
+  });
+  await page.goto("/signup");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByText("Enter your organisation's name.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Step 1 of 2")).toBeVisible();
+  expect(submissions).toEqual([]);
+
+  await page.getByLabel("Organisation name").fill("SYN Pharmacy onboarding validation");
+  await page.getByRole("combobox", { name: "Workspace type" }).click();
+  await page.getByRole("option", { name: "Independent pharmacy" }).click();
+  await page.getByRole("combobox", { name: "State", exact: true }).click();
+  await page.getByRole("option", { name: "Odisha", exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Create workspace", exact: true }).click();
+  await expect(page.getByText("Enter your given name.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Enter your family name.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Enter a valid email address.", { exact: true })).toBeVisible();
+  expect(submissions).toEqual([]);
+
+  await page.getByLabel("Given name").fill("Synthetic");
+  await page.getByLabel("Family name").fill("Owner");
+  await page.getByLabel("Owner email").fill("invalid-email");
+  await page.getByRole("button", { name: "Create workspace", exact: true }).click();
+  await expect(page.getByText("Enter a valid email address.", { exact: true })).toBeVisible();
+  expect(submissions).toEqual([]);
+  await page.getByLabel("Owner email").fill("owner@example.test");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByLabel("Organisation name")).toHaveValue(
+    "SYN Pharmacy onboarding validation",
+  );
+  await expect(page.getByRole("combobox", { name: "Workspace type" })).toHaveText(
+    "Independent pharmacy",
+  );
+  await expect(page.getByRole("combobox", { name: "State", exact: true })).toHaveText("Odisha");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Create workspace", exact: true }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "We could not submit your workspace." }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Given name")).toHaveValue("Synthetic");
+  await expect(page.getByLabel("Family name")).toHaveValue("Owner");
+  await expect(page.getByLabel("Owner email")).toHaveValue("owner@example.test");
+  await expect(page.getByRole("heading", { name: "Setting up your workspace" })).toHaveCount(0);
+  expect(submissions).toHaveLength(1);
+
+  await page.getByRole("button", { name: "Create workspace", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Setting up your workspace" })).toBeVisible();
+  const expected = {
+    name: "SYN Pharmacy onboarding validation",
+    kind: "pharmacy",
+    countryCode: "IN",
+    stateCode: "OD",
+    owner: { givenName: "Synthetic", familyName: "Owner", email: "owner@example.test" },
+  };
+  expect(submissions).toEqual([expected, expected]);
+});
+
 for (const kind of ["hospital", "pharmacy"] as const) {
-  test(`${kind} signup submits business contacts and headquarters with its main branch`, async ({
-    page,
-  }) => {
+  test(`${kind} signup takes two steps and sends no organisation profile`, async ({ page }) => {
     let submitted: unknown;
     await page.route("**/api/v1/auth/signup", async (route) => {
       if (route.request().method() !== "POST") return route.continue();
@@ -201,69 +295,29 @@ for (const kind of ["hospital", "pharmacy"] as const) {
       await page.getByRole("combobox", { name: "Workspace type" }).click();
       await page.getByRole("option", { name: "Independent pharmacy" }).click();
     }
-    await page.getByLabel("Organisation phone").fill("+919876543210");
-    await page.getByLabel("Organisation email").fill("office@example.test");
-    await page.getByLabel("Head office address line 1").fill("10 Headquarters Road");
-    await page.getByLabel("Head office city").fill("Pune");
-    await page.getByLabel("Head office district").fill("Pune");
-    await page.getByLabel("Head office PIN code").fill("411001");
-    await page.getByLabel("Main branch name").fill("Test Main Branch");
-    if (kind === "pharmacy") {
-      await page
-        .getByRole("checkbox", { name: "Main branch uses the head office address" })
-        .uncheck();
-      await page.getByLabel("Main branch address line 1").fill("20 Branch Road");
-      await page.getByLabel("Main branch city").fill("Bhubaneswar");
-      await page.getByLabel("Main branch district").fill("Khordha");
-      await page.getByLabel("Main branch PIN code").fill("751001");
-      await page.getByRole("combobox", { name: "Main branch state" }).click();
-      await page.getByRole("option", { name: "Odisha" }).click();
-    }
+    await page.getByRole("combobox", { name: "State" }).click();
+    await page.getByRole("option", { name: "Odisha" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("heading", { name: "You", exact: true })).toBeFocused();
+    await expect(page.getByText("Step 2 of 2")).toBeVisible();
     await page.getByLabel("Given name").fill("Test");
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByLabel("Organisation name")).toHaveValue("TEST Signup Organisation");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByLabel("Given name")).toHaveValue("Test");
     await page.getByLabel("Family name").fill("Owner");
     await page.getByLabel("Owner email").fill("owner@example.test");
     await page.getByRole("button", { name: "Create workspace" }).click();
-    const headOffice = {
-      line1: "10 Headquarters Road",
-      line2: "",
-      city: "Pune",
-      district: "Pune",
-      postalCode: "411001",
-      stateCode: "MH",
-      countryCode: "IN",
-    };
     await expect
       .poll(() => submitted)
       .toEqual({
         name: "TEST Signup Organisation",
         kind,
         countryCode: "IN",
-        stateCode: "MH",
+        stateCode: "OD",
         owner: { givenName: "Test", familyName: "Owner", email: "owner@example.test" },
-        profile: {
-          contact: { phone: "+919876543210", email: "office@example.test" },
-          headOffice,
-          mainBranch: {
-            name: "Test Main Branch",
-            address:
-              kind === "hospital"
-                ? headOffice
-                : {
-                    line1: "20 Branch Road",
-                    line2: "",
-                    city: "Bhubaneswar",
-                    district: "Khordha",
-                    postalCode: "751001",
-                    stateCode: "OD",
-                    countryCode: "IN",
-                  },
-          },
-        },
       });
-    const status = page.getByRole("heading", { name: "Setting up your workspace" });
-    await expect(status).toBeFocused();
-    await expect(status).toBeInViewport();
-    await expect(page.getByText(/is ready$/)).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Setting up your workspace" })).toBeVisible();
   });
 }
 
@@ -337,8 +391,7 @@ test("another workspace opens a blank signup without provisioning or deleting th
   });
   await page.goto("/signup");
   await page.getByRole("button", { name: "Create another workspace" }).click();
-  await expect(page.getByRole("heading", { name: "Create your workspace" })).toBeFocused();
-  await expect(page.getByLabel("Owner email")).toHaveValue("");
+  await expect(page.getByRole("heading", { name: "Your organisation", exact: true })).toBeFocused();
   await expect(page.getByLabel("Organisation name")).toHaveValue("");
   expect(commands).toEqual(["/api/v1/auth/signup/new"]);
 });

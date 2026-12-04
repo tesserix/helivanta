@@ -12,6 +12,9 @@ export type Credentials = { email: string; password: string };
 // seed-dev.mjs's own comment records that finding.
 const PASSWORD = "HmsDev123!";
 
+// The seeded password, for spec files that sign in with an account of their own.
+export const SEEDED_PASSWORD = PASSWORD;
+
 // NO SPEC FILE MAY SHARE A LOGIN ACCOUNT WITH ANOTHER SPEC FILE.
 //
 // Since #781, signing out writes a revocation watermark that is per
@@ -72,11 +75,11 @@ const PERMISSIONS_PROBE = "/api/v1/iam/me/permissions";
 const MAX_SIGN_IN_ATTEMPTS = 4;
 const RETRY_DELAY_MS = 1_100;
 
-// Drives Helivanta's OWN credential form — apps/shell/app/login/page.tsx's
-// CredentialForm, reached at /login?authRequest=... after
-// RedirectLanding's Sign in button bounces the browser through Zitadel's
-// /oauth/v2/authorize and straight back (no hosted-UI page is ever
-// rendered in between; see this file's header comment). Design spec D6
+// Drives Helivanta's OWN credential form — apps/shell/app/login/login-card.tsx's
+// CredentialForm, reached at /login?authRequest=... after /login's server
+// 302s to the API's start, which bounces the browser through Zitadel's
+// /oauth/v2/authorize and straight back (#915 spec D3: no page renders in
+// between). Design spec D6
 // makes the form's labels (`Email or username`, `Password`) and its submit
 // button's
 // accessible name (`Sign in`) a CONTRACT — apps/shell/app/login/page.tsx
@@ -104,19 +107,12 @@ async function signInOnce(page: Page, user: Credentials): Promise<boolean> {
   await page.getByLabel("Password", { exact: true }).fill(user.password);
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  // The credential form's submit button is also named "Sign in" — same
-  // accessible name as RedirectLanding's landing-page button that
-  // startSignIn() clicked to get here. Waiting for the login-name field to be
-  // visible before this function is ever called (see login()'s caller)
-  // is what disambiguates the two; by the time signInOnce() clicks
-  // "Sign in" here, it is unambiguously the form's submit, because only
-  // one such button exists on screen at a time.
-  //
-  // Helivanta's own page navigates on to apps/shell/app/api/auth/callback/page.tsx
-  // (via callback_url). It never routes through Zitadel's hosted login:
+  // Helivanta's own page navigates on through Zitadel to the API's
+  // /api/v1/auth/oidc/callback (via callback_url), which sets the session
+  // and 302s to /dashboard. It never routes through Zitadel's hosted login:
   // #947 removed that handoff, and a sign-in Helivanta cannot complete is
   // refused on this same page instead. Longer than the 5s default on purpose: this can cross a
-  // POST to the API, a cookie write and a client-side redirect into a
+  // POST to the API, a code exchange, a cookie write and a redirect into a
   // route the dev server may still be compiling — under four parallel
   // workers that whole chain has been observed taking over five seconds.
   // A timeout here is not a refused session — it throws past the retry
@@ -135,8 +131,10 @@ async function signInOnce(page: Page, user: Credentials): Promise<boolean> {
 
 // A protected-page visit would restart idle teardown before re-authentication.
 // Fixtures enter through their known org link; discovery has its own browser test.
+// start=1 makes /login 302 straight to the API's start (#915 spec D3), even
+// right after a sign-out: the link asks for a sign-in, so no button is shown.
 async function startSignIn(page: Page): Promise<void> {
-  const path = "/login?workspace=11111111-1111-1111-1111-111111111111";
+  const path = "/login?workspace=11111111-1111-1111-1111-111111111111&start=1";
   try {
     await page.goto(path);
   } catch (err) {
@@ -146,9 +144,6 @@ async function startSignIn(page: Page): Promise<void> {
     });
     await page.goto(path);
   }
-  const button = page.getByRole("button", { name: "Sign in" });
-  await button.waitFor({ state: "visible", timeout: 20_000 });
-  await button.click();
 }
 
 // Shared login flow for every e2e spec. The default account is the

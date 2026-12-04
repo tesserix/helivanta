@@ -8,6 +8,7 @@ import (
 
 	"github.com/tesserix/helivanta/internal/modules/iam"
 	"github.com/tesserix/helivanta/internal/modules/iam/loginclient"
+	"github.com/tesserix/helivanta/internal/modules/practitioner"
 	"github.com/tesserix/onboarding-service/api/customercontract"
 )
 
@@ -38,6 +39,8 @@ func (*fakeUserStateChecker) MembershipEligible(context.Context, string, string)
 	return true, nil
 }
 
+func (*fakeUserStateChecker) EndZitadelSession(context.Context, string) error { return nil }
+
 func TestModulesReturnsIAMFirst(t *testing.T) {
 	mods := Modules(nil, nil)
 	require.NotEmpty(t, mods)
@@ -64,6 +67,30 @@ func TestNewRegistryRegistersEveryModule(t *testing.T) {
 	reg, err := NewRegistry(nil, nil)
 	require.NoError(t, err)
 	require.Len(t, reg.All(), len(Modules(nil, nil)))
+}
+
+func TestNewRegistryIncludesProfessionalRegistrationOwner(t *testing.T) {
+	reg, err := NewRegistry(nil, nil)
+	require.NoError(t, err)
+	var owner *practitioner.Module
+	for _, mod := range reg.All() {
+		if candidate, ok := mod.(*practitioner.Module); ok {
+			owner = candidate
+		}
+	}
+	require.NotNil(t, owner, "professional source must be registered in API and migration runtimes")
+	var migrations []string
+	for _, migration := range owner.Migrations() {
+		migrations = append(migrations, migration.ID)
+	}
+	require.Contains(t, migrations, "0014_practitioner")
+	require.Contains(t, migrations, "0016_practitioner")
+	var permissions []string
+	for _, grant := range owner.Permissions() {
+		permissions = append(permissions, string(grant.Permission))
+	}
+	require.Contains(t, permissions, string(practitioner.PermRegistrationVerify))
+	require.Contains(t, permissions, string(practitioner.PermRegistrationVerificationRevoke))
 }
 
 // TestNewRegistryGivesIAMTheExactCheckerPassedIn is the wiring guard for
@@ -123,4 +150,7 @@ func TestNewRegistryGivesIAMTheExactUserStateCheckerPassedIn(t *testing.T) {
 	// Same login client for GET /me/profile (#1428): dropped, the account menu 503s for everyone.
 	require.Same(t, userState, found.UserProfileReaderForTest(),
 		"bootstrap.NewRegistry must hand the iam module the same identity provider as its profile reader")
+	// Dropped, sign-out leaves every Zitadel session alive (#915 D4), logged only.
+	require.Same(t, userState, found.ZitadelSessionEnderForTest(),
+		"bootstrap.NewRegistry must hand the iam module the same identity provider to end Zitadel sessions")
 }

@@ -29,3 +29,9 @@ Release dependency: #1406 worker rollout and synthetic acceptance must precede
 enforcement deployment, otherwise new prescription sales correctly fail closed
 but would be operationally unavailable. Neither this feature nor clean file
 scanning approves a drug, prescriber or pharmacy licence.
+
+Current integration uses additive migration `0079_pharmacy_prescription_sale_evidence`,
+appended after main's existing 0078. Draft PR #1895 supersedes #1477.
+The two-person production licence journey (#1391) must pass before merge.
+Production application of this forward-only migration needs explicit approval;
+rolling back an application image does not remove the database enforcement.

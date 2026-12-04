@@ -1,5 +1,13 @@
 # Schema sources, ownership and data dictionary
 
+The unreleased IAM manual-person identity contracts are owned by
+[`contracts/manual-person-identity.json`](../../contracts/manual-person-identity.json).
+Generate with `node scripts/generate-manual-person-identity.mjs`; append `--check`
+to verify the Go/Zod outputs. The generator also emits SQL bounds for the
+operator-only source import. Models and internal transitions confer no clinical
+authority or application-role source access.
+See [the implementation boundary](manual-person-identity.md).
+
 The draft pharmacist-verification command contract is
 [`contracts/pharmacy-verification.json`](../../contracts/pharmacy-verification.json).
 Run `node scripts/generate-pharmacy-verification.mjs` (or `--check`) to generate
@@ -239,3 +247,10 @@ add metadata to the v1 machine fact-check reference. Edit the canonical inputs a
 `node scripts/generate-supplier-access.mjs` and `--check`; never hand-edit the Go
 or TypeScript output. This development projection remains subject to ADR-0076's
 current-authority, owner/RLS, UI and release acceptance gates.
+
+Pharmacist-verification inputs, review context and administrative policy draft
+contracts are canonical in `contracts/pharmacy-verification.json`. Run
+`node scripts/generate-pharmacy-verification.mjs` and `--check`; outputs include
+Go, Zod and the generated SQL policy-input predicate. The maximum draft interval
+is a representation bound, not a clinical policy. See the
+[unreleased preparation contract](pharmacy-verification-policies.md).

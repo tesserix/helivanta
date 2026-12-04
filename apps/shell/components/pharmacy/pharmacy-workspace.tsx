@@ -9,6 +9,7 @@ import {
   useApiQuery,
   useApiPagedQuery,
   usePermissions,
+  useReleaseCapabilities,
   pharmacyKey,
   pharmacyRoot,
   type PharmacyOrganization,
@@ -43,6 +44,7 @@ import { OutletsSetup } from "./outlets-setup";
 import { CounterSale } from "./counter-sale";
 import { ServiceChargesSetup } from "./service-charges";
 import { Prescriptions } from "./prescriptions";
+import { VerificationPolicyDrafts } from "./verification-policy-drafts";
 import { Returns } from "./returns";
 import { DailyReport } from "./daily-report";
 import { H1Register } from "./h1-register";
@@ -171,9 +173,12 @@ function TenantPharmacy({ identity, view }: { identity: PharmacyIdentity; view: 
       rememberPharmacySelection(storageKey, value);
     });
   }
+  // The dashboard's "See all" opens setup on only the pharmacies missing
+  // organisation details (#1767); the API applies the filter for a registry manager.
+  const missingDetails = view === "setup" && params.get("business_profile") === "missing";
   const pharmacies = useApiPagedQuery<PharmacyOrganization>(
-    ["pharmacy", identity.tenant_id, "organizations"],
-    "/pharmacy/pharmacies",
+    ["pharmacy", identity.tenant_id, "organizations", missingDetails],
+    missingDetails ? "/pharmacy/pharmacies?business_profile=missing" : "/pharmacy/pharmacies",
   );
   const pharmacy = selection.pharmacyId
     ? pharmacies.items.find((row) => row.id === selection.pharmacyId)
@@ -287,6 +292,8 @@ function TenantPharmacy({ identity, view }: { identity: PharmacyIdentity; view: 
               tenantId={identity.tenant_id}
               kind="pharmacy"
               resourceId={pharmacy.id}
+              // "See all" lists only pharmacies missing details; the dashboard prompt has its own page (#1938).
+              defaultOpen={missingDetails}
             />
           )}
           <OutletsSetup
@@ -399,6 +406,7 @@ function OutletPharmacy({
   view: PharmacyView;
 }) {
   const { can } = usePermissions();
+  const release = useReleaseCapabilities();
   const access = useApiQuery<{ level: "reader" | "editor" }>(
     pharmacyKey(scope, "access"),
     `${pharmacyRoot(scope)}/access`,
@@ -461,6 +469,7 @@ function OutletPharmacy({
       ) : view === "counter" ? (
         <div className="space-y-6">
           <CounterSale
+            canLinkBarcode={access.data?.level === "editor" && can("pharmacy.catalogue.write")}
             scope={scope}
             timeZone={outlet.timezone}
             canSell={access.data?.level === "editor" && can("pharmacy.sale.create")}
@@ -509,10 +518,23 @@ function OutletPharmacy({
           canReturn={access.data?.level === "editor" && can("pharmacy.sale.return")}
         />
       ) : view === "prescriptions" ? (
-        <Prescriptions
-          scope={scope}
-          canRecord={access.data?.level === "editor" && can("pharmacy.prescription.record")}
-        />
+        <div className="space-y-6">
+          <Prescriptions
+            scope={scope}
+            canRecord={access.data?.level === "editor" && can("pharmacy.prescription.record")}
+            reviewSubject={
+              can("pharmacy.prescription.read") && release.available("unreleased")
+                ? subject
+                : undefined
+            }
+          />
+
+          {access.data?.level === "editor" &&
+            can("pharmacy.access.manage") &&
+            release.available("unreleased") && (
+              <VerificationPolicyDrafts scope={{ ...scope, subject }} timeZone={outlet.timezone} />
+            )}
+        </div>
       ) : view === "accounts" ? (
         <AccountsPanel
           scope={scope}
@@ -559,6 +581,7 @@ function OutletPharmacy({
         <BatchSafety scope={scope} timeZone={outlet.timezone} />
       ) : (
         <StockPanel
+          canLinkBarcode={access.data?.level === "editor" && can("pharmacy.catalogue.write")}
           scope={scope}
           timeZone={outlet.timezone}
           writable={access.data?.level === "editor" && can("pharmacy.stock.receive")}

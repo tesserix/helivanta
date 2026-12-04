@@ -94,6 +94,15 @@ lookup failure and account transition withhold the reader; lookup failure offers
 retry. This does not enable a capability, approve a licence or change permissions
 (#1973).
 
+Pharmacy and outlet registration PUTs keep their caller-supplied registration ID
+on retry. Duplicate codes or registration references return `409 conflict` with
+`pharmacy code or registration reference already exists` or
+`outlet code or registration reference already exists`. Reusing an existing ID
+with changed details returns `409 conflict` naming the pharmacy/outlet
+registration. These messages describe registration rather than inventory;
+normalization, uniqueness, tenant visibility and no implicit outlet grant remain
+unchanged (#1972).
+
 The [runtime reference](../reference/README.md#pharmacy) lists every implemented path. The outlet root is `/v1/pharmacy/pharmacies/{pharmacy}/outlets/{outlet}`. Organization/outlet administration and the legacy `/medications`/`dispenses` surfaces are separate route families; do not equate the legacy dispense task with the outlet stock ledger.
 
 ## Hospital stocktake assignment preparation — release candidate

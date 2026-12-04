@@ -6,6 +6,15 @@
 This is source-review tooling. No employment guard, grant classification in a live
 database, migration, account change or runtime activation is performed by it.
 
+## Registry response wording recheck — 4 December 2026
+
+For #1972, the only `registry.go` changes select registration-specific error
+wording for pharmacy and outlet PUTs. Their principal, transaction, identity and
+tenant checks remain unchanged. The two pinned business-profile registrations,
+permissions, handlers, visibility checks and audited queries are unchanged. Their
+source pins were refreshed after that comparison; remaining runtime acceptance
+obligations are preserved. The new mapper changes conflict messages only.
+
 ## Retained catalogue source frame recheck — 22 November 2026
 
 The stock-reference registration, permission, barcode validation and current

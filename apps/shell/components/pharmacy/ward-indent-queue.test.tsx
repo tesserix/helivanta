@@ -68,7 +68,7 @@ it("lists open indents, sends the close-short reason and refuses a short reason"
   await user.click(await screen.findByRole("button", { name: /TEST General · TEST Ward/ }));
   expect(await screen.findByRole("link", { name: "Issue at the counter" })).toHaveAttribute(
     "href",
-    `/pharmacy/counter?indent=${ids.indent}`,
+    `/pharmacy/counter?indent=${ids.indent}&pharmacy=${scope.pharmacyId}&outlet=${scope.outletId}`,
   );
   await user.type(screen.getByLabelText("Reason for closing short"), "no");
   await user.click(screen.getByRole("button", { name: "Close short" }));

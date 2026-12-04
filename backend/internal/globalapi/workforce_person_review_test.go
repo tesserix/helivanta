@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"net/http/httputil"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -2595,7 +2596,20 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 						grantDepartment(recipient, departmentID, []string{departmentID}, "pharmacy.department_ward_indent_reader.v1", authz.WardIndentActorUse)
 						grantDepartment(postingRootReviewer, departmentID, []string{departmentID}, "pharmacy.department_ward_indent_requester.v1", authz.Permission("pharmacy.indent.raise"))
 						assertHospitalWardIndentScopeDiscovery(t, db, call, maker, recipient, postingRootReviewer, hospital, departmentID)
-						assertWardIndentRequesterHTTP(t, db, call, hospital, departmentID, maker, recipient, postingRootReviewer)
+						wardIndentFixture := assertWardIndentRequesterHTTP(t, db, call, hospital, departmentID, maker, recipient, postingRootReviewer)
+						if os.Getenv("HELIVANTA_WARD_INDENT_BROWSER_URL") != "" {
+							func() {
+								require.NoError(t, graph.GrantRole(ctx, testutil.TenantA, checker, authz.RolePharmacist))
+								require.NoError(t, graph.GrantRole(ctx, testutil.TenantA, checker, authz.RolePharmacyOwner))
+								require.NoError(t, graph.RevokeRole(ctx, testutil.TenantA, checker, authz.RoleTenantAdmin))
+								defer func() {
+									require.NoError(t, graph.GrantRole(ctx, testutil.TenantA, checker, authz.RoleTenantAdmin))
+									require.NoError(t, graph.RevokeRole(ctx, testutil.TenantA, checker, authz.RolePharmacyOwner))
+									require.NoError(t, graph.RevokeRole(ctx, testutil.TenantA, checker, authz.RolePharmacist))
+								}()
+								assertWardIndentBrowser(t, db, documents, gateway, authn.NewSessionVerifier(verifier), tokens, wardIndentFixture, maker, checker, postingRootReviewer, call, request, func() { require.NoError(t, graph.RevokeRole(ctx, testutil.TenantA, checker, authz.RolePharmacyOwner)) })
+							}()
+						}
 						assertHospitalStocktakeWorkflow(t, db, call, hospital, departmentID, departmentRevision, maker, postingRootReviewer, recipient, func() {
 							grantDepartment(postingRootReviewer, departmentID, []string{departmentID}, "pharmacy.department_stocktake_reviewer.v1", pharmacy.PermStocktakeReview)
 						}, hospitalStocktakeBrowserAcceptance(t, db, gateway, tokens, hospital, departmentID, maker, postingRootReviewer, recipient))

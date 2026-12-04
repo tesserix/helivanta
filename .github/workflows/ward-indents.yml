@@ -20,6 +20,9 @@ on:
       - "contracts/release-capabilities.json"
       - "apps/shell/components/pharmacy/ward-indent*"
       - "apps/shell/components/medicore/ward-indent*"
+      - "apps/shell/components/medicore/ward-board*"
+      - "apps/shell/components/pharmacy/returns*"
+      - "apps/shell/components/pharmacy/pharmacy-workspace*"
       - "packages/api/src/ward-indents*"
       - "scripts/verify-ward-indent*"
       - ".github/workflows/ward-indents.yml"
@@ -63,5 +66,61 @@ jobs:
         run: go test -race -v -count=1 -timeout 30m ./internal/modules/pharmacy -run 'WardIndent|StocktakeHospitalAuthorityIntegrity|StocktakeHospitalSourceRecoveryMigration|ReorderReadMigration'
       - name: Ward indent roles, purposes and actor sources
         run: go test -race -count=1 -timeout 15m ./pkg/authz ./internal/platform ./internal/release ./internal/modules/iam ./internal/modules/workforce ./internal/modules/organization -run 'WardIndent|HospitalWork|Stocktake'
-      - name: Ward indent scope discovery through Global API
-        run: go test -race -v -count=1 -timeout 40m ./internal/globalapi -run '^TestPreEmploymentPersonReviewPreservesInactiveJoiner$|WardIndent'
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    concurrency:
+      group: ward-indents-browser-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: pnpm install --frozen-lockfile
+      - name: Build the ward and pharmacy shell
+        run: pnpm --filter @helivanta/shell build
+        env:
+          API_URL: http://127.0.0.1:8081
+          NEXT_PUBLIC_ZITADEL_CLIENT_ID: ci-build-client-id
+          NEXT_PUBLIC_ZITADEL_ISSUER_URL: http://auth.tesserix.localhost:20080
+      - run: pnpm --dir e2e exec playwright install --with-deps chromium
+      - name: Patient indent, partial issue and quarantined return through real owners
+        env:
+          NEXT_PUBLIC_ZITADEL_CLIENT_ID: ci-build-client-id
+          NEXT_PUBLIC_ZITADEL_ISSUER_URL: http://auth.tesserix.localhost:20080
+          HOSTNAME: 127.0.0.1
+          PORT: "4344"
+          API_URL: http://127.0.0.1:8081
+          HELIVANTA_WARD_INDENT_BROWSER_URL: http://127.0.0.1:4344
+        run: |
+          set -euo pipefail
+          standalone=apps/shell/.next/standalone/apps/shell
+          mkdir -p "$standalone/.next/static"
+          cp -R apps/shell/.next/static/. "$standalone/.next/static/"
+          if [ -d apps/shell/public ]; then
+            mkdir -p "$standalone/public"
+            cp -R apps/shell/public/. "$standalone/public/"
+          fi
+          node "$standalone/server.js" > "$RUNNER_TEMP/ward-indent-web.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$web_pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 30); do
+            kill -0 "$web_pid"
+            if curl --fail --silent --max-time 2 "$HELIVANTA_WARD_INDENT_BROWSER_URL/login" > /dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent --max-time 2 "$HELIVANTA_WARD_INDENT_BROWSER_URL/login" > /dev/null
+          go -C backend test -race -v -count=1 -timeout=45m ./internal/globalapi -run '^TestPreEmploymentPersonReviewPreservesInactiveJoiner$'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: failure()
+        with:
+          name: ward-indent-browser-diagnostics
+          path: ${{ runner.temp }}/ward-indent-web.log
+          retention-days: 7

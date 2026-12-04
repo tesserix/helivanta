@@ -18,7 +18,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func assertWardIndentRequesterHTTP(t *testing.T, db *tenantdb.DB, call func(*testing.T, string, string, string, any, int) map[string]any, hospital, department, owner, reader, requester string) {
+func assertWardIndentRequesterHTTP(t *testing.T, db *tenantdb.DB, call func(*testing.T, string, string, string, any, int) map[string]any, hospital, department, owner, reader, requester string) wardIndentHTTPFixture {
 	t.Helper()
 	pharmacyID, outlet, product := v7(), v7(), v7()
 	pharmacyBase := "/v1/pharmacy/pharmacies/" + pharmacyID
@@ -85,4 +85,5 @@ func assertWardIndentRequesterHTTP(t *testing.T, db *tenantdb.DB, call func(*tes
 	call(t, "PUT", path+"/cancellation", requester, map[string]any{"unexpected": true}, 400)
 	duplicate := map[string]any{"occupancy_id": occupancy, "lines": []map[string]any{{"product_id": product, "requested_units": 1}, {"product_id": product, "requested_units": 1}}}
 	call(t, "PUT", target+"/ward-indents/"+v7(), requester, duplicate, 400)
+	return wardIndentHTTPFixture{pharmacy: pharmacyID, outlet: outlet, product: product, hospital: hospital, department: department}
 }

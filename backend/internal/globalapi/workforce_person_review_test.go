@@ -106,7 +106,12 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 	t.Cleanup(fgaBoundary.Close)
 	graph, err := authz.NewClient(ctx, fgaBoundary.URL, testinfra.IsolationKey(t))
 	require.NoError(t, err)
-	modules := []platform.Module{&scopedLeaveIAMModule{iam.New(nil).SetMembershipIdentityReader(globalEnrollmentIdentity{})}, &workforceBeforeDocumentProvenance{workforce.New()}, organization.New(), drugmaster.New(), pharmacy.New(), supply.New(), workspace.New()}
+	browserProfiles := new(wardBrowserProfiles)
+	identityModule := iam.New(nil).SetMembershipIdentityReader(globalEnrollmentIdentity{})
+	if os.Getenv("HELIVANTA_WARD_INDENT_BROWSER_URL") != "" {
+		identityModule.SetUserProfileReader(browserProfiles)
+	}
+	modules := []platform.Module{&scopedLeaveIAMModule{identityModule}, &workforceBeforeDocumentProvenance{workforce.New()}, organization.New(), drugmaster.New(), pharmacy.New(), supply.New(), workspace.New()}
 	registry := platform.NewRegistry()
 	for _, module := range modules {
 		require.NoError(t, registry.Register(module))
@@ -121,7 +126,7 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 	}
 	signer, verifier := testutil.NewSessionSignerForTest(t)
 	var postingQueryObserver *postingLifecycleQueryObserver
-	owner, db, _, _ := testutil.NewHarness(t, testutil.HarnessOptions{GovernanceSources: testutil.GovernanceReviewProtocol,
+	harnessOptions := testutil.HarnessOptions{GovernanceSources: testutil.GovernanceReviewProtocol,
 		EmploymentActivationEnabled: true,
 		OrganizationIdentity:        supplierIdentityForTest(t),
 		PharmacyEvidenceEnabled:     true,
@@ -147,7 +152,12 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 			postingQueryObserver = newPostingLifecycleQueryObserver(t, db, testutil.TenantA)
 			return iam.NewScopedAuthorizer(db, graph)
 		},
-	})
+	}
+	if os.Getenv("HELIVANTA_WARD_INDENT_BROWSER_URL") != "" {
+		harnessOptions.SessionSigner = signer
+		harnessOptions.SessionTTL = testutil.TestSessionTTL
+	}
+	owner, db, _, _ := testutil.NewHarness(t, harnessOptions)
 	upstream := httptest.NewServer(owner)
 	t.Cleanup(upstream.Close)
 	gateway, err := New(Config{Development: true, Timeout: 10 * time.Second, Upstreams: map[string]string{"platform": upstream.URL, "workforce": upstream.URL, "pharmacy": upstream.URL, "supply": upstream.URL}})
@@ -2609,6 +2619,9 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 									require.NoError(t, graph.RevokeRole(ctx, testutil.TenantA, checker, authz.RolePharmacyOwner))
 									require.NoError(t, graph.RevokeRole(ctx, testutil.TenantA, checker, authz.RolePharmacist))
 								}()
+								browserProfiles.add(maker, "TEST Workspace owner")
+								browserProfiles.add(checker, "TEST Pharmacist")
+								browserProfiles.add(postingRootReviewer, "TEST Ward requester")
 								freshBrowserTokens := map[string]string{maker: accessToken(maker), checker: accessToken(checker), postingRootReviewer: accessToken(postingRootReviewer)}
 								assertWardIndentBrowser(t, db, documents, gateway, authn.NewSessionVerifier(verifier), freshBrowserTokens, wardIndentFixture, maker, checker, postingRootReviewer, call, request, func() { require.NoError(t, graph.RevokeRole(ctx, testutil.TenantA, checker, authz.RolePharmacyOwner)) })
 							}()

@@ -11,12 +11,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"github.com/tesserix/helivanta/internal/modules/iam"
+	"github.com/tesserix/helivanta/internal/modules/iam/loginclient"
 	"github.com/tesserix/helivanta/internal/modules/pharmacy"
 	pharmacycontract "github.com/tesserix/helivanta/internal/modules/pharmacy/contract"
 	"github.com/tesserix/helivanta/internal/release"
@@ -28,6 +30,24 @@ import (
 	"gorm.io/gorm"
 )
 
+// wardBrowserProfiles supplies only the external identity provider's display data.
+// IAM still resolves roles and credentials through its real owners.
+type wardBrowserProfiles struct{ users sync.Map }
+
+func (f *wardBrowserProfiles) add(subject, name string) {
+	f.users.Store(subject, loginclient.UserProfile{DisplayName: name, Email: "synthetic-ward@example.test", TenantName: "TEST Ward Hospital"})
+}
+func (f *wardBrowserProfiles) UserProfile(_ context.Context, tenant, subject string) (loginclient.UserProfile, error) {
+	if tenant != testutil.TenantA {
+		return loginclient.UserProfile{}, loginclient.ErrUnavailable
+	}
+	profile, ok := f.users.Load(subject)
+	if !ok {
+		return loginclient.UserProfile{}, loginclient.ErrUnavailable
+	}
+	return profile.(loginclient.UserProfile), nil
+}
+
 type wardIndentHTTPFixture struct{ pharmacy, outlet, product, hospital, department string }
 
 func assertWardIndentBrowser(t *testing.T, db *tenantdb.DB, files *attachments.GCS, gateway http.Handler, verifier authn.TokenVerifier, tokens map[string]string, f wardIndentHTTPFixture, owner, pharmacist, requester string, call func(*testing.T, string, string, string, any, int) map[string]any, upload func(string, string, string, []byte, string) *httptest.ResponseRecorder, pharmacistOnly func()) {
@@ -37,6 +57,15 @@ func assertWardIndentBrowser(t *testing.T, db *tenantdb.DB, files *attachments.G
 		return
 	}
 	require.NoError(t, hospitalStocktakeBrowserOrigin(appURL))
+	// This is the synthetic tenant's onboarding registration used by the real
+	// workspace-context reader, independently of all department and Staff grants.
+	require.NoError(t, db.WithTenant(tenantdb.WithActor(t.Context(), "system:serviceaccount:onboarding:onboarding-api"), testutil.TenantA, func(tx *gorm.DB) error {
+		return tx.Exec(`INSERT INTO audit_events(tenant_id,actor_subject,action,resource_type,resource_id) SELECT ?,'system:serviceaccount:onboarding:onboarding-api','workspace_initialized','workforce_workspace_onboarding',? WHERE NOT EXISTS(SELECT 1 FROM audit_events WHERE tenant_id=? AND resource_type='workforce_workspace_onboarding' AND action='workspace_initialized')`, testutil.TenantA, f.hospital, testutil.TenantA).Error
+	}))
+	call(t, "GET", "/v1/iam/me/profile", requester, nil, 200)
+	call(t, "GET", "/v1/workforce/workspace-context", requester, nil, 200)
+	call(t, "POST", "/v1/auth/session/activity", requester, nil, 200)
+
 	base := "/v1/pharmacy/pharmacies/" + f.pharmacy + "/outlets/" + f.outlet
 	call(t, "PUT", base+"/access/"+pharmacist, owner, map[string]any{"level": "editor"}, 200)
 	today := time.Now().In(time.FixedZone("IST", 19800)).Format("2006-01-02")

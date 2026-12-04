@@ -56,13 +56,14 @@ it("lists open indents, sends the close-short reason and refuses a short reason"
         JSON.stringify({ ...indent(4, "closed"), close_reason: "supplier delay" }),
       );
     }
+    if (url.endsWith("/issues?limit=50")) return page([]);
     if (url.includes("/ward-indents?")) return page([indent(4)]);
     if (url.includes(`/ward-indents/${ids.indent}`)) return new Response(JSON.stringify(indent(4)));
     throw new Error(`Unexpected TEST endpoint ${url}`);
   });
   vi.stubGlobal("fetch", fetch);
   const { user } = renderWithProviders(
-    <WardIndentQueue scope={scope} timeZone="Asia/Kolkata" canFulfil />,
+    <WardIndentQueue scope={scope} timeZone="Asia/Kolkata" canFulfil canReturn />,
   );
   await user.click(await screen.findByRole("button", { name: /TEST General · TEST Ward/ }));
   expect(await screen.findByRole("link", { name: "Issue at the counter" })).toHaveAttribute(
@@ -93,7 +94,7 @@ it("closes a fully issued indent without a reason and hides actions from a reade
   });
   vi.stubGlobal("fetch", fetch);
   const full = renderWithProviders(
-    <WardIndentQueue scope={scope} timeZone="Asia/Kolkata" canFulfil />,
+    <WardIndentQueue scope={scope} timeZone="Asia/Kolkata" canFulfil canReturn />,
   );
   await full.user.click(await screen.findByRole("button", { name: /TEST General/ }));
   await full.user.click(await screen.findByRole("button", { name: "Close fully issued indent" }));
@@ -125,13 +126,14 @@ it("opens the existing return form for the issued invoice", async () => {
         ...indent(4),
         issues: [{ sale_id: ids.indent, invoice_number: "TEST-ISSUE-1", sale_date: "2026-11-26" }],
       };
+      if (url.endsWith("/issues?limit=50")) return page(value.issues);
       return url.includes("/ward-indents?")
         ? page([indent(4)])
-        : new Response(JSON.stringify(value));
+        : new Response(JSON.stringify(indent(4)));
     }),
   );
   const { user } = renderWithProviders(
-    <WardIndentQueue scope={scope} timeZone="Asia/Kolkata" canFulfil />,
+    <WardIndentQueue scope={scope} timeZone="Asia/Kolkata" canFulfil canReturn />,
   );
   await user.click(await screen.findByRole("button", { name: /TEST General · TEST Ward/ }));
   expect(await screen.findByRole("link", { name: "Return from TEST-ISSUE-1" })).toHaveAttribute(

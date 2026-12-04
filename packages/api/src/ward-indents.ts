@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { apiFetch } from "./client";
-import { pharmacyWardIndentInputSchema } from "./pharmacy-contract";
+import {
+  pharmacyWardIndentInputSchema,
+  pharmacyWardIndentIssueSummarySchema,
+} from "./pharmacy-contract";
 import { PharmacyReceivingProductContract } from "./pharmacy-receiving";
 import { HospitalWorkScopeChoiceContract } from "./staff-access-contract";
 
@@ -171,6 +174,28 @@ export async function putWardIndent(
   return result;
 }
 
+export async function fetchWardIndent(
+  d: WardIndentDepartment,
+  outlet: string,
+  indent: string,
+  signal?: AbortSignal,
+) {
+  const result = wardIndentSchema.parse(
+    await apiFetch<unknown>(
+      `${departmentRoot(d)}/outlets/${id.parse(outlet)}/ward-indents/${id.parse(indent)}`,
+      { cache: "no-store", signal },
+    ),
+  );
+  if (
+    result.id !== indent ||
+    result.outlet_id !== outlet ||
+    result.hospital_id !== d.hospitalId ||
+    result.department_id !== d.departmentId
+  )
+    throw new Error("The indent did not match this department.");
+  return result;
+}
+
 export async function cancelWardIndent(d: WardIndentDepartment, outlet: string, indent: string) {
   const result = wardIndentSchema.parse(
     await apiFetch<unknown>(
@@ -185,6 +210,23 @@ export async function cancelWardIndent(d: WardIndentDepartment, outlet: string, 
 export type PharmacyOutletRoot = { pharmacyId: string; outletId: string };
 const outletRoot = (s: PharmacyOutletRoot) =>
   `/pharmacy/pharmacies/${id.parse(s.pharmacyId)}/outlets/${id.parse(s.outletId)}`;
+
+export const fetchWardIndentIssues = (
+  s: PharmacyOutletRoot,
+  indent: string,
+  cursor: string | null,
+  signal?: AbortSignal,
+) =>
+  list(
+    `${outletRoot(s)}/ward-indents/${id.parse(indent)}/issues`,
+    pharmacyWardIndentIssueSummarySchema,
+    50,
+    cursor,
+    signal,
+  );
+
+export const wardIndentReturnUrl = (s: PharmacyOutletRoot, sale: string) =>
+  `/pharmacy/returns?${new URLSearchParams({ pharmacy: id.parse(s.pharmacyId), outlet: id.parse(s.outletId), sale: id.parse(sale) })}`;
 
 export const fetchFulfilmentIndents = (
   s: PharmacyOutletRoot,

@@ -40,6 +40,7 @@ import { AdmissionBalance, BillingAccessSetup, useBillingAccess } from "./admiss
 import { BedChargingSetup } from "./bed-charging";
 import { AdmissionBills } from "./admission-bills";
 import { DischargeOrder } from "./discharge-order";
+import { WardIndentLink } from "./ward-indent-link";
 
 const stateLabel: Record<BedState, string> = {
   available: "Available",
@@ -239,6 +240,9 @@ function BedRow({
             </p>
           )}
           <DischargeOrder hospital={hospital} bed={bed} />
+          {bed.state === "occupied" && (
+            <WardIndentLink hospital={hospital.id} room={bed.room_code} bed={bed.code} />
+          )}
           {billing && bed.admission_id && (
             <p className="mt-0.5">
               <AdmissionBalance hospital={hospital} admissionId={bed.admission_id} />

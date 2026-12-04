@@ -411,6 +411,7 @@ function OutletPharmacy({
 }) {
   const { can } = usePermissions();
   const release = useReleaseCapabilities();
+  const returnSale = useSearchParams().get("sale") ?? undefined;
   const access = useApiQuery<{ level: "reader" | "editor" }>(
     pharmacyKey(scope, "access"),
     `${pharmacyRoot(scope)}/access`,
@@ -461,7 +462,12 @@ function OutletPharmacy({
             key={subject}
             scope={scope}
             timeZone={outlet.timezone}
-            canFulfil={access.data?.level === "editor"}
+            canFulfil={
+              access.data?.level === "editor" &&
+              can("pharmacy.indent.fulfil") &&
+              can("pharmacy.sale.create")
+            }
+            canReturn={access.data?.level === "editor" && can("pharmacy.sale.return")}
           />
         ) : (
           <p>You do not have permission to fulfil ward indents.</p>
@@ -530,6 +536,7 @@ function OutletPharmacy({
       ) : view === "returns" ? (
         <Returns
           scope={scope}
+          initialSaleId={returnSale}
           canReturn={access.data?.level === "editor" && can("pharmacy.sale.return")}
         />
       ) : view === "prescriptions" ? (

@@ -6857,6 +6857,15 @@
         },
         {
           "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents/:id/issues",
+          "permission": "pharmacy.indent.fulfil",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
           "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents/:id",
           "permission": "pharmacy.indent.fulfil",
           "authentication_required": true,

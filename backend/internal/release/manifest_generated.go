@@ -1243,6 +1243,7 @@ var routeCapabilities = map[string]string{"POST /v1/workforce/hospitals/:hospita
 	"PUT /v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indents/:indent/cancellation":                                 "pharmacy_ward_indents",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents":                                                                             "pharmacy_ward_indents",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents/:id":                                                                         "pharmacy_ward_indents",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents/:id/issues":                                                                  "pharmacy_ward_indents",
 	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents/:id/closure":                                                                 "pharmacy_ward_indents",
 	"GET /v1/pharmacy/hospitals/:hospital/departments/:department/stocktake-outlet-choices":                                                          "baseline",
 	"GET /v1/pharmacy/hospitals/:hospital/departments/:department/stocktake-department-choices":                                                      "baseline",

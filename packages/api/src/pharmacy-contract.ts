@@ -1296,3 +1296,11 @@ export const pharmacySupplierCreditMatchContextSchema = z
     returned: pharmacySupplierCreditReturnChoiceSchema,
   })
   .strict();
+
+export const pharmacyWardIndentIssueSummarySchema = z
+  .object({
+    sale_id: identifier,
+    invoice_number: z.string().min(1).max(100, "Use at most 100 characters."),
+    sale_date: z.string().regex(new RegExp("^\\d{4}-\\d{2}-\\d{2}$"), "Use the required format."),
+  })
+  .strict();

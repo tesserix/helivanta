@@ -127,7 +127,7 @@ billed unseen. The handler locks the indent, builds a `saleInput` with
 refactor of `putSale` with no behaviour change). It then inserts the issue row in the same
 transaction. A replayed issue id returns the first result; a different body is `409`.
 
-An issue that leaves nothing outstanding closes the indent. `POST …/ward-indents/:indent/close`
+An issue that leaves nothing outstanding cannot issue further units; the pharmacist confirms closure through the existing closure command. `POST …/ward-indents/:indent/close`
 (`pharmacy.sale.create`, reason 5-200 characters) closes it short, which the domain calls
 "short supply flagged".
 
@@ -184,9 +184,7 @@ schedule rule is introduced.
   counter.
 - Returns of stock that left hospital custody (they use the counter return).
 - Indent MIS reports (fill rate, turnaround).
-- The MediCore ward-board link to a bed's indent and a browser journey for indent, partial issue and
-  return: both need a live hospital-department Staff assignment and follow in their own change.
-  Database tests cover issue, over-issue, closure, cancel and the requester frame meanwhile.
+- Live release activation and production acceptance remain separate from hosted synthetic acceptance.
 
 ## Tests that must exist
 
@@ -203,4 +201,4 @@ schedule rule is introduced.
   units and publishes one `AdmissionChargeReversed`.
 - Row security: the requester frame sees its department's indents only, and nothing outside
   the frame; the pharmacist sees only outlets with access.
-- e2e (follow-up, see "Not covered"): indent → partial issue → return, across a ward requester and a pharmacist.
+- e2e: indent → partial issue → return, across a ward requester and a pharmacist.

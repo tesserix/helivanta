@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Button, Input } from "@tesserix/web";
 import { z } from "zod";
 import {
@@ -10,6 +11,7 @@ import {
   fetchWardIndentProducts,
   fetchWardIndentScopes,
   fetchWardIndents,
+  fetchWardIndent,
   newPharmacyId,
   putWardIndent,
   useApiMutation,
@@ -20,6 +22,7 @@ import {
   type WardIndentOutletChoice,
 } from "@helivanta/api";
 import { Field, LoadMore, PageHeading, Panel, RequestFailure, useZodForm } from "@helivanta/ui";
+import { WardIndentBalances } from "./ward-indent-balances";
 import { useCommandId } from "./command-id";
 
 const bedSchema = z.object({
@@ -34,7 +37,9 @@ const bedSchema = z.object({
 });
 const searchSchema = z.object({ q: z.string().trim().max(60, "At most 60 characters") });
 
-export function WardIndentRequests() {
+export type WardIndentBedHint = { hospital: string; room: string; bed: string };
+
+export function WardIndentRequests({ initialBed }: { initialBed?: WardIndentBedHint } = {}) {
   const scopes = usePagedQuery(wardIndentsKey("scopes"), (cursor, signal) =>
     fetchWardIndentScopes(cursor, signal),
   );
@@ -85,6 +90,7 @@ export function WardIndentRequests() {
           key={scope.id}
           department={{ hospitalId: scope.hospital_id, departmentId: scope.department_id }}
           canRaise={scope.assigned_permissions.includes("pharmacy.indent.raise")}
+          initialBed={initialBed?.hospital === scope.hospital_id ? initialBed : undefined}
         />
       )}
     </div>
@@ -94,9 +100,11 @@ export function WardIndentRequests() {
 function Outlets({
   department,
   canRaise,
+  initialBed,
 }: {
   department: WardIndentDepartment;
   canRaise: boolean;
+  initialBed?: WardIndentBedHint;
 }) {
   const outlets = usePagedQuery(wardIndentsKey("outlets", department), (cursor, signal) =>
     fetchWardIndentOutlets(department, cursor, signal),
@@ -145,6 +153,7 @@ function Outlets({
           department={department}
           outlet={outlet.id}
           canRaise={canRaise}
+          initialBed={initialBed}
         />
       )}
     </>
@@ -155,12 +164,15 @@ function OutletWork({
   department,
   outlet,
   canRaise,
+  initialBed,
 }: {
   department: WardIndentDepartment;
   outlet: string;
   canRaise: boolean;
+  initialBed?: WardIndentBedHint;
 }) {
   const key = wardIndentsKey("list", department, outlet);
+  const [selected, setSelected] = useState<string | null>(null);
   const list = usePagedQuery<WardIndent>(
     key,
     (cursor, signal) => fetchWardIndents(department, outlet, cursor, signal),
@@ -172,7 +184,14 @@ function OutletWork({
   });
   return (
     <>
-      {canRaise && <RaiseIndent department={department} outlet={outlet} listKey={key} />}
+      {canRaise && (
+        <RaiseIndent
+          department={department}
+          outlet={outlet}
+          listKey={key}
+          initialBed={initialBed}
+        />
+      )}
       <Panel>
         <h2 className="mb-2 font-medium">Raised indents</h2>
         {list.error ? (
@@ -193,22 +212,90 @@ function OutletWork({
                   {indent.line_count === 1 ? "line" : "lines"} · {indent.status}
                   {indent.close_reason ? ` (${indent.close_reason})` : ""}
                 </span>
-                {indent.status === "open" && canRaise && (
-                  <Button
-                    variant="outline"
-                    disabled={cancel.isPending}
-                    onClick={() => cancel.mutate(indent.id)}
-                  >
-                    Cancel
-                  </Button>
-                )}
+                <Button
+                  variant="outline"
+                  aria-label={`View balances for room ${indent.room_code}, bed ${indent.bed_code}`}
+                  onClick={() => setSelected(indent.id)}
+                >
+                  View balances
+                </Button>
+                {indent.status === "open" &&
+                  canRaise &&
+                  indent.lines?.every((line) => line.issued_units === 0) && (
+                    <Button
+                      variant="outline"
+                      disabled={cancel.isPending}
+                      onClick={() => cancel.mutate(indent.id)}
+                    >
+                      Cancel
+                    </Button>
+                  )}
               </li>
             ))}
           </ul>
         )}
         <LoadMore hasMore={list.hasMore} isLoading={list.isFetchingMore} onClick={list.loadMore} />
       </Panel>
+      {selected && (
+        <RequestBalances
+          key={selected}
+          department={department}
+          outlet={outlet}
+          indent={selected}
+          canRaise={canRaise}
+          listKey={key}
+        />
+      )}
     </>
+  );
+}
+
+function RequestBalances({
+  department,
+  outlet,
+  indent,
+  canRaise,
+  listKey,
+}: {
+  department: WardIndentDepartment;
+  outlet: string;
+  indent: string;
+  canRaise: boolean;
+  listKey: unknown[];
+}) {
+  const key = wardIndentsKey("detail", department, outlet, indent);
+  const detail = useQuery({
+    queryKey: key,
+    queryFn: ({ signal }) => fetchWardIndent(department, outlet, indent, signal),
+    staleTime: 0,
+  });
+  const cancel = useApiMutation(() => cancelWardIndent(department, outlet, indent), {
+    successToast: "Indent cancelled",
+    invalidate: [key, listKey],
+  });
+  if (detail.error)
+    return (
+      <RequestFailure
+        message="Could not load the indent balances."
+        error={detail.error}
+        retry={() => void detail.refetch()}
+      />
+    );
+  if (!detail.data) return <p role="status">Loading indent balances…</p>;
+  return (
+    <Panel aria-label="Indent balances">
+      <h2 className="mb-2 font-medium">
+        Room {detail.data.room_code}, bed {detail.data.bed_code}
+      </h2>
+      <WardIndentBalances indent={detail.data} />
+      {canRaise &&
+        detail.data.status === "open" &&
+        detail.data.lines?.every((line) => line.issued_units === 0) && (
+          <Button variant="outline" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+            Cancel indent
+          </Button>
+        )}
+    </Panel>
   );
 }
 
@@ -218,13 +305,18 @@ function RaiseIndent({
   department,
   outlet,
   listKey,
+  initialBed,
 }: {
   department: WardIndentDepartment;
   outlet: string;
   listKey: unknown[];
+  initialBed?: WardIndentBedHint;
 }) {
   const commandId = useCommandId();
-  const bedForm = useZodForm(bedSchema, { room: "", bed: "" });
+  const bedForm = useZodForm(bedSchema, {
+    room: initialBed?.room ?? "",
+    bed: initialBed?.bed ?? "",
+  });
   const searchForm = useZodForm(searchSchema, { q: "" });
   const [lookup, setLookup] = useState<{ room: string; bed: string } | null>(null);
   const [q, setQ] = useState("");

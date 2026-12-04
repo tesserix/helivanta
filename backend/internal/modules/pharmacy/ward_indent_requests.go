@@ -114,7 +114,7 @@ func wardIndentRequest(c *gin.Context, outlet bool, query ...string) (authn.Prin
 		}
 	}
 	values, err := url.ParseQuery(c.Request.URL.RawQuery)
-	if err != nil || c.Request.ContentLength > 0 || len(c.Request.TransferEncoding) > 0 {
+	if err != nil || (c.Request.Method != "PUT" && (c.Request.ContentLength > 0 || len(c.Request.TransferEncoding) > 0)) {
 		respond.Error(c, 400, "invalid_request", "Use a valid ward indent request.")
 		return p, uuid.Nil, false
 	}
@@ -438,6 +438,10 @@ func (h *catalogueHandlers) putWardIndentCancellation(c *gin.Context) {
 	}
 	id, ok := wardIndentID(c)
 	if !ok {
+		return
+	}
+	var in struct{}
+	if !decodeStockCommand(c, &in) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)

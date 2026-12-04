@@ -37,7 +37,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @helivanta/shell exec vitest run components/pharmacy/ward-indent-requests.test.tsx components/pharmacy/ward-indent-queue.test.tsx
+      - run: pnpm --filter @helivanta/shell exec vitest run components/pharmacy/ward-indent-requests.test.tsx components/pharmacy/ward-indent-queue.test.tsx components/medicore/ward-indent-link.test.tsx components/pharmacy/returns.test.tsx components/pharmacy/pharmacy-workspace.test.tsx
       - run: pnpm --filter @helivanta/api type-check
       - run: pnpm --filter @helivanta/shell type-check
   authority:

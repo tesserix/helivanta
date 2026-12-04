@@ -220,3 +220,61 @@ func TestWardIndentRequesterFrameSeesOnlyItsDepartment(t *testing.T) {
 	require.Equal(t, 0, count(wardIndentRequester, "someone-else", mine.department, "pharmacy.indent.read"), "a frame naming another subject than the caller opens nothing")
 	require.Equal(t, 0, count(wardIndentRequester, wardIndentRequester, mine.department, "pharmacy.catalogue.read"), "a permission other than the indent ones opens nothing")
 }
+
+func TestWardIndentReturnKeepsIssueHistoryAndQuarantinesUnits(t *testing.T) {
+	w := newSaleWorld(t, true)
+	product := w.product(t, "TEST-IND-RETURN", "none")
+	w.shelve(t, product, "2028-06-30", 12500, 30)
+	d := newWard(t, w)
+	d.verify()
+	stay := d.admit("R-RETURN", "B-RETURN")
+	indent, err := raiseWardIndent(t, w, d, stay, map[string]int{product: 5})
+	require.NoError(t, err)
+	sale := uuid.Must(uuid.NewV7()).String()
+	issue := do(w.r, "PUT", salePath("/"+sale), "pharmacist", issueBody(product, stay.occupancy, indent.id, 2))
+	require.Equal(t, http.StatusCreated, issue.Code, issue.Body.String())
+	issueList := do(w.r, "GET", licencePath("/ward-indents/"+indent.id+"/issues?limit=1"), "pharmacist", "")
+	require.Equal(t, http.StatusOK, issueList.Code, issueList.Body.String())
+	var invoices struct {
+		Data []struct {
+			SaleID        string `json:"sale_id"`
+			InvoiceNumber string `json:"invoice_number"`
+		}
+	}
+	require.NoError(t, json.Unmarshal(issueList.Body.Bytes(), &invoices))
+	require.Len(t, invoices.Data, 1)
+	require.Equal(t, sale, invoices.Data[0].SaleID)
+	require.NotEmpty(t, invoices.Data[0].InvoiceNumber)
+	creditPath := licencePath("/credit-notes/" + uuid.Must(uuid.NewV7()).String())
+	body := strings.Replace(returnBody(sale, 1, w.quarantine, 1250), `"kind":"cash"`, `"kind":"admission_account"`, 1)
+	posted := do(w.r, "PUT", creditPath, "pharmacist", body)
+	require.Equal(t, http.StatusCreated, posted.Code, posted.Body.String())
+	replayed := do(w.r, "PUT", creditPath, "pharmacist", body)
+	require.Equal(t, http.StatusOK, replayed.Code, replayed.Body.String())
+	detail := do(w.r, "GET", licencePath("/ward-indents/"+indent.id), "pharmacist", "")
+	require.Equal(t, http.StatusOK, detail.Code, detail.Body.String())
+	var balances struct {
+		Lines []struct {
+			IssuedUnits   int `json:"issued_units"`
+			ReturnedUnits int `json:"returned_units"`
+		}
+	}
+	require.NoError(t, json.Unmarshal(detail.Body.Bytes(), &balances))
+	require.Len(t, balances.Lines, 1)
+	require.Equal(t, 2, balances.Lines[0].IssuedUnits)
+	require.Equal(t, 1, balances.Lines[0].ReturnedUnits)
+	require.NoError(t, catalogueTx(t, w.db, func(tx *gorm.DB) error {
+		var units, reversals int64
+		if err := tx.Raw(`SELECT COALESCE(sum(quantity_units),0) FROM pharmacy_stock_movements WHERE tenant_id=? AND outlet_id=? AND location_id=? AND kind='return'`, testutil.TenantA, pharmaOutlet, w.quarantine).Scan(&units).Error; err != nil {
+			return err
+		}
+		require.EqualValues(t, 1, units, "returned units remain in quarantine")
+		if err := tx.Raw(`SELECT count(*) FROM outbox_events WHERE subject=? AND payload->'data'->>'sale_id'=?`, "helivanta.in.pharmacy.admission_charge_reversed.v1", sale).Scan(&reversals).Error; err != nil {
+			return err
+		}
+		require.EqualValues(t, 1, reversals, "a replay cannot reverse the admission charge twice")
+		return nil
+	}))
+	foreign := do(w.r, "GET", licencePath("/ward-indents/"+indent.id+"/issues"), "foreign", "")
+	require.Equal(t, http.StatusNotFound, foreign.Code, foreign.Body.String())
+}

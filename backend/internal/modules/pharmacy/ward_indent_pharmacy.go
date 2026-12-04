@@ -28,7 +28,46 @@ type wardIndentCloseInput struct {
 func wardIndentPharmacyRoutes(s *platform.Router, h *catalogueHandlers) {
 	platform.ListRoute(s, "/ward-indents", PermIndentFulfil, h.listFulfilmentIndents)
 	s.GET("/ward-indents/:id", PermIndentFulfil, h.getFulfilmentIndent)
+	platform.ListRoute(s, "/ward-indents/:id/issues", PermIndentFulfil, h.listWardIndentIssues)
 	s.PUT("/ward-indents/:id/closure", PermIndentFulfil, h.putWardIndentClosure)
+}
+
+type wardIndentIssueRow struct {
+	WardIndentIssueSummary
+	CreatedAt time.Time `json:"-"`
+}
+
+func (r wardIndentIssueRow) PageKey() (time.Time, uuid.UUID) { return r.CreatedAt, r.SaleID }
+
+func (h *catalogueHandlers) listWardIndentIssues(c *gin.Context, page pagination.Params) ([]wardIndentIssueRow, error) {
+	p, outlet, ok := catalogueScope(c)
+	if !ok {
+		return nil, nil
+	}
+	id, ok := catalogueID(c)
+	if !ok {
+		return nil, nil
+	}
+	rows := []wardIndentIssueRow{}
+	err := h.transaction(c.Request.Context(), p, outlet, false, func(tx *gorm.DB) error {
+		if _, err := readFulfilmentIndent(tx, p.TenantID, outlet, id, false); err != nil {
+			return err
+		}
+		query := tx.Table("pharmacy_sales s").Select("s.id AS sale_id,s.invoice_number,s.sale_date::text AS sale_date,s.created_at").
+			Where("s.tenant_id=? AND s.outlet_id=? AND EXISTS(SELECT 1 FROM pharmacy_ward_indent_issues i WHERE i.tenant_id=s.tenant_id AND i.outlet_id=s.outlet_id AND i.sale_id=s.id AND i.indent_id=?)", p.TenantID, outlet, id)
+		if page.After != nil {
+			query = query.Where("(s.created_at,s.id)<(?,?)", page.After.CreatedAt, page.After.ID)
+		}
+		if err := query.Order("s.created_at DESC,s.id DESC").Limit(page.Limit + 1).Scan(&rows).Error; err != nil {
+			return err
+		}
+		return wardIndentAudit(tx, p, "pharmacy.ward_indent.issues_read", "pharmacy_ward_indent", id)
+	})
+	if err != nil {
+		stockError(c, err)
+		return nil, nil
+	}
+	return rows, nil
 }
 
 func readFulfilmentIndent(tx *gorm.DB, tenant string, outlet, id uuid.UUID, lock bool) (wardIndentQueueView, error) {

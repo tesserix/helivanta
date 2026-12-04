@@ -209,3 +209,39 @@ it("shows requested, issued, returned and outstanding units for a selected inden
   for (const quantity of ["10", "4", "1", "6"])
     expect(screen.getByRole("cell", { name: quantity, exact: true })).toBeVisible();
 });
+
+it("requires a fresh bed lookup after following a ward-board hint", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("hospital-ward-indent-scopes"))
+        return page([
+          scope([
+            "pharmacy.indent.read",
+            "pharmacy.indent.raise",
+            "workforce.ward_indent_actor.use",
+          ]),
+        ]);
+      if (url.includes("ward-indent-outlet-choices"))
+        return page([
+          {
+            id: ids.outlet,
+            pharmacy_id: ids.pharmacy,
+            pharmacy_name: "TEST Pharmacy",
+            name: "Main",
+            code: "MAIN",
+          },
+        ]);
+      return page([]);
+    }),
+  );
+  const { user } = renderWithProviders(
+    <WardIndentRequests initialBed={{ hospital: ids.hospital, room: "R2", bed: "B3" }} />,
+  );
+  await user.click(await screen.findByRole("button", { name: "TEST General · TEST Ward" }));
+  await user.click(await screen.findByRole("button", { name: "TEST Pharmacy · Main" }));
+  expect(await screen.findByLabelText("Room")).toHaveValue("R2");
+  expect(screen.getByLabelText("Bed")).toHaveValue("B3");
+  expect(screen.queryByRole("button", { name: "Raise indent" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Find patient" })).toBeVisible();
+});

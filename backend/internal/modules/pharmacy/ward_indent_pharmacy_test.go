@@ -16,7 +16,7 @@ func TestWardIndentPharmacyRoutesRequireAuthentication(t *testing.T) {
 	wardIndentPharmacyRoutes(platform.NewRouter(router.Group("/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet"), stockHoldRegistrationOnly{}), &catalogueHandlers{})
 	base := "/v1/pharmacy/pharmacies/0199e000-0000-7000-8000-000000000001/outlets/0199e000-0000-7000-8000-000000000002/ward-indents"
 	id := "/0199e000-0000-7000-8000-000000000003"
-	for method, paths := range map[string][]string{http.MethodGet: {base, base + id}, http.MethodPut: {base + id + "/closure"}} {
+	for method, paths := range map[string][]string{http.MethodGet: {base, base + id, base + id + "/issues"}, http.MethodPut: {base + id + "/closure"}} {
 		for _, path := range paths {
 			response := httptest.NewRecorder()
 			router.ServeHTTP(response, httptest.NewRequest(method, path, nil))

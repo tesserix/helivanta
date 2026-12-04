@@ -9,6 +9,8 @@ import {
   closeWardIndent,
   fetchFulfilmentIndent,
   fetchFulfilmentIndents,
+  fetchWardIndentIssues,
+  wardIndentReturnUrl,
   formatZonedDateTime,
   pharmacyKey,
   usePagedQuery,
@@ -20,6 +22,7 @@ import {
   type WardIndentStatus,
 } from "@helivanta/api";
 import { Field, LoadMore, Panel, RequestFailure, useZodForm } from "@helivanta/ui";
+import { WardIndentBalances } from "./ward-indent-balances";
 
 const STATUSES: { key: WardIndentStatus; label: string }[] = [
   { key: "open", label: "Open" },
@@ -39,10 +42,12 @@ export function WardIndentQueue({
   scope,
   timeZone,
   canFulfil,
+  canReturn = false,
 }: {
   scope: PharmacyScope;
   timeZone: string;
   canFulfil: boolean;
+  canReturn?: boolean;
 }) {
   const [status, setStatus] = useState<WardIndentStatus>("open");
   const [selected, setSelected] = useState<string | null>(null);
@@ -58,6 +63,7 @@ export function WardIndentQueue({
         timeZone={timeZone}
         id={selected}
         canFulfil={canFulfil}
+        canReturn={canReturn}
         onBack={() => setSelected(null)}
       />
     );
@@ -118,12 +124,14 @@ function WardIndentDetail({
   timeZone,
   id,
   canFulfil,
+  canReturn,
   onBack,
 }: {
   scope: PharmacyScope;
   timeZone: string;
   id: string;
   canFulfil: boolean;
+  canReturn: boolean;
   onBack: () => void;
 }) {
   const key = pharmacyKey(scope, "ward-indent", id);
@@ -161,34 +169,13 @@ function WardIndentDetail({
             {formatZonedDateTime(indent.raised_at, timeZone)} · {indent.status}
             {indent.close_reason ? ` · ${indent.close_reason}` : ""}
           </p>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left">
-                <th>Product</th>
-                <th>Requested</th>
-                <th>Issued</th>
-                <th>Returned</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(indent.lines ?? []).map((line) => (
-                <tr key={line.line_number}>
-                  <td>
-                    {line.brand_name}{" "}
-                    <span className="text-muted-foreground">{line.generic_name}</span>
-                  </td>
-                  <td>{line.requested_units}</td>
-                  <td>{line.issued_units}</td>
-                  <td>{line.returned_units}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <WardIndentBalances indent={indent} />
+          <IssueReturns scope={scope} indent={id} canReturn={canReturn} />
           {indent.status === "open" && canFulfil && (
             <div className="space-y-3">
               <Link
                 className="inline-flex rounded-md border px-3 py-2 text-sm font-medium"
-                href={wardIndentIssueUrl(indent.id)}
+                href={`${wardIndentIssueUrl(indent.id)}&pharmacy=${scope.pharmacyId}&outlet=${scope.outletId}`}
               >
                 Issue at the counter
               </Link>
@@ -223,5 +210,55 @@ function WardIndentDetail({
         </div>
       )}
     </Panel>
+  );
+}
+
+function IssueReturns({
+  scope,
+  indent,
+  canReturn,
+}: {
+  scope: PharmacyScope;
+  indent: string;
+  canReturn: boolean;
+}) {
+  const issues = usePagedQuery(
+    pharmacyKey(scope, "ward-indent", indent, "issues"),
+    (cursor, signal) => fetchWardIndentIssues(scope, indent, cursor, signal),
+  );
+  if (issues.error)
+    return (
+      <RequestFailure
+        message="Could not load issue invoices."
+        error={issues.error}
+        retry={issues.retry}
+      />
+    );
+  if (issues.isPending) return <p role="status">Loading issue invoices…</p>;
+  return (
+    <section aria-label="Issue invoices">
+      <h3 className="font-medium">Issue invoices</h3>
+      {issues.items.length === 0 ? (
+        <p>No medicines have been issued.</p>
+      ) : (
+        <ul>
+          {issues.items.map((issue) => (
+            <li key={issue.sale_id}>
+              {issue.invoice_number} · {issue.sale_date}{" "}
+              {canReturn && (
+                <Link href={wardIndentReturnUrl(scope, issue.sale_id)}>
+                  Return from {issue.invoice_number}
+                </Link>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <LoadMore
+        hasMore={issues.hasMore}
+        isLoading={issues.isFetchingMore}
+        onClick={issues.loadMore}
+      />
+    </section>
   );
 }

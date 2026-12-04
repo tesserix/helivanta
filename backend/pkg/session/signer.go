@@ -16,6 +16,9 @@ import (
 // that "mostly" has a key.
 var ErrNoSigningKey = errors.New("session: no signing key configured")
 
+// maxZitadelSessionIDLength bounds Claims.ZitadelSessionID at mint.
+const maxZitadelSessionIDLength = 128
+
 // Signer mints Helivanta session tokens.
 //
 // Ed25519 (EdDSA) only, deliberately — spec D5: asymmetric signing so
@@ -82,6 +85,11 @@ func NewSigner(key ed25519.PrivateKey, kid, issuer string, ttl time.Duration) (*
 // recoveryGeneration is copied from owner admission or the verified application
 // principal. UUID validation here is not authority to admit that generation.
 //
+// zitadelSessionID is the id_token's `sid` (#915 spec D4), carried forward by
+// every re-mint exactly as authTime is; "" when the caller never saw one. It
+// is a required positional argument so that a re-mint cannot silently drop
+// it: dropping it would leave sign-out unable to end the Zitadel session.
+//
 // Mint deliberately does NOT refuse an idleDeadline already in the
 // past. That is not an oversight: renewal must be able to re-mint a
 // session whose deadline just lapsed a moment ago, so that
@@ -91,7 +99,7 @@ func NewSigner(key ed25519.PrivateKey, kid, issuer string, ttl time.Duration) (*
 // recomputing the deadline just to dodge the error — which is exactly
 // the D3 failure (renewal silently extending an untouched session)
 // this design exists to prevent.
-func (s *Signer) Mint(subject, tenantID string, authTime, idleDeadline time.Time, recoveryGeneration string) (string, error) {
+func (s *Signer) Mint(subject, tenantID string, authTime, idleDeadline time.Time, recoveryGeneration, zitadelSessionID string) (string, error) {
 	if len(s.key) != ed25519.PrivateKeySize {
 		return "", ErrNoSigningKey
 	}
@@ -106,6 +114,11 @@ func (s *Signer) Mint(subject, tenantID string, authTime, idleDeadline time.Time
 	}
 	if !validRecoveryGeneration(recoveryGeneration) {
 		return "", errors.New("session: invalid recovery generation")
+	}
+	// Bounded so a malformed upstream value cannot grow every cookie; a
+	// Zitadel sid is an 18-digit snowflake.
+	if len(zitadelSessionID) > maxZitadelSessionIDLength {
+		return "", errors.New("session: zitadel session id too long")
 	}
 	// idleDeadline.Unix() <= 0 catches the Unix-epoch sentinel
 	// (1970-01-01T00:00:00Z and earlier) in addition to IsZero()'s
@@ -125,6 +138,7 @@ func (s *Signer) Mint(subject, tenantID string, authTime, idleDeadline time.Time
 		AuthTime:           authTime.Unix(),
 		IdleDeadline:       idleDeadline.Unix(),
 		RecoveryGeneration: generationClaim(recoveryGeneration),
+		ZitadelSessionID:   zitadelSessionID,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   subject,
 			Issuer:    s.issuer,

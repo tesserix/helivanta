@@ -50,12 +50,14 @@ func TestEveryEngineRouteIsDeclaredOrAllowlisted(t *testing.T) {
 	// Every one must still be REGISTERED, or this test would silently
 	// stop pinning them.
 	stub := func(c *gin.Context) { c.Status(http.StatusOK) }
-	bootstrap.MountUnauthenticated(srv.Engine, stub, stub, stub, stub, stub, stub, stub, stub, stub)
+	bootstrap.MountUnauthenticated(srv.Engine, stub, stub, stub, stub, stub, stub, stub, stub)
 	bootstrap.MountCustomerSignup(srv.Engine, stub, stub, stub, stub, stub, stub, stub, stub, stub)
 	bootstrap.MountReleaseAvailability(srv.Engine, stub)
 	bootstrap.MountAccountDiscovery(srv.Engine, stub, stub, stub)
-	bootstrap.MountPasswordRecovery(srv.Engine, stub, stub, stub, stub, stub, stub)
+	bootstrap.MountPasswordRecovery(srv.Engine, stub, stub, stub, stub, stub, stub, stub)
 	bootstrap.MountStaffSetup(srv.Engine, stub)
+	bootstrap.MountLoginResume(srv.Engine, stub)
+	bootstrap.MountOIDCHandshake(srv.Engine, stub, stub)
 
 	declared := map[string]bool{}
 	for _, dr := range api.Declared() {
@@ -100,12 +102,14 @@ func TestUnauthenticatedAllowlistHasNoDeadEntries(t *testing.T) {
 	// Every one must still be REGISTERED, or this test would silently
 	// stop pinning them.
 	stub := func(c *gin.Context) { c.Status(http.StatusOK) }
-	bootstrap.MountUnauthenticated(srv.Engine, stub, stub, stub, stub, stub, stub, stub, stub, stub)
+	bootstrap.MountUnauthenticated(srv.Engine, stub, stub, stub, stub, stub, stub, stub, stub)
 	bootstrap.MountCustomerSignup(srv.Engine, stub, stub, stub, stub, stub, stub, stub, stub, stub)
 	bootstrap.MountReleaseAvailability(srv.Engine, stub)
 	bootstrap.MountAccountDiscovery(srv.Engine, stub, stub, stub)
-	bootstrap.MountPasswordRecovery(srv.Engine, stub, stub, stub, stub, stub, stub)
+	bootstrap.MountPasswordRecovery(srv.Engine, stub, stub, stub, stub, stub, stub, stub)
 	bootstrap.MountStaffSetup(srv.Engine, stub)
+	bootstrap.MountLoginResume(srv.Engine, stub)
+	bootstrap.MountOIDCHandshake(srv.Engine, stub, stub)
 
 	onEngine := map[string]bool{}
 	for _, r := range srv.Engine.Routes() {

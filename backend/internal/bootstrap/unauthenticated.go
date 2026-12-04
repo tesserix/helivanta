@@ -29,6 +29,7 @@ var UnauthenticatedRoutes = map[string]string{
 
 	"POST /v1/auth/password-recovery/prepare": "verified browser-bound no-password preparation and retained receipt; no session or credential change",
 	"POST /v1/auth/password-recovery/cancel":  "verified browser-bound cancellation of prepared intent only; processing commands remain fenced",
+	"POST /v1/auth/password-recovery/adopt":   "browser-bound one-use adoption of a verified recovery-purpose mailbox proof for one owner-proven account; no session",
 
 	"GET /v1/auth/release-capabilities":  "bounded global onboarding availability; no tenant, account or targeting rules",
 	"POST /v1/auth/staff-setup/:action":  "same-origin, rate-limited opaque Staff invitation and native proof; grants no business access",
@@ -48,14 +49,9 @@ var UnauthenticatedRoutes = map[string]string{
 	// secret (HMAC over the raw body) is the credential, and a verified
 	// delivery only triggers a provider API read; it settles nothing itself.
 	"POST /v1/payments/webhooks/razorpay/:tenant/:account": "provider callback authenticated by its HMAC signature, not a session",
-	// Creates the Helivanta session, so it cannot require one: it verifies a
-	// caller-presented Zitadel ID token, not the Helivanta session the /v1
-	// chain checks (#838, spec D1).
-	"POST /v1/auth/login": "creates the Helivanta session and therefore cannot require one",
-
 	// #854 Task 4: Helivanta's own login form drives these directly
 	// against Zitadel's login-client API, all before any Helivanta session
-	// exists — the same reason POST /v1/auth/login above is here.
+	// exists.
 	"GET /v1/auth/login/request/:id": "renders the login form before any Helivanta session exists",
 	"POST /v1/auth/login/password":   "checks the credential that creates the session, so it cannot require one",
 	// #1751 spec D3: picks one of the accounts whose password Password just
@@ -81,6 +77,18 @@ var UnauthenticatedRoutes = map[string]string{
 	// server-held Zitadel session as the factor step, at its own stage.
 	"POST /v1/auth/login/password-change": "completes a sign-in whose password must change first, so it cannot require a session",
 
+	// #1778: continues a sign-in with the session a password-setup step
+	// parked server-side, bound to an HttpOnly cookie; it finishes only
+	// through the same sufficiency decision as the password step.
+	"POST /v1/auth/login/resume": "continues a sign-in right after password setup, so it cannot require a session",
+	// #915 spec D1: the server-side OIDC handshake. Start runs before any
+	// identity is known and only sets a sealed, path-scoped cookie and
+	// redirects to Zitadel; the callback creates the Helivanta session, so
+	// neither can require one. It replaced POST /v1/auth/login, the
+	// browser-era id_token exchange, which slice 4 removed.
+	"GET /v1/auth/oidc/start":    "starts a sign-in before any session exists; seals its own state and redirects to the identity provider",
+	"GET /v1/auth/oidc/callback": "completes the sign-in that creates the Helivanta session, so it cannot require one",
+
 	// Liveness and readiness. Deliberately outside /v1 and unlimited: a
 	// throttled or authenticated probe takes a healthy replica out of
 	// service, which is the failure mode these exist to prevent.
@@ -92,6 +100,20 @@ var UnauthenticatedRoutes = map[string]string{
 func MountReleaseAvailability(e *gin.Engine, handler gin.HandlerFunc) {
 	mustHandler("GET /v1/auth/release-capabilities", handler)
 	e.GET("/v1/auth/release-capabilities", handler)
+}
+
+// MountLoginResume mounts the post-setup sign-in continuation (#1778).
+func MountLoginResume(e *gin.Engine, handler gin.HandlerFunc) {
+	mustHandler("POST /v1/auth/login/resume", handler)
+	e.POST("/v1/auth/login/resume", handler)
+}
+
+// MountOIDCHandshake mounts the server-side OIDC start and callback (#915).
+func MountOIDCHandshake(e *gin.Engine, start, callback gin.HandlerFunc) {
+	mustHandler("GET /v1/auth/oidc/start", start)
+	mustHandler("GET /v1/auth/oidc/callback", callback)
+	e.GET("/v1/auth/oidc/start", start)
+	e.GET("/v1/auth/oidc/callback", callback)
 }
 
 // MountStaffSetup mounts only the recipient capability endpoint before sign-in.
@@ -114,8 +136,8 @@ func MountStaffSetup(e *gin.Engine, handler gin.HandlerFunc) {
 // authRequest, password, factor, enroll and passwordChange (#854 Task 4 /
 // #867 Task 4 / #948 / #856, iam.LoginUIHandlers' five methods) are
 // accepted as plain
-// gin.HandlerFunc rather than a concrete *iam.LoginUIHandlers, the same
-// way login is — this package stays agnostic of any one module's types.
+// gin.HandlerFunc rather than a concrete *iam.LoginUIHandlers — this
+// package stays agnostic of any one module's types.
 // cmd/api/main.go constructs the real loginclient.Client and wires all
 // four from there.
 //
@@ -134,10 +156,9 @@ func MountStaffSetup(e *gin.Engine, handler gin.HandlerFunc) {
 // instead, which per this repo's enforcement ladder (compile error >
 // boot failure > CI failure > documented convention) is the correct
 // rung: loud and at start-up, not silent and per-request.
-func MountUnauthenticated(e *gin.Engine, login, authRequest, password, account, factor, enroll, passwordChange, branding, paymentsWebhook gin.HandlerFunc) {
+func MountUnauthenticated(e *gin.Engine, authRequest, password, account, factor, enroll, passwordChange, branding, paymentsWebhook gin.HandlerFunc) {
 	mustHandler("GET /v1/auth/branding/:tenant", branding)
 	mustHandler("POST /v1/payments/webhooks/razorpay/:tenant/:account", paymentsWebhook)
-	mustHandler("POST /v1/auth/login", login)
 	mustHandler("GET /v1/auth/login/request/:id", authRequest)
 	mustHandler("POST /v1/auth/login/password", password)
 	mustHandler("POST /v1/auth/login/account", account)
@@ -147,7 +168,6 @@ func MountUnauthenticated(e *gin.Engine, login, authRequest, password, account, 
 
 	e.GET("/v1/auth/branding/:tenant", branding)
 	e.POST("/v1/payments/webhooks/razorpay/:tenant/:account", paymentsWebhook)
-	e.POST("/v1/auth/login", login)
 	e.GET("/v1/auth/login/request/:id", authRequest)
 	e.POST("/v1/auth/login/password", password)
 	e.POST("/v1/auth/login/account", account)
@@ -202,17 +222,19 @@ func MountAccountDiscovery(e *gin.Engine, start, verify, choices gin.HandlerFunc
 }
 
 // MountPasswordRecovery exposes only dedicated browser-capability recovery through Global API.
-func MountPasswordRecovery(e *gin.Engine, start, status, verify, prepare, cancel, password gin.HandlerFunc) {
+func MountPasswordRecovery(e *gin.Engine, start, status, verify, prepare, cancel, password, adopt gin.HandlerFunc) {
 	mustHandler("POST /v1/auth/password-recovery", start)
 	mustHandler("GET /v1/auth/password-recovery", status)
 	mustHandler("POST /v1/auth/password-recovery/verify", verify)
 	mustHandler("POST /v1/auth/password-recovery/password", password)
 	mustHandler("POST /v1/auth/password-recovery/prepare", prepare)
 	mustHandler("POST /v1/auth/password-recovery/cancel", cancel)
+	mustHandler("POST /v1/auth/password-recovery/adopt", adopt)
 	e.POST("/v1/auth/password-recovery", start)
 	e.GET("/v1/auth/password-recovery", status)
 	e.POST("/v1/auth/password-recovery/verify", verify)
 	e.POST("/v1/auth/password-recovery/password", password)
 	e.POST("/v1/auth/password-recovery/prepare", prepare)
 	e.POST("/v1/auth/password-recovery/cancel", cancel)
+	e.POST("/v1/auth/password-recovery/adopt", adopt)
 }

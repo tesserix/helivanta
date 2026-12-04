@@ -2,6 +2,7 @@
   "statuses": {
     "pending": "Awaiting review",
     "active": "Linked",
+    "provisional_active": "Active, waiting for review",
     "rejected": "Rejected",
     "withdrawn": "Withdrawn",
     "revoked": "Revoked"

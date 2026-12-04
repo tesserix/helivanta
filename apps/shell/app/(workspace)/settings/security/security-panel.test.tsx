@@ -56,3 +56,49 @@ it("rejects a foreign-tenant response and does not offer a security change", asy
   expect(await screen.findByText("Could not verify workspace security.")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Reapply required MFA" })).not.toBeInTheDocument();
 });
+
+function serve(state: string, post?: () => Response) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.endsWith("/permissions"))
+        return new Response(
+          JSON.stringify({ tenant_id: tenant, subject: "owner", data: ["iam.member.manage"] }),
+        );
+      if (init?.method === "POST" && post) return post();
+      return new Response(JSON.stringify({ ...view, state, requireMfa: state === "applied" }));
+    }),
+  );
+}
+
+// #1938: active MFA is status only.
+it("shows only the status while required MFA is active", async () => {
+  serve("applied");
+  renderWithProviders(<SecurityPanel />);
+  expect(await screen.findByText("Required MFA is active")).toBeVisible();
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  expect(screen.queryByText(/retains its existing managed policy/)).not.toBeInTheDocument();
+});
+
+it("offers no action while the request waits for confirmation", async () => {
+  serve("pending");
+  renderWithProviders(<SecurityPanel />);
+  expect(await screen.findByText("Waiting for identity confirmation")).toBeVisible();
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
+it("offers only reapply when the state needs attention, and a failure names no refresh control", async () => {
+  serve("drifted", () => new Response(JSON.stringify({ error: "unavailable" }), { status: 503 }));
+  renderWithProviders(<SecurityPanel />);
+  expect(await screen.findByText("MFA requirements need attention")).toBeVisible();
+  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+    "Reapply required MFA",
+  ]);
+  await userEvent.setup().click(screen.getByRole("button", { name: "Reapply required MFA" }));
+  expect(
+    await screen.findByText(
+      "Could not request the change. Sign out and sign in again if your authentication is older than five minutes.",
+    ),
+  ).toBeVisible();
+  expect(screen.queryByText(/Refresh security/)).not.toBeInTheDocument();
+});

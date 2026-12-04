@@ -28,6 +28,7 @@ const mvp = [
   "pharmacy_staff",
 ];
 const mvpCards = [
+  "/docs",
   "/pharmacy/stocktake-recovery",
   "/pharmacy/staff",
   "/pharmacy/setup",
@@ -63,13 +64,27 @@ function effectiveWithout(key: string) {
   return [...enabled];
 }
 
-function mockOwner(read: () => Response) {
+const incompleteHospital = {
+  id: "0199e000-0000-7000-8000-000000000010",
+  name: "TEST Hospital",
+  access_level: "manager",
+  business_profile_complete: false,
+};
+
+function mockOwner(read: () => Response, hospitals: unknown[] = []) {
+  // The prompt needs the hospital manager permission no page declares.
+  const granted = hospitals.length ? [...permissions, "workforce.hospital.manage"] : permissions;
   vi.stubGlobal("fetch", async (url: string) => {
+    if (url.includes("/workforce/hospitals?") || url.includes("/pharmacy/pharmacies?"))
+      return Response.json({
+        data: url.includes("/workforce/hospitals?") ? hospitals : [],
+        page: { next_cursor: null, has_more: false },
+      });
     if (url.endsWith("/iam/me/permissions"))
       return Response.json({
         tenant_id: scope.tenantId,
         subject: scope.subject,
-        data: permissions,
+        data: granted,
       });
     if (url.endsWith("/workspace/release-capabilities")) return read();
     if (url.includes("/iam/me/pharmacy-stocktake-locations?"))
@@ -127,6 +142,7 @@ it("shows only enabled MVP cards when recovery is eligible and the owner has eve
   await screen.findByText("Test availability settled");
   await waitFor(() => expect(cardPaths()).toEqual(mvpCards));
   expect(screen.queryByText("Hospital overview")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /Documentation/ })).toHaveAttribute("href", "/docs");
   expect(
     screen.getByText("Check saved stocktake outcomes and cancel unfinished counts"),
   ).toBeVisible();
@@ -154,7 +170,7 @@ it("updates existing cards when a refreshed effective flag changes", async () =>
   await waitFor(() => expect(cardPaths()).toEqual(mvpCards));
   enabled = effectiveWithout("team_accounts");
   await user.click(screen.getByRole("button", { name: "Refresh test availability" }));
-  await waitFor(() => expect(cardPaths()).toEqual(["/settings/security"]));
+  await waitFor(() => expect(cardPaths()).toEqual(["/docs", "/settings/security"]));
   enabled = mvp;
   await user.click(screen.getByRole("button", { name: "Refresh test availability" }));
   await waitFor(() => expect(cardPaths()).toEqual(mvpCards));
@@ -170,7 +186,7 @@ it.each(["unavailable", "wrong account"])(
     );
     mountReleaseDashboard();
     await screen.findByText("Test availability refused");
-    await waitFor(() => expect(cardPaths()).toEqual(["/settings/security"]));
+    await waitFor(() => expect(cardPaths()).toEqual(["/docs", "/settings/security"]));
   },
 );
 
@@ -179,5 +195,30 @@ it("immediately removes the previous tenant's cards during account switching", a
   mountReleaseDashboard();
   await waitFor(() => expect(cardPaths()).toEqual(mvpCards));
   act(() => beginTenantTransition());
-  expect(cardPaths()).toEqual(["/settings/security"]);
+  expect(cardPaths()).toEqual(["/docs", "/settings/security"]);
 });
+
+// #1767: the organisation-details prompt follows its destination page's flag,
+// like every dashboard card.
+it.each([
+  [mvp, true],
+  [effectiveWithout("staff_core"), false],
+])(
+  "prompts for missing organisation details only while Staff is released",
+  async (enabled, shown) => {
+    mockOwner(() => Response.json(releaseSnapshotForTest(scope, enabled)), [incompleteHospital]);
+    mountReleaseDashboard();
+    await screen.findByText("Test availability settled");
+    await waitFor(() => expect(cardPaths().length).toBeGreaterThan(0));
+    if (shown)
+      expect(
+        await screen.findByRole("link", { name: /Add organisation details for TEST Hospital/ }),
+      ).toHaveAttribute("href", `/workforce/hospitals/${incompleteHospital.id}/details`);
+    else {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(
+        screen.queryByRole("navigation", { name: "Finish setting up" }),
+      ).not.toBeInTheDocument();
+    }
+  },
+);

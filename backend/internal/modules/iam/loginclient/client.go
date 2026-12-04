@@ -197,8 +197,8 @@ func (c *Client) createPasswordSession(ctx context.Context, user map[string]any,
 
 // finalize hands the created session to the auth request (POST
 // /v2/oidc/auth_requests/{id}, body shape from the spike §1) and returns
-// the callbackUrl Zitadel computes — the SAME callback
-// apps/shell/app/api/auth/callback/page.tsx already handles (spike §1),
+// the callbackUrl Zitadel computes — the API's own OIDC callback,
+// GET /v1/auth/oidc/callback (#915, spike §1),
 // so this method's return value needs no further transformation by the
 // caller; it can be redirected to as-is.
 //

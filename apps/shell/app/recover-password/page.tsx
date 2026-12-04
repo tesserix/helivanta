@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PasswordRecoveryRequestContract } from "@helivanta/api";
-import { PasswordRecovery } from "@/components/password-recovery";
+import { PasswordRecovery } from "./password-recovery";
 import { TenantLoginCard } from "@/components/login-branding";
 
 export const metadata: Metadata = {
@@ -18,8 +18,8 @@ export default async function PasswordRecoveryPage({
     params.authRequest,
   );
   return (
+    // The component draws the heading, which names the step (#1947 D1).
     <TenantLoginCard label="Password recovery">
-      <h1 className="text-2xl font-semibold">Recover your password</h1>
       <PasswordRecovery authRequestId={parsed.success ? parsed.data : undefined} />
     </TenantLoginCard>
   );

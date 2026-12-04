@@ -121,6 +121,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	// Same rung for the server-side OIDC redirect_uri's origin (#915): a
+	// missing or wrong HELIVANTA_WEB_ORIGIN outside dev refuses boot.
+	webOrigin, err := cfg.ValidatedWebOrigin()
+	if err != nil {
+		return err
+	}
 	// Resolved alongside the signing key, for the same reason: a missing
 	// login-client PAT is a configuration defect, not a runtime one, and
 	// it should surface before anything else costs time or a network
@@ -425,6 +431,7 @@ func run() error {
 		TradingEndpoints:            platform.TradingEndpoints(registry.All(), db, platform.DepartmentReferences(registry.All(), db)),
 		Membership:                  currentAuthorization,
 		StaffActors:                 platform.StaffActors(registry.All(), db),
+		StaffInvitationTargets:      platform.StaffInvitationTargetReader(registry.All(), db),
 		AssignmentTargets:           platform.AssignmentTargets(registry.All(), db),
 		PurchaseOrderActors:         platform.PurchaseOrderActors(registry.All(), db),
 		StocktakeActors:             platform.StocktakeActors(registry.All(), db),
@@ -481,6 +488,7 @@ func run() error {
 	deps.SupplierStockCancellation = platform.SupplierStockCancellation(registry.All(), deps)
 	deps.PartnerScopes = iam.NewPartnerScopeAuthorizer(deps)
 	deps.StaffMFARecovery = platform.StaffMFARecovery(registry.All(), deps)
+	deps.StaffLoginInvitations = platform.StaffLoginInvitations(registry.All(), deps)
 
 	if sourceCaller != nil {
 		srv.Engine.POST(suppliertrade.SourceCheckPath, supply.NewTradingSourceCheckHandler(deps, sourceCaller))
@@ -567,17 +575,10 @@ func run() error {
 		currentAuthorization,
 	).WithScopedAuthorizer(scopedAuthorizer).WithCursorSealer(cursorSealer).WithReleaseAdmission(releasePolicy.Admission)
 
-	// POST /v1/auth/login is mounted directly on the raw engine — NOT
-	// through `api`/bootstrap.V1Chain above — because it is the endpoint
-	// that CREATES a Helivanta session (plan Task 4, spec D1) and so cannot
-	// itself require one: it verifies a caller-presented Zitadel ID
-	// token, not the Helivanta session requestVerifier checks. It shares the
-	// /v1 URL prefix for API-path consistency but is structurally outside
-	// the authenticated chain — no authn.Middleware, no
-	// authz.RequireMembership, no rate-limit bucket keyed by a principal
-	// that does not exist yet — because gin routes registered directly on
-	// the engine are independent of any *gin.RouterGroup built over it,
-	// even one sharing the same path prefix.
+	// loginHandlers holds the sign-in decision the server-side OIDC callback
+	// runs once it has verified Zitadel's id_token (#915; the browser-era
+	// POST /v1/auth/login that also ran it was removed in slice 4). It runs
+	// before any Helivanta session exists, outside bootstrap.V1Chain.
 	// limiter is the SAME instance V1Chain above uses — #841 reuses it
 	// rather than building a second one, keyed under its own "login:"
 	// prefix (see login.go) so it cannot bleed into the Principal bucket
@@ -587,12 +588,12 @@ func run() error {
 	//
 	// Sessions is the SAME sessionVerifier requestVerifier wraps for the
 	// /v1 chain, reused rather than built a second time: it is not an
-	// authentication gate here (this endpoint runs before a session
-	// exists) but the renewal-vs-genuine-login discriminator spec D3
-	// turns on — see iam's idleDeadlineFor. A second Verifier built from
-	// a different key or kid would silently make every renewal look like
-	// a genuine login and re-open the idle window each time, which is
-	// exactly the #848 failure that looks like success.
+	// authentication gate here (sign-in runs before a session exists) but
+	// the renewal-vs-genuine-login discriminator spec D3 turns on — see
+	// iam's idleDeadlineFor. A second Verifier built from a different key
+	// or kid would silently make every re-sign-in look like a genuine
+	// login and re-open the idle window each time, which is exactly the
+	// #848 failure that looks like success.
 	signupHandlers, err := customeronboarding.New("http://onboarding-api.onboarding.svc.cluster.local:8080", "/var/run/customer-onboarding/token", "https://helivanta.app")
 	if err != nil {
 		return err
@@ -641,7 +642,7 @@ func run() error {
 	// NewLoginUIHandlers' own doc comment on why sharing the limiter is
 	// still safe: each route keys its bucket under its own prefix
 	// (login_auth_request:, login_password:) — distinct
-	// from each other AND from both LoginHandlers.Login's "login:"
+	// from each other AND from both the sign-in decision's "login:"
 	// bucket and ratelimit.Middleware's Principal bucket, so none of the
 	// six can bleed into another's budget despite sharing one Limiter.
 	// The reason the buckets are separate: a shared key would let
@@ -650,17 +651,17 @@ func run() error {
 	// mistyping their password repeatedly) could lock people out of the
 	// sign-in page itself — a self-inflicted denial of service on the
 	// sign-in path that buckets are distinct specifically to prevent.
-	// AuthRequest/Password's Rule is bootstrap.LoginRateLimitRule(cfg)
-	// — these two do not yet warrant a budget shaped differently from
-	// POST /v1/auth/login's (all are "one browser tab's worth of login
-	// traffic"). Factor and Enroll are DIFFERENT and get their OWN Rule,
+	// AuthRequest/Password/Account/PasswordChange take
+	// bootstrap.SignInIPRateLimitRule(cfg), not the sign-in decision's
+	// per-subject rule: they are keyed on client IP, which every person
+	// behind one hospital address shares (#1278). Factor and Enroll are DIFFERENT and get their OWN Rule,
 	// bootstrap.FactorRateLimitRule(cfg) — see that function's doc
 	// comment: each is a six-digit code-guessing surface and a PRIMARY
 	// brute-force control, not a page-load budget, so folding them into
 	// LoginRateLimitRule would size them for the wrong threat. They share
 	// the Rule but not the bucket (iam's enrollRateBucket).
 	loginUIHandlers := iam.NewLoginUIHandlers(zitadelLoginClient, db,
-		limiter, bootstrap.LoginRateLimitRule(cfg), bootstrap.FactorRateLimitRule(cfg))
+		limiter, bootstrap.SignInIPRateLimitRule(cfg), bootstrap.FactorRateLimitRule(cfg))
 	loginUIHandlers.SetNativeWebClientID(cfg.ZitadelClientID)
 	loginUIHandlers.SetWebAuthnRPID(webAuthnRPID)
 
@@ -672,7 +673,7 @@ func run() error {
 	// methods — MountUnauthenticated's nil guard is what makes
 	// `go run ./cmd/api` refuse to boot if any of them is ever
 	// missing, per its own doc comment.
-	bootstrap.MountUnauthenticated(srv.Engine, loginHandlers.Login,
+	bootstrap.MountUnauthenticated(srv.Engine,
 		loginUIHandlers.AuthRequest, loginUIHandlers.Password, loginUIHandlers.Account, loginUIHandlers.Factor,
 		loginUIHandlers.Enroll, loginUIHandlers.PasswordChange, workspace.PublicHandler(db, limiter), payments.Webhook(deps, limiter))
 
@@ -693,10 +694,44 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	bootstrap.MountPasswordRecovery(srv.Engine, recoveryHandlers.Start, recoveryHandlers.Status, recoveryHandlers.Verify, recoveryHandlers.Prepare, recoveryHandlers.Cancel, recoveryHandlers.Password)
+	bootstrap.MountPasswordRecovery(srv.Engine, recoveryHandlers.Start, recoveryHandlers.Status, recoveryHandlers.Verify, recoveryHandlers.Prepare, recoveryHandlers.Cancel, recoveryHandlers.Password, recoveryHandlers.Adopt)
 	bootstrap.MountAccountDiscovery(srv.Engine, signupHandlers.DiscoverAccounts, signupHandlers.VerifyAccounts, signupHandlers.AccountChoices)
+	bootstrap.MountLoginResume(srv.Engine, loginUIHandlers.Resume)
+	signupHandlers.SetSessionParker(loginUIHandlers)
+	// #1948 D4: a completed invitation is admitted before the session is parked.
+	signupHandlers.SetInvitationAdmitter(deps.StaffLoginInvitations)
+	// #915 spec D1: the server-side OIDC start and callback. The callback
+	// runs loginHandlers' own decision and, for a signup, the same
+	// continuation POST /v1/auth/signup/sign-in runs; both share the one
+	// limiter, each route under its own per-IP bucket.
+	oidcEndpoint, err := authn.DiscoverEndpoint(ctx, cfg.ZitadelIssuerURL)
+	if err != nil {
+		return err
+	}
+	signupSigninDeps := customeronboarding.SigninDeps{Tokens: zitadelVerifier, Revocations: revocationChecker, Limiter: limiter, Limit: bootstrap.LoginRateLimitRule(cfg)}
+	oidcHandshake, err := iam.NewOIDCHandshakeHandlers(iam.OIDCHandshakeDeps{
+		Login:       loginHandlers,
+		SigningSeed: sessionSeed,
+		ClientID:    cfg.ZitadelClientID,
+		Endpoint:    oidcEndpoint,
+		WebOrigin:   webOrigin,
+		Signup:      signupHandlers.ContinueSignedIn(signupSigninDeps),
+		DB:          db,
+		Limiter:     limiter,
+		// Start and callback are keyed on client IP before anyone is
+		// verified, so they take the building-sized sign-in budget (#1278),
+		// not the per-subject login rule: everyone behind one hospital
+		// address shares these buckets. The per-subject "login:" budget
+		// still applies inside issueSession once Zitadel has verified who
+		// it is.
+		Limit: bootstrap.SignInIPRateLimitRule(cfg),
+	})
+	if err != nil {
+		return err
+	}
+	bootstrap.MountOIDCHandshake(srv.Engine, oidcHandshake.Start, oidcHandshake.Callback)
 	bootstrap.MountStaffSetup(srv.Engine, signupHandlers.StaffSetup(customeronboarding.StaffSetupDeps{Limiter: limiter, Limit: ratelimit.Rule{Rate: 20, Burst: 10, Per: time.Minute}}))
-	bootstrap.MountCustomerSignup(srv.Engine, releasePolicy.Admission("POST", "/v1/auth/signup"), signupHandlers.Start, signupHandlers.Status, signupHandlers.VerifyEmail, signupHandlers.Password, signupHandlers.EmailLink, signupHandlers.PasswordLink, signupHandlers.Signin(customeronboarding.SigninDeps{Tokens: zitadelVerifier, Revocations: revocationChecker, Limiter: limiter, Limit: bootstrap.LoginRateLimitRule(cfg)}), signupHandlers.NewReceipt)
+	bootstrap.MountCustomerSignup(srv.Engine, releasePolicy.Admission("POST", "/v1/auth/signup"), signupHandlers.Start, signupHandlers.Status, signupHandlers.VerifyEmail, signupHandlers.Password, signupHandlers.EmailLink, signupHandlers.PasswordLink, signupHandlers.Signin(signupSigninDeps), signupHandlers.NewReceipt)
 
 	for _, m := range registry.All() {
 		if owner, ok := m.(*iam.Module); ok {
@@ -733,6 +768,12 @@ func run() error {
 	// token — are deleted at boot and every loginAttemptTTL, rather than only
 	// when the same auth_request_id happens to be read again.
 	go loginUIHandlers.RunAttemptSweeper(ctx)
+	// #855: records the owner outcome of an unlock whose answer was lost.
+	go iam.RunStaffAccountUnlockReconciler(ctx, deps)
+	// #1948: settles uncertain invitation answers and retries admission.
+	if deps.StaffLoginInvitations != nil {
+		go deps.StaffLoginInvitations.RunReconciler(ctx)
+	}
 
 	httpSrv := &http.Server{Addr: ":" + cfg.Port, Handler: srv.Engine, ReadHeaderTimeout: 10 * time.Second}
 	errCh := make(chan error, 1)

@@ -134,13 +134,17 @@ boundaries; deployment acceptance remains required.
 
 ## Business contacts, headquarters and the initial branch
 
-The signup form requires the organisation phone and contact email, a full
-head-office address, and the main branch name and address. The address contains
-line 1, optional line 2, city, district, PIN code, state and country. State choices
-cover Maharashtra and Odisha in India. The form copies the current head-office
-address on submission when the customer selects the same-address option.
-Organisation contact email is business metadata. Native first-owner verification
-uses the owner's login email.
+Since #1767 (D3) signup takes two short steps: the organisation (name, type,
+state), then the owner (given name, family name, email). It sends no profile. The
+organisation phone and contact email, the head-office address and the main branch
+name and address are entered after first sign-in in the business profile panel.
+The dashboard prompts every viewer who can edit a hospital or pharmacy without
+details until they are saved. The address contains line 1, optional line 2, city,
+district, PIN code, state and country. State choices cover Maharashtra and Odisha
+in India, and after signup the head office may be in either. The panel copies the
+head-office address when the same-address option is selected. Organisation contact
+email is business metadata. Native first-owner verification uses the owner's login
+email.
 
 The canonical `customercontract.OrganizationProfile` and `BusinessAddress` in
 onboarding-service generate the browser schemas. The public receipt boundary,
@@ -151,8 +155,8 @@ The head-office state/country must match the signup's administrative home scope.
 The branch may use another supported state.
 
 The `profile` addition is optional in the v1 wire contract to preserve stored
-intents and existing callers. The current signup form requires a complete
-profile. Every supplied profile is validated on both service boundaries. Legacy
+intents and existing callers. The current signup form sends none; signups
+submitted earlier with a profile still provision it. Every supplied profile is validated on both service boundaries. Legacy
 records return an explicit null profile through the business-profile read API.
 
 Workforce owns the hospital's stored `onboarding_profile`. Its initial hospital
@@ -170,16 +174,24 @@ business creation and audit transaction. Replays compare the stored profile and
 check the initial resource, preserving the existing anti-replay access behavior.
 Only identifiers and field/action metadata enter audit events.
 
+The initializers keep the signup profile as write-once intake (`onboarding_profile`)
+and also write it as version 1 of the current profile (the hospital's
+`business_profile` columns, `pharmacy_business_profiles`). Replays compare intake only, so an owner's edit
+made before the provisioner records `ready` cannot fail the replay.
+onboarding-service's retained input is intake evidence and is never read as current.
+
 Owners can open **View contact and addresses** in the hospital workforce page or
-pharmacy setup. These views request the business owner's scoped endpoints through
-the Global API.
+pharmacy setup, and add or edit the details there. These views request the business
+owner's scoped endpoints through the Global API.
 
 | Endpoint                                                 | Required permission         | Additional scope                                          |
 | -------------------------------------------------------- | --------------------------- | --------------------------------------------------------- |
 | `GET /v1/workforce/hospitals/:hospital/business-profile` | `workforce.hospital.manage` | Current tenant, hospital kind and hospital manager access |
 | `GET /v1/pharmacy/pharmacies/:pharmacy/business-profile` | `pharmacy.access.manage`    | Current tenant and visible pharmacy organisation          |
+| `PUT /v1/workforce/hospitals/:hospital/business-profile` | `workforce.hospital.manage` | As the GET, plus `expectedVersion` (409 when stale)       |
+| `PUT /v1/pharmacy/pharmacies/:pharmacy/business-profile` | `pharmacy.access.manage`    | As the GET, plus `expectedVersion` (409 when stale)       |
 
-Both return the canonical `{profile: object | null}` view, apply the optional
+The reads return the canonical `{profile: object | null, version}` view, apply the optional
 expected-tenant precondition, set `Cache-Control: no-store` and record an
 attributable read. Missing permission returns 403 and an out-of-scope resource
 returns 404. Dependency or invalid stored-data errors follow the owner's error

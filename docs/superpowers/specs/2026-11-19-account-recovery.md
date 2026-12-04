@@ -144,6 +144,14 @@ identity owner's exact tenant-owned login binding. An unscoped returning user
 must complete the existing private account chooser before selecting an account.
 Identical delivery responses must not reveal missing, disabled or foreign users.
 
+Superseded in part by [One Forgot-password flow](2026-12-01-one-forgot-password-design.md)
+(#1939): the unscoped flow proves the mailbox once with a recovery-purpose
+discovery code, and the owner adopts that verified proof, one use and never
+extended, into a tenant-bound recovery challenge for the chosen account. A
+Find-my-accounts sign-in code never authorizes a reset. The statements below
+that account selection is a separate mailbox purpose and that recovery never
+uses discovery cookies apply until that change is deployed.
+
 The identity owner must retain a distinct password-recovery command and delivery
 reservation before native/email I/O, with a bounded private recipient capability,
 expiry, use budget, replay behavior and resend quotas. Reuse existing native code

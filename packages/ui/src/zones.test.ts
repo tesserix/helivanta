@@ -57,7 +57,11 @@ describe("visibleZones", () => {
   });
 
   it("always keeps the dashboard", () => {
-    expect(permissionZones(canWith([])).map((z) => z.key)).toEqual(["dashboard", "workforce"]);
+    expect(permissionZones(canWith([])).map((z) => z.key)).toEqual([
+      "dashboard",
+      "workforce",
+      "docs",
+    ]);
   });
 
   it("filters pages within a visible zone", () => {
@@ -222,6 +226,7 @@ describe("zone order", () => {
       "billing",
       "supply",
       "workforce",
+      "docs",
       "settings",
     ]);
   });
@@ -298,6 +303,7 @@ describe("zone width", () => {
       "dashboard",
       "pharmacy",
       "workforce",
+      "docs",
     ]);
   });
 });

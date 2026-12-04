@@ -29,6 +29,7 @@ import (
 
 type handlers struct {
 	staffMFARecovery            platform.StaffMFARecoveryService
+	staffLoginInvitations       platform.StaffLoginInvitationService
 	governanceSources           authz.CurrentGovernanceSourceGuard
 	membership                  authz.MembershipChecker
 	staffActors                 authz.CurrentStaffActorGuard
@@ -51,6 +52,8 @@ type hospital struct {
 	Name        string    `json:"name"`
 	AccessLevel string    `json:"access_level"`
 	CreatedAt   time.Time `json:"created_at"`
+	// Whether current organisation details exist, so the dashboard can prompt without an audited profile read (#1767).
+	BusinessProfileComplete bool `json:"business_profile_complete"`
 }
 
 func (hospital) TableName() string                 { return "workforce_hospitals" }
@@ -62,11 +65,27 @@ func (h *handlers) listHospitals(c *gin.Context, params pagination.Params) ([]ho
 	if !ok {
 		return nil, nil
 	}
+	missing := false
+	switch c.Query("business_profile") {
+	case "":
+	case "missing":
+		missing = true
+	default:
+		respond.Error(c, http.StatusBadRequest, "invalid_request", "business_profile must be missing")
+		return nil, nil
+	}
 	var rows []hospital
 	err := h.db.WithTenant(c.Request.Context(), p.TenantID, func(tx *gorm.DB) error {
-		return tenantdb.ApplyKeyset(tx, params).Select(`id, name, created_at,
+		q := tx
+		// The dashboard prompt's filter: hospitals this subject manages that have no details (#1767).
+		if missing {
+			q = tx.Where(`business_profile IS NULL AND EXISTS (SELECT 1 FROM workforce_hospital_access m
+		 WHERE m.tenant_id = workforce_hospitals.tenant_id AND m.hospital_id = workforce_hospitals.id AND m.subject = ? AND m.level = 'manager')`, p.Subject)
+		}
+		return tenantdb.ApplyKeyset(q, params).Select(`id, name, created_at,
 		 (SELECT level FROM workforce_hospital_access a WHERE a.tenant_id = workforce_hospitals.tenant_id
-		 AND a.hospital_id = workforce_hospitals.id AND a.subject = ?) AS access_level`, p.Subject).
+		 AND a.hospital_id = workforce_hospitals.id AND a.subject = ?) AS access_level,
+		 business_profile IS NOT NULL AS business_profile_complete`, p.Subject).
 			Where(`tenant_id = ? AND establishment_kind = 'hospital' AND EXISTS (SELECT 1 FROM workforce_hospital_access a
 		 WHERE a.tenant_id = workforce_hospitals.tenant_id AND a.hospital_id = workforce_hospitals.id AND a.subject = ?)`, p.TenantID, p.Subject).
 			Find(&rows).Error
@@ -206,6 +225,33 @@ func respondError(c *gin.Context, err error) {
 	}
 	// PostgreSQL error details can contain staff names and employee codes.
 	respond.InternalErr(c, errors.New("workforce database operation failed"), "could not process workforce request")
+}
+
+// getHospital is one hospital the caller holds access to, for a page that must name it
+// (#1938): the list's row, bounded to one id. No access row, another tenant's hospital or a
+// pharmacy establishment is not found, so it discloses nothing the list would not.
+func (h *handlers) getHospital(c *gin.Context) {
+	p, id, ok := profileScope(c)
+	if !ok {
+		return
+	}
+	var rows []hospital
+	err := h.db.WithTenant(c.Request.Context(), p.TenantID, func(tx *gorm.DB) error {
+		return tx.Table("workforce_hospitals").Select(`workforce_hospitals.id, workforce_hospitals.name, workforce_hospitals.created_at, a.level AS access_level,
+		 workforce_hospitals.business_profile IS NOT NULL AS business_profile_complete`).
+			Joins(`JOIN workforce_hospital_access a ON a.tenant_id = workforce_hospitals.tenant_id AND a.hospital_id = workforce_hospitals.id AND a.subject = ?`, p.Subject).
+			Where(`workforce_hospitals.tenant_id = ? AND workforce_hospitals.id = ? AND workforce_hospitals.establishment_kind = 'hospital'`, p.TenantID, id).
+			Limit(1).Find(&rows).Error
+	})
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	if len(rows) == 0 {
+		respond.NotFound(c, "hospital")
+		return
+	}
+	respond.OK(c, rows[0])
 }
 
 func (h *handlers) putHospital(c *gin.Context) {

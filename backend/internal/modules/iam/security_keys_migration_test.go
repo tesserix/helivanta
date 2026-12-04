@@ -1,6 +1,8 @@
 package iam_test
 
 import (
+	"context"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -50,4 +52,56 @@ func TestSecurityKeyRegistryIsGuarded(t *testing.T) {
 	}}))
 	require.NoError(t, db.WithSystem(ctx, func(tx *gorm.DB) error { return tx.Raw(integrity).Scan(&intact).Error }))
 	require.False(t, intact.Operating, "operating governance integrity must notice the guard's removal")
+}
+
+const practitionerAuditPolicy = `DO $role$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='helivanta_practitioner_evidence_worker') THEN CREATE ROLE helivanta_practitioner_evidence_worker NOLOGIN; END IF;
+END $role$;
+CREATE POLICY practitioner_worker_audit_bound ON audit_events AS RESTRICTIVE FOR INSERT TO helivanta_practitioner_evidence_worker
+ WITH CHECK(actor_subject='service:practitioner-evidence-worker');`
+
+func selectionSealed(ctx context.Context, t *testing.T, db *tenantdb.DB) bool {
+	t.Helper()
+	var sealed bool
+	require.NoError(t, db.WithSystem(ctx, func(tx *gorm.DB) error {
+		return tx.Raw(`SELECT iam_staff_selection_integrity()`).Scan(&sealed).Error
+	}))
+	return sealed
+}
+
+// An older database receives the practitioner audit policy after the staff-selection
+// seal was captured; 0057 must re-seal exactly that difference and nothing else.
+func TestStaffSelectionRecaptureAcceptsOnlyThePractitionerAuditPolicy(t *testing.T) {
+	_, db, _, ctx := testutil.NewHarness(t, testutil.HarnessOptions{Modules: []platform.Module{iam.New(nil)}})
+	recapture, err := os.ReadFile("staff_selection_audit_recapture.sql")
+	require.NoError(t, err)
+
+	require.NoError(t, db.Migrate(ctx, []tenantdb.Migration{{ID: "test_add_practitioner_audit_policy", SQL: practitionerAuditPolicy}}))
+	require.False(t, selectionSealed(ctx, t, db), "a policy added after the capture must break the seal")
+
+	require.NoError(t, db.Migrate(ctx, []tenantdb.Migration{{ID: "test_staff_selection_recapture", SQL: string(recapture)}}))
+	require.True(t, selectionSealed(ctx, t, db), "the recapture must restore the seal")
+
+	var policies int64
+	require.NoError(t, db.WithSystem(ctx, func(tx *gorm.DB) error {
+		return tx.Raw(`SELECT count(*) FROM pg_policy WHERE polrelid='audit_events'::regclass AND polname='practitioner_worker_audit_bound' AND NOT polpermissive AND polcmd='a'`).Scan(&policies).Error
+	}))
+	require.Equal(t, int64(1), policies, "the practitioner policy must survive unchanged")
+
+	require.NoError(t, db.Migrate(ctx, []tenantdb.Migration{{ID: "test_staff_selection_recapture_again", SQL: string(recapture)}}), "a sealed database is a no-op")
+}
+
+func TestStaffSelectionRecaptureRefusesOtherDrift(t *testing.T) {
+	_, db, _, ctx := testutil.NewHarness(t, testutil.HarnessOptions{Modules: []platform.Module{iam.New(nil)}})
+	recapture, err := os.ReadFile("staff_selection_audit_recapture.sql")
+	require.NoError(t, err)
+
+	require.NoError(t, db.Migrate(ctx, []tenantdb.Migration{{ID: "test_add_practitioner_audit_policy", SQL: practitionerAuditPolicy}}))
+	require.NoError(t, db.Migrate(ctx, []tenantdb.Migration{{
+		ID: "test_add_unreviewed_audit_policy", SQL: `CREATE POLICY unreviewed_audit_bound ON audit_events AS RESTRICTIVE FOR INSERT TO PUBLIC WITH CHECK(true)`,
+	}}))
+
+	err = db.Migrate(ctx, []tenantdb.Migration{{ID: "test_staff_selection_recapture", SQL: string(recapture)}})
+	require.ErrorContains(t, err, "Staff selection authority changed beyond the practitioner audit policy")
+	require.False(t, selectionSealed(ctx, t, db), "unreviewed drift must keep failing the seal")
 }

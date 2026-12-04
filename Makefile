@@ -85,10 +85,11 @@ NATS_URL ?= nats://localhost:$(HELIVANTA_NATS_PORT)
 OPENFGA_URL ?= http://localhost:$(HELIVANTA_OPENFGA_PORT)
 ZITADEL_ISSUER_URL ?= http://$(HELIVANTA_ZITADEL_HOST):$(HELIVANTA_ZITADEL_PORT)
 
-# ZITADEL_HOSTED_LOGIN_URL and HELIVANTA_WEB_ORIGIN used to be derived and
-# exported here. Both existed only for the hosted-login handoff, which #947
-# deleted — Helivanta never sends a user to Zitadel's login UI — so the API no
-# longer reads either variable, and neither is set here any more.
+# ZITADEL_HOSTED_LOGIN_URL used to be derived and exported here for the
+# hosted-login handoff #947 deleted. HELIVANTA_WEB_ORIGIN is read again since
+# #915, for a different purpose: the origin of the server-side OIDC
+# redirect_uri. Each dev-api recipe below passes its own shell's origin, so the
+# idle-timeout and renewal fixtures redirect to their own ports.
 
 # API_URL is what each app's next.config.ts rewrites /api to (server side).
 API_URL ?= http://localhost:$(HELIVANTA_GLOBAL_API_PORT)
@@ -102,9 +103,9 @@ API_URL ?= http://localhost:$(HELIVANTA_GLOBAL_API_PORT)
 # it, so that recursive invocation re-parses this file with the real
 # value already written to dev/zitadel/secrets/zitadel.env. A developer
 # running `make dev-web` on its own, before `make dev-infra`, gets an
-# empty NEXT_PUBLIC_ZITADEL_CLIENT_ID — apps/shell/lib/env.ts refuses to
-# construct with one, the same fail-closed shape as `dev-api`'s own guard
-# just above.
+# empty NEXT_PUBLIC_ZITADEL_CLIENT_ID. The shell no longer reads it (#915:
+# the API starts every sign-in with ZITADEL_CLIENT_ID); it stays exported
+# for the e2e shell builds until the old browser flow is removed (slice 4).
 NEXT_PUBLIC_ZITADEL_ISSUER_URL ?= $(ZITADEL_ISSUER_URL)
 NEXT_PUBLIC_ZITADEL_CLIENT_ID ?= $(ZITADEL_CLIENT_ID)
 
@@ -320,7 +321,7 @@ dev-api:
 		echo "service comment for why this can lag the container starting)." >&2; \
 		exit 1; \
 	fi
-	cd backend && HELIVANTA_ENV=$${HELIVANTA_ENV:-dev} HELIVANTA_IDENTITY_FIXTURE=$${HELIVANTA_IDENTITY_FIXTURE:-true} ZITADEL_ISSUER_URL=$${ZITADEL_ISSUER_URL:-$(ZITADEL_ISSUER_URL)} ZITADEL_CLIENT_ID=$${ZITADEL_CLIENT_ID:-$(ZITADEL_CLIENT_ID)} ZITADEL_LOGIN_CLIENT_TOKEN=$${ZITADEL_LOGIN_CLIENT_TOKEN:-$$(cat ../$(ZITADEL_LOGIN_CLIENT_PAT_FILE))} SESSION_SIGNING_KEY=$${SESSION_SIGNING_KEY:-$(HELIVANTA_DEV_SESSION_SIGNING_KEY)} PORT=$${PORT:-$(HELIVANTA_API_PORT)} RATE_LIMIT_TENANT_PER_MIN=$(RATE_LIMIT_TENANT_PER_MIN) RATE_LIMIT_PRINCIPAL_PER_MIN=$(RATE_LIMIT_PRINCIPAL_PER_MIN) go run ./cmd/api
+	cd backend && HELIVANTA_ENV=$${HELIVANTA_ENV:-dev} HELIVANTA_IDENTITY_FIXTURE=$${HELIVANTA_IDENTITY_FIXTURE:-true} ZITADEL_ISSUER_URL=$${ZITADEL_ISSUER_URL:-$(ZITADEL_ISSUER_URL)} ZITADEL_CLIENT_ID=$${ZITADEL_CLIENT_ID:-$(ZITADEL_CLIENT_ID)} ZITADEL_LOGIN_CLIENT_TOKEN=$${ZITADEL_LOGIN_CLIENT_TOKEN:-$$(cat ../$(ZITADEL_LOGIN_CLIENT_PAT_FILE))} SESSION_SIGNING_KEY=$${SESSION_SIGNING_KEY:-$(HELIVANTA_DEV_SESSION_SIGNING_KEY)} HELIVANTA_WEB_ORIGIN=$${HELIVANTA_WEB_ORIGIN:-http://$(HELIVANTA_WEB_HOST):4301} PORT=$${PORT:-$(HELIVANTA_API_PORT)} RATE_LIMIT_TENANT_PER_MIN=$(RATE_LIMIT_TENANT_PER_MIN) RATE_LIMIT_PRINCIPAL_PER_MIN=$(RATE_LIMIT_PRINCIPAL_PER_MIN) go run ./cmd/api
 
 dev-global-api:
 	cd backend && HELIVANTA_ENV=$${HELIVANTA_ENV:-dev} GLOBAL_API_PORT=$(HELIVANTA_GLOBAL_API_PORT) GLOBAL_API_UPSTREAM_URL=http://localhost:$(HELIVANTA_API_PORT) go run ./cmd/global-api
@@ -383,7 +384,7 @@ dev-api-idle-timeout:
 		exit 1; \
 	fi
 	set -a; . ./$(ZITADEL_IDLE_TIMEOUT_ENV_FILE); set +a; \
-	cd backend && HELIVANTA_ENV=$${HELIVANTA_ENV:-dev} HELIVANTA_IDENTITY_FIXTURE=$${HELIVANTA_IDENTITY_FIXTURE:-true} ZITADEL_ISSUER_URL=$${ZITADEL_ISSUER_URL:-$(ZITADEL_ISSUER_URL)} ZITADEL_CLIENT_ID=$$ZITADEL_CLIENT_ID ZITADEL_LOGIN_CLIENT_TOKEN=$${ZITADEL_LOGIN_CLIENT_TOKEN:-$$(cat ../$(ZITADEL_LOGIN_CLIENT_PAT_FILE))} SESSION_SIGNING_KEY=$${SESSION_SIGNING_KEY:-$(HELIVANTA_DEV_SESSION_SIGNING_KEY)} PORT=$(HELIVANTA_IDLE_API_PORT) IDLE_TIMEOUT=$(IDLE_TIMEOUT_TEST_VALUE) RATE_LIMIT_TENANT_PER_MIN=$(RATE_LIMIT_TENANT_PER_MIN) RATE_LIMIT_PRINCIPAL_PER_MIN=$(RATE_LIMIT_PRINCIPAL_PER_MIN) go run ./cmd/api
+	cd backend && HELIVANTA_ENV=$${HELIVANTA_ENV:-dev} HELIVANTA_IDENTITY_FIXTURE=$${HELIVANTA_IDENTITY_FIXTURE:-true} ZITADEL_ISSUER_URL=$${ZITADEL_ISSUER_URL:-$(ZITADEL_ISSUER_URL)} ZITADEL_CLIENT_ID=$$ZITADEL_CLIENT_ID ZITADEL_LOGIN_CLIENT_TOKEN=$${ZITADEL_LOGIN_CLIENT_TOKEN:-$$(cat ../$(ZITADEL_LOGIN_CLIENT_PAT_FILE))} SESSION_SIGNING_KEY=$${SESSION_SIGNING_KEY:-$(HELIVANTA_DEV_SESSION_SIGNING_KEY)} HELIVANTA_WEB_ORIGIN=http://$(HELIVANTA_WEB_HOST):$(HELIVANTA_IDLE_WEB_PORT) PORT=$(HELIVANTA_IDLE_API_PORT) IDLE_TIMEOUT=$(IDLE_TIMEOUT_TEST_VALUE) RATE_LIMIT_TENANT_PER_MIN=$(RATE_LIMIT_TENANT_PER_MIN) RATE_LIMIT_PRINCIPAL_PER_MIN=$(RATE_LIMIT_PRINCIPAL_PER_MIN) go run ./cmd/api
 
 # Only apps/shell, run directly, not `pnpm turbo dev` (which would start the
 # main shell again on its default 4301 and collide with dev-web's own
@@ -406,11 +407,11 @@ dev-web-idle-timeout:
 #
 # This was six minutes until #916 Task 4's F3 fix, because apps/shell
 # scheduled its FIRST renewal from a hardcoded five-minute client constant
-# rather than from the server: POST /v1/auth/login returned no `renew_at`,
-# so anything under five minutes killed the session before the first
-# renewal fired. Login now returns `renew_at` from the same helper the
-# renewal endpoint uses, so the cadence is server-driven from the first
-# tick and the TTL can be far shorter.
+# rather than from the server, so anything under five minutes killed the
+# session before the first renewal fired. The first renewal is now at the
+# 30s floor (FIRST_RENEWAL_DELAY_MS: the server-side OIDC callback, #915,
+# cannot hand the browser a `renew_at`), and every later one at the
+# `renew_at` POST /v1/auth/renew answers, so the TTL can be far shorter.
 #
 # THREE MINUTES, not the 90s this was briefly set to. The margin that
 # matters is X, the gap between the login mint and SessionRenewal
@@ -457,7 +458,7 @@ dev-api-renewal:
 		exit 1; \
 	fi
 	set -a; . ./$(ZITADEL_RENEWAL_ENV_FILE); set +a; \
-	cd backend && HELIVANTA_ENV=$${HELIVANTA_ENV:-dev} HELIVANTA_IDENTITY_FIXTURE=$${HELIVANTA_IDENTITY_FIXTURE:-true} ZITADEL_ISSUER_URL=$${ZITADEL_ISSUER_URL:-$(ZITADEL_ISSUER_URL)} ZITADEL_CLIENT_ID=$$ZITADEL_CLIENT_ID ZITADEL_LOGIN_CLIENT_TOKEN=$${ZITADEL_LOGIN_CLIENT_TOKEN:-$$(cat ../$(ZITADEL_LOGIN_CLIENT_PAT_FILE))} SESSION_SIGNING_KEY=$${SESSION_SIGNING_KEY:-$(HELIVANTA_DEV_SESSION_SIGNING_KEY)} PORT=$(HELIVANTA_RENEWAL_API_PORT) SESSION_TTL=$(SESSION_TTL_TEST_VALUE) RATE_LIMIT_TENANT_PER_MIN=$(RATE_LIMIT_TENANT_PER_MIN) RATE_LIMIT_PRINCIPAL_PER_MIN=$(RATE_LIMIT_PRINCIPAL_PER_MIN) go run ./cmd/api
+	cd backend && HELIVANTA_ENV=$${HELIVANTA_ENV:-dev} HELIVANTA_IDENTITY_FIXTURE=$${HELIVANTA_IDENTITY_FIXTURE:-true} ZITADEL_ISSUER_URL=$${ZITADEL_ISSUER_URL:-$(ZITADEL_ISSUER_URL)} ZITADEL_CLIENT_ID=$$ZITADEL_CLIENT_ID ZITADEL_LOGIN_CLIENT_TOKEN=$${ZITADEL_LOGIN_CLIENT_TOKEN:-$$(cat ../$(ZITADEL_LOGIN_CLIENT_PAT_FILE))} SESSION_SIGNING_KEY=$${SESSION_SIGNING_KEY:-$(HELIVANTA_DEV_SESSION_SIGNING_KEY)} HELIVANTA_WEB_ORIGIN=http://$(HELIVANTA_WEB_HOST):$(HELIVANTA_RENEWAL_WEB_PORT) PORT=$(HELIVANTA_RENEWAL_API_PORT) SESSION_TTL=$(SESSION_TTL_TEST_VALUE) RATE_LIMIT_TENANT_PER_MIN=$(RATE_LIMIT_TENANT_PER_MIN) RATE_LIMIT_PRINCIPAL_PER_MIN=$(RATE_LIMIT_PRINCIPAL_PER_MIN) go run ./cmd/api
 
 # Only apps/shell, run directly, for the same reason dev-web-idle-timeout
 # is: `pnpm turbo dev` would re-bind the main shell's 4301.

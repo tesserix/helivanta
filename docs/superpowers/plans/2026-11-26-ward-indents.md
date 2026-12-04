@@ -6,7 +6,7 @@ until both are deployed.
 
 ## Fixed points
 
-- Migrations: Pharmacy `0077_pharmacy_ward_indents`, IAM `0058_iam_pharmacy_ward_indent_templates`.
+- Migrations: Pharmacy `0079_pharmacy_ward_indents`, IAM `0065_iam_pharmacy_ward_indent_templates`.
 - Capability: new `pharmacy_ward_indents` (owner Pharmacy, depends on `pharmacy_counter`),
   compiled ineligible. Every new route, both pages and the
   `staff.assignments.pharmacy_ward_indent` panel map to it.
@@ -23,7 +23,7 @@ until both are deployed.
    `withCurrentEmployeeActor`), hospital and department name readers generalised over the
    purpose, with purpose-specific audit actions. Platform wiring, `cmd/api`, test harness.
 3. **Templates.** Generator family `pharmacy_ward_indent`, contract entries with digests,
-   IAM `0057` wrapped by before/after seal checks as `0056` is, regenerated outputs and
+   IAM `0065` wrapped by before/after seal checks as `0056` is, regenerated outputs and
    append fixture, `.gitleaks.toml`, migration test (unchanged, tampered template source,
    tampered unrelated guard).
 4. **IAM listings.** `/me/hospital-ward-indent-scopes` (the stocktake listing generalised over
@@ -31,7 +31,7 @@ until both are deployed.
    rows only, stocktake rows excluded, missing actor grant excluded, dependency failure `503`.
 5. **Release.** Capability, routes, pages and panel in `contracts/release-capabilities.json`;
    regenerate; test that provider-on still leaves the family locked.
-6. **Schema 0076.** Three tables, forced RLS, outlet and requester-frame policies, purpose
+6. **Schema 0079.** Three tables, forced RLS, outlet and requester-frame policies, purpose
    policies, catalogue purpose scope, triggers, seal checks before and re-pins after.
    Tests against the database: frame isolation, line immutability, transition guard, issue
    trigger (wrong occupancy, wrong tender, product not on indent, over-issue with the handler

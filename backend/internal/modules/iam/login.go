@@ -20,41 +20,18 @@ import (
 	"github.com/tesserix/onboarding-service/api/customercontract"
 )
 
-// loginRequest is the body POST /v1/auth/login accepts: a Zitadel ID
-// token to exchange for a Helivanta session, and an optional tenant_id
-// choosing which tenant to mint the session for when the subject belongs
-// to more than one. Omitted, the first tenant — by ListRoles' own
-// deterministic tenant-then-role sort — is used; the caller can switch
-// afterwards through POST /v1/iam/me/tenant (plan Task 5) without a new
-// IdP round trip.
-type loginRequest struct {
-	IDToken  string `json:"id_token" binding:"required"`
-	TenantID string `json:"tenant_id" binding:"omitempty,uuid"`
-}
-
-// noAccessibleTenantMessage is returned, byte-for-byte, whether the
-// subject has never held a role anywhere in Helivanta or once held one and
-// lost it, and also when the caller named a specific tenant_id it does
-// not belong to. All three are indistinguishable at the one signal this
-// handler has — OpenFGA's ListRoles returning bindings that do not cover
-// the case — and the message must stay that way rather than leaking
-// which one happened: this endpoint runs before any Helivanta session exists,
-// so its refusal is the only information a caller who does not belong
-// anywhere ever gets about their own account.
+// noAccessibleTenantMessage is POST /v1/auth/renew's refusal (renew.go),
+// byte-for-byte the same whether the subject has never held a role in
+// Helivanta, once held one and lost it, or no longer belongs to the
+// session's tenant: OpenFGA's ListRoles is the one signal, and it cannot
+// tell those apart, so the answer must not either. The sign-in decision
+// below refuses the same cases with the stage "no_accessible_tenant",
+// which the callback answers like every other refusal.
 //
-// The status code is 404, not 403 (#838 Task 5, reconciling this with
-// docs/standards/backend.md's cross-tenant rule: "404, never 403 ... 403
-// would confirm the subject exists somewhere"). A caller naming a real
-// tenant_id it is not a member of is the same shape as any other
-// cross-tenant lookup in this codebase, and a 403 here would confirm
-// that tenant exists — precisely the disclosure the byte-identical body
-// above already goes out of its way to avoid for the "no account at all"
-// case. Answering 403 for one sub-case and 404 for the other would leak
-// through the status code what the body deliberately hides, so both
-// collapse to 404 for the same reason they already collapse to one
-// message: this handler has exactly one signal and must not let any
-// channel of the response — body OR status — distinguish what that
-// signal cannot.
+// The status code is 404, not 403 (#838 Task 5, docs/standards/backend.md:
+// "404, never 403 ... 403 would confirm the subject exists somewhere"): a
+// 403 for one case and a 404 for another would leak through the status
+// what the body hides.
 const noAccessibleTenantMessage = "no accessible hospital for this account"
 
 // MFARecoveryAdmitter verifies a signed native session with the credential owner.
@@ -62,21 +39,15 @@ type MFARecoveryAdmitter interface {
 	AdmitStaffMFASession(context.Context, customercontract.StaffMFAAdmissionInput) (customercontract.StaffMFAAdmissionReceipt, error)
 }
 
-// LoginHandlers backs POST /v1/auth/login, spec D1
-// (docs/superpowers/specs/2026-08-15-zitadel-auth-design.md): verify a
-// Zitadel ID token once, resolve tenant membership from OpenFGA, mint an
-// Helivanta session.
-//
-// This is deliberately NOT registered through Module.Routes /
-// platform.Router the way every other iam route is: it is the one
-// endpoint that runs BEFORE a Helivanta session exists, so it can be gated by
-// neither authn.Middleware (there is nothing yet to verify — the
-// credential presented here is a Zitadel token, not a Helivanta session) nor
-// authz.RequireMembership (membership is exactly what this handler
-// itself determines, and minting is the very thing the check gates).
-// cmd/api/main.go mounts Login directly on the raw engine, outside
-// bootstrap.V1Chain, with a comment explaining why that placement is
-// load-bearing rather than an oversight.
+// LoginHandlers holds the sign-in decision (issueSession) the server-side
+// OIDC callback runs once it has verified Zitadel's id_token (#915 spec
+// D1): resolve tenant membership from OpenFGA, check the native credential
+// evidence, and mint a Helivanta session. It runs before any Helivanta
+// session exists, so neither authn.Middleware nor authz.RequireMembership
+// can gate it: membership is exactly what it determines. Its HTTP surface
+// is OIDCHandshakeHandlers.Callback; the browser-era POST /v1/auth/login
+// that also ran it took an id_token in its body and was removed in #915
+// slice 4.
 type LoginHandlers struct {
 	verifier          authn.TokenVerifier
 	roles             platform.RoleLister
@@ -84,8 +55,8 @@ type LoginHandlers struct {
 	currentIdentity   UserStateChecker
 	recoveryAdmission MFARecoveryAdmitter
 	// sessions verifies the caller's EXISTING Helivanta session cookie, if it
-	// sent one. It is not an authentication gate — this endpoint has no
-	// session to authenticate — it is how Login tells a silent renewal
+	// sent one. It is not an authentication gate — sign-in has no
+	// session to authenticate — it is how issueSession tells a re-sign-in
 	// apart from a genuine sign-in, which is the whole of spec D3. See
 	// idleDeadlineFor.
 	sessions *session.Verifier
@@ -111,22 +82,22 @@ type LoginHandlers struct {
 	now func() time.Time
 	// secureCookie mirrors the `secure` cookie flag apps/shell's
 	// app/api/session/route.ts used to set (secure only outside
-	// development) — see this field's use in Login for the exact
+	// development) — see this field's use in issueSession for the exact
 	// mapping. The API now sets this cookie itself (spec D1: Helivanta mints
 	// its own session, and it is the only thing holding the signing
 	// key), where the shell used to.
 	secureCookie bool
-	// limiter and limit are #841's budget on this endpoint, keyed on the
-	// verified Zitadel subject once Login has one — see Login's own
-	// comment on exactly where the check runs and why. limiter may be
-	// nil (see Login's fail-open comment at the check itself);
+	// limiter and limit are #841's per-subject sign-in budget, keyed on
+	// the verified Zitadel subject — see issueSession's own comment on
+	// exactly where the check runs and why. limiter may be nil (see its
+	// fail-open comment at the check itself);
 	// docs/superpowers/specs/2026-08-16-login-rate-limit-design.md is
 	// the full design.
 	limiter ratelimit.Limiter
 	limit   ratelimit.Rule
 }
 
-// LoginDeps are Login's dependencies, passed as a struct rather than a
+// LoginDeps are LoginHandlers' dependencies, passed as a struct rather than a
 // positional argument list.
 //
 // That is not a style preference. #848 added a SECOND time.Duration
@@ -151,7 +122,7 @@ type LoginDeps struct {
 	Signer *session.Signer
 	// Sessions verifies the caller's existing session cookie — the
 	// renewal-vs-login discriminator (spec D3, see idleDeadlineFor).
-	// Login refuses to mint without it rather than defaulting to "treat
+	// issueSession refuses to mint without it rather than defaulting to "treat
 	// everything as a genuine login", which would reset the idle deadline
 	// on every renewal and disable the timeout entirely.
 	Sessions *session.Verifier
@@ -177,7 +148,7 @@ type LoginDeps struct {
 	Now func() time.Time
 }
 
-// NewLoginHandlers wires Login's dependencies. See LoginDeps for what
+// NewLoginHandlers wires the sign-in decision's dependencies. See LoginDeps for what
 // each one is and why the parameter is a struct.
 func NewLoginHandlers(d LoginDeps) *LoginHandlers {
 	now := d.Now
@@ -200,44 +171,27 @@ func NewLoginHandlers(d LoginDeps) *LoginHandlers {
 	}
 }
 
-// Login verifies req.IDToken as a Zitadel ID token, resolves the
-// caller's Helivanta tenant memberships from OpenFGA, and — provided the
-// caller belongs to at least one tenant, and to the requested one if
-// named — mints a Helivanta session and sets it as the response's session
-// cookie.
-//
-// Every step before the mint is the gate: the membership check runs to
-// completion, and only past a conclusive pass does anything get signed.
-// Minting first and checking after would hand out exactly the session
-// the check exists to withhold.
-//
-// bindings is resolved through platform.RoleLister.ListRoles — the same
-// OpenFGA call meHandlers.tenants (me.go) and meHandlers.switchTenant
-// already use to answer "which tenants does this subject belong to" —
-// rather than a second, differently-scoped lookup. See roles' field doc
-// comment on why iam_members (RLS-forced, single-tenant-scoped) cannot
-// answer this question at all: OpenFGA is the only accessor that can.
-func (h *LoginHandlers) Login(c *gin.Context) {
-	var req loginRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		respond.BadRequest(c, err)
-		return
-	}
+// loginRefusal is why issueSession minted nothing. stage is a fixed word
+// for logs (never a token or identity); the callback answers every stage
+// with the same start-again redirect (#915 spec D1).
+type loginRefusal struct{ stage string }
 
-	principal, err := h.verifier.Verify(c.Request.Context(), req.IDToken)
-	if err != nil {
-		requestid.Logger(c).WarnContext(c.Request.Context(), "login: zitadel token verification failed", "err", err)
-		respond.Unauthenticated(c, "invalid credentials")
-		return
-	}
+func refuse(stage string) *loginRefusal { return &loginRefusal{stage: stage} }
 
+// issueSession is the sign-in decision for an already-verified Zitadel
+// principal, run by the server-side OIDC callback (#915 spec D1).
+// requestedTenant is "" to take the subject's first binding, or the tenant
+// the handshake pinned. On success the session cookie is set, the
+// discovery and recovery cookies cleared and the issuance audited; the
+// caller writes only its own answer.
+func (h *LoginHandlers) issueSession(c *gin.Context, principal authn.Principal, requestedTenant string) *loginRefusal {
 	// #841: the budget sits HERE — after Verify succeeded (there is no
 	// subject to key on before it) and before ListRoles (the OpenFGA
 	// call every tenant's login traffic shares; refusing after it would
 	// let a flood exhaust OpenFGA before anything was refused, the exact
 	// mistake #689's TestThrottledRequestMakesNoOpenFGACall exists to
 	// catch for the /v1 chain — TestLoginThrottledMakesNoRolesListCall is
-	// this endpoint's equivalent). Keyed "login:"+subject, deliberately
+	// sign-in's equivalent). Keyed "login:"+subject, deliberately
 	// NOT the plain "subject:"+subject bucket ratelimit.Middleware's
 	// Principal rule reads: sharing it would let logging in drain the
 	// budget every other authenticated route reads from, and vice versa.
@@ -256,10 +210,7 @@ func (h *LoginHandlers) Login(c *gin.Context) {
 		if d := h.limiter.Allow("login:"+principal.Subject, h.limit, time.Now()); !d.Allowed {
 			slog.WarnContext(c.Request.Context(), "login rate limited",
 				"subject", principal.Subject, "retry_after_ms", d.RetryAfter.Milliseconds())
-			respond.TooManyRequests(c,
-				"too many sign-in attempts; retry in "+d.RetryAfter.Round(time.Second).String(),
-				d.RetryAfter, d.Limit, d.Remaining)
-			return
+			return refuse("rate_limited")
 		}
 	} else {
 		requestid.Logger(c).WarnContext(c.Request.Context(), "login: rate limiter unavailable, admitting (fail open)")
@@ -268,13 +219,10 @@ func (h *LoginHandlers) Login(c *gin.Context) {
 	bindings, err := h.roles.ListRoles(c.Request.Context(), principal.Subject)
 	if err != nil {
 		requestid.Logger(c).ErrorContext(c.Request.Context(), "login: list roles failed", "err", err)
-		respond.Error(c, http.StatusServiceUnavailable,
-			"authz_unavailable", "authorization is temporarily unavailable")
-		return
+		return refuse("authz_unavailable")
 	}
 	if len(bindings) == 0 {
-		respondNoAccessibleTenant(c)
-		return
+		return refuse("no_accessible_tenant")
 	}
 
 	// Default to the first binding's tenant — ListRoles returns bindings
@@ -288,12 +236,11 @@ func (h *LoginHandlers) Login(c *gin.Context) {
 	// naming a tenant the caller does not belong to discloses nothing
 	// beyond "not this session".
 	tenantID := bindings[0].TenantID
-	if req.TenantID != "" {
-		if !hasBindingForTenant(bindings, req.TenantID) {
-			respondNoAccessibleTenant(c)
-			return
+	if requestedTenant != "" {
+		if !hasBindingForTenant(bindings, requestedTenant) {
+			return refuse("no_accessible_tenant")
 		}
-		tenantID = req.TenantID
+		tenantID = requestedTenant
 	}
 
 	// Fail closed with no session verifier: without it this handler
@@ -308,13 +255,10 @@ func (h *LoginHandlers) Login(c *gin.Context) {
 	if h.sessions == nil {
 		requestid.Logger(c).ErrorContext(c.Request.Context(),
 			"login: no session verifier configured; refusing to mint")
-		respond.Error(c, http.StatusServiceUnavailable,
-			"session_unavailable", "could not issue a session")
-		return
+		return refuse("session_unavailable")
 	}
 	if h.currentIdentity == nil {
-		respond.Error(c, http.StatusServiceUnavailable, "identity_unavailable", "could not verify account status")
-		return
+		return refuse("identity_unavailable")
 	}
 	generation, credential, err := h.loginCredential(c.Request.Context(), principal, tenantID)
 	var current bool
@@ -326,16 +270,13 @@ func (h *LoginHandlers) Login(c *gin.Context) {
 	}
 	if err != nil {
 		if errors.Is(err, loginclient.ErrBadCredentials) {
-			respond.Unauthenticated(c, "credential is no longer current; sign in again")
-			return
+			return refuse("credential_not_current")
 		}
 		requestid.Logger(c).ErrorContext(c.Request.Context(), "login: current credential evidence unavailable", "err", err)
-		respond.Error(c, http.StatusServiceUnavailable, "identity_unavailable", "could not verify account status")
-		return
+		return refuse("identity_unavailable")
 	}
 	if !current {
-		respond.Unauthenticated(c, "credential is no longer current; sign in again")
-		return
+		return refuse("credential_not_current")
 	}
 	principal.RecoveryGeneration = generation
 
@@ -345,12 +286,10 @@ func (h *LoginHandlers) Login(c *gin.Context) {
 		err = c.Request.Context().Err()
 	}
 	if err != nil {
-		respond.Error(c, http.StatusServiceUnavailable, "authz_unavailable", "authorization is temporarily unavailable")
-		return
+		return refuse("authz_unavailable")
 	}
 	if !hasBindingForTenant(bindings, tenantID) {
-		respondNoAccessibleTenant(c)
-		return
+		return refuse("no_accessible_tenant")
 	}
 
 	// authTime is principal.AuthTime — Zitadel's auth_time, verified and
@@ -363,22 +302,17 @@ func (h *LoginHandlers) Login(c *gin.Context) {
 	//
 	// idleDeadline is likewise NOT unconditionally time.Now() +
 	// IdleTimeout — see idleDeadlineFor, which is the whole of spec D3.
-	// ONE read of the clock, used for both the idle deadline and the
-	// renew_at hint below, so the two cannot describe different instants
-	// in the same response.
 	now := h.now()
 	token, err := h.signer.Mint(principal.Subject, tenantID, principal.AuthTime,
-		h.idleDeadlineFor(c, principal, now), principal.RecoveryGeneration)
+		h.idleDeadlineFor(c, principal, now), principal.RecoveryGeneration, principal.NativeSessionID)
 	if err != nil {
 		requestid.Logger(c).ErrorContext(c.Request.Context(), "login: mint session failed", "err", err)
-		respond.Error(c, http.StatusServiceUnavailable,
-			"session_unavailable", "could not issue a session")
-		return
+		return refuse("session_unavailable")
 	}
 
 	// httpOnly and sameSite=Lax are unchanged from what
 	// apps/shell/app/api/session/route.ts used to set on this same
-	// cookie name (authn.SessionCookie) before this endpoint existed;
+	// cookie name (authn.SessionCookie) before the API minted sessions;
 	// secure now comes from config (h.secureCookie) rather than a
 	// NODE_ENV check, but resolves the same way — true outside
 	// development. The cookie's value changes from a raw Zitadel ID
@@ -392,31 +326,7 @@ func (h *LoginHandlers) Login(c *gin.Context) {
 	c.SetCookie(authn.SessionCookie, token, int(h.ttl.Seconds()), "/", "", h.secureCookie, true)
 	audit.Log(c.Request.Context(), requestid.Logger(c), slog.LevelInfo, "auth.session.issued", "session issued",
 		"subject", principal.Subject, "tenant_id", tenantID)
-	// renew_at tells the browser when to call POST /v1/auth/renew for
-	// the FIRST time (#916 Task 4, F3). Computed by renewAtFor
-	// (renew.go) — the same function the renewal endpoint itself uses,
-	// not a second copy of the arithmetic — so the two cannot drift;
-	// TestLoginAndRenewAgreeOnRenewAt pins that.
-	//
-	// Before this field existed, spec D5's "the client obeys the
-	// server's schedule" held for every renewal EXCEPT the first, which
-	// came from a hardcoded 5-minute constant in the browser
-	// (apps/shell/lib/renew.ts's FALLBACK_RENEWAL_INTERVAL_MS). Any
-	// deployment with SESSION_TTL under ~5 minutes therefore logged
-	// every clinician out before their first renewal ever fired —
-	// silently. (config.RequireSessionTTL, #921, now refuses only a TTL
-	// under 90s, so the 90s..5m range this field protects stays valid.)
-	// This is additive: a client that ignores the field behaves exactly as
-	// before.
-	//
-	// expires_at (#941) is when this session stops being honoured — see
-	// expiresAtFor (renew.go): the browser bounds its retry cadence after
-	// a failed renewal by it, so one failure cannot outlast the session.
-	respond.OK(c, gin.H{
-		"tenant_id":  tenantID,
-		"renew_at":   renewAtFor(now, h.ttl),
-		"expires_at": expiresAtFor(now, h.ttl),
-	})
+	return nil
 }
 
 // idleDeadlineFor decides the idle_deadline this mint carries. It is the
@@ -432,37 +342,30 @@ func (h *LoginHandlers) Login(c *gin.Context) {
 // renewal by comparing a FRESH Zitadel principal against an OLD cookie,
 // a distinction POST /v1/auth/renew never has (it never sees a fresh IdP
 // credential at all) — see renewalHandlers.renew's own comment. Back to
-// a method with a single caller, LoginHandlers.Login.
+// a method with a single caller, LoginHandlers.issueSession.
 //
-// THE PROBLEM, as it stands after #916. This used to say that silent
-// renewal WAS this handler — POST /v1/auth/login re-run every five
-// minutes with a freshly-obtained Zitadel ID token (spec D4a). That is
-// no longer true of any clause: #916 deleted the browser's silent-renew
-// flow, renewal has its own endpoint (POST /v1/auth/renew, renew.go),
-// and nothing calls this route on a timer. The discriminator below is
-// NOT dead code, though, and deleting it as such would silently
-// reintroduce #848's own threat model — so the reason it still earns its
-// place is stated here in the present tense, and matches what
-// apps/shell/lib/auth-exchange.ts says at its `credentials: "same-origin"`
-// line. The two must not drift again.
+// THE PROBLEM. Silent renewal no longer runs through here (#916 moved
+// it to POST /v1/auth/renew, renew.go), but the discriminator below is
+// NOT dead code, and deleting it as such would silently reintroduce
+// #848's own threat model.
 //
-// The live reason: this route can be re-entered while an OLD Helivanta
+// The live reason: a sign-in can complete while an OLD Helivanta
 // session cookie is still valid. A clinician who navigates to /login
-// again — or whose tab returns through the auth callback — completes the
-// OIDC flow against a Zitadel SSO session that is STILL LIVE, and
-// Zitadel answers such a request with the ORIGINAL auth_time (the same
+// again completes the OIDC flow, and should Zitadel answer it from a
+// session that is STILL LIVE, it returns the ORIGINAL auth_time (the same
 // property the #781 revocation watermark relies on; see
-// authn.Principal.AuthTime). Nobody typed a credential. If that exchange
+// authn.Principal.AuthTime). Nobody typed a credential. If that sign-in
 // minted idle_deadline = now + IdleTimeout, the idle clock would reset
 // on a re-login where no human authenticated, and the #848 timeout could
 // be pushed out indefinitely by reloading a page — at a shared ward
 // terminal, where the previous clinician has walked away, that is
-// precisely the harm #848 exists to prevent.
+// precisely the harm #848 exists to prevent. The callback's own
+// auth_time-versus-start check (#915) refuses most such sign-ins first;
+// this stays as the second, independent control.
 //
 // THE DISCRIMINATOR is the caller's own existing Helivanta session cookie
-// (the browser attaches it automatically; it is httpOnly and
-// same-origin, and auth-exchange.ts pins `credentials: "same-origin"` so
-// a refactor cannot silently stop sending it). That cookie already holds
+// (path "/", SameSite=Lax, so the browser attaches it to the callback's
+// top-level navigation from Zitadel). That cookie already holds
 // the deadline the previous session is running against. So:
 //
 //   - cookie present, genuine, and this same subject's, with no newer
@@ -508,8 +411,8 @@ func (h *LoginHandlers) Login(c *gin.Context) {
 // brief, which expected a lapsed session to fall through to the
 // genuine-login branch. It must not, and the reason is the same failure
 // D3 exists to prevent, one layer down: a lapsed session's tab can still
-// return through the login exchange (a reload, a restored tab, the
-// callback route re-run against a live Zitadel SSO cookie), and if a
+// return through sign-in (a reload, a restored tab, a sign-in completed
+// against a live Zitadel SSO cookie), and if a
 // lapsed deadline earned a fresh window the session would simply
 // resurrect itself with no human present — dead, then alive again, for
 // as long as the browser keeps coming back. So a

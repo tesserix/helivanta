@@ -6,7 +6,7 @@ import { generateTOTP, readSeededTOTPSecret } from "./support/totp";
 // against the live dev Zitadel, not a mock. Tasks 1-5 built the backend
 // factor check (POST /v1/auth/login/factor, backend/internal/modules/iam/
 // loginui.go's Factor handler) and the OTP step
-// (apps/shell/app/login/page.tsx's OtpStep, on top of @tesserix/web's
+// (apps/shell/app/login/login-card.tsx's OtpStep, on top of @tesserix/web's
 // AuthOtpStep) behind unit tests with mocked responses. This spec is the
 // one place nothing is mocked: mfa@helivanta.dev is a real Zitadel user
 // with a real, verified TOTP factor (scripts/seed-dev.mjs's
@@ -47,12 +47,10 @@ const PERMISSIONS_PROBE = "/api/v1/iam/me/permissions";
 // contract e2e/tests/support/login.ts's login() pins for the credential
 // step (spec D6/D7); the OTP step's label comes from @tesserix/web's
 // MFA form default (`label = "Verification code"`), which
-// apps/shell/app/login/page.tsx's OtpStep does not override.
+// apps/shell/app/login/login-card.tsx's OtpStep does not override.
 async function signInAndReachOtpStep(page: Page): Promise<void> {
-  await page.goto("/login?workspace=11111111-1111-1111-1111-111111111111");
-  const landingButton = page.getByRole("button", { name: "Sign in" });
-  await landingButton.waitFor({ state: "visible", timeout: 20_000 });
-  await landingButton.click();
+  // start=1: /login 302s straight to the API's start (#915 D3).
+  await page.goto("/login?workspace=11111111-1111-1111-1111-111111111111&start=1");
 
   await expect(page.getByLabel("Email or username", { exact: true })).toBeVisible({
     timeout: 15_000,
@@ -62,9 +60,6 @@ async function signInAndReachOtpStep(page: Page): Promise<void> {
   // getByLabel("Password") is ambiguous against @tesserix/web 2.2.1's
   // "Show password" toggle button.
   await page.getByLabel("Password", { exact: true }).fill(MFA_PASSWORD);
-  // Disambiguated from the landing page's identically-named button the
-  // same way login.ts's signInOnce is: only one "Sign in" button exists
-  // on screen once the Email field is visible.
   await page.getByRole("button", { name: "Sign in" }).click();
 
   // A correct password against an org policy requiring TOTP answers
@@ -95,16 +90,10 @@ test("a correct TOTP code completes sign-in, provable against the API", async ({
 
   // Synchronization only, not the assertion this spec exists to make: a
   // successful factor check navigates via window.location.assign(
-  // result.callbackUrl) through apps/shell's own /api/auth/callback route
-  // (AuthCallbackPage), which exchanges the code, calls exchangeIdToken()
-  // to set the helivanta_session cookie, and ONLY THEN does
-  // router.replace("/") — see that file's own effect. Waiting for the
-  // path to actually reach "/" (not merely "left /login") is what avoids
-  // racing the probe below against exchangeIdToken(): the callback route
-  // itself sits at /api/auth/callback for that whole exchange and renders
-  // "Signing you in…", which is not /login but also does not yet have a
-  // cookie the API will accept — observed live failing the probe below
-  // when this waited for anything looser.
+  // result.callbackUrl) through Zitadel to the API's own callback, which
+  // exchanges the code, sets the helivanta_session cookie and only then
+  // 302s to /dashboard (#915). Waiting for /dashboard is what keeps the
+  // probe below from racing that exchange.
   await page.waitForURL((url) => url.pathname === "/dashboard", { timeout: 30_000 });
 
   // Assert against the API, not a rendered heading — idle-timeout.spec.ts

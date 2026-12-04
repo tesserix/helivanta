@@ -230,6 +230,7 @@ export * from "./use-release-capabilities";
 export * from "./account-recovery";
 
 export * from "./staff-mfa-recovery";
+export * from "./staff-login-invitations";
 export {
   CatalogueProductContract,
   CatalogueImportContract,

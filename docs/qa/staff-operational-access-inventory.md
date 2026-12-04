@@ -13,7 +13,7 @@ Thirty Workforce reviews pin `module.go`. Its only change declares
 `workforce.stocktake_actor.use` is declared. Ten reviews pin `staff_actor_guard.go`,
 whose closed purpose allowlist in `withCurrentEmployeeActor` now admits that purpose;
 every reviewed caller still passes its own fixed purpose, so none gains authority. Ten
-IAM reviews pin `module.go`, which only appends `0058_iam_pharmacy_ward_indent_templates`;
+IAM reviews pin `module.go`, which only appends `0065_iam_pharmacy_ward_indent_templates`;
 its seal checks refuse any change to earlier templates or guards. Classifications and
 remaining obligations are unchanged. The new purpose is consumed only by the ward
 indent actor guard and is not reviewed Staff employment authority or live acceptance.
@@ -108,6 +108,23 @@ registrations, authority and remaining runtime obligations are unchanged. The ne
 review pins the candidate scan/filter, authority union, scoped guard and shared
 filtered-pagination implementation. This source review grants no operational
 access and does not establish full onboarding or production acceptance.
+
+## Business-profile edit source review — 30 November 2026
+
+#1767 adds `PUT /v1/workforce/hospitals/:hospital/business-profile` and
+`PUT /v1/pharmacy/pharmacies/:pharmacy/business-profile`. Both are classified
+`governance_recovery` with the same permission and scope as their reads. The pins
+cover:
+
+- the owner handler;
+- the scope check;
+- the version-trigger migration.
+
+Pinned sources changed by the onboarding-service pin in `go.mod`, the appended
+migrations (Workforce 0124, Pharmacy 0078), the list completeness flags and the
+reads' move to the current profile (hospital columns, pharmacy table). Each was rechecked, and the reviewed
+registrations and permissions are unchanged. Authenticated save and read-back for
+both tenant kinds is a new acceptance obligation.
 
 ## Business-profile source review — 11 November 2026
 

@@ -4,6 +4,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/tesserix/helivanta/internal/config"
+	"github.com/tesserix/helivanta/internal/modules/iam"
 	"github.com/tesserix/helivanta/internal/platform/requestid"
 	"github.com/tesserix/helivanta/internal/platform/respond"
 	"github.com/tesserix/helivanta/pkg/authn"
@@ -55,7 +56,8 @@ func V1Chain(
 		}
 	}
 	return []gin.HandlerFunc{
-		authn.Middleware(verifier, revocations),
+		// Only sign-out admits an idle session (#915): idle teardown has to end it.
+		authn.Middleware(verifier, revocations, iam.SignOutIdleTolerance),
 		requestid.PrincipalMiddleware(),
 		ratelimit.Middleware(limiter, RateLimitConfig(cfg)),
 		identity,

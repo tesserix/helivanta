@@ -103,7 +103,7 @@ func TestPasswordWithLegacyKeyKeepsADR0069Continuation(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	})
 	mux.HandleFunc("GET /v2/oidc/auth_requests/"+loginUITestAuthRequestID, func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{"authRequest": map[string]any{"id": loginUITestAuthRequestID, "clientId": "helivanta-web", "redirectUri": "https://helivanta.app/api/auth/callback"}})
+		_ = json.NewEncoder(w).Encode(map[string]any{"authRequest": map[string]any{"id": loginUITestAuthRequestID, "clientId": "helivanta-web", "redirectUri": "https://helivanta.app/api/v1/auth/oidc/callback"}})
 	})
 	mux.HandleFunc("POST /v2/oidc/auth_requests/"+loginUITestAuthRequestID, func(w http.ResponseWriter, _ *http.Request) {
 		finalized = true

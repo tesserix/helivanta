@@ -9,7 +9,7 @@ export const ManualIdentityRootAccountContract = z
     subject: z
       .string()
       .min(1)
-      .max(200)
+      .max(200, "Use at most 200 characters.")
       .regex(new RegExp("^[A-Za-z0-9_-]+$", "u"), "Use a valid identifier.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     expected_membership_epoch: z.number().int().min(1).max(9007199254740990),
@@ -69,7 +69,7 @@ export const ManualIdentitySourceImportContract = z
     display_name: z
       .string()
       .min(1)
-      .max(120)
+      .max(120, "Use at most 120 characters.")
       .regex(new RegExp("^[^\\p{Cc}]+$", "u"), "Use a valid identifier.")
       .refine((value) => !value.includes(String.fromCharCode(0)), "Use a valid identifier.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
@@ -83,7 +83,7 @@ export const ManualIdentitySourceImportContract = z
     reason: z
       .string()
       .min(1)
-      .max(500)
+      .max(500, "Use at most 500 characters.")
       .regex(new RegExp("^[^\\p{Cc}]+$", "u"), "Use a valid identifier.")
       .refine((value) => !value.includes(String.fromCharCode(0)), "Use a valid identifier.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
@@ -136,6 +136,36 @@ export const ManualIdentitySourceImportContract = z
         path: ["display_name"],
         message: "Use a valid identity record.",
       });
+    if (
+      !new RegExp(
+        "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6}0*)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+      ).test(value.observed_at)
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["observed_at"],
+        message: "Use a valid identity record.",
+      });
+    if (
+      !new RegExp(
+        "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6}0*)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+      ).test(value.valid_from)
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["valid_from"],
+        message: "Use a valid identity record.",
+      });
+    if (
+      !new RegExp(
+        "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6}0*)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+      ).test(value.valid_until)
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["valid_until"],
+        message: "Use a valid identity record.",
+      });
     if (value.reason.trim().length === 0)
       ctx.addIssue({ code: "custom", path: ["reason"], message: "Use a valid identity record." });
   });
@@ -151,7 +181,7 @@ export const ManualIdentityCaseInputContract = z
     reason: z
       .string()
       .min(1)
-      .max(500)
+      .max(500, "Use at most 500 characters.")
       .regex(new RegExp("^[^\\p{Cc}]+$", "u"), "Use a valid identifier.")
       .refine((value) => !value.includes(String.fromCharCode(0)), "Use a valid identifier.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
@@ -192,7 +222,7 @@ export const ManualIdentityExaminationInputContract = z
     reason: z
       .string()
       .min(1)
-      .max(500)
+      .max(500, "Use at most 500 characters.")
       .regex(new RegExp("^[^\\p{Cc}]+$", "u"), "Use a valid identifier.")
       .refine((value) => !value.includes(String.fromCharCode(0)), "Use a valid identifier.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
@@ -239,6 +269,26 @@ export const ManualIdentityExaminationInputContract = z
         path: ["finding_reference"],
         message: "Use a valid identity record.",
       });
+    if (
+      !new RegExp(
+        "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6}0*)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+      ).test(value.observed_at)
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["observed_at"],
+        message: "Use a valid identity record.",
+      });
+    if (
+      !new RegExp(
+        "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6}0*)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+      ).test(value.valid_until)
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["valid_until"],
+        message: "Use a valid identity record.",
+      });
     if (value.reason.trim().length === 0)
       ctx.addIssue({ code: "custom", path: ["reason"], message: "Use a valid identity record." });
   });
@@ -258,7 +308,7 @@ export const ManualIdentityDecisionInputContract = z
     reason: z
       .string()
       .min(1)
-      .max(500)
+      .max(500, "Use at most 500 characters.")
       .regex(new RegExp("^[^\\p{Cc}]+$", "u"), "Use a valid identifier.")
       .refine((value) => !value.includes(String.fromCharCode(0)), "Use a valid identifier.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
@@ -288,7 +338,7 @@ export const ManualIdentityCaseContract = z
     subject: z
       .string()
       .min(1)
-      .max(200)
+      .max(200, "Use at most 200 characters.")
       .regex(new RegExp("^[A-Za-z0-9_-]+$", "u"), "Use a valid identifier.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     membership_epoch: z.number().int().min(1).max(9007199254740990),
@@ -321,6 +371,16 @@ export const ManualIdentityCaseContract = z
       ctx.addIssue({
         code: "custom",
         path: ["latest_examination_id"],
+        message: "Use a valid identity record.",
+      });
+    if (
+      !new RegExp(
+        "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6}0*)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+      ).test(value.created_at)
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["created_at"],
         message: "Use a valid identity record.",
       });
   });
@@ -363,5 +423,48 @@ export const ManualIdentityCommandReceiptContract = z
         path: ["person_id"],
         message: "Use a valid identity record.",
       });
+    if (
+      !new RegExp(
+        "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6}0*)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+      ).test(value.created_at)
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["created_at"],
+        message: "Use a valid identity record.",
+      });
   });
 export type ManualIdentityCommandReceipt = z.infer<typeof ManualIdentityCommandReceiptContract>;
+
+export const ManualIdentityImportReceiptContract = z
+  .object({
+    source_profile_id: identifier,
+    people: z.number().int().min(2).max(10),
+    accounts: z.number().int().min(2).max(100),
+    imported_at: z.string().datetime({ offset: true }),
+    clinical_authority: z.enum(["not_evaluated"]),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        value.source_profile_id,
+      )
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["source_profile_id"],
+        message: "Use a valid identity record.",
+      });
+    if (
+      !new RegExp(
+        "^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6}0*)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+      ).test(value.imported_at)
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["imported_at"],
+        message: "Use a valid identity record.",
+      });
+  });
+export type ManualIdentityImportReceipt = z.infer<typeof ManualIdentityImportReceiptContract>;

@@ -5,6 +5,8 @@ import {
   CustomerSignupReceiptContract,
   startCustomerSignup,
   getCustomerBusinessProfile,
+  saveCustomerBusinessProfile,
+  type CustomerBusinessProfileUpdate,
   sendCustomerLink,
   newCustomerSignupReceipt,
 } from "./customer-signup";
@@ -62,10 +64,42 @@ export function useCustomerBusinessProfile(
   enabled: boolean,
 ) {
   return useQuery({
-    queryKey: ["customer-business-profile", tenantId, kind, resourceId],
+    queryKey: customerBusinessProfileKey(tenantId, kind, resourceId),
     queryFn: ({ signal }) => getCustomerBusinessProfile(tenantId, kind, resourceId, signal),
     enabled,
     gcTime: 0,
     staleTime: 0,
   });
+}
+
+export function customerBusinessProfileKey(
+  tenantId: string,
+  kind: "hospital" | "pharmacy",
+  resourceId: string,
+) {
+  return ["customer-business-profile", tenantId, kind, resourceId];
+}
+
+// Saves the owner's details. The panel shows its own conflict and failure copy,
+// so the generic error toast is off; success refreshes the lists the dashboard
+// prompt reads, so a saved profile stops being prompted for.
+export function useSaveCustomerBusinessProfile(
+  tenantId: string,
+  kind: "hospital" | "pharmacy",
+  resourceId: string,
+) {
+  const cache = useQueryClient();
+  return useApiMutation(
+    (input: CustomerBusinessProfileUpdate) =>
+      saveCustomerBusinessProfile(tenantId, kind, resourceId, input),
+    {
+      suppressErrorToast: true,
+      successToast: "Organisation details saved.",
+      invalidate: [
+        kind === "hospital" ? ["workforce", "hospitals"] : ["pharmacy", tenantId, "organizations"],
+      ],
+      onSuccess: (view) =>
+        cache.setQueryData(customerBusinessProfileKey(tenantId, kind, resourceId), view),
+    },
+  );
 }

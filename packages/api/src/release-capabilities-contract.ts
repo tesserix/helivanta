@@ -31,6 +31,14 @@ export const releaseDefinitions = [
     review_after: "2027-02-16",
   },
   {
+    key: "staff_login_invitations",
+    owner: "workforce",
+    dependencies: ["staff_core", "team_accounts"],
+    eligible: false,
+    review_after: "2027-02-16",
+    pilot_eligible: true,
+  },
+  {
     key: "department_teams",
     owner: "workforce",
     dependencies: ["staff_core"],
@@ -227,6 +235,7 @@ export const releasePages = [
   { path: "/pharmacy/safety", capability: "pharmacy_stock" },
   { path: "/pharmacy/sales", capability: "pharmacy_counter" },
   { path: "/pharmacy/setup", capability: "pharmacy_setup" },
+  { path: "/pharmacy/setup/:pharmacy/details", capability: "pharmacy_setup" },
   { path: "/pharmacy/staff", capability: "pharmacy_staff" },
   { path: "/pharmacy/stocktake-recovery", capability: "pharmacy_setup" },
   { path: "/pharmacy/stock", capability: "pharmacy_stock" },
@@ -251,6 +260,7 @@ export const releasePages = [
   { path: "/workforce/department-teams", capability: "department_teams" },
   { path: "/workforce/duty-exchanges", capability: "workforce_scheduling" },
   { path: "/workforce/employment-reviews", capability: "staff_core" },
+  { path: "/workforce/hospitals/:hospital/details", capability: "staff_core" },
   { path: "/workforce/leave-balances", capability: "workforce_scheduling" },
   { path: "/workforce/leave-reports", capability: "workforce_scheduling" },
   { path: "/workforce/leave-requests", capability: "workforce_scheduling" },
@@ -279,6 +289,14 @@ export const releasePages = [
   { path: "/pharmacy/low-stock", capability: "pharmacy_low_stock" },
   { path: "/pharmacy/ward-indents", capability: "pharmacy_ward_indents" },
   { path: "/pharmacy/ward-indent-requests", capability: "pharmacy_ward_indents" },
+  { path: "/docs", capability: "baseline" },
+  { path: "/docs/:module", capability: "baseline" },
+  { path: "/docs/:module/:article", capability: "baseline" },
+  { path: "/docs/:module/tests", capability: "baseline" },
+  { path: "/docs/:module/tests/:caseId", capability: "baseline" },
+  { path: "/docs/:module/downloads", capability: "baseline" },
+  { path: "/docs/search", capability: "baseline" },
+  { path: "/docs/glossary", capability: "baseline" },
 ] as const;
 export const releasePanels = [
   { key: "staff.posting_drafts", capability: "department_teams" },
@@ -314,6 +332,7 @@ export const releasePanels = [
   { key: "staff.governance.scope.pharmacy", capability: "pharmacy_staff" },
   { key: "staff.governance.scope.supplier", capability: "supplier_collaboration" },
   { key: "staff.accounts.mfa_recovery", capability: "staff_mfa_recovery" },
+  { key: "staff.accounts.unlock", capability: "staff_mfa_recovery" },
   { key: "pharmacy.supplier_return_history", capability: "pharmacy_payables" },
   { key: "pharmacy.tally_export", capability: "pharmacy_payables" },
   { key: "staff.operating.supply.inventory_receiver.v1", capability: "baseline" },
@@ -329,6 +348,7 @@ export const releasePanels = [
   { key: "staff.assignments.pharmacy_stocktake", capability: "pharmacy_stocktake" },
   { key: "staff.assignments.pharmacy_ward_indent", capability: "pharmacy_ward_indents" },
   { key: "pharmacy.low_stock.overview", capability: "pharmacy_low_stock" },
+  { key: "staff.sign_in.invitations", capability: "staff_login_invitations" },
 ] as const;
 const identifier = z
   .string()
@@ -341,6 +361,7 @@ export const ReleaseCapabilityContract = z
       "team_accounts",
       "staff_core",
       "staff_mfa_recovery",
+      "staff_login_invitations",
       "department_teams",
       "pharmacy_setup",
       "pharmacy_staff",
@@ -375,16 +396,16 @@ export const ReleaseSnapshotContract = z
     subject: z
       .string()
       .min(1)
-      .max(200)
+      .max(200, "Use at most 200 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     policy_version: z
       .string()
       .min(1)
-      .max(128)
+      .max(128, "Use at most 128 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     issued_at: z.string().datetime({ offset: true }),
     expires_at: z.string().datetime({ offset: true }),
-    capabilities: z.array(ReleaseCapabilityContract).min(26).max(26),
+    capabilities: z.array(ReleaseCapabilityContract).min(27).max(27),
   })
   .strict();
 export type ReleaseSnapshot = z.infer<typeof ReleaseSnapshotContract>;
@@ -394,7 +415,7 @@ export const PublicReleaseSnapshotContract = z
     policy_version: z
       .string()
       .min(1)
-      .max(128)
+      .max(128, "Use at most 128 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     issued_at: z.string().datetime({ offset: true }),
     expires_at: z.string().datetime({ offset: true }),

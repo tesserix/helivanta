@@ -5,6 +5,7 @@ import { Button } from "@tesserix/web";
 import { AccountName, Panel, RequestFailure, RefreshButton, formatDateTime } from "@helivanta/ui";
 import {
   useGovernanceNotices,
+  useLoginLinkReviews,
   governanceTemplates,
   useGovernanceGrant,
   type GovernanceRequestScope,
@@ -93,7 +94,49 @@ function Inbox({ scope }: { scope: GovernanceRequestScope }) {
         </>
       )}
       {selected && !query.isError && <CurrentGrant key={selected} scope={scope} id={selected} />}
+      <LinkReviews scope={scope} />
     </Panel>
+  );
+}
+
+/** ADR-0044 ORG-D7 for account links (#1948 D3): every current owner's notice. */
+function LinkReviews({ scope }: { scope: GovernanceRequestScope }) {
+  const [cursor, setCursor] = useState<string | null>(null);
+  const query = useLoginLinkReviews(scope, cursor);
+  if (query.isPending) return <p role="status">Loading governance notices…</p>;
+  if (query.isError)
+    return (
+      <RequestFailure
+        message="Could not verify your governance inbox."
+        error={query.error}
+        retry={query.refetch}
+      />
+    );
+  if (query.data.data.length === 0) return null;
+  return (
+    <>
+      <ul className="space-y-3">
+        {query.data.data.map((row) => (
+          <Panel as="li" key={row.id} className="space-y-2">
+            <p>
+              <AccountName subject={row.proposer_subject} /> linked{" "}
+              <AccountName subject={row.account_subject} />
+              &apos;s account. A second reviewer must confirm it.
+            </p>
+            <p className="text-sm text-muted-foreground">{formatDateTime(row.created_at)}</p>
+          </Panel>
+        ))}
+      </ul>
+      {query.data.page.has_more && (
+        <Button
+          variant="outline"
+          disabled={query.isFetching}
+          onClick={() => setCursor(query.data.page.next_cursor)}
+        >
+          Next notices
+        </Button>
+      )}
+    </>
   );
 }
 

@@ -451,6 +451,7 @@ func TestNoTenantMembershipAllowlist(t *testing.T) {
 // tenant has enough rows, which is #816. Adding an entry here is a
 // decision a reviewer sees.
 var unpaginatedGETAllowlist = map[string]string{
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/barcodes/:gtin":                                                            "Exact outlet GTIN lookup returns one product, never a collection (#1688).",
 	"GET /practitioners/:practitioner/registrations/:registration/source-reconciliations/:reconciliation/withdrawals/:withdrawal":            "one immutable source-reconciliation withdrawal receipt within the exact practitioner/registration/reconciliation path",
 	"GET /practitioners/:practitioner/registrations/:registration/source-reconciliations/:reconciliation":                                    "one immutable registration source-reconciliation receipt, not reconciliation history",
 	"GET /practitioners/:practitioner/registrations/:registration/revisions/:revision/verifications/:verification":                           "one immutable registration verification receipt for the exact revision and verification identity",
@@ -493,30 +494,36 @@ var unpaginatedGETAllowlist = map[string]string{
 	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-credits/:credit/matches/:match/reversal":                  "zero or one immutable full-match reversal; no collection",
 	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-credits/:credit/matches/:match/reversals/:entry/recovery": "one original actor-bound financial match reversal receipt",
 
-	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-returns/:return":                                 "one immutable return aggregate with at most 100 guarded lines; no return collection",
-	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-returns/:return/note.html":                       "one audited dispatched return document, at most 100 frozen lines and 1 MiB; no collection query",
-	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-returns/preparation/:payable":                    "one original bill with at most 100 immutable inventory receipts; no collection query",
-	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-returns/:return/preparation":                     "one original actor-bound preparation receipt; no command collection",
-	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-credits/:credit":                                 "one audited financial document and guarded current credit position; no collection",
-	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-credits/:credit/allocations/:allocation/context": "one original allocation with current owner credit, bill balances and versions",
-	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-credits/:credit/context":                         "one current credit position with the owner outlet date and timezone",
-	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-credits/:credit/matches/:match/context":          "one original match with current owner credit and exact return attribution across credits",
-	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-credits/:credit/recovery":                        "one immutable actor-bound credit creation receipt",
-	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-credits/:credit/void":                            "zero or one audited immutable financial void record",
-	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-credits/:credit/voids/:entry/recovery":           "one immutable actor-bound financial void receipt",
-	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-returns/:return/cancellations/:cancellation":     "one actor-bound immutable cancellation receipt; no command collection",
-	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-returns/:return/dispatches/:dispatch":            "one actor-bound immutable dispatch receipt; no command collection",
-	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/stock/holds/:hold":                                                 "one actor-bound immutable physical-hold receipt; no collection",
-	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/products/:id/reorder-level":                              "one current product/outlet reorder-level receipt or explicit null; never a history collection",
-	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/products/:id/reorder-levels/:command":                    "one immutable product/outlet/command-scoped reorder-level receipt; never a collection",
-	"GET /workforce/hospitals/:hospital/staff/:id/mfa-recoveries/:command":                                                 "one tenant/employer/Staff/initiator-scoped recovery receipt containing only command ID and lifecycle state; never a collection",
-	"GET /workforce/pharmacies/:pharmacy/staff/:id/mfa-recoveries/:command":                                                "one tenant/employer/Staff/initiator-scoped recovery receipt containing only command ID and lifecycle state; never a collection",
-	"GET /workforce/suppliers/:supplier/staff/:id/mfa-recoveries/:command":                                                 "one tenant/employer/Staff/initiator-scoped recovery receipt containing only command ID and lifecycle state; never a collection",
-	"GET /workspace/release-capabilities":                 "one account-bound snapshot with exactly the compiled capability key set; no unbounded records",
-	"GET /iam/governance-grants/:id":                      "one retained governance grant and its current stored head; no collection",
-	"GET /iam/staff-account-commands/:id":                 "one immutable identity-owner command receipt bound to its exact tenant and initiating owner; never a collection",
-	"GET /pharmacy/pharmacies/:pharmacy/business-profile": "one scoped pharmacy business profile",
-	"GET /workforce/hospitals/:hospital/business-profile": "one scoped hospital business profile",
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-returns/:return":                                                                                        "one immutable return aggregate with at most 100 guarded lines; no return collection",
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-returns/:return/note.html":                                                                              "one audited dispatched return document, at most 100 frozen lines and 1 MiB; no collection query",
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-returns/preparation/:payable":                                                                           "one original bill with at most 100 immutable inventory receipts; no collection query",
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-returns/:return/preparation":                                                                            "one original actor-bound preparation receipt; no command collection",
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-credits/:credit":                                                                                        "one audited financial document and guarded current credit position; no collection",
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-credits/:credit/allocations/:allocation/context":                                                        "one original allocation with current owner credit, bill balances and versions",
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-credits/:credit/context":                                                                                "one current credit position with the owner outlet date and timezone",
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-credits/:credit/matches/:match/context":                                                                 "one original match with current owner credit and exact return attribution across credits",
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-credits/:credit/recovery":                                                                               "one immutable actor-bound credit creation receipt",
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-credits/:credit/void":                                                                                   "zero or one audited immutable financial void record",
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-credits/:credit/voids/:entry/recovery":                                                                  "one immutable actor-bound financial void receipt",
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-returns/:return/cancellations/:cancellation":                                                            "one actor-bound immutable cancellation receipt; no command collection",
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/supplier-returns/:return/dispatches/:dispatch":                                                                   "one actor-bound immutable dispatch receipt; no command collection",
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/stock/holds/:hold":                                                                                                        "one actor-bound immutable physical-hold receipt; no collection",
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/products/:id/reorder-level":                                                                                     "one current product/outlet reorder-level receipt or explicit null; never a history collection",
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/products/:id/reorder-levels/:command":                                                                           "one immutable product/outlet/command-scoped reorder-level receipt; never a collection",
+	"GET /workforce/hospitals/:hospital/staff/:id/mfa-recoveries/:command":                                                                                                        "one tenant/employer/Staff/initiator-scoped recovery receipt containing only command ID and lifecycle state; never a collection",
+	"GET /workforce/pharmacies/:pharmacy/staff/:id/mfa-recoveries/:command":                                                                                                       "one tenant/employer/Staff/initiator-scoped recovery receipt containing only command ID and lifecycle state; never a collection",
+	"GET /workforce/suppliers/:supplier/staff/:id/mfa-recoveries/:command":                                                                                                        "one tenant/employer/Staff/initiator-scoped recovery receipt containing only command ID and lifecycle state; never a collection",
+	"GET /workforce/hospitals/:hospital/staff/:id/account-unlocks/:command":                                                                                                       "one initiator-scoped unlock receipt (#855), command ID and result only; never a collection",
+	"GET /workforce/hospitals/:hospital/staff/:id/account-lock-state":                                                                                                             "one reviewed account's {locked, unlockable} flags (#855 D5); never a collection",
+	"GET /workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command":                                                                                                      "one initiator-scoped unlock receipt (#855), command ID and result only; never a collection",
+	"GET /workforce/pharmacies/:pharmacy/staff/:id/account-lock-state":                                                                                                            "one reviewed account's {locked, unlockable} flags (#855 D5); never a collection",
+	"GET /workforce/suppliers/:supplier/staff/:id/account-unlocks/:command":                                                                                                       "one initiator-scoped unlock receipt (#855), command ID and result only; never a collection",
+	"GET /workforce/suppliers/:supplier/staff/:id/account-lock-state":                                                                                                             "one reviewed account's {locked, unlockable} flags (#855 D5); never a collection",
+	"GET /workspace/release-capabilities":                                                                                                                                         "one account-bound snapshot with exactly the compiled capability key set; no unbounded records",
+	"GET /iam/governance-grants/:id":                                                                                                                                              "one retained governance grant and its current stored head; no collection",
+	"GET /iam/staff-account-commands/:id":                                                                                                                                         "one immutable identity-owner command receipt bound to its exact tenant and initiating owner; never a collection",
+	"GET /pharmacy/pharmacies/:pharmacy/business-profile":                                                                                                                         "one scoped pharmacy business profile",
+	"GET /workforce/hospitals/:hospital/business-profile":                                                                                                                         "one scoped hospital business profile",
 	"GET /pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/supplier-shipments/:shipment/receipts/:receipt/creation-receipt":                                   "one exact original receipt, bound to its current original Staff actor; never a collection",
 	"GET /supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/receiving-response-access":                                          "one exact source receiving-response admission under current purpose-specific duty; never a collection",
 	"GET /supply/hospitals/:hospital/departments/:department/pharmacies/:organization/outlets/:location/supplier-orders/:order/receiving-response-access":                         "one exact hospital pharmacy receiving-response admission under current department duty; never a collection",
@@ -816,6 +823,8 @@ var unpaginatedGETAllowlist = map[string]string{
 	"GET /workforce/hospitals/:hospital/staff/:id/benefit-enrollments/:enrollment/proposals/:proposal/evidence/:file/content": "one evidence file's released bytes, not a collection",
 	"GET /workforce/hospitals/:hospital/staff/:id/attendance":                                                                 "one person's derived days over a bounded range of at most 42 days",
 	"GET /workforce/pharmacies/:pharmacy":                                                                                     "one standalone pharmacy's employer registration",
+	"GET /workforce/hospitals/:hospital":                                                                                      "one hospital the subject holds a grant on, not a collection",
+	"GET /pharmacy/pharmacies/:pharmacy":                                                                                      "one visible pharmacy organisation, not a collection",
 
 	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/stock/stocktakes/:stocktake":                                                          "one sealed count header with at most 100 selected product references; snapshot buckets and count history are not embedded",
 	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/stock/stocktakes/:stocktake/counts/:command":                                          "one immutable original count-command receipt with at most 100 observations, not a command collection",
@@ -882,6 +891,10 @@ func TestEveryCollectionGETIsPaginated(t *testing.T) {
 // same bypass this rule exists to surface, which is why test files are
 // allowlisted one at a time rather than excluded as a class.
 var withAdminAllowlist = map[string]bool{
+	// Operator-only manual source import has no request route. The application
+	// role cannot bootstrap assurance; tests exercise the actual owner boundary.
+	"cmd/manual-person-source/main.go":                 true,
+	"internal/modules/iam/manual_person_store_test.go": true,
 	// #894 emptied this of its cross-tenant callers. reconcile.go,
 	// events/bus.go and events/retention.go were all here because they
 	// must read across tenants — which WithAdmin never actually did, since
@@ -929,8 +942,22 @@ var withAllTenantsAllowlist = map[string]bool{
 	// #197: the bed census finds due stays and unapplied setup across
 	// tenants by key columns alone, and reconciles each under WithTenant.
 	"internal/modules/billing/bed_days.go": true,
-	"pkg/events/bus.go":                    true,
-	"pkg/events/retention.go":              true,
+	// #855 I2/I3: the staff account unlock reconciler finds due, unsettled
+	// unlock intents across tenants. The system role holds SELECT on just
+	// (tenant_id, command_id, next_attempt_at) of the schedule and
+	// (tenant_id, command_id) of the outcomes; each intent is then read and
+	// settled read-only from the owner under its own WithTenant.
+	"internal/modules/iam/staff_account_unlock.go": true,
+	// #1948: the staff sign-in invitation reconciler finds due invitations
+	// across tenants (a lost owner answer or an acceptance outside the setup
+	// proxy belongs to no request, so there is no tenant to scope to). The
+	// system role holds SELECT on just (tenant_id, id, state,
+	// next_attempt_at); each invitation is then read and settled under its
+	// own WithTenant, never sending an owner mutation the administrator did
+	// not request.
+	"internal/modules/iam/staff_login_invitation_reconciler.go": true,
+	"pkg/events/bus.go":       true,
+	"pkg/events/retention.go": true,
 	// The one _test.go entry, here because the ASSERTIONS need the bypass
 	// rather than the code under test. cmd/bootstrap/main.go uses
 	// WithTenant — its write is scoped by the policy, not exempt from it —

@@ -1,196 +1,161 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { test, expect } from "@playwright/test";
-import { readStoredIdToken } from "./support/stored-session";
+import { test, expect, type Page } from "@playwright/test";
 
 import { SHELL_PORT, ZITADEL_ORIGIN, webOrigin } from "./support/hosts";
-import { login } from "./support/login";
+import { login, specAdmin, specPharmacist } from "./support/login";
 import { signOut } from "./support/sign-out";
+import { recordedZitadelSession, zitadelSessionStatus } from "./support/zitadel-session";
 
-// The IdP's origin and the app's, read from tests/support/hosts.ts — which
-// reads HELIVANTA_ZITADEL_HOST / HELIVANTA_WEB_HOST, the same variables the
-// Makefile and docker-compose.dev.yml use. Hardcoding them here would mean
-// any override of those variables broke this spec for a reason unrelated to
-// what it tests (#916 Task 4).
-//
-// They are different REGISTRABLE DOMAINS on purpose — see
-// e2e/tests/cross-site-harness.spec.ts. The redirect_uri built from
-// WEB_ORIGIN below must match what scripts/zitadel-bootstrap.mjs registered
-// on the helivanta-web app BYTE FOR BYTE, or Zitadel refuses the authorize
-// request outright and the credential-form assertion below fails for a
-// reason that has nothing to do with SSO teardown.
+// The OIDC client the shell's Zitadel app is, as scripts/zitadel-bootstrap.mjs
+// wrote it. Read at run time: make's -include of this file is parsed before
+// dev-infra creates it on a fresh clone.
+function webClientId(): string {
+  const env = readFileSync(resolve(process.cwd(), "../dev/zitadel/secrets/zitadel.env"), "utf8");
+  const id = /^ZITADEL_CLIENT_ID=(.+)$/m.exec(env)?.[1]?.trim();
+  if (!id) throw new Error("dev/zitadel/secrets/zitadel.env sets no ZITADEL_CLIENT_ID");
+  return id;
+}
+
+// The IdP's origin and the app's, read from tests/support/hosts.ts. They are
+// different REGISTRABLE DOMAINS on purpose — see
+// e2e/tests/cross-site-harness.spec.ts.
 const WEB_ORIGIN = webOrigin(SHELL_PORT);
 
-// The assertion that would have caught the original bug (#781): sign-out
-// used to only clear the transport cookie, leaving the client-side SDK's
-// session alive (originally Firebase's IndexedDB store; now
-// oidc-client-ts's sessionStorage entry, apps/shell/lib/oidc.ts). A
-// stored id_token surviving sign-out could be replayed straight into
-// POST /v1/auth/login and rebuild a working `helivanta_session` cookie — on a
-// shared ward terminal, the previous user's session was recoverable
-// after they "logged out".
-//
-// This deliberately does NOT assert "the cookie was cleared" — that is
-// exactly the proxy assertion that let the defect exist
-// (docs/standards/engineering-principles.md §5). It reconstructs the
-// actual attack instead: replay the id_token captured from whatever
-// client-side session survives sign-out, and see whether the API still
-// mints a session from it.
-test("a signed-out session cannot be reconstructed from the browser", async ({ page }) => {
-  await login(page);
-  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+// Everything script can read that could carry a credential: oidc-client-ts's
+// `oidc.` entries, any storage value naming an id_token or verifier, and any
+// script-readable cookie that is a session, handshake or token.
+async function storedCredentialKeys(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const found: string[] = [];
+    for (const cookie of document.cookie.split(";")) {
+      const [name = "", value = ""] = cookie.trim().split("=");
+      if (/^helivanta_(session|oidc)$|token/i.test(name) || /^eyJ/.test(value)) {
+        found.push(`cookie:${name}`);
+      }
+    }
+    for (const store of [window.sessionStorage, window.localStorage]) {
+      for (let i = 0; i < store.length; i++) {
+        const key = store.key(i) ?? "";
+        const value = store.getItem(key) ?? "";
+        if (key.startsWith("oidc.") || /id_token|code_verifier/.test(key + value)) found.push(key);
+      }
+    }
+    return found;
+  });
+}
 
+async function signOutToLanding(page: Page): Promise<void> {
   await signOut(page);
-
-  // handleSignOut's OWN awaited `fetch("/logout")` (which writes the
-  // #781 watermark) resolves BEFORE any navigation starts — the heading
-  // disappearing is the real signal that revocation has already happened
-  // server-side, not just that a click fired.
-  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).not.toBeVisible();
-
-  // Sign-out ends: Helivanta dashboard -> Zitadel's end_session endpoint ->
-  // back to /login, which is the registered post_logout_redirect_uri.
-  //
-  // Since #847 the chain STOPS there. /login is a landing page with a
-  // Sign in button, not an automatic redirect — firing an authorization
-  // request on arrival raced Zitadel's session teardown, after which a
-  // DIFFERENT user could not sign in at all ("User not found in the
-  // system"). So the assertion is that we settle on Helivanta's own /login,
-  // signed out, rather than being carried onward to Zitadel.
-  // A plain string, NOT new RegExp(`${WEB_ORIGIN}/login`): Playwright
-  // accepts a string and matches it exactly, whereas interpolating a host
-  // into a regex turns every dot in "helivanta.localhost" into a wildcard,
-  // so the assertion would also accept e.g. "helivantaXlocalhost".
+  // POST /logout revokes (#781), ends the Zitadel session and sets the
+  // session-end cookie before the browser navigates (#915 spec D4/D5), so
+  // the landing is the signed-out one with its button, never a start (#847).
   await page.waitForURL(`${WEB_ORIGIN}/login`, { timeout: 15_000 });
+  await expect(page.getByText("You are signed out.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+}
 
-  // Sign-out must end ZITADEL's SSO session, not merely Helivanta's own — or the
-  // next person at a shared ward terminal is signed in silently as the
-  // previous clinician. That defect was real and was fixed during #838
-  // (packages/ui/src/zitadel-session.ts), so it needs an assertion that
-  // cannot rot.
-  //
-  // It has to be checked with an authorize request carrying NO prompt.
-  // The landing page's Sign in button sends prompt=login (#847), which
-  // forces a credential form whether or not a session survives — so
-  // asserting on that form would pass vacuously and quietly stop testing
-  // the thing it names. A plain authorize is the only version of this
-  // check that can fail.
-  // Playwright runs from e2e/, so the bootstrap-written client id sits one
-  // level up. Read at run time rather than via an env var: make's -include
-  // of this same file is parsed before dev-infra creates it on a fresh
-  // clone, which is the staleness window scripts/lib/zitadel.mjs documents.
-  const clientId = readFileSync(
-    resolve(process.cwd(), "../dev/zitadel/secrets/zitadel.env"),
-    "utf8",
-  )
-    .split("=")[1]
-    .trim();
+// #781's replay test, rewritten for #915: the browser no longer holds an
+// id_token at all, so there is nothing in it to replay. What is asserted is
+// the absence itself, after sign-in and after sign-out, and that sign-out
+// deleted the Zitadel session the Helivanta session recorded (spec D4),
+// checked at Zitadel itself as spike 1 did.
+test("the browser holds no IdP credential, and sign-out deletes the Zitadel session", async ({
+  page,
+}) => {
+  await login(page);
+  expect(await storedCredentialKeys(page), "after sign-in").toEqual([]);
+  const sid = await recordedZitadelSession(page.context());
+  expect(sid, "the session records the Zitadel session it came from").toBeTruthy();
+  expect(await zitadelSessionStatus(sid!), "the Zitadel session lives before sign-out").toBe(200);
+
+  await signOutToLanding(page);
+  expect(await storedCredentialKeys(page), "after sign-out").toEqual([]);
+  expect(
+    await zitadelSessionStatus(sid!),
+    "sign-out must delete the Zitadel session (DELETE /v2/sessions/{sid}), not only Helivanta's",
+  ).toBe(404);
+
+  // UI-level only, on top of the check above: a plain authorize (no
+  // prompt) after sign-out shows the credential card rather than silently
+  // reaching the callback.
   const plainAuthorize =
-    `${ZITADEL_ORIGIN}/oauth/v2/authorize?client_id=${clientId}` +
-    `&redirect_uri=${encodeURIComponent(`${WEB_ORIGIN}/api/auth/callback`)}` +
+    `${ZITADEL_ORIGIN}/oauth/v2/authorize?client_id=${webClientId()}` +
+    `&redirect_uri=${encodeURIComponent(`${WEB_ORIGIN}/api/v1/auth/oidc/callback`)}` +
     `&response_type=code&scope=openid&state=s&nonce=n` +
     `&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256`;
-
   await page.goto(plainAuthorize);
-  await expect(
-    page.getByLabel(/Loginname|Email|Login Name/i).first(),
-    "a plain authorize after sign-out must prompt for credentials; reaching the callback " +
-      "silently means Zitadel's SSO session outlived sign-out and the next user at this " +
-      "terminal would be signed in as the previous one",
-  ).toBeVisible({ timeout: 15_000 });
-  // Storage inspection needs only the same origin. The login landing can
-  // start another remembered-account redirect; the public home page cannot.
-  await page.goto(`${WEB_ORIGIN}/`);
-  await expect(page).toHaveURL(`${WEB_ORIGIN}/`);
-
-  const leftover = await readStoredIdToken(page);
-  const restored = leftover
-    ? await page.evaluate(async (idToken) => {
-        const res = await fetch("/api/v1/auth/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id_token: idToken }),
-        });
-        if (!res.ok) return "session-refused";
-        const check = await fetch("/api/v1/iam/me/permissions");
-        return check.ok ? "RESTORED" : "api-refused";
-      }, leftover)
-    : "no-user";
-
-  expect(restored).not.toBe("RESTORED");
+  await expect(page.getByLabel("Email or username", { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
 });
 
-// The test above is necessary but NOT sufficient, and the gap is worth
-// stating: it passes the moment the stored oidc-client-ts session is
-// gone (or was never captured), which client-side removeUser() alone
-// guarantees. Comment out the server-side call in app/logout/route.ts
-// and it still passes — so it proves the client half and silently
-// assumes the server half.
-//
-// That assumption is the whole feature. Clearing browser state protects
-// the shared workstation; only the watermark protects a token that has
-// already left the browser — copied out of devtools, captured from a
-// proxy, or held by a native client. This test holds a valid, unexpired
-// ID token across the sign-out and replays it, so the only thing that
-// can refuse it is the server-side revocation watermark
+// Clearing the browser protects the shared workstation; only the watermark
+// protects a credential that has already left it. The session cookie is the
+// only credential left, so it is the one held across the sign-out and
+// replayed: only the server-side revocation can refuse it
 // (docs/superpowers/specs/2026-08-13-credential-revocation-design.md D1/D2).
-test("a token captured before sign-out is refused afterwards", async ({ page }) => {
+test("a session captured before sign-out is refused afterwards", async ({ page, playwright }) => {
   await login(page);
-  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+  const captured = (await page.context().cookies()).find(
+    (cookie) => cookie.name === "helivanta_session",
+  )?.value;
+  expect(captured, "precondition: a session cookie was issued").toBeTruthy();
 
-  const captured = await readStoredIdToken(page);
-  expect(captured, "precondition: a live ID token was captured before sign-out").toBeTruthy();
+  // A context of its own, holding only the replayed cookie.
+  const replay = await playwright.request.newContext({
+    baseURL: WEB_ORIGIN,
+    extraHTTPHeaders: { cookie: `helivanta_session=${captured}` },
+  });
+  try {
+    const probe = () => replay.get("/api/v1/iam/me/permissions");
+    expect((await probe()).status(), "the captured session works before sign-out").toBe(200);
 
-  // Precondition: the captured token works right now. Without this, a
-  // token that was never valid would make the post-sign-out refusal
-  // meaningless — the test would pass for the wrong reason.
-  const before = await page.evaluate(async (token) => {
-    const res = await fetch("/api/v1/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id_token: token }),
-    });
-    if (!res.ok) return "session-refused";
-    return (await fetch("/api/v1/iam/me/permissions")).ok ? "accepted" : "api-refused";
-  }, captured);
-  expect(before, "the captured token must be accepted before sign-out").toBe("accepted");
+    await signOutToLanding(page);
 
-  await signOut(page);
-  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).not.toBeVisible();
-
-  // The same token, still cryptographically valid and unexpired, replayed
-  // after sign-out. Its auth_time predates the watermark the sign-out
-  // wrote, so the API must refuse it. Browser state is irrelevant here:
-  // the token is supplied directly — `evaluate` just needs SOME live page
-  // to run `fetch` from, and sign-out's own redirect chain (Zitadel
-  // end_session -> /login -> authorize) is still actively navigating this
-  // one right after the click, so an `evaluate` landing exactly then can
-  // throw "Execution context was destroyed" — a real, retriable timing
-  // gap (same class this file's other test already retries for), not a
-  // wrong result.
-  let after: string | undefined;
-  for (let attempt = 1; attempt <= 5; attempt++) {
-    try {
-      after = await page.evaluate(async (token) => {
-        const res = await fetch("/api/v1/auth/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id_token: token }),
-        });
-        if (!res.ok) return "session-refused";
-        return (await fetch("/api/v1/iam/me/permissions")).ok ? "STILL-ACCEPTED" : "api-refused";
-      }, captured);
-      break;
-    } catch (err) {
-      if (!/Execution context was destroyed/.test(String(err)) || attempt === 5) throw err;
-      await page.waitForLoadState("domcontentloaded");
-    }
+    expect(
+      (await probe()).status(),
+      "a session captured before sign-out was still accepted afterwards; the watermark is not being written",
+    ).toBe(401);
+  } finally {
+    await replay.dispose();
   }
+});
 
-  expect(
-    after,
-    "a token captured before sign-out was still accepted afterwards; the server-side watermark is not being written, and clearing browser state is the only thing protecting the session",
-  ).not.toBe("STILL-ACCEPTED");
+// #847: signing out and then signing in as a DIFFERENT person is the
+// ordinary end of a shift on a shared terminal. A start racing the previous
+// session's teardown once failed it with "User not found in the system".
+// The next person uses the landing's own button, and nothing starts until
+// they press it.
+test("after a sign-out, a different person signs in from the landing's button", async ({
+  page,
+}) => {
+  await login(page, specAdmin());
+  const starts: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/v1/auth/oidc/start") starts.push(request.url());
+  });
+  await signOutToLanding(page);
+  // The landing stays put: no sign-in starts on arrival.
+  await page.waitForTimeout(2_000);
+  expect(starts, "nothing may start a sign-in while the signed-out landing is shown").toEqual([]);
+  await expect(page.getByText("You are signed out.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const next = specPharmacist();
+  await page.getByLabel("Email or username", { exact: true }).fill(next.email);
+  await page.getByLabel("Password", { exact: true }).fill(next.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible({
+    timeout: 30_000,
+  });
+  expect(starts, "the button started exactly one, unscoped, sign-in").toEqual([
+    `${WEB_ORIGIN}/api/v1/auth/oidc/start?purpose=email-login`,
+  ]);
+  const email = await page.evaluate(async () => {
+    const res = await fetch("/api/v1/iam/me/profile");
+    return res.ok ? ((await res.json()) as { email?: string }).email : `status ${res.status}`;
+  });
+  expect(email).toBe(next.email);
 });

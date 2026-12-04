@@ -576,6 +576,18 @@ export const ZONES: Zone[] = [
     ],
   },
   {
+    key: "docs",
+    label: "Documentation",
+    railLabel: "Docs",
+    icon: BookOpen,
+    href: "/docs",
+    permission: "public",
+    hue: "violet",
+    group: "admin",
+    width: "full",
+    pages: [{ label: "Documentation", href: "/docs", icon: BookOpen, permission: "public" }],
+  },
+  {
     key: "settings",
     label: "Settings",
     railLabel: "Settings",

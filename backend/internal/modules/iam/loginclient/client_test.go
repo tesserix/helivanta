@@ -72,20 +72,20 @@ func TestFinalizeReturnsCallbackURL(t *testing.T) {
 			w.Write([]byte(`{"session":{"id":"1","factors":{"password":{"verifiedAt":"2026-01-02T00:00:00Z"}}}}`))
 			return
 		}
-		w.Write([]byte(`{"callbackUrl":"http://localhost:4301/api/auth/callback?code=abc&state=s"}`))
+		w.Write([]byte(`{"callbackUrl":"http://localhost:4301/api/v1/auth/oidc/callback?code=abc&state=s"}`))
 	})
 	got, err := c.finalize(context.Background(), "V2_1", Session{ID: "1", Token: "t"}, sufficient{})
 	if err != nil {
 		t.Fatalf("finalize() error = %v", err)
 	}
-	if got != "http://localhost:4301/api/auth/callback?code=abc&state=s" {
+	if got != "http://localhost:4301/api/v1/auth/oidc/callback?code=abc&state=s" {
 		t.Errorf("callbackUrl = %q", got)
 	}
 }
 
 func TestAuthRequestParsesClientAndRedirect(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"authRequest":{"id":"V2_386477922262777863","clientId":"386401161701228551","scope":["openid"],"redirectUri":"http://localhost:4301/api/auth/callback","loginHint":"dr.patel@example.test"}}`))
+		w.Write([]byte(`{"authRequest":{"id":"V2_386477922262777863","clientId":"386401161701228551","scope":["openid"],"redirectUri":"http://localhost:4301/api/v1/auth/oidc/callback","loginHint":"dr.patel@example.test"}}`))
 	})
 	ar, err := c.AuthRequest(context.Background(), "V2_386477922262777863")
 	if err != nil {
@@ -553,7 +553,7 @@ func TestFinalizeEscapesAdversarialAuthRequestID(t *testing.T) {
 			return
 		}
 		gotRequestURI = r.RequestURI
-		w.Write([]byte(`{"callbackUrl":"http://localhost:4301/api/auth/callback?code=abc&state=s"}`))
+		w.Write([]byte(`{"callbackUrl":"http://localhost:4301/api/v1/auth/oidc/callback?code=abc&state=s"}`))
 	})
 	if _, err := c.finalize(context.Background(), adversarial, Session{ID: "1", Token: "t"}, sufficient{}); err != nil {
 		t.Fatalf("finalize() error = %v", err)

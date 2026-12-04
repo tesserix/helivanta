@@ -188,5 +188,18 @@ func TestStocktakeCapacityAt10000Buckets(t *testing.T) {
 		require.EqualValues(t, 99500, ledger.Units, "only the 500 observed shortages reduce the opening 100000 units")
 		return nil
 	}))
+	require.NoError(t, db.WithTenant(t.Context(), testutil.TenantA, func(tx *gorm.DB) error {
+		var costs []struct {
+			Function string
+			Calls    int64
+			TotalMS  float64
+			SelfMS   float64
+		}
+		if err := tx.Raw(`SELECT funcname AS function,calls,total_time AS total_ms,self_time AS self_ms FROM pg_stat_user_functions WHERE schemaname=current_schema() ORDER BY total_time DESC LIMIT 16`).Scan(&costs).Error; err != nil {
+			return err
+		}
+		t.Logf("capacity SQL function costs: %+v", costs)
+		return nil
+	}))
 	require.Less(t, postElapsed, 5*time.Second, "ADR-0073 post budget")
 }

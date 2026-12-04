@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { apiFetch } from "./client";
+import { membershipRequestOptions } from "./membership-commands";
+import type { AccountRequestScope } from "./account-scoped-request";
 import {
   pharmacyWardIndentInputSchema,
   pharmacyWardIndentIssueSummarySchema,
@@ -69,7 +71,10 @@ export type WardIndentOutletChoice = z.infer<typeof wardIndentOutletChoiceSchema
 export type WardIndentInput = z.infer<typeof pharmacyWardIndentInputSchema>;
 export type WardIndentStatus = WardIndent["status"];
 
-export type WardIndentDepartment = { hospitalId: string; departmentId: string };
+export type WardIndentDepartment = AccountRequestScope & {
+  hospitalId: string;
+  departmentId: string;
+};
 
 export const wardIndentsKey = (...parts: unknown[]): unknown[] => [
   "pharmacy",
@@ -93,11 +98,13 @@ async function list<T extends z.ZodTypeAny>(
   max: number,
   cursor: string | null,
   signal?: AbortSignal,
+  account?: AccountRequestScope,
 ) {
   const query = new URLSearchParams({ limit: String(max) });
   if (cursor !== null) query.set("cursor", z.string().min(1).max(2048).parse(cursor));
   const result = pageOf(row, max).parse(
     await apiFetch<unknown>(`${path}${path.includes("?") ? "&" : "?"}${query}`, {
+      ...(account ? membershipRequestOptions(account) : {}),
       cache: "no-store",
       signal,
     }),
@@ -121,6 +128,7 @@ export const fetchWardIndentOutlets = (
     20,
     cursor,
     signal,
+    d,
   );
 
 export const fetchWardIndents = (
@@ -135,6 +143,7 @@ export const fetchWardIndents = (
     50,
     cursor,
     signal,
+    d,
   );
 
 export async function fetchWardIndentOccupant(
@@ -148,7 +157,7 @@ export async function fetchWardIndentOccupant(
   return wardIndentOccupantSchema.parse(
     await apiFetch<unknown>(
       `${departmentRoot(d)}/outlets/${id.parse(outlet)}/ward-indent-occupant?${query}`,
-      { cache: "no-store", signal },
+      { ...membershipRequestOptions(d), cache: "no-store", signal },
     ),
   );
 }
@@ -164,6 +173,7 @@ export async function putWardIndent(
     await apiFetch<unknown>(
       `${departmentRoot(d)}/outlets/${id.parse(outlet)}/ward-indents/${id.parse(indent)}`,
       {
+        ...membershipRequestOptions(d),
         method: "PUT",
         body: JSON.stringify(body),
       },
@@ -183,7 +193,7 @@ export async function fetchWardIndent(
   const result = wardIndentSchema.parse(
     await apiFetch<unknown>(
       `${departmentRoot(d)}/outlets/${id.parse(outlet)}/ward-indents/${id.parse(indent)}`,
-      { cache: "no-store", signal },
+      { ...membershipRequestOptions(d), cache: "no-store", signal },
     ),
   );
   if (
@@ -200,7 +210,7 @@ export async function cancelWardIndent(d: WardIndentDepartment, outlet: string, 
   const result = wardIndentSchema.parse(
     await apiFetch<unknown>(
       `${departmentRoot(d)}/outlets/${id.parse(outlet)}/ward-indents/${id.parse(indent)}/cancellation`,
-      { method: "PUT", body: "{}" },
+      { ...membershipRequestOptions(d), method: "PUT", body: "{}" },
     ),
   );
   if (result.id !== indent) throw new Error("The receipt did not match the cancelled indent.");
@@ -268,8 +278,19 @@ export function wardIndentOutstanding(indent: Pick<WardIndent, "lines">) {
   return (indent.lines ?? []).some((line) => line.issued_units < line.requested_units);
 }
 
-export const fetchWardIndentScopes = (cursor: string | null, signal?: AbortSignal) =>
-  list("/iam/me/hospital-ward-indent-scopes", HospitalWorkScopeChoiceContract, 20, cursor, signal);
+export const fetchWardIndentScopes = (
+  account: AccountRequestScope,
+  cursor: string | null,
+  signal?: AbortSignal,
+) =>
+  list(
+    "/iam/me/hospital-ward-indent-scopes",
+    HospitalWorkScopeChoiceContract,
+    20,
+    cursor,
+    signal,
+    account,
+  );
 
 export const fetchWardIndentProducts = (
   d: WardIndentDepartment,
@@ -284,4 +305,5 @@ export const fetchWardIndentProducts = (
     50,
     cursor,
     signal,
+    d,
   );

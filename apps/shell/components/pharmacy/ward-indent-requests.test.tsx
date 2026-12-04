@@ -4,8 +4,19 @@ import { renderWithProviders as renderWithQuery } from "@helivanta/api/testing";
 import { NavigationGuardProvider } from "@helivanta/ui";
 import type { ReactElement } from "react";
 
-const renderWithProviders = (element: ReactElement) =>
-  renderWithQuery(<NavigationGuardProvider>{element}</NavigationGuardProvider>);
+const renderWithProviders = (element: ReactElement) => {
+  const original = globalThis.fetch;
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+    url.endsWith("/iam/me/permissions")
+      ? Promise.resolve(
+          new Response(
+            JSON.stringify({ tenant_id: ids.tenant, subject: "TEST-ward-requester", data: [] }),
+          ),
+        )
+      : original(url, init),
+  );
+  return renderWithQuery(<NavigationGuardProvider>{element}</NavigationGuardProvider>);
+};
 import { WardIndentRequests } from "./ward-indent-requests";
 
 const ids = {
@@ -287,4 +298,16 @@ it("requires a fresh bed lookup after following a ward-board hint", async () => 
   expect(screen.getByLabelText("Bed")).toHaveValue("B3");
   expect(screen.queryByRole("button", { name: "Raise indent" })).toBeNull();
   expect(screen.getByRole("button", { name: "Find patient" })).toBeVisible();
+});
+
+it("binds ward discovery to the active account", async () => {
+  const fetcher = vi.fn(async () => page([]));
+  vi.stubGlobal("fetch", fetcher);
+  renderWithProviders(<WardIndentRequests />);
+  await screen.findByText(/No department is assigned to you/);
+  const headers = new Headers(
+    (fetcher.mock.calls[0] as unknown as [string, RequestInit])[1]?.headers,
+  );
+  expect(headers.get("X-Helivanta-Expected-Tenant")).toBe(ids.tenant);
+  expect(headers.get("X-Helivanta-Expected-Subject")).toBe("TEST-ward-requester");
 });

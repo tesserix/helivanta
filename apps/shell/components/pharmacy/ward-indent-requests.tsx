@@ -6,6 +6,8 @@ import { Button, Input } from "@tesserix/web";
 import { z } from "zod";
 import {
   ApiError,
+  useApiQuery,
+  useTenantTransition,
   cancelWardIndent,
   fetchWardIndentOccupant,
   fetchWardIndentOutlets,
@@ -50,9 +52,40 @@ const searchSchema = z.object({ q: z.string().trim().max(60, "At most 60 charact
 export type WardIndentBedHint = { hospital: string; room: string; bed: string };
 
 export function WardIndentRequests({ initialBed }: { initialBed?: WardIndentBedHint } = {}) {
+  const transition = useTenantTransition();
+  const identity = useApiQuery<{ tenant_id: string; subject: string }>(
+    ["iam", "me", "permissions"],
+    "/iam/me/permissions",
+    { enabled: !transition },
+  );
+  if (transition) return <p role="status">Changing workspace…</p>;
+  if (identity.error)
+    return (
+      <RequestFailure
+        message="Could not verify your active account."
+        error={identity.error}
+        retry={() => void identity.refetch()}
+      />
+    );
+  if (!identity.data || identity.isFetching) return <p role="status">Checking ward account…</p>;
+  const account = { tenantId: identity.data.tenant_id, subject: identity.data.subject };
+  return (
+    <WardDepartments key={JSON.stringify(account)} account={account} initialBed={initialBed} />
+  );
+}
+
+function WardDepartments({
+  account,
+  initialBed,
+}: {
+  account: { tenantId: string; subject: string };
+  initialBed?: WardIndentBedHint;
+}) {
   const leave = useConfirmLeave();
-  const scopes = usePagedQuery(wardIndentsKey("scopes"), (cursor, signal) =>
-    fetchWardIndentScopes(cursor, signal),
+  const scopes = usePagedQuery(
+    wardIndentsKey("scopes", account),
+    (cursor, signal) => fetchWardIndentScopes(account, cursor, signal),
+    { retry: false, gcTime: 0 },
   );
   const [scopeId, setScopeId] = useState<string | null>(null);
   const scope = scopes.items.find((s) => s.id === scopeId) ?? null;
@@ -99,7 +132,11 @@ export function WardIndentRequests({ initialBed }: { initialBed?: WardIndentBedH
       {scope && (
         <Outlets
           key={scope.id}
-          department={{ hospitalId: scope.hospital_id, departmentId: scope.department_id }}
+          department={{
+            ...account,
+            hospitalId: scope.hospital_id,
+            departmentId: scope.department_id,
+          }}
           canRaise={scope.assigned_permissions.includes("pharmacy.indent.raise")}
           initialBed={initialBed?.hospital === scope.hospital_id ? initialBed : undefined}
         />

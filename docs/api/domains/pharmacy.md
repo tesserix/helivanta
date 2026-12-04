@@ -86,6 +86,14 @@ How a patient pays differs, and the module does not own that difference:
 
 The hierarchy is tenant → pharmacy organization → outlet, with optional hospital affiliations. Independent pharmacies do not need a fake hospital. Route permission and a current explicit outlet grant are separate. An affiliation, even a verified one, is neither patient consent nor prescription/stock authority. See [ADR-0024](../../adr/0024-pharmacy-ownership-and-outlet-tenancy.md), [country/trading boundaries](../../adr/0026-pharmaconnect-country-and-trading-boundaries.md) and [existing API detail](../../architecture/pharmaconnect-api.md).
 
+The outlet's nested drug-licence setup panel requires both `pharmacy_setup`
+and its canonical `pharmacy.licence_setup` classification (`pharmacy_catalogue`,
+matching the licence and renewal GET routes). It displays an explicit unavailable
+state and makes no licence requests when either capability is off. Loading,
+lookup failure and account transition withhold the reader; lookup failure offers
+retry. This does not enable a capability, approve a licence or change permissions
+(#1973).
+
 Pharmacy and outlet registration PUTs keep their caller-supplied registration ID
 on retry. Duplicate codes or registration references return `409 conflict` with
 `pharmacy code or registration reference already exists` or
@@ -851,6 +859,7 @@ The source is Drugs Rules 1945, Rule 65 (CDSCO 2022 compilation): Schedule H and
 
   Each refusal is 409 `not_sellable` with its reason. A sale whose allocation spans several batches is one dispensing. A replay dispenses nothing more.
 
+- **Released image evidence (#1467).** New G/H/H1 quotes and sales require at least one terminal `available` image for the exact tenant/outlet/prescription. Missing, pending, rejected or failed scans refuse with `409 not_sellable`. The new insert guard enforces the same rule independently of the handler. Images are retained and available status cannot be revoked under the existing lifecycle. Migration `0079_pharmacy_prescription_sale_evidence` preserves historical invoices and replay. Merge only after the two-person production licence journey (#1391) passes; release also requires #1406 worker acceptance and explicit migration approval.
 - **Database guarantees.** The sale-line guard locks the cited prescription line and checks product, date, units, dispensings and addresses itself. A line carries a citation exactly when its class is not `none`. A bug in the handler cannot dispense more than the prescriber allowed.
 - **Walk-in buyer.** A sale takes an optional `buyer: {name?, phone?}` (phone `^\+?[0-9]{6,15}$`). It is shown with the invoice to `pharmacy.sale.read` holders and never published.
 - **Not covered.** Directions to dispense at intervals (the pharmacist records the number of dispensings), an age limit (the rules set none), Schedule X and NDPS (#165, #171), and the H1 register report (#1062).

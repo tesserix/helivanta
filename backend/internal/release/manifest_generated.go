@@ -765,6 +765,7 @@ var routeCapabilities = map[string]string{"POST /v1/workforce/hospitals/:hospita
 	"GET /v1/workforce/assignment-authority-scopes":                                                                                         "department_teams",
 	"GET /v1/workforce/employment-review-authority-scopes":                                                                                  "staff_core",
 	"GET /v1/workforce/employment-review-scopes":                                                                                            "staff_core",
+	"GET /v1/workforce/workspace-context":                                                                                                   "baseline",
 	"GET /v1/workforce/hospitals":                                                                                                           "staff_core",
 	"PUT /v1/workforce/hospitals/:hospital":                                                                                                 "staff_core",
 	"GET /v1/workforce/hospitals/:hospital":                                                                                                 "staff_core",

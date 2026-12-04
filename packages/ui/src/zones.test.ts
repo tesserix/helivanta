@@ -3,7 +3,7 @@ import { ZONES, activePage, railName, visibleZones, type Zone } from "./zones";
 const permissionZones = (
   can: Parameters<typeof visibleZones>[0],
   zones?: Parameters<typeof visibleZones>[2],
-) => visibleZones(can, () => true, zones);
+) => visibleZones(can, () => true, zones, "hospital");
 
 // Mirrors the real can() semantics (packages/api/src/permissions.tsx):
 // "public" always resolves true, everything else must be explicitly
@@ -14,6 +14,40 @@ function canWith(granted: string[]): (permission: string) => boolean {
 }
 
 describe("visibleZones", () => {
+  it("uses onboarding type in addition to permissions and enabled modules", () => {
+    const paths = (kind: "hospital" | "pharmacy" | null) =>
+      visibleZones(
+        () => true,
+        () => true,
+        ZONES,
+        kind,
+      ).flatMap((zone) => zone.pages.map((page) => page.href));
+    const pharmacy = paths("pharmacy");
+    expect(pharmacy).toContain("/pharmacy/setup");
+    expect(pharmacy).toContain("/workforce/pharmacy-staff");
+    expect(pharmacy).toContain("/workforce/access");
+    for (const hospital of [
+      "/workforce",
+      "/workforce/postings",
+      "/workforce/credentials",
+      "/medicore/opd",
+      "/lab",
+      "/settings/organization",
+    ])
+      expect(pharmacy).not.toContain(hospital);
+    expect(paths("hospital")).toContain("/medicore/opd");
+    expect(paths("hospital")).toContain("/pharmacy/setup");
+    expect(paths(null)).not.toContain("/pharmacy/setup");
+    expect(paths(null)).not.toContain("/workforce");
+    expect(paths(null)).toContain("/settings/security");
+    const disabledPharmacy = visibleZones(
+      () => true,
+      (key) => key === "baseline",
+      ZONES,
+      "hospital",
+    );
+    expect(disabledPharmacy.some((zone) => zone.key === "pharmacy")).toBe(false);
+  });
   it("opens country policies for a reviewer without branding administration", () => {
     const settings = permissionZones(canWith(["workspace.country_policy.read"])).find(
       (zone) => zone.key === "settings",

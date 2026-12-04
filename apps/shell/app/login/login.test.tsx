@@ -2016,6 +2016,26 @@ describe("native security key (#1898)", () => {
       expect(assignSpy).not.toHaveBeenCalled();
     });
 
+    it("explains a localhost security-key origin rejection without offering a futile retry", async () => {
+      credentials.get.mockRejectedValue(new DOMException("Invalid RP ID", "SecurityError"));
+      const { fetchMock } = await signIn({
+        factor_required: ["security_key", "totp"],
+        security_key: { request_options: requestOptions },
+      });
+      expect(
+        await screen.findByText(
+          "This security key cannot be used from localhost. Use your authenticator app if enrolled, or start again with a password-only Local QA account.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Use your authenticator app instead" }),
+      ).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Start again" })).toBeEnabled();
+      expect(bodiesTo(fetchMock, "/auth/login/factor")).toEqual([]);
+      expect(assignSpy).not.toHaveBeenCalled();
+    });
+
     it("treats a key factor without request options as a failed sign-in", async () => {
       await signIn({ factor_required: ["security_key"] });
       expect(await screen.findByText(/Sign-in failed/i)).toBeInTheDocument();

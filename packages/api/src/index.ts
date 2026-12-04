@@ -343,3 +343,5 @@ export {
   type WardIndentDepartment,
   type PharmacyOutletRoot,
 } from "./ward-indents";
+export * from "./workspace-context";
+export * from "./use-workspace-context";

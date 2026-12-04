@@ -12,7 +12,7 @@ import (
 	"gorm.io/gorm"
 )
 
-const wardIndentMigration = "0079_pharmacy_ward_indents"
+const wardIndentMigration = "0080_pharmacy_ward_indents"
 
 var wardIndentTables = []string{"pharmacy_ward_indents", "pharmacy_ward_indent_lines", "pharmacy_ward_indent_issues"}
 
@@ -60,7 +60,7 @@ func TestWardIndentMigrationRefusesSealDrift(t *testing.T) {
 			}
 			before := state()
 			err := db.Migrate(t.Context(), []tenantdb.Migration{migration})
-			require.Error(t, err, "0079 must never bless a predecessor seal change")
+			require.Error(t, err, "0080 must never bless a predecessor seal change")
 			require.Equal(t, before, state(), "refusal must not leave tables, policies or re-pinned seals behind")
 		})
 	}
@@ -77,7 +77,7 @@ func TestWardIndentTablesCarryPurposeSeals(t *testing.T) {
 		}))
 		return s
 	}
-	require.Equal(t, sealState{true, true, true, true}, read(), "0079 re-pins every seal it extends")
+	require.Equal(t, sealState{true, true, true, true}, read(), "0080 re-pins every seal it extends")
 
 	for _, table := range wardIndentTables {
 		var forced bool

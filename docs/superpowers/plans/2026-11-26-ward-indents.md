@@ -6,7 +6,7 @@ until both are deployed.
 
 ## Fixed points
 
-- Migrations: Pharmacy `0079_pharmacy_ward_indents`, IAM `0065_iam_pharmacy_ward_indent_templates`.
+- Migrations: Pharmacy `0080_pharmacy_ward_indents`, IAM `0065_iam_pharmacy_ward_indent_templates`.
 - Capability: new `pharmacy_ward_indents` (owner Pharmacy, depends on `pharmacy_counter`),
   compiled ineligible. Every new route, both pages and the
   `staff.assignments.pharmacy_ward_indent` panel map to it.
@@ -31,7 +31,7 @@ until both are deployed.
    rows only, stocktake rows excluded, missing actor grant excluded, dependency failure `503`.
 5. **Release.** Capability, routes, pages and panel in `contracts/release-capabilities.json`;
    regenerate; test that provider-on still leaves the family locked.
-6. **Schema 0079.** Three tables, forced RLS, outlet and requester-frame policies, purpose
+6. **Schema 0080.** Three tables, forced RLS, outlet and requester-frame policies, purpose
    policies, catalogue purpose scope, triggers, seal checks before and re-pins after.
    Tests against the database: frame isolation, line immutability, transition guard, issue
    trigger (wrong occupancy, wrong tender, product not on indent, over-issue with the handler

@@ -407,6 +407,9 @@ describe("CounterSale", () => {
 
     await basketOfEight(user);
     expect(
+      screen.queryByRole("link", { name: "Manage prescription images (opens in a new tab)" }),
+    ).not.toBeInTheDocument();
+    expect(
       within(screen.getByRole("list", { name: "Basket" })).getByText(
         "TEST-PCM-500 · TEST Paracetamol × 8",
       ),
@@ -740,6 +743,59 @@ describe("CounterSale", () => {
       ([url, init]) => /\/sales\/[0-9a-f-]{36}$/.test(url) && init?.method === "PUT",
     );
     expect(JSON.parse(String(put?.[1]?.body)).lines).toEqual([cited]);
+  });
+
+  it("retains a prescription basket and offers scoped evidence recovery before retrying its quote", async () => {
+    const rxLine = { ...line, regulatory_class: "H", prescription_id: rxId, prescription_line: 1 };
+    let released = false;
+    const fetcher = fixture({
+      rxClass: "H",
+      quote: () =>
+        released
+          ? new Response(JSON.stringify({ ...totals, lines: [rxLine] }))
+          : new Response(
+              JSON.stringify({
+                error: "not_sellable",
+                message: "Schedule H needs a released prescription image",
+              }),
+              { status: 409 },
+            ),
+    });
+    const { user } = renderWithProviders(
+      <CounterSale scope={scope} canSell canManageProfile={false} />,
+    );
+    await chooseOption(user, await screen.findByLabelText("Product"), /TEST-PCM-500/);
+    await chooseOption(
+      user,
+      await screen.findByLabelText("Prescription (Schedule H)"),
+      /TEST Ravi Kumar/,
+    );
+    await user.click(screen.getByRole("button", { name: "Add to basket" }));
+    await user.click(screen.getByRole("button", { name: "Price basket" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("released prescription image");
+    const recovery = screen.getByRole("link", {
+      name: "Manage prescription images (opens in a new tab)",
+    });
+    expect(recovery).toHaveAttribute(
+      "href",
+      `/pharmacy/prescriptions?pharmacy=${scope.pharmacyId}&outlet=${scope.outletId}`,
+    );
+    expect(recovery).toHaveAttribute("target", "_blank");
+    expect(recovery).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByRole("list", { name: "Basket" })).toHaveTextContent("on prescription");
+    expect(screen.queryByRole("button", { name: "Post sale" })).not.toBeInTheDocument();
+    released = true;
+    await user.click(screen.getByRole("button", { name: "Price basket" }));
+    expect(await screen.findByRole("button", { name: "Post sale" })).toBeEnabled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    const quotes = fetcher.mock.calls.filter(([url]) => String(url).endsWith("/sales/quote"));
+    expect(quotes).toHaveLength(2);
+    expect(quotes[1][1]?.body).toBe(quotes[0][1]?.body);
+    expect(
+      fetcher.mock.calls.some(
+        ([url, init]) => /\/sales\/[0-9a-f-]{36}$/.test(url) && init?.method === "PUT",
+      ),
+    ).toBe(false);
   });
 
   it("tells which register serial goes on which prescription (#1062)", async () => {

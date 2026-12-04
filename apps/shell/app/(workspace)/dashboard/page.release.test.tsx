@@ -71,10 +71,18 @@ const incompleteHospital = {
   business_profile_complete: false,
 };
 
-function mockOwner(read: () => Response, hospitals: unknown[] = []) {
+function mockOwner(
+  read: () => Response,
+  hospitals: unknown[] = [],
+  kind: string | (() => Response) = "hospital",
+) {
   // The prompt needs the hospital manager permission no page declares.
   const granted = hospitals.length ? [...permissions, "workforce.hospital.manage"] : permissions;
   vi.stubGlobal("fetch", async (url: string) => {
+    if (url.endsWith("/workforce/workspace-context"))
+      return typeof kind === "function"
+        ? kind()
+        : Response.json({ tenant_id: scope.tenantId, subject: scope.subject, kind });
     if (url.includes("/workforce/hospitals?") || url.includes("/pharmacy/pharmacies?"))
       return Response.json({
         data: url.includes("/workforce/hospitals?") ? hospitals : [],
@@ -131,6 +139,44 @@ afterEach(() => {
   act(() => cancelTenantTransition());
   vi.unstubAllGlobals();
   window.localStorage.clear();
+});
+
+it("keeps an independent pharmacy owner's dashboard free of hospital-only shortcuts", async () => {
+  mockOwner(() => Response.json(releaseSnapshotForTest(scope, mvp)), [], "pharmacy");
+  mountReleaseDashboard();
+  await screen.findByText("Test availability settled");
+  await waitFor(() =>
+    expect(cardPaths()).toEqual(
+      [
+        "/docs",
+        "/pharmacy/setup",
+        "/pharmacy/staff",
+        "/pharmacy/stocktake-recovery",
+        "/settings/branding",
+        "/settings/security",
+        "/workforce/access",
+        "/workforce/pharmacy-staff",
+      ].sort(),
+    ),
+  );
+});
+
+it("withholds product shortcuts until unavailable onboarding context recovers", async () => {
+  let refused = true;
+  mockOwner(
+    () => Response.json(releaseSnapshotForTest(scope, mvp)),
+    [],
+    () =>
+      refused
+        ? Response.json({ error: "workspace_context_unavailable" }, { status: 503 })
+        : Response.json({ tenant_id: scope.tenantId, subject: scope.subject, kind: "hospital" }),
+  );
+  const { user } = mountReleaseDashboard();
+  expect(await screen.findByText("Your workspace type could not be verified.")).toBeVisible();
+  expect(cardPaths()).toEqual(["/docs", "/settings/branding", "/settings/security"]);
+  refused = false;
+  await user.click(screen.getByRole("button", { name: /^Try again$/ }));
+  await waitFor(() => expect(cardPaths()).toEqual(mvpCards));
 });
 
 it("shows only enabled MVP cards when recovery is eligible and the owner has every permission", async () => {

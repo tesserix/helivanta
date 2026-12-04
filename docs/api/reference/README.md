@@ -988,7 +988,7 @@ Migration table declarations:
 - `0076_pharmacy_verification_policy_preparation`: `pharmacy_verification_policy_drafts`.
 - `0077_pharmacy_barcodes`: `pharmacy_product_barcodes`.
 - `0078_pharmacy_business_profiles`: `pharmacy_business_profiles`.
-- `0079_pharmacy_ward_indents`: `pharmacy_ward_indents`, `pharmacy_ward_indent_lines`, `pharmacy_ward_indent_issues`.
+- `0080_pharmacy_ward_indents`: `pharmacy_ward_indents`, `pharmacy_ward_indent_lines`, `pharmacy_ward_indent_issues`.
 
 ## payments
 
@@ -1844,6 +1844,7 @@ Source: [backend/internal/modules/workforce/module.go](../../../backend/internal
 | GET | `/v1/workforce/suppliers/:supplier` | `workforce.supplier.manage` | false | false |
 | PUT | `/v1/workforce/suppliers/:supplier` | `workforce.supplier.manage` | false | false |
 | GET | `/v1/workforce/suppliers` | `public` | true | false |
+| GET | `/v1/workforce/workspace-context` | `public` | false | false |
 
 Published subjects:
 

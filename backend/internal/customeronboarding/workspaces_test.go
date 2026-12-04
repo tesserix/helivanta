@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -46,7 +47,10 @@ func TestExistingCustomerWorkspaceCreatesOnlyOwnedResourcesAndNeverRestoresRevok
 
 func verifyCustomerWorkspaceOwnership(t *testing.T, existingOwner bool) {
 	t.Helper()
-	_, db, _, ctx := testutil.NewHarness(t, testutil.HarnessOptions{Modules: []platform.Module{iam.New(nil), pharmacy.New(), workforce.New()}})
+	r, db, _, ctx := testutil.NewHarness(t, testutil.HarnessOptions{
+		Modules: []platform.Module{iam.New(nil), pharmacy.New(), workforce.New()},
+		Tokens:  map[string]string{"onboarding-a": testutil.TenantA, "onboarding-b": testutil.TenantB},
+	})
 	ctx = tenantdb.WithActor(ctx, "synthetic-customer-setup-reviewer")
 	deps := platform.Deps{DB: db, PharmacyEmployers: pharmacy.New().PharmacyEmployers(db)}
 	authority := iam.NewCustomerWorkspaceAuthority(deps)
@@ -106,6 +110,13 @@ func verifyCustomerWorkspaceOwnership(t *testing.T, existingOwner bool) {
 		require.NoError(t, receipt.Validate())
 		require.Equal(t, customercontract.Ready, receipt.State)
 		require.Equal(t, in.ResourceID, receipt.ResourceID)
+		contextToken := "onboarding-a"
+		if kind == customercontract.Pharmacy {
+			contextToken = "onboarding-b"
+		}
+		workspaceContext := testutil.Do(r, "GET", "/v1/workforce/workspace-context", contextToken, "")
+		require.Equal(t, 200, workspaceContext.Code, workspaceContext.Body.String())
+		require.JSONEq(t, fmt.Sprintf(`{"tenant_id":%q,"subject":%q,"kind":%q}`, tenant, "user-"+contextToken, kind), workspaceContext.Body.String())
 
 		require.NoError(t, db.WithTenant(ctx, tenant, func(tx *gorm.DB) error {
 			table := "workforce_hospitals"

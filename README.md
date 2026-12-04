@@ -24,6 +24,11 @@ current implementation.
 
 ## Quick start
 
+For a local UI/API setup that reuses **real Zitadel and GKE infrastructure**, see
+[remote QA development](docs/development/remote-qa.md). Start with `make qa` or
+`make qa-compose`; read-only is the default. The legacy `make up` workflow below
+continues to run local infrastructure.
+
 Requires Docker, Go 1.27.4, Node 24, the version in `.nvmrc` (`corepack enable`). No registry
 credentials: `@tesserix/web` is published to the public npm registry, so
 `pnpm install` on a fresh clone needs nothing but network access.

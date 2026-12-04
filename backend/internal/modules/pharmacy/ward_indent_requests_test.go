@@ -3,12 +3,37 @@ package pharmacy
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"github.com/tesserix/helivanta/internal/platform"
+	"github.com/tesserix/helivanta/pkg/authn"
 )
+
+func TestWardIndentCommandBodiesReachAuthorization(t *testing.T) {
+	for _, chunked := range []bool{false, true} {
+		t.Run(map[bool]string{false: "content length", true: "chunked"}[chunked], func(t *testing.T) {
+			router := gin.New()
+			router.Use(func(c *gin.Context) {
+				c.Set("authn.principal", authn.Principal{TenantID: "0199e000-0000-4000-8000-000000000001", Subject: "TEST-requester"})
+			})
+			wardIndentRoutes(platform.NewRouter(router.Group("/v1/pharmacy"), stockHoldRegistrationOnly{}), &catalogueHandlers{})
+			body := `{"occupancy_id":"0199e000-0000-7000-8000-000000000005","lines":[{"product_id":"0199e000-0000-7000-8000-000000000006","requested_units":2}]}`
+			req := httptest.NewRequest(http.MethodPut, wardIndentBase+"/outlets/0199e000-0000-7000-8000-000000000003/ward-indents/0199e000-0000-7000-8000-000000000004", strings.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			if chunked {
+				req.ContentLength = -1
+				req.TransferEncoding = []string{"chunked"}
+			}
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, req)
+			require.Equal(t, http.StatusServiceUnavailable, response.Code, response.Body.String())
+			require.Contains(t, response.Body.String(), "authorization_unavailable", "valid commands reach the fail-closed authority boundary")
+		})
+	}
+}
 
 const wardIndentBase = "/v1/pharmacy/hospitals/0199e000-0000-4000-8000-000000000001/departments/0199e000-0000-7000-8000-000000000002"
 

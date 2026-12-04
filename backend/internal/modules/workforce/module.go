@@ -418,6 +418,7 @@ func (*Module) Routes(r *platform.Router, deps platform.Deps) {
 	registerSupplierStaffRoutes(r, h)
 	registerIndependentIdentityRoutes(r, h)
 	registerStaffMFARecovery(r, h)
+	r.Group("/workforce").GET("/workspace-context", authz.Public, h.workspaceContext)
 	hospitals := r.Group("/workforce/hospitals")
 	g := hospitals.Establishment(hospitalEstablishmentKind, hospitalEstablishmentKind, h.establishmentAdmission(hospitalEstablishmentKind))
 	pharmacyFamily := r.Group("/workforce/pharmacies")

@@ -86,6 +86,14 @@ How a patient pays differs, and the module does not own that difference:
 
 The hierarchy is tenant → pharmacy organization → outlet, with optional hospital affiliations. Independent pharmacies do not need a fake hospital. Route permission and a current explicit outlet grant are separate. An affiliation, even a verified one, is neither patient consent nor prescription/stock authority. See [ADR-0024](../../adr/0024-pharmacy-ownership-and-outlet-tenancy.md), [country/trading boundaries](../../adr/0026-pharmaconnect-country-and-trading-boundaries.md) and [existing API detail](../../architecture/pharmaconnect-api.md).
 
+The outlet's nested drug-licence setup panel requires both `pharmacy_setup`
+and its canonical `pharmacy.licence_setup` classification (`pharmacy_catalogue`,
+matching the licence and renewal GET routes). It displays an explicit unavailable
+state and makes no licence requests when either capability is off. Loading,
+lookup failure and account transition withhold the reader; lookup failure offers
+retry. This does not enable a capability, approve a licence or change permissions
+(#1973).
+
 Pharmacy and outlet registration PUTs keep their caller-supplied registration ID
 on retry. Duplicate codes or registration references return `409 conflict` with
 `pharmacy code or registration reference already exists` or

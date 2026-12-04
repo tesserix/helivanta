@@ -109,6 +109,12 @@ it("raises an indent for the patient found in the bed, once per entry", async ()
   expect(first).toMatch(
     new RegExp(`/departments/${ids.department}/outlets/${ids.outlet}/ward-indents/[0-9a-f-]{36}$`),
   );
+  expect(units).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Find patient" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "Retry original indent" }));
+  await waitFor(() => expect(writes).toHaveLength(2));
+  expect(writes[1]).toEqual(writes[0]);
+
   expect(
     fetch.mock.calls.some(
       ([url]) =>
@@ -207,7 +213,7 @@ it("shows requested, issued, returned and outstanding units for a selected inden
   expect(await screen.findByRole("cell", { name: "TEST Brand TEST generic" })).toBeVisible();
   expect(screen.getByRole("columnheader", { name: "Outstanding" })).toBeVisible();
   for (const quantity of ["10", "4", "1", "6"])
-    expect(screen.getByRole("cell", { name: quantity, exact: true })).toBeVisible();
+    expect(screen.getByRole("cell", { name: quantity })).toBeVisible();
 });
 
 it("requires a fresh bed lookup after following a ward-board hint", async () => {

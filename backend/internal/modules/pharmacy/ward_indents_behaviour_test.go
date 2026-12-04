@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -277,4 +278,52 @@ func TestWardIndentReturnKeepsIssueHistoryAndQuarantinesUnits(t *testing.T) {
 	}))
 	foreign := do(w.r, "GET", licencePath("/ward-indents/"+indent.id+"/issues"), "foreign", "")
 	require.Equal(t, http.StatusNotFound, foreign.Code, foreign.Body.String())
+}
+
+func TestWardIndentFinalIssueClosesAutomatically(t *testing.T) {
+	w := newSaleWorld(t, true)
+	product := w.product(t, "TEST-IND-COMPLETE", "none")
+	w.shelve(t, product, "2028-06-30", 12500, 30)
+	d := newWard(t, w)
+	d.verify()
+	stay := d.admit("R-COMPLETE", "B-COMPLETE")
+	indent, err := raiseWardIndent(t, w, d, stay, map[string]int{product: 2})
+	require.NoError(t, err)
+	posted := do(w.r, "PUT", salePath("/"+uuid.Must(uuid.NewV7()).String()), "pharmacist", issueBody(product, stay.occupancy, indent.id, 2))
+	require.Equal(t, http.StatusCreated, posted.Code, posted.Body.String())
+	status, issued := wardIndentState(t, w, indent.id)
+	require.Equal(t, 2, issued)
+	require.Equal(t, "closed", status, "fulfilling every line completes the indent without another command")
+}
+
+func TestWardIndentQueuePagesOldestRequestsFirst(t *testing.T) {
+	w := newSaleWorld(t, true)
+	product := w.product(t, "TEST-IND-QUEUE", "none")
+	d := newWard(t, w)
+	d.verify()
+	stay := d.admit("R-QUEUE", "B-QUEUE")
+	first, err := raiseWardIndent(t, w, d, stay, map[string]int{product: 2})
+	require.NoError(t, err)
+	second, err := raiseWardIndent(t, w, d, stay, map[string]int{product: 2})
+	require.NoError(t, err)
+	path := licencePath("/ward-indents?status=open&limit=1")
+	response := do(w.r, "GET", path, "pharmacist", "")
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	var page struct {
+		Data []struct{ ID string }
+		Page struct {
+			HasMore    bool   `json:"has_more"`
+			NextCursor string `json:"next_cursor"`
+		}
+	}
+	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &page))
+	require.Len(t, page.Data, 1)
+	require.Equal(t, first.id, page.Data[0].ID)
+	require.True(t, page.Page.HasMore)
+	response = do(w.r, "GET", path+"&cursor="+url.QueryEscape(page.Page.NextCursor), "pharmacist", "")
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &page))
+	require.Len(t, page.Data, 1)
+	require.Equal(t, second.id, page.Data[0].ID)
+	require.False(t, page.Page.HasMore)
 }

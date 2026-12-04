@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   ApiError,
   countryProfile,
+  capabilityForPage,
   useApiQuery,
   useApiPagedQuery,
   usePermissions,
@@ -467,7 +468,11 @@ function OutletPharmacy({
               can("pharmacy.indent.fulfil") &&
               can("pharmacy.sale.create")
             }
-            canReturn={access.data?.level === "editor" && can("pharmacy.sale.return")}
+            canReturn={
+              access.data?.level === "editor" &&
+              can("pharmacy.sale.return") &&
+              release.available(capabilityForPage("/pharmacy/returns"))
+            }
           />
         ) : (
           <p>You do not have permission to fulfil ward indents.</p>

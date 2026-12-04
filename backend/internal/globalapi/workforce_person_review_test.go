@@ -2599,6 +2599,8 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 						wardIndentFixture := assertWardIndentRequesterHTTP(t, db, call, hospital, departmentID, maker, recipient, postingRootReviewer)
 						if os.Getenv("HELIVANTA_WARD_INDENT_BROWSER_URL") != "" {
 							func() {
+								require.NoError(t, graph.GrantTenantRole(ctx, testutil.TenantA, authz.RolePharmacist))
+								require.NoError(t, graph.GrantTenantRole(ctx, testutil.TenantA, authz.RolePharmacyOwner))
 								require.NoError(t, graph.GrantRole(ctx, testutil.TenantA, checker, authz.RolePharmacist))
 								require.NoError(t, graph.GrantRole(ctx, testutil.TenantA, checker, authz.RolePharmacyOwner))
 								require.NoError(t, graph.RevokeRole(ctx, testutil.TenantA, checker, authz.RoleTenantAdmin))

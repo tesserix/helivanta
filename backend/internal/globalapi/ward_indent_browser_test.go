@@ -81,6 +81,7 @@ func assertWardIndentBrowser(t *testing.T, db *tenantdb.DB, files *attachments.G
 	source, err := release.DevelopmentFixture("dev", "http://auth.tesserix.localhost:20080", "true")
 	require.NoError(t, err)
 	require.NoError(t, source.Refresh(t.Context()))
+	go source.Run(t.Context())
 	snapshot.GET("/v1/workspace/release-capabilities", authn.Middleware(verifier, iam.NewRevocationChecker(db)), source.Capabilities)
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

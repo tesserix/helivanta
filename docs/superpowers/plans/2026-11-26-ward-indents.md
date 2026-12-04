@@ -1,7 +1,7 @@
 # Ward indents, slice 1 (patient indents) — plan
 
 Issue: #1682. Design: [ward indents](../specs/2026-11-26-ward-indents-design.md).
-Status: in delivery. Slice 2 (ward-stock indents) follows in its own PR; #1682 stays open
+Status: delivered behind the ineligible capability; the ward-board link and the browser journey follow separately. Slice 2 (ward-stock indents) follows in its own PR; #1682 stays open
 until both are deployed.
 
 ## Fixed points

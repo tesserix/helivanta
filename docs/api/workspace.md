@@ -2,6 +2,31 @@
 
 The shell remains Next.js 16 / React 19 with Tailwind CSS 4. `/workforce` reads and writes the workforce API; `/settings/branding` edits the signed-in tenant's published branding. No sample records are bundled into either screen.
 
+## Onboarding context and navigation (#1967)
+
+`GET /api/v1/workforce/workspace-context` is a Workforce-owned, authenticated
+Global API projection of the initial onboarding registration. It returns
+`{tenant_id, subject, kind}`, with the canonical onboarding kind `hospital` or
+`pharmacy`. Any current tenant member may read this minimal metadata; it discloses
+no employer identifiers, Staff details or professional authority. Supplied query
+parameters are rejected (400). Expected-tenant/account drift is 409. Missing,
+ambiguous or unavailable initial registration is
+`503 workspace_context_unavailable`; all responses are `Cache-Control: no-store`.
+
+The owner reads only its tenant's initial establishment anchored by the retained
+`workforce_workspace_onboarding / workspace_initialized` audit. Later hospitals,
+pharmacies, permissions and access grants do not redefine the onboarding kind.
+Dashboard and rail use the same zone/page kind declarations, intersected with
+current effective release capabilities and permissions. Hospital workspaces can
+show enabled hospital and pharmacy modules. Independent pharmacy workspaces show
+pharmacy modules, Pharmacy Staff and shared account/security/documentation tools.
+Unknown or switched context withholds product-specific shortcuts and offers a
+retry on the dashboard. Baseline security remains reachable. This is navigation
+context, not a new authorization or tenant-module subscription system.
+
+The new read and navigation behavior require coordinated API/Shell release;
+candidate tests and source registration alone are not deployed acceptance.
+
 | Route                               | Authorization and behavior                                                             |
 | ----------------------------------- | -------------------------------------------------------------------------------------- |
 | `GET /api/v1/workforce/hospitals`   | Signed session, current tenant membership, explicit hospital grants; cursor pagination |

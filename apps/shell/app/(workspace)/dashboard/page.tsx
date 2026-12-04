@@ -1,7 +1,7 @@
 "use client";
 
-import { usePermissions, useReleaseCapabilities } from "@helivanta/api";
-import { PanelLink, visibleZones, type Zone, type ZoneHue } from "@helivanta/ui";
+import { usePermissions, useReleaseCapabilities, useWorkspaceContext } from "@helivanta/api";
+import { PanelLink, RequestFailure, visibleZones, type Zone, type ZoneHue } from "@helivanta/ui";
 import { StocktakeWorkShortcut } from "@/components/pharmacy/stocktake-work-shortcut";
 import { BusinessProfilePrompt } from "@/components/organization/business-profile-prompt";
 import { OperationalDashboard } from "@/components/dashboard/operational-dashboard";
@@ -83,11 +83,19 @@ function cardsFor(zones: Zone[]) {
 export default function Dashboard() {
   const { can } = usePermissions();
   const release = useReleaseCapabilities();
-  const cards = cardsFor(visibleZones(can, release.available));
+  const workspace = useWorkspaceContext();
+  const cards = cardsFor(visibleZones(can, release.available, undefined, workspace.kind));
 
   return (
     <>
-      {release.available("unreleased") && <OperationalDashboard />}
+      {workspace.kind === "hospital" && release.available("unreleased") && <OperationalDashboard />}
+      {workspace.error && (
+        <RequestFailure
+          message="Your workspace type could not be verified."
+          error={workspace.error}
+          retry={workspace.refresh}
+        />
+      )}
       <BusinessProfilePrompt />
       <StocktakeWorkShortcut />
       <div className="mb-6 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">

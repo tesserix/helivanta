@@ -779,6 +779,7 @@ var unpaginatedGETAllowlist = map[string]string{
 	"GET /privacy/requests/:request":                                                "one principal-owned or current-officer case; collections use ListRoute",
 	"GET /mediconnect/account":                                                      "one current-subject account, with tenant membership and subject RLS",
 	"GET /workspace/branding":                                                       "single current-tenant branding document",
+	"GET /workforce/workspace-context":                                              "one current-tenant onboarding-kind document; no employer or Staff collection",
 	"GET /workforce/hospitals/:hospital/staff/:id":                                  "single hospital-local staff entry",
 	"GET /workforce/pharmacies/:pharmacy/staff/:id":                                 "single pharmacy-local staff entry",
 	"GET /workforce/pharmacies/:pharmacy/staff/:id/enrollment":                      "single pharmacy Staff profile, with bounded child records",

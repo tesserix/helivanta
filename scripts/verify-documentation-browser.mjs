@@ -134,7 +134,10 @@ try {
     fullPage: true,
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByText("Browse documentation topics", { exact: true }).click();
+  await page
+    .getByText("Browse documentation topics", { exact: true })
+    .filter({ visible: true })
+    .click();
   await expect(
     page.getByRole("navigation", { name: "Documentation topics" }).filter({ visible: true }),
   ).toBeVisible();

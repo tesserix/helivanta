@@ -368,3 +368,12 @@ all WITH CHECK expressions, policy roles and restrictive purpose policies remain
 retained. Hosted predecessor/new visibility and unexpected-predecessor refusal,
 both ownership regressions and the original performance gate remain required.
 No source-review entry claims this migration is already approved or deployed.
+
+## Workspace-type registration recheck — 4 December 2026
+
+For #1967, the Workforce module's only registration change adds the read-only
+`/workforce/workspace-context` projection. The existing route registrations,
+middleware, dependencies and Staff authority checks are unchanged. Affected
+source pins were refreshed after comparing that one-line diff; existing review
+classifications and remaining runtime obligations are preserved. The new minimal
+tenant onboarding metadata supplies no Staff, clinical or operating authority.

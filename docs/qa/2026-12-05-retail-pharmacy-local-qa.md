@@ -43,6 +43,10 @@ Five additional local browser cases passed: hospital pharmacy/outlet registratio
 with no implicit operating access, low-stock minimum persistence/disable,
 outlet detail/reload at 1366 and 1920 pixels, and phone Back navigation. These
 use seeded identities/API fixture setup and do not prove fresh retail signup.
+A sixth live local browser case passed retail organisation/owner required-field
+validation, invalid-email refusal, zero premature submissions, and preservation
+of pharmacy/state/owner values when moving back between steps. The separate
+fresh-admission case still fails on actual HTTP 403.
 Seven focused signup/profile/registry/licence component files passed 82 tests.
 
 ## Case matrix
@@ -54,7 +58,7 @@ Seven focused signup/profile/registry/licence component files passed 82 tests.
 | AUTH-01 | Fresh password login issues a real session for the expected tenant                         | Passed against the remote QA owner using private credentials                                                                                   |
 | AUTH-02 | Reload keeps the session; sign-out refuses protected reads                                 | Passed remotely; local seeded password sign-ins also passed in five pharmacy browser cases; local sign-out/renewal remains separate acceptance |
 | RET-01  | Choose independent pharmacy and Odisha; valid owner submits to the real local signup owner | Failed: real UI submission returned 403; #1982                                                                                                 |
-| RET-02  | Required organisation/owner fields fail inline; back/forward preserves safe inputs         | Existing signup component/browser contract tests cover these states; not a native provisioning proof                                           |
+| RET-02  | Required organisation/owner fields fail inline; back/forward preserves safe inputs         | Passed through the real local UI; component coverage also passes; not a native provisioning proof                                              |
 | RET-03  | One-use email proof is delivered to a private local mailbox and cannot be replayed         | Blocked by RET-01/local owner integration; no real email sent                                                                                  |
 | RET-04  | Password setup completes the native owner and leads to sign-in                             | Blocked by RET-03; mocked password responses do not count                                                                                      |
 | RET-05  | Workspace reports kind=pharmacy and has no fabricated hospital authority                   | Blocked by RET-01; existing remote QA context 503 is a failed prerequisite                                                                     |
@@ -80,7 +84,9 @@ The dedicated configuration fixes the browser origin to the local app, checks
 the real local OIDC issuer before submission, refuses external browser requests,
 uses unique `.invalid` synthetic owner addresses and intercepts no successful
 API responses. It records no video, trace, credentials or session storage.
-The test asserts HTTP 202 from actual signup and a real email-action screen.
+One case checks real form validation and back navigation without submitting
+invalid data. The admission case asserts HTTP 202 from actual signup and a real
+email-action screen.
 It is an admission test, not the unimplemented verification/provisioning journey.
 It is opt-in because it requires the running local stack; it is not part of the
 mock-backed `customer-signup.spec.ts` suite.

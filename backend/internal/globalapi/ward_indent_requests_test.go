@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	medicorecontract "github.com/tesserix/helivanta/internal/modules/medicore/contract"
 	patientmastercontract "github.com/tesserix/helivanta/internal/modules/patientmaster/contract"
@@ -61,9 +60,9 @@ func assertWardIndentRequesterHTTP(t *testing.T, db *tenantdb.DB, call func(*tes
 	require.True(t, found, "verified outlet appears without an outlet grant to the requester")
 	target := root + "/outlets/" + outlet
 	call(t, "GET", target+"/ward-indent-products?limit=50", reader, nil, 200)
-	occupancy, admission, patient := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	occupancy, admission, patient := v7(), v7(), v7()
 	deliver("pharmacy-patient-registered", patientmastercontract.TypePatientRegistered, patientmastercontract.PatientRegisteredData{PatientID: patient, HospitalID: hospital})
-	deliver("pharmacy-bed-occupancy-started", "BedOccupancyStarted", medicorecontract.BedOccupancyStartedData{OccupancyID: occupancy, AdmissionID: admission, PatientID: patient, HospitalID: hospital, WardID: uuid.NewString(), RoomID: uuid.NewString(), BedID: uuid.NewString(), WardCode: "SYN-W", RoomCode: "SYN-R", BedCode: "SYN-B", StartedAt: time.Now().UTC().Format(time.RFC3339Nano)})
+	deliver("pharmacy-bed-occupancy-started", "BedOccupancyStarted", medicorecontract.BedOccupancyStartedData{OccupancyID: occupancy, AdmissionID: admission, PatientID: patient, HospitalID: hospital, WardID: v7(), RoomID: v7(), BedID: v7(), WardCode: "SYN-W", RoomCode: "SYN-R", BedCode: "SYN-B", StartedAt: time.Now().UTC().Format(time.RFC3339Nano)})
 	call(t, "GET", target+"/ward-indent-occupant?room_code=SYN-R&bed_code=SYN-B", requester, nil, 200)
 	call(t, "GET", target+"/ward-indent-occupant?bed_code=EMPTY", requester, nil, 404)
 	path := target + "/ward-indents/" + v7()

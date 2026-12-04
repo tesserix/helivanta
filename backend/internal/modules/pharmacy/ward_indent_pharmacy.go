@@ -16,8 +16,11 @@ import (
 	"github.com/tesserix/helivanta/pkg/pagination"
 )
 
+// WardIndentView exposes the embedded fields to GORM's queue scanner.
+type WardIndentView = wardIndentView
+
 type wardIndentQueueView struct {
-	wardIndentView
+	WardIndentView
 	OccupancyID uuid.UUID `json:"occupancy_id"`
 }
 
@@ -76,7 +79,7 @@ func readFulfilmentIndent(tx *gorm.DB, tenant string, outlet, id uuid.UUID, lock
 		return wardIndentQueueView{}, err
 	}
 	view, err := readWardIndent(tx, tenant, outlet, ids.HospitalID, ids.DepartmentID, id, lock)
-	return wardIndentQueueView{wardIndentView: view, OccupancyID: ids.OccupancyID}, err
+	return wardIndentQueueView{WardIndentView: view, OccupancyID: ids.OccupancyID}, err
 }
 
 func (h *catalogueHandlers) listFulfilmentIndents(c *gin.Context, page pagination.Params) ([]wardIndentQueueView, error) {
@@ -93,9 +96,9 @@ func (h *catalogueHandlers) listFulfilmentIndents(c *gin.Context, page paginatio
 	err := h.transaction(c.Request.Context(), p, outlet, false, func(tx *gorm.DB) error {
 		query := tx.Table("pharmacy_ward_indents").Select(wardIndentColumns+",occupancy_id").Where("tenant_id=? AND outlet_id=? AND status=?", p.TenantID, outlet, status)
 		if page.After != nil {
-			query = query.Where("(raised_at,id)<(?,?)", page.After.CreatedAt, page.After.ID)
+			query = query.Where("(raised_at,id)>(?,?)", page.After.CreatedAt, page.After.ID)
 		}
-		if err := query.Order("raised_at DESC,id DESC").Limit(page.Limit + 1).Scan(&rows).Error; err != nil {
+		if err := query.Order("raised_at ASC,id ASC").Limit(page.Limit + 1).Scan(&rows).Error; err != nil {
 			return err
 		}
 		return wardIndentAudit(tx, p, "pharmacy.ward_indents.fulfilment_read", "pharmacy_outlet", outlet)
@@ -219,7 +222,7 @@ func (e errWardIndentReason) Error() string {
 }
 
 // issueWardIndent records each sale line as an issue of the indent's matching product; the database re-checks every rule.
-func issueWardIndent(tx *gorm.DB, p authn.Principal, outlet, sale, indent uuid.UUID, lines []saleLine) error {
+func (h *catalogueHandlers) issueWardIndent(tx *gorm.DB, p authn.Principal, outlet, sale, indent uuid.UUID, lines []saleLine) error {
 	var rows []struct {
 		LineNumber                          int
 		ProductID, HospitalID, DepartmentID uuid.UUID
@@ -246,7 +249,21 @@ func issueWardIndent(tx *gorm.DB, p authn.Principal, outlet, sale, indent uuid.U
 			return errNotSellable{"a ward indent issue sells only the products on the indent"}
 		}
 	}
-	return nil
+	var closedAt time.Time
+	if err := tx.Raw(`UPDATE pharmacy_ward_indents SET status='closed',version=version+1,closed_by=?
+ WHERE tenant_id=? AND outlet_id=? AND id=? AND status='open'
+ AND NOT EXISTS(SELECT 1 FROM pharmacy_ward_indent_lines l WHERE l.tenant_id=pharmacy_ward_indents.tenant_id AND l.outlet_id=pharmacy_ward_indents.outlet_id AND l.indent_id=pharmacy_ward_indents.id
+ AND l.requested_units>(SELECT COALESCE(sum(i.quantity_units),0)FROM pharmacy_ward_indent_issues i WHERE i.tenant_id=l.tenant_id AND i.outlet_id=l.outlet_id AND i.indent_id=l.indent_id AND i.line_number=l.line_number))
+ RETURNING closed_at`, p.Subject, p.TenantID, outlet, indent).Scan(&closedAt).Error; err != nil {
+		return err
+	}
+	if closedAt.IsZero() {
+		return nil
+	}
+	if err := wardIndentAudit(tx, p, "pharmacy.ward_indent.closed", "pharmacy_ward_indent", indent); err != nil {
+		return err
+	}
+	return h.publishWardIndent(tx, p.TenantID, pharmacycontract.SubjectWardIndentClosed, "WardIndentClosed", pharmacycontract.WardIndentClosedData{IndentID: indent.String(), OutletID: outlet.String(), Status: "closed", ClosedAt: closedAt.UTC().Format(time.RFC3339Nano)})
 }
 
 // wardIndentIssueRefused answers a database refusal of an issue and reports whether it did.

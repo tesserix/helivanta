@@ -118,26 +118,28 @@ Triggers enforce the invariants, whatever the handler does:
 
 ### D6 Issue
 
-`PUT /pharmacies/:pharmacy/outlets/:outlet/ward-indents/:indent/issues/:issue`
-(`pharmacy.sale.create`) carries `{lines: [{line_number, quantity_units, prescription?}],
-total_minor}`. `total_minor` is the total the pharmacist saw from `/sales/quote` for the same
-lines. It is the one `admission_account` tender, so a changed price is `409 price_changed`, never
-billed unseen. The handler locks the indent, builds a `saleInput` with
-`admission: {occupancy_id}`, and posts it through the same `postSale` the counter uses (a
-refactor of `putSale` with no behaviour change). It then inserts the issue row in the same
-transaction. A replayed issue id returns the first result; a different body is `409`.
+`PUT /pharmacies/:pharmacy/outlets/:outlet/sales/:sale` (`pharmacy.sale.create`)
+uses the existing sale input with `ward_indent_id`, the quoted product quantities,
+`admission: {occupancy_id}` and one `admission_account` tender for the quoted total.
+The handler posts through the existing sale owner and inserts issue lines in the
+same transaction. A replayed sale ID returns the first result; a different intent
+is `409`. A changed total is refused before billing unseen prices.
 
-An issue that leaves nothing outstanding cannot issue further units; the pharmacist confirms closure through the existing closure command. `POST …/ward-indents/:indent/close`
-(`pharmacy.sale.create`, reason 5-200 characters) closes it short, which the domain calls
-"short supply flagged".
+An issue that leaves nothing outstanding closes the indent in the same transaction,
+with one attributable close event. `PUT …/ward-indents/:id/closure` closes it short
+with a 5–200 character reason while units remain outstanding.
 
 ### D7 Return
 
 A return is the existing credit note on an issue's sale. `PUT …/credit-notes/:id` refunds
 through `admission_account` only, receives units into a quarantine location with a reason, and
 publishes `AdmissionChargeReversed`. A release puts the units back on a shelf. The indent reads
-returned units from those credit notes; it stores no second copy. The indent page opens the
-existing return form for the issue's sale.
+returned units from those credit notes; it stores no second copy. The indent page lists issue invoices through the bounded `GET …/ward-indents/:id/issues`
+endpoint and opens the existing return form for the selected sale and exact outlet.
+
+A raise with an uncertain response keeps its exact command ID and body. Editing or
+changing department/outlet is blocked until retry reconciles that original command.
+A successful raise starts a new command identity for the next request.
 
 ### D8 Events
 
@@ -148,11 +150,11 @@ events. Issues and returns publish the sale and credit-note events they already 
 
 ### D9 UI
 
-- **Ward (shell route `/pharmacy/ward-indents`, permission `pharmacy.indent.read`):** pick
+- **Ward (shell route `/pharmacy/ward-indent-requests`, permission `pharmacy.indent.read`):** pick
   your scope and an outlet, find the bed, add products and quantities, raise. Your department's
   indents, with a running balance per line, and cancel while nothing is issued. The MediCore
   ward board links an occupied bed to it.
-- **Pharmacist (`/pharmacy/indents`, permission `pharmacy.sale.read`):** the outlet's open
+- **Pharmacist (`/pharmacy/ward-indents`, permission `pharmacy.sale.read`):** the outlet's open
   indents, oldest first. Issue all or part (quote, then issue), close short with a reason, and
   record a return against an issue.
 - Both are in `packages/ui/src/zones.ts` and classified in `contracts/release-capabilities.json`,

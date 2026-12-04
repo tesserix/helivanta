@@ -8,6 +8,8 @@ if (origin.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(origin.h
 const browser = await chromium.launch({ headless: true });
 const contexts = [];
 let indent, sale;
+let lostRaise = false;
+const raiseAttempts = [];
 try {
   async function open(actor, path) {
     const account = f.accounts[actor];
@@ -18,6 +20,12 @@ try {
       const req = route.request();
       const url = new URL(req.url());
       const target = f.gateway_url + url.pathname.replace(/^\/api/, "") + url.search;
+      if (
+        actor === "requester" &&
+        req.method() === "PUT" &&
+        /\/ward-indents\/[0-9a-f-]{36}$/.test(url.pathname)
+      )
+        raiseAttempts.push({ path: url.pathname, input: req.postDataJSON() });
       const response = await route.fetch({
         url: target,
         headers: { ...req.headers(), authorization: `Bearer ${account.token}` },
@@ -26,6 +34,17 @@ try {
         if (/\/ward-indents\/[0-9a-f-]{36}$/.test(url.pathname))
           indent = (await response.json()).id;
         if (/\/sales\/[0-9a-f-]{36}$/.test(url.pathname)) sale = (await response.json()).id;
+      }
+      if (
+        actor === "requester" &&
+        response.ok() &&
+        req.method() === "PUT" &&
+        /\/ward-indents\/[0-9a-f-]{36}$/.test(url.pathname) &&
+        !lostRaise
+      ) {
+        lostRaise = true;
+        await route.abort("connectionreset");
+        return;
       }
       await route.fulfill({ response });
     });
@@ -63,6 +82,11 @@ try {
   await ward.getByRole("button", { name: /^Add / }).first().click();
   await ward.getByLabel(/^Units for /).fill("5");
   await ward.getByRole("button", { name: "Raise indent", exact: true }).click();
+  await expect(ward.getByLabel(/^Units for /)).toBeDisabled();
+  await ward.getByRole("button", { name: "Retry original indent", exact: true }).click();
+  await expect(ward.getByText("Indent raised", { exact: true })).toBeVisible();
+  expect(raiseAttempts).toHaveLength(2);
+  expect(raiseAttempts[1]).toEqual(raiseAttempts[0]);
   await expect.poll(() => indent).toBeTruthy();
   const query = new URLSearchParams({ pharmacy: f.pharmacy, outlet: f.outlet });
   const pharmacist = await open("pharmacist", `/pharmacy/ward-indents?${query}`);

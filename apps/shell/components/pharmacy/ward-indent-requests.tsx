@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button, Input } from "@tesserix/web";
 import { z } from "zod";
 import {
+  ApiError,
   cancelWardIndent,
   fetchWardIndentOccupant,
   fetchWardIndentOutlets,
@@ -18,12 +19,21 @@ import {
   usePagedQuery,
   wardIndentsKey,
   type WardIndent,
+  type WardIndentInput,
   type WardIndentDepartment,
   type WardIndentOutletChoice,
 } from "@helivanta/api";
-import { Field, LoadMore, PageHeading, Panel, RequestFailure, useZodForm } from "@helivanta/ui";
+import {
+  Field,
+  LoadMore,
+  PageHeading,
+  Panel,
+  RequestFailure,
+  useZodForm,
+  useLeaveGuard,
+  useConfirmLeave,
+} from "@helivanta/ui";
 import { WardIndentBalances } from "./ward-indent-balances";
-import { useCommandId } from "./command-id";
 
 const bedSchema = z.object({
   room: z
@@ -40,6 +50,7 @@ const searchSchema = z.object({ q: z.string().trim().max(60, "At most 60 charact
 export type WardIndentBedHint = { hospital: string; room: string; bed: string };
 
 export function WardIndentRequests({ initialBed }: { initialBed?: WardIndentBedHint } = {}) {
+  const leave = useConfirmLeave();
   const scopes = usePagedQuery(wardIndentsKey("scopes"), (cursor, signal) =>
     fetchWardIndentScopes(cursor, signal),
   );
@@ -72,7 +83,7 @@ export function WardIndentRequests({ initialBed }: { initialBed?: WardIndentBedH
                 key={s.id}
                 variant={s.id === scopeId ? "default" : "outline"}
                 aria-pressed={s.id === scopeId}
-                onClick={() => setScopeId(s.id)}
+                onClick={() => leave(() => setScopeId(s.id))}
               >
                 {s.hospital_name} · {s.department_name}
               </Button>
@@ -106,6 +117,7 @@ function Outlets({
   canRaise: boolean;
   initialBed?: WardIndentBedHint;
 }) {
+  const leave = useConfirmLeave();
   const outlets = usePagedQuery(wardIndentsKey("outlets", department), (cursor, signal) =>
     fetchWardIndentOutlets(department, cursor, signal),
   );
@@ -135,7 +147,7 @@ function Outlets({
               key={o.id}
               variant={o.id === outlet?.id ? "default" : "outline"}
               aria-pressed={o.id === outlet?.id}
-              onClick={() => setOutlet(o)}
+              onClick={() => leave(() => setOutlet(o))}
             >
               {o.pharmacy_name} · {o.name}
             </Button>
@@ -299,7 +311,7 @@ function RequestBalances({
   );
 }
 
-type Chosen = { product_id: string; name: string; units: number };
+type Chosen = { product_id: string; name: string; units: number; unit: string };
 
 function RaiseIndent({
   department,
@@ -312,7 +324,7 @@ function RaiseIndent({
   listKey: unknown[];
   initialBed?: WardIndentBedHint;
 }) {
-  const commandId = useCommandId();
+  const [sent, setSent] = useState<{ id: string; input: WardIndentInput } | null>(null);
   const bedForm = useZodForm(bedSchema, {
     room: initialBed?.room ?? "",
     bed: initialBed?.bed ?? "",
@@ -342,138 +354,187 @@ function RaiseIndent({
       }
     : null;
   const raise = useApiMutation(
-    (input: NonNullable<typeof body>) => putWardIndent(department, outlet, commandId(input), input),
+    (attempt: { id: string; input: WardIndentInput }) =>
+      putWardIndent(department, outlet, attempt.id, attempt.input),
     {
       successToast: "Indent raised",
       invalidate: [listKey],
-      onSuccess: () => setChosen([]),
+      onSuccess: () => {
+        setChosen([]);
+        setSent(null);
+      },
     },
   );
-  const add = (id: string, name: string) =>
+  const definiteRefusal =
+    raise.error instanceof z.ZodError ||
+    (raise.error instanceof ApiError && [400, 409, 422].includes(raise.error.status));
+  const uncertain = raise.isError && !definiteRefusal;
+  const frozen = raise.isPending || uncertain;
+  useLeaveGuard(chosen.length > 0 || sent !== null, "ward medicine request", frozen);
+  const add = (id: string, name: string, unit: string) =>
     setChosen((rows) =>
-      rows.some((r) => r.product_id === id) ? rows : [...rows, { product_id: id, name, units: 1 }],
+      rows.some((r) => r.product_id === id)
+        ? rows
+        : [...rows, { product_id: id, name, unit, units: 1 }],
     );
   return (
     <Panel>
       <h2 className="mb-2 font-medium">Raise an indent</h2>
-      <form
-        noValidate
-        className="flex flex-wrap items-end gap-3"
-        onSubmit={bedForm.handleSubmit((v) => {
-          setChosen([]);
-          setLookup({ room: v.room.toUpperCase(), bed: v.bed.toUpperCase() });
-          occupant.mutate(v);
-        })}
-      >
-        <Field id="ward-room" label="Room" error={bedForm.formState.errors.room?.message}>
-          <Input id="ward-room" {...bedForm.register("room")} />
-        </Field>
-        <Field id="ward-bed" label="Bed" error={bedForm.formState.errors.bed?.message}>
-          <Input id="ward-bed" {...bedForm.register("bed")} />
-        </Field>
-        <Button type="submit" variant="outline" disabled={occupant.isPending}>
-          Find patient
-        </Button>
-      </form>
-      {occupant.isError && (
-        <p role="alert">That bed has no current patient, or you cannot request for it.</p>
-      )}
-      {occupant.data && lookup && (
-        <div className="mt-4 space-y-4">
-          <p>
-            Indent for the patient in room {lookup.room}, bed {lookup.bed}.
-          </p>
-          <form
-            noValidate
-            className="flex items-end gap-3"
-            onSubmit={searchForm.handleSubmit((v) => setQ(v.q.toLowerCase()))}
-          >
-            <Field
-              id="ward-product-search"
-              label="Find a medicine"
-              error={searchForm.formState.errors.q?.message}
+      <fieldset disabled={frozen}>
+        <form
+          noValidate
+          className="flex flex-wrap items-end gap-3"
+          onSubmit={bedForm.handleSubmit((v) => {
+            setChosen([]);
+            setLookup({ room: v.room.toUpperCase(), bed: v.bed.toUpperCase() });
+            occupant.mutate(v);
+          })}
+        >
+          <Field id="ward-room" label="Room" error={bedForm.formState.errors.room?.message}>
+            <Input id="ward-room" {...bedForm.register("room")} />
+          </Field>
+          <Field id="ward-bed" label="Bed" error={bedForm.formState.errors.bed?.message}>
+            <Input id="ward-bed" {...bedForm.register("bed")} />
+          </Field>
+          <Button type="submit" variant="outline" disabled={occupant.isPending}>
+            Find patient
+          </Button>
+        </form>
+        {occupant.isError && (
+          <p role="alert">That bed has no current patient, or you cannot request for it.</p>
+        )}
+        {occupant.data && lookup && (
+          <div className="mt-4 space-y-4">
+            <p>
+              Indent for the patient in room {lookup.room}, bed {lookup.bed}.
+            </p>
+            <form
+              noValidate
+              className="flex items-end gap-3"
+              onSubmit={searchForm.handleSubmit((v) => setQ(v.q.toLowerCase()))}
             >
-              <Input id="ward-product-search" {...searchForm.register("q")} />
-            </Field>
-            <Button type="submit" variant="outline">
-              Search
-            </Button>
-          </form>
-          {products.error ? (
-            <RequestFailure
-              message="Could not load medicines."
-              error={products.error}
-              retry={products.retry}
+              <Field
+                id="ward-product-search"
+                label="Find a medicine"
+                error={searchForm.formState.errors.q?.message}
+              >
+                <Input id="ward-product-search" {...searchForm.register("q")} />
+              </Field>
+              <Button type="submit" variant="outline">
+                Search
+              </Button>
+            </form>
+            {products.error ? (
+              <RequestFailure
+                message="Could not load medicines."
+                error={products.error}
+                retry={products.retry}
+              />
+            ) : products.isPending ? (
+              <p role="status">Loading medicines…</p>
+            ) : products.items.length === 0 ? (
+              <p>No matching medicines. Change the search to try again.</p>
+            ) : (
+              <ul className="divide-y">
+                {products.items.map((p) => (
+                  <li key={p.id} className="flex items-center justify-between gap-2 py-2">
+                    <span id={`medicine-${p.id}`} className="min-w-0 flex-1">
+                      {p.brand_name} <span className="text-muted-foreground">{p.generic_name}</span>
+                      <span className="block break-words text-sm text-muted-foreground">
+                        {p.ingredients
+                          .map(
+                            (ingredient) =>
+                              `${ingredient.name} ${ingredient.strength} ${ingredient.unit}`,
+                          )
+                          .join(" + ")}{" "}
+                        · {p.dosage_form} · Pack of {p.pack_size} {p.unit_of_issue}
+                      </span>
+                    </span>
+                    <Button
+                      variant="outline"
+                      aria-describedby={`medicine-${p.id}`}
+                      onClick={() => add(p.id, p.brand_name, p.unit_of_issue)}
+                    >
+                      Add {p.brand_name}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <LoadMore
+              hasMore={products.hasMore}
+              isLoading={products.isFetchingMore}
+              onClick={products.loadMore}
             />
-          ) : (
-            <ul className="divide-y">
-              {products.items.map((p) => (
-                <li key={p.id} className="flex items-center justify-between gap-2 py-2">
-                  <span>
-                    {p.brand_name} <span className="text-muted-foreground">{p.generic_name}</span>
-                  </span>
-                  <Button variant="outline" onClick={() => add(p.id, p.brand_name)}>
-                    Add {p.brand_name}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <LoadMore
-            hasMore={products.hasMore}
-            isLoading={products.isFetchingMore}
-            onClick={products.loadMore}
-          />
-          {chosen.length > 0 && (
-            <ul className="space-y-2">
-              {chosen.map((c) => (
-                <li key={c.product_id} className="flex items-center gap-3">
-                  <span className="flex-1">{c.name}</span>
-                  <label className="text-sm" htmlFor={`units-${c.product_id}`}>
-                    Units for {c.name}
-                  </label>
-                  <Input
-                    id={`units-${c.product_id}`}
-                    type="number"
-                    min={1}
-                    max={1000000}
-                    className="w-28"
-                    value={c.units}
-                    onChange={(e) => {
-                      const units = Math.floor(Number(e.target.value));
-                      setChosen((rows) =>
-                        rows.map((r) => (r.product_id === c.product_id ? { ...r, units } : r)),
-                      );
-                    }}
-                  />
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      setChosen((rows) => rows.filter((r) => r.product_id !== c.product_id))
-                    }
-                  >
-                    Remove {c.name}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {raise.isError && <p role="alert">{raise.error.message}</p>}
-          <Button
-            disabled={
-              raise.isPending ||
-              chosen.length === 0 ||
-              chosen.some((c) => !Number.isInteger(c.units) || c.units < 1 || c.units > 1000000) ||
-              body === null
-            }
-            onClick={() => body && raise.mutate(body)}
-          >
-            Raise indent
+            {chosen.length > 0 && (
+              <ul className="space-y-2">
+                {chosen.map((c) => (
+                  <li key={c.product_id} className="flex items-center gap-3">
+                    <span className="flex-1">{c.name}</span>
+                    <label className="text-sm" htmlFor={`units-${c.product_id}`}>
+                      Units for {c.name}
+                    </label>
+                    <Input
+                      id={`units-${c.product_id}`}
+                      aria-describedby={`unit-${c.product_id}`}
+                      type="number"
+                      min={1}
+                      max={1000000}
+                      className="w-28"
+                      value={c.units}
+                      onChange={(e) => {
+                        const units = Math.floor(Number(e.target.value));
+                        setChosen((rows) =>
+                          rows.map((r) => (r.product_id === c.product_id ? { ...r, units } : r)),
+                        );
+                      }}
+                    />
+                    <span id={`unit-${c.product_id}`}>{c.unit}</span>
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        setChosen((rows) => rows.filter((r) => r.product_id !== c.product_id))
+                      }
+                    >
+                      Remove {c.name}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {raise.isError && <p role="alert">{raise.error.message}</p>}
+            <Button
+              disabled={
+                raise.isPending ||
+                chosen.length === 0 ||
+                chosen.some(
+                  (c) => !Number.isInteger(c.units) || c.units < 1 || c.units > 1000000,
+                ) ||
+                body === null
+              }
+              onClick={() => {
+                if (!body) return;
+                const attempt =
+                  sent && JSON.stringify(sent.input) === JSON.stringify(body)
+                    ? sent
+                    : { id: newPharmacyId(), input: body };
+                setSent(attempt);
+                raise.mutate(attempt);
+              }}
+            >
+              Raise indent
+            </Button>
+          </div>
+        )}
+      </fieldset>
+      {uncertain && sent && (
+        <div role="alert" className="mt-3 space-y-2">
+          <p>The outcome is unknown. Retry the original indent before starting another request.</p>
+          <Button disabled={raise.isPending} onClick={() => raise.mutate(sent)}>
+            Retry original indent
           </Button>
         </div>
       )}
     </Panel>
   );
 }
-
-void newPharmacyId;

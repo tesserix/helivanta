@@ -1185,7 +1185,7 @@ func (h *catalogueHandlers) putSale(c *gin.Context) {
 			}
 		}
 		if in.WardIndentID != nil {
-			if err := issueWardIndent(tx, p, outlet, id, *in.WardIndentID, lines); err != nil {
+			if err := h.issueWardIndent(tx, p, outlet, id, *in.WardIndentID, lines); err != nil {
 				return err
 			}
 		}
@@ -1216,6 +1216,8 @@ func (h *catalogueHandlers) putSale(c *gin.Context) {
 	})
 	var refusal errNotSellable
 	switch {
+	case errors.Is(err, errWardIndentEvidence):
+		respond.Error(c, http.StatusServiceUnavailable, "audit_unavailable", "Issue evidence could not be recorded; nothing was saved.")
 	case errors.As(err, &refusal):
 		respond.Error(c, http.StatusConflict, "not_sellable", refusal.reason)
 	case violated(err, "pharmacy_sale_line_released_evidence"):

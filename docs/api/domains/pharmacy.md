@@ -2512,10 +2512,13 @@ An out-of-scope indent returns 404; unavailable authority or evidence fails clos
 
 Issues use the existing replay-safe sale PUT and `ward_indent_id`; prescription,
 licence, price, batch, admission-account and stock rules remain the sale owner's.
-Fully issued indents cannot issue more units and close on pharmacist confirmation;
+Fully issued indents close atomically with their final issue;
 closing outstanding units requires a short-supply reason. A return uses the existing
 credit-note command, refunds the admission account and receives stock into quarantine.
 Returned quantities are read from credit notes, preserving the original issued total.
+If final-issue audit or closure publication fails, `503 audit_unavailable` rolls back
+the sale, admission charge and stock issue together. The ward UI retries an
+uncertain raise with its original immutable ID and body before allowing edits.
 
 The ward board links occupied beds to `/pharmacy/ward-indent-requests` only when
 that canonical destination and permission are available. Bed hints prefill location

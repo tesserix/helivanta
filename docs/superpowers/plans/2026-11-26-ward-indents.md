@@ -1,8 +1,11 @@
 # Ward indents, slice 1 (patient indents) — plan
 
 Issue: #1682. Design: [ward indents](../specs/2026-11-26-ward-indents-design.md).
-Status: delivered behind the ineligible capability; the ward-board link and the browser journey follow separately. Slice 2 (ward-stock indents) follows in its own PR; #1682 stays open
-until both are deployed.
+Patient-indent implementation and hosted acceptance workflow are in #1886.
+The ward-board link, requester HTTP authority tests, partial issue/return browser
+journey, automatic completion and oldest-first queue are included. Validation
+evidence is carried by the PR checks. The capability remains compiled ineligible. Slice 2 (ward-stock indents) follows
+in its own PR; #1682 stays open until both slices meet their deployment gates.
 
 ## Fixed points
 
@@ -12,7 +15,7 @@ until both are deployed.
   `staff.assignments.pharmacy_ward_indent` panel map to it.
 - Assignment family `pharmacy_ward_indent`, catalog `department-pharmacy-ward-indents-v1`.
 - Hospital work purposes in `pkg/authz` are a closed set (`StocktakeWork`, `WardIndentWork`).
-  Their fields are unexported, so no other package can mint a third purpose.
+  Unknown purpose strings refuse; callers cannot extend the accepted permission set.
 
 ## Tasks, each red before green
 
@@ -38,12 +41,11 @@ until both are deployed.
    bypassed), cancel after issue, seal tamper refusal.
 7. **Requester API.** Outlet choices, products, occupant, raise (`PUT`, replay-safe), list,
    get, cancel. Tests: every refusal in the spec's authority, outlet and raise lists.
-8. **Pharmacist API.** Queue, get, issue (`postSale` extracted from `putSale` with no
-   behaviour change), close short. Tests: partial issues to closure, over-issue, stay ended,
+8. **Pharmacist API.** Queue, get, issue (the existing `putSale` owner with ward-indent attribution), close short. Tests: partial issues to closure, over-issue, stay ended,
    price changed, replay, return through the credit note lowers the balance.
 9. **Contracts.** Input models in `contracts/pharmacy.json`, events, `contractdocs`,
    `docs/api/domains/pharmacy.md`.
-10. **UI.** `/pharmacy/ward-indents` and `/pharmacy/indents`, `zones.ts`, ward-board link,
+10. **UI.** `/pharmacy/ward-indent-requests` and `/pharmacy/ward-indents`, `zones.ts`, ward-board link,
     staff assignment family label, Vitest tests.
 11. **Focused CI.** `.github/workflows/ward-indents.yml` running the affected Go packages and
     shell tests; then the protected checks.

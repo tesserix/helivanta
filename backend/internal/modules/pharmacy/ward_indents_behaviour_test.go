@@ -122,10 +122,10 @@ func TestWardIndentIssuesPartiallyToClosureAndRefusesOverIssue(t *testing.T) {
 	require.Equal(t, http.StatusCreated, code, out)
 	status, issued = wardIndentState(t, w, indent.id)
 	require.Equal(t, 5, issued)
-	require.Equal(t, "open", status, "the pharmacist closes an indent that is fully issued")
+	require.Equal(t, "closed", status, "the final issue closes the indent atomically")
 	withReason := do(w.r, "PUT", licencePath("/ward-indents/"+indent.id+"/closure"), "pharmacist", `{"reason":"TEST not needed"}`)
-	require.Equal(t, http.StatusBadRequest, withReason.Code)
-	require.Contains(t, withReason.Body.String(), "reason_not_allowed")
+	require.Equal(t, http.StatusOK, withReason.Code, "an already closed indent returns its immutable receipt")
+	require.Contains(t, withReason.Body.String(), `"close_reason":null`, "replay cannot rewrite automatic closure as a short supply")
 	closed := do(w.r, "PUT", licencePath("/ward-indents/"+indent.id+"/closure"), "pharmacist", `{}`)
 	require.Equal(t, http.StatusOK, closed.Code, closed.Body.String())
 	status, _ = wardIndentState(t, w, indent.id)
@@ -289,11 +289,23 @@ func TestWardIndentFinalIssueClosesAutomatically(t *testing.T) {
 	stay := d.admit("R-COMPLETE", "B-COMPLETE")
 	indent, err := raiseWardIndent(t, w, d, stay, map[string]int{product: 2})
 	require.NoError(t, err)
-	posted := do(w.r, "PUT", salePath("/"+uuid.Must(uuid.NewV7()).String()), "pharmacist", issueBody(product, stay.occupancy, indent.id, 2))
+	sale := uuid.Must(uuid.NewV7()).String()
+	body := issueBody(product, stay.occupancy, indent.id, 2)
+	posted := do(w.r, "PUT", salePath("/"+sale), "pharmacist", body)
 	require.Equal(t, http.StatusCreated, posted.Code, posted.Body.String())
 	status, issued := wardIndentState(t, w, indent.id)
 	require.Equal(t, 2, issued)
 	require.Equal(t, "closed", status, "fulfilling every line completes the indent without another command")
+	replay := do(w.r, "PUT", salePath("/"+sale), "pharmacist", body)
+	require.Equal(t, http.StatusOK, replay.Code, replay.Body.String())
+	require.NoError(t, catalogueTx(t, w.db, func(tx *gorm.DB) error {
+		var closed int64
+		if err := tx.Raw(`SELECT count(*) FROM outbox_events WHERE subject='helivanta.in.pharmacy.ward_indent_closed.v1' AND payload->'data'->>'indent_id'=?`, indent.id).Scan(&closed).Error; err != nil {
+			return err
+		}
+		require.EqualValues(t, 1, closed, "replaying the final issue records one closure")
+		return nil
+	}))
 }
 
 func TestWardIndentQueuePagesOldestRequestsFirst(t *testing.T) {
@@ -326,4 +338,25 @@ func TestWardIndentQueuePagesOldestRequestsFirst(t *testing.T) {
 	require.Len(t, page.Data, 1)
 	require.Equal(t, second.id, page.Data[0].ID)
 	require.False(t, page.Page.HasMore)
+}
+
+func TestWardIndentCompletionEvidenceFailureRollsBackSale(t *testing.T) {
+	w := newSaleWorld(t, true)
+	product := w.product(t, "TEST-IND-ATOMIC", "none")
+	w.shelve(t, product, "2028-06-30", 12500, 30)
+	d := newWard(t, w)
+	d.verify()
+	stay := d.admit("R-ATOMIC", "B-ATOMIC")
+	indent, err := raiseWardIndent(t, w, d, stay, map[string]int{product: 2})
+	require.NoError(t, err)
+	require.NoError(t, w.db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_indent_completion_outbox_failure", SQL: `ALTER TABLE outbox_events ADD CONSTRAINT test_indent_completion_outbox_failure CHECK(subject<>'helivanta.in.pharmacy.ward_indent_closed.v1') NOT VALID`}}))
+	sale := uuid.Must(uuid.NewV7()).String()
+	response := do(w.r, "PUT", salePath("/"+sale), "pharmacist", issueBody(product, stay.occupancy, indent.id, 2))
+	require.Equal(t, http.StatusServiceUnavailable, response.Code, response.Body.String())
+	require.Contains(t, response.Body.String(), "audit_unavailable")
+	status, issued := wardIndentState(t, w, indent.id)
+	require.Equal(t, "open", status)
+	require.Zero(t, issued, "failure to record completion rolls back the stock issue")
+	response = do(w.r, "GET", salePath("/"+sale), "pharmacist", "")
+	require.Equal(t, http.StatusNotFound, response.Code, "the admission must not be billed when completion evidence fails")
 }

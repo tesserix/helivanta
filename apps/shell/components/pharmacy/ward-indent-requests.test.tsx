@@ -1,6 +1,11 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { renderWithProviders } from "@helivanta/api/testing";
+import { renderWithProviders as renderWithQuery } from "@helivanta/api/testing";
+import { NavigationGuardProvider } from "@helivanta/ui";
+import type { ReactElement } from "react";
+
+const renderWithProviders = (element: ReactElement) =>
+  renderWithQuery(<NavigationGuardProvider>{element}</NavigationGuardProvider>);
 import { WardIndentRequests } from "./ward-indent-requests";
 
 const ids = {
@@ -59,7 +64,27 @@ it("raises an indent for the patient found in the bed, once per entry", async ()
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === "PUT") {
       writes.push({ url, body: JSON.parse(String(init.body)) });
-      return new Response("{}", { status: 500 });
+      if (writes.length === 1) return new Response("{}", { status: 500 });
+      return new Response(
+        JSON.stringify({
+          id: url.split("/").at(-1),
+          outlet_id: ids.outlet,
+          hospital_id: ids.hospital,
+          department_id: ids.department,
+          kind: "patient",
+          ward_code: "W1",
+          room_code: "R2",
+          bed_code: "B3",
+          hospital_name: "TEST General",
+          department_name: "TEST Ward",
+          line_count: 1,
+          status: "open",
+          version: 1,
+          close_reason: null,
+          raised_at: "2026-11-26T04:00:00Z",
+          closed_at: null,
+        }),
+      );
     }
     if (url.includes("hospital-ward-indent-scopes"))
       return page([
@@ -95,6 +120,9 @@ it("raises an indent for the patient found in the bed, once per entry", async ()
   await user.type(await screen.findByLabelText("Room"), "r2");
   await user.type(screen.getByLabelText("Bed"), "b3");
   await user.click(screen.getByRole("button", { name: "Find patient" }));
+  expect(
+    await screen.findByText("TEST ingredient 500 mg · tablet · Pack of 10 tablet"),
+  ).toBeVisible();
   await user.click(await screen.findByRole("button", { name: "Add TEST Brand" }));
   const units = screen.getByLabelText("Units for TEST Brand");
   await user.clear(units);
@@ -114,6 +142,15 @@ it("raises an indent for the patient found in the bed, once per entry", async ()
   await user.click(screen.getByRole("button", { name: "Retry original indent" }));
   await waitFor(() => expect(writes).toHaveLength(2));
   expect(writes[1]).toEqual(writes[0]);
+  await waitFor(() => expect(screen.queryByLabelText("Units for TEST Brand")).toBeNull());
+  await user.click(screen.getByRole("button", { name: "Add TEST Brand" }));
+  const nextUnits = screen.getByLabelText("Units for TEST Brand");
+  await user.clear(nextUnits);
+  await user.type(nextUnits, "4");
+  await user.click(screen.getByRole("button", { name: "Raise indent" }));
+  await waitFor(() => expect(writes).toHaveLength(3));
+  expect(writes[2]?.url).not.toBe(writes[0]?.url);
+  expect(writes[2]?.body).toEqual(writes[0]?.body);
 
   expect(
     fetch.mock.calls.some(

@@ -2609,7 +2609,8 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 									require.NoError(t, graph.RevokeRole(ctx, testutil.TenantA, checker, authz.RolePharmacyOwner))
 									require.NoError(t, graph.RevokeRole(ctx, testutil.TenantA, checker, authz.RolePharmacist))
 								}()
-								assertWardIndentBrowser(t, db, documents, gateway, authn.NewSessionVerifier(verifier), tokens, wardIndentFixture, maker, checker, postingRootReviewer, call, request, func() { require.NoError(t, graph.RevokeRole(ctx, testutil.TenantA, checker, authz.RolePharmacyOwner)) })
+								freshBrowserTokens := map[string]string{maker: accessToken(maker), checker: accessToken(checker), postingRootReviewer: accessToken(postingRootReviewer)}
+								assertWardIndentBrowser(t, db, documents, gateway, authn.NewSessionVerifier(verifier), freshBrowserTokens, wardIndentFixture, maker, checker, postingRootReviewer, call, request, func() { require.NoError(t, graph.RevokeRole(ctx, testutil.TenantA, checker, authz.RolePharmacyOwner)) })
 							}()
 						}
 						assertHospitalStocktakeWorkflow(t, db, call, hospital, departmentID, departmentRevision, maker, postingRootReviewer, recipient, func() {

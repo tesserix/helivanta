@@ -1226,6 +1226,8 @@ const KEY_UNSUPPORTED = "This browser can't use security keys. Use the authentic
 const KEY_UNSUPPORTED_SIGN_IN =
   "This browser can't use security keys. Use another browser, or your authenticator app if you have one.";
 const KEY_NOT_ACCEPTED = "The security key wasn't accepted. Try again.";
+const KEY_LOCAL_ORIGIN =
+  "This security key cannot be used from localhost. Use your authenticator app if enrolled, or start again with a password-only Local QA account.";
 
 // One press of the key: the API's answer to its assertion, or the browser
 // refusing the ceremony (cancelled, timed out, no matching key), with the
@@ -1242,7 +1244,14 @@ async function assertKey(authRequestId: string, requestOptions: unknown): Promis
   let assertion: Credential | null;
   try {
     assertion = await navigator.credentials.get(options);
-  } catch {
+  } catch (error) {
+    if (
+      window.location.hostname === "localhost" &&
+      error instanceof DOMException &&
+      error.name === "SecurityError"
+    ) {
+      return { outcome: "keyFailed", message: KEY_LOCAL_ORIGIN };
+    }
     return { outcome: "keyFailed" };
   }
   if (!assertion) return { outcome: "keyFailed" };
@@ -1346,7 +1355,7 @@ function SecurityKeyChoice({
       // /enroll has recorded the key by now: a refused confirmation is not a
       // failed registration, so it must not say the key wasn't registered.
       return asserted.outcome === "keyFailed"
-        ? { outcome: "keyFailed", message: KEY_NOT_ACCEPTED }
+        ? { outcome: "keyFailed", message: asserted.message ?? KEY_NOT_ACCEPTED }
         : asserted;
     },
     {
@@ -1434,7 +1443,7 @@ function SecurityKeyStep({
   const assert = useApiMutation<KeyAttempt>(() => assertKey(authRequestId, requestOptions), {
     onSuccess: (result) =>
       result.outcome === "keyFailed"
-        ? setFailure(KEY_NOT_ACCEPTED)
+        ? setFailure(result.message ?? KEY_NOT_ACCEPTED)
         : finishFactor(result, {
             ended: onEnded,
             passwordChange: onPasswordChangeRequired,
@@ -1468,7 +1477,7 @@ function SecurityKeyStep({
         <AuthError message={error} />
         {/* #1937 D5: the retry is the primary action whenever no ceremony is
             running; the pending state hides it, so two never overlap. */}
-        {supported && !assert.isPending ? (
+        {supported && !assert.isPending && failure !== KEY_LOCAL_ORIGIN ? (
           <Button
             className="w-full"
             onClick={() => {

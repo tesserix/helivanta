@@ -121,13 +121,21 @@ test("the chrome is not remounted when moving between departments", async ({ pag
   await goByRail(page, "MediCore");
   await markChrome(page);
 
-  const names = await page
-    .getByRole("navigation", { name: "Zones" })
-    .getByRole("link")
-    .evaluateAll((links) =>
-      links.map((a) => a.getAttribute("aria-label") ?? a.textContent?.trim() ?? ""),
-    );
-  expect(names.length, "the rail lists no zones").toBeGreaterThan(1);
+  let names: string[] = [];
+  await expect
+    .poll(
+      async () => {
+        names = await page
+          .getByRole("navigation", { name: "Zones" })
+          .getByRole("link")
+          .evaluateAll((links) =>
+            links.map((a) => a.getAttribute("aria-label") ?? a.textContent?.trim() ?? ""),
+          );
+        return names.length;
+      },
+      { message: "the rail lists no zones" },
+    )
+    .toBeGreaterThan(1);
 
   for (const name of [...names.filter((n) => n !== "MediCore"), "MediCore"]) {
     await goByRail(page, name);

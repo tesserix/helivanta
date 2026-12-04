@@ -1,4 +1,6 @@
 node_modules/
+.local-qa/
+.next-qa/
 .next/
 .turbo/
 dist/
@@ -7,6 +9,7 @@ coverage/
 .env
 .env.*
 !.env.example
+!.env.qa.example
 backend/bin/
 test-results/
 playwright-report/

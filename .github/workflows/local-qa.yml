@@ -1,0 +1,70 @@
+name: Local QA acceptance
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/local-qa.yml"
+      - "scripts/remote-qa*.mjs"
+      - "scripts/qa-tcp-bridge.mjs"
+      - "scripts/lib/remote-qa*.mjs"
+      - "Dockerfile.qa-*"
+      - "compose.remote-qa.yml"
+      - "apps/shell/next.config.ts"
+      - "apps/shell/app/login/**"
+      - "backend/cmd/global-api/**"
+permissions:
+  contents: read
+concurrency:
+  group: local-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: pnpm install --frozen-lockfile
+      - name: Test QA transport, policies and login recovery
+        run: |
+          make qa-test
+          pnpm --filter @helivanta/shell exec vitest run app/login/login.test.tsx app/login/login-resume.test.tsx app/login/page.test.tsx lib/webauthn.test.ts
+          pnpm --filter @helivanta/scripts lint
+      - name: Build gateway and isolated QA shell output
+        run: |
+          (cd backend && go build -o /tmp/helivanta-qa-gateway ./cmd/global-api)
+          pnpm --filter @helivanta/shell build
+          mkdir -p .local-qa/ui-build
+          cp -a apps/shell/.next-qa/. .local-qa/ui-build/
+        env:
+          HELIVANTA_LOCAL_QA: "true"
+          NEXT_PUBLIC_ZITADEL_ISSUER_URL: https://auth.tesserix.app
+          API_URL: http://bridge:14302
+      - name: Build and boot the unprivileged QA UI image
+        run: |
+          docker build -f Dockerfile.qa-ui --build-context qa-ui-build=.local-qa/ui-build -t helivanta-qa-ui .
+          docker run --rm --entrypoint node helivanta-qa-ui -e 'if (process.getuid() === 0) process.exit(1)'
+          docker run -d --name helivanta-qa-ui-check -e HELIVANTA_LOCAL_QA=true -e API_URL=http://bridge:14302 -p 127.0.0.1:14303:4301 helivanta-qa-ui
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --output /dev/null 'http://127.0.0.1:14303/login?authRequest=synthetic'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
+      - name: Container diagnostics and cleanup
+        if: always()
+        run: |
+          if docker container inspect helivanta-qa-ui-check >/dev/null 2>&1; then
+            docker logs helivanta-qa-ui-check
+            docker stop helivanta-qa-ui-check
+            docker rm helivanta-qa-ui-check
+          fi

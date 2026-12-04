@@ -7,7 +7,8 @@ import { globalApiURL } from "./lib/global-api-url";
 const API_URL = globalApiURL(process.env.API_URL, process.env.NODE_ENV === "production");
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  distDir: process.env.HELIVANTA_LOCAL_QA === "true" ? ".next-qa" : ".next",
+  output: process.env.HELIVANTA_LOCAL_QA === "true" ? undefined : "standalone",
   outputFileTracingIncludes: { "/docs/downloads/*": ["./content/docs/downloads/**/*"] },
   transpilePackages: [
     "@helivanta/ui",

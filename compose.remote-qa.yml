@@ -1,0 +1,53 @@
+# App containers only. Authentication and infrastructure remain in GKE.
+# Start through `make qa-compose`; the runner supplies guarded loopback forwards.
+services:
+  bridge:
+    image: node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c
+    user: "1000:1000"
+    command: ["node", "/scripts/qa-tcp-bridge.mjs"]
+    environment:
+      QA_DOCKER_HOST: ${QA_DOCKER_HOST:-host.docker.internal}
+    volumes:
+      - ./scripts/qa-tcp-bridge.mjs:/scripts/qa-tcp-bridge.mjs:ro
+    networks: [qa]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  ui:
+    stdin_open: true
+    build:
+      context: .
+      dockerfile: Dockerfile.qa-ui
+      additional_contexts:
+        qa-ui-build: ./.local-qa/ui-build
+    environment:
+      CI: "true"
+      NODE_OPTIONS: --max-old-space-size=768
+      HELIVANTA_LOCAL_QA: "true"
+      NODE_ENV: production
+      API_URL: http://bridge:14302
+      NEXT_PUBLIC_ZITADEL_ISSUER_URL: https://auth.tesserix.app
+    ports: ["127.0.0.1:14303:4301"]
+    depends_on: [bridge]
+    networks: [qa]
+  api:
+    profiles: [full]
+    build:
+      context: ./.local-qa/api-image
+      dockerfile: ../../Dockerfile.qa-api
+    env_file:
+      - path: ./.local-qa/api.env
+        required: false
+    environment:
+      HELIVANTA_ENV: dev
+      HELIVANTA_WEB_ORIGIN: ${QA_ORIGIN:-https://localhost:14301}
+      ZITADEL_ISSUER_URL: https://auth.tesserix.app
+      ZITADEL_CLIENT_ID: ${QA_ZITADEL_CLIENT_ID:?Run through make qa-compose}
+      PORT: "8080"
+      HELIVANTA_IDENTITY_FIXTURE_URL: ""
+      HELIVANTA_IDENTITY_FIXTURE_TOKEN: ""
+    ports: ["127.0.0.1:14321:8080"]
+    depends_on: [bridge]
+    networks: [qa]
+networks:
+  qa: {}

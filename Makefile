@@ -619,6 +619,25 @@ image-shell:
 		-t $(IMAGE_SHELL_TAG) .
 
 .PHONY: dev-identity-owner-setup dev-identity-owner
+.PHONY: qa qa-check qa-compose qa-zitadel-plan qa-zitadel-apply qa-test
+qa:
+	node scripts/remote-qa.mjs
+
+qa-check:
+	node scripts/remote-qa.mjs --check
+
+qa-compose:
+	QA_RUNTIME=compose node scripts/remote-qa.mjs
+
+qa-zitadel-plan:
+	node scripts/remote-qa-zitadel.mjs
+
+qa-zitadel-apply:
+	node scripts/remote-qa-zitadel.mjs --apply
+
+qa-test:
+	node --test scripts/lib/remote-qa*.test.mjs
+
 dev-identity-owner-setup:
 	HELIVANTA_ENV=dev HELIVANTA_IDENTITY_FIXTURE=true ZITADEL_ISSUER_URL=$(ZITADEL_ISSUER_URL) bash scripts/ci/identity-owner-fixture.sh setup
 

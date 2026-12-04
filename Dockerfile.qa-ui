@@ -1,0 +1,23 @@
+ARG NODE_BUILDER_IMAGE=node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c
+FROM ${NODE_BUILDER_IMAGE}
+USER 0:0
+ENV COREPACK_HOME=/usr/local/share/corepack
+RUN corepack enable && corepack prepare pnpm@10.17.1 --activate
+WORKDIR /workspace
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/shell/package.json apps/shell/
+COPY apps/ambulanceconnect/package.json apps/ambulanceconnect/
+COPY packages/api/package.json packages/api/
+COPY packages/ui/package.json packages/ui/
+COPY packages/config/package.json packages/config/
+COPY packages/emergency-access/package.json packages/emergency-access/
+COPY e2e/package.json e2e/
+COPY scripts/package.json scripts/
+RUN pnpm install --frozen-lockfile --filter @helivanta/shell...
+COPY apps/shell/ apps/shell/
+COPY packages/ packages/
+COPY backend/internal/modules/emergency/contract/ backend/internal/modules/emergency/contract/
+COPY --from=qa-ui-build --chown=node:node . /workspace/apps/shell/.next-qa/
+ENV NODE_ENV=production
+USER node
+CMD ["pnpm", "--filter", "@helivanta/shell", "exec", "next", "start", "--hostname", "0.0.0.0", "--port", "4301"]

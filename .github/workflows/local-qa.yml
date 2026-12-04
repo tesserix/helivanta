@@ -5,6 +5,11 @@ on:
     paths:
       - ".github/workflows/local-qa.yml"
       - "scripts/remote-qa*.mjs"
+      - "scripts/dev-remote.mjs"
+      - "scripts/check-ui.mjs"
+      - "scripts/lib/ui-assets*.mjs"
+      - "package.json"
+      - "Makefile"
       - "scripts/qa-tcp-bridge.mjs"
       - "scripts/lib/remote-qa*.mjs"
       - "Dockerfile.qa-*"
@@ -55,6 +60,7 @@ jobs:
           docker run -d --name helivanta-qa-ui-check -e HELIVANTA_LOCAL_QA=true -e API_URL=http://bridge:14302 -p 127.0.0.1:14303:4301 helivanta-qa-ui
           for attempt in $(seq 1 60); do
             if curl --fail --silent --output /dev/null 'http://127.0.0.1:14303/login?authRequest=synthetic'; then
+              node scripts/check-ui.mjs http://127.0.0.1:14303
               exit 0
             fi
             sleep 1

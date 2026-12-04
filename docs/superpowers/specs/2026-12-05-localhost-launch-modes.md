@@ -1,0 +1,45 @@
+# Reliable localhost launch modes
+
+Issue: [#1980](https://github.com/tesserix/helivanta/issues/1980)
+
+## Scope and ownership
+
+Reuse the existing Compose stack (`make up`) for local Postgres, identity,
+transport dependencies, API and Global API. Reuse the existing remote QA runner
+for localhost UI against GKE. Product owners retain data ownership, verified
+session/tenant/resource authorization, canonical schemas and audit. No business
+API, migration, release capability or wire contract changes.
+
+Expose `pnpm dev:local`, `pnpm dev:remote`, and `pnpm dev:check`. The remote CLI
+defaults to read-only regardless of ambient QA_ACCESS; writes require explicit
+`--write --tenant <QA UUID>`. Keep legacy Make commands compatible. Refuse
+unknown, repeated and conflicting flags before loading the runner.
+
+A successful HTML response is insufficient readiness. Fetch the current landing
+page and every referenced Next CSS/JavaScript asset, checking HTTP success,
+content type and nonempty content. Fail before remote readiness is announced;
+apply the same check to local verification and hosted compiled-UI acceptance.
+
+## Evidence and alternatives
+
+The existing server on 4399 was a standalone build in another worktree. Its
+HTML returned 200 while CSS returned 500 and matching static output was absent.
+Next standalone output requires separately copying static/public assets. Use
+the source-based dev runner instead of modifying or rebuilding that old output.
+A new parallel stack would duplicate working identity, seeding and Global API
+configuration, so retain the established local and remote launchers.
+
+The local URL remains http://helivanta.localhost:4301; 4399 is an idle-timeout
+fixture port. Remote URL remains https://localhost:14301. Production database
+access for UI flows stays behind owner APIs. A raw SQL tunnel cannot enforce a
+read-only application policy, so no production SQL credentials are copied.
+Local API startup must never target production databases because it migrates,
+reconciles authorization and starts background writers.
+
+## Acceptance
+
+Observe failed assertions for access flags and missing assets, then passing
+focused tests. Check the real localhost CSS/JS and the production-backed login,
+dashboard/session/navigation and business-write rejection. Run hosted local QA
+and protected checks before merge. Record local-runtime availability separately;
+no clinical, financial or all-product readiness is inferred from these checks.

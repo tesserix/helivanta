@@ -24,10 +24,23 @@ current implementation.
 
 ## Quick start
 
-For a local UI/API setup that reuses **real Zitadel and GKE infrastructure**, see
-[remote QA development](docs/development/remote-qa.md). Start with `make qa` or
-`make qa-compose`; read-only is the default. The legacy `make up` workflow below
-continues to run local infrastructure.
+Choose the environment explicitly:
+
+```sh
+pnpm dev:local                                      # local DB, identity, API and UI
+pnpm dev:remote                                     # production APIs; read-only
+pnpm dev:remote --write --tenant <qa-tenant-uuid>     # explicit QA-tenant writes
+pnpm dev:check                                      # verify local UI CSS and JavaScript
+```
+
+The local stack serves **http://helivanta.localhost:4301** and persists synthetic
+data in local Compose volumes. The remote UI serves **https://localhost:14301**
+and reaches real production data through a loopback port-forward to Global API.
+Remote mode requires the one-time TLS/configuration setup in
+[remote QA development](docs/development/remote-qa.md). Its default blocks business
+writes while permitting sign-in/session/audit effects. Production database access
+remains owned by the product APIs; the browser never receives SQL credentials.
+`make up`, `make qa` and `make qa-compose` remain available.
 
 Requires Docker, Go 1.27.4, Node 24, the version in `.nvmrc` (`corepack enable`). No registry
 credentials: `@tesserix/web` is published to the public npm registry, so

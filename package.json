@@ -8,6 +8,9 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
+    "dev:local": "make up",
+    "dev:remote": "node scripts/dev-remote.mjs",
+    "dev:check": "node scripts/check-ui.mjs",
     "lint": "turbo run lint",
     "format:check": "turbo run format:check",
     "type-check": "turbo run type-check",

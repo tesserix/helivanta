@@ -636,7 +636,7 @@ qa-zitadel-apply:
 	node scripts/remote-qa-zitadel.mjs --apply
 
 qa-test:
-	node --test scripts/lib/remote-qa*.test.mjs
+	node --test scripts/lib/remote-qa*.test.mjs scripts/lib/ui-assets.test.mjs
 
 dev-identity-owner-setup:
 	HELIVANTA_ENV=dev HELIVANTA_IDENTITY_FIXTURE=true ZITADEL_ISSUER_URL=$(ZITADEL_ISSUER_URL) bash scripts/ci/identity-owner-fixture.sh setup

@@ -10,6 +10,104 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("recovers the workspace kind after an unavailable initial account lookup", async () => {
+  const identity = {
+    tenant_id: "11111111-1111-4111-8111-111111111111",
+    subject: "pharmacy-owner",
+    data: [],
+  };
+  let unavailable = true;
+  let contextRequests = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.endsWith("/iam/me/permissions"))
+        return unavailable
+          ? Response.json(
+              { error: "authorization_unavailable", message: "Synthetic account lookup failure" },
+              { status: 503 },
+            )
+          : Response.json(identity);
+      contextRequests++;
+      return Response.json({
+        tenant_id: identity.tenant_id,
+        subject: identity.subject,
+        kind: "pharmacy",
+      });
+    }),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result, unmount } = renderHook(() => useWorkspaceContext(), { wrapper });
+  try {
+    await waitFor(() => expect(result.current.error).toMatchObject({ status: 503 }));
+    expect(result.current.kind).toBeNull();
+    expect(result.current.isLoading).toBe(false);
+    expect(contextRequests).toBe(0);
+    unavailable = false;
+    await act(async () => {
+      await result.current.refresh();
+    });
+    await waitFor(() => expect(result.current.kind).toBe("pharmacy"));
+    expect(result.current.error).toBeNull();
+    expect(contextRequests).toBe(1);
+  } finally {
+    unmount();
+    client.clear();
+  }
+});
+
+it("retries an unavailable kind lookup without replacing the verified account", async () => {
+  const identity = {
+    tenant_id: "11111111-1111-4111-8111-111111111111",
+    subject: "pharmacy-owner",
+    data: [],
+  };
+  let unavailable = true;
+  let identityRequests = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.endsWith("/iam/me/permissions")) {
+        identityRequests++;
+        return Response.json(identity);
+      }
+      return unavailable
+        ? Response.json(
+            { error: "unavailable", message: "Synthetic workspace lookup failure" },
+            { status: 503 },
+          )
+        : Response.json({
+            tenant_id: identity.tenant_id,
+            subject: identity.subject,
+            kind: "pharmacy",
+          });
+    }),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result, unmount } = renderHook(() => useWorkspaceContext(), { wrapper });
+  try {
+    await waitFor(() => expect(result.current.error).toMatchObject({ status: 503 }));
+    expect(result.current.kind).toBeNull();
+    expect(result.current.isLoading).toBe(false);
+    unavailable = false;
+    await act(async () => {
+      await result.current.refresh();
+    });
+    await waitFor(() => expect(result.current.kind).toBe("pharmacy"));
+    expect(result.current.error).toBeNull();
+    expect(identityRequests).toBe(1);
+  } finally {
+    unmount();
+    client.clear();
+  }
+});
+
 it("removes the previous onboarding type while switching accounts and waits for the new tenant", async () => {
   const first = {
     tenant_id: "11111111-1111-4111-8111-111111111111",

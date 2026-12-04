@@ -33,8 +33,11 @@ export function useWorkspaceContext() {
   });
   return {
     kind: ready && !query.isError ? (query.data?.kind ?? null) : null,
-    isLoading: !transition && (identity.isPending || identity.isFetching || query.isPending),
+    isLoading:
+      !transition &&
+      !identity.isError &&
+      (identity.isPending || identity.isFetching || query.isPending),
     error: ready ? query.error : identity.error,
-    refresh: query.refetch,
+    refresh: identity.isError ? identity.refetch : query.refetch,
   };
 }

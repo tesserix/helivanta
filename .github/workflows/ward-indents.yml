@@ -18,10 +18,28 @@ on:
       - "contracts/pharmacy.json"
       - "contracts/staff-access.json"
       - "contracts/release-capabilities.json"
+      - "apps/shell/components/pharmacy/ward-indent*"
+      - "apps/shell/components/medicore/ward-indent*"
+      - "packages/api/src/ward-indents*"
+      - "scripts/verify-ward-indent*"
       - ".github/workflows/ward-indents.yml"
 permissions:
   contents: read
 jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @helivanta/shell exec vitest run components/pharmacy/ward-indent-requests.test.tsx components/pharmacy/ward-indent-queue.test.tsx
+      - run: pnpm --filter @helivanta/api type-check
+      - run: pnpm --filter @helivanta/shell type-check
   authority:
     concurrency:
       group: ward-indents-authority-${{ github.ref }}
@@ -39,6 +57,8 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache: false
+      - name: Requester command transport
+        run: go test -count=1 -run '^TestWardIndentCommandBodiesReachAuthorization$' ./internal/modules/pharmacy
       - name: Indent tables, triggers and the seals they extend
         run: go test -race -v -count=1 -timeout 30m ./internal/modules/pharmacy -run 'WardIndent|StocktakeHospitalAuthorityIntegrity|StocktakeHospitalSourceRecoveryMigration|ReorderReadMigration'
       - name: Ward indent roles, purposes and actor sources

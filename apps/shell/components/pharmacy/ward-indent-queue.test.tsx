@@ -116,3 +116,26 @@ it("says so when nothing is open", async () => {
   renderWithProviders(<WardIndentQueue scope={scope} timeZone="Asia/Kolkata" canFulfil />);
   expect(await screen.findByText("No open ward indents at this outlet.")).toBeVisible();
 });
+
+it("opens the existing return form for the issued invoice", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      const value = {
+        ...indent(4),
+        issues: [{ sale_id: ids.indent, invoice_number: "TEST-ISSUE-1", sale_date: "2026-11-26" }],
+      };
+      return url.includes("/ward-indents?")
+        ? page([indent(4)])
+        : new Response(JSON.stringify(value));
+    }),
+  );
+  const { user } = renderWithProviders(
+    <WardIndentQueue scope={scope} timeZone="Asia/Kolkata" canFulfil />,
+  );
+  await user.click(await screen.findByRole("button", { name: /TEST General · TEST Ward/ }));
+  expect(await screen.findByRole("link", { name: "Return from TEST-ISSUE-1" })).toHaveAttribute(
+    "href",
+    expect.stringContaining(`sale=${ids.indent}`),
+  );
+});

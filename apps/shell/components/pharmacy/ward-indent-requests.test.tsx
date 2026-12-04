@@ -143,3 +143,69 @@ it("offers no raising to a reader", async () => {
   expect(await screen.findByText("No indents raised at this pharmacy yet.")).toBeVisible();
   expect(screen.queryByText("Raise an indent")).toBeNull();
 });
+
+it("shows requested, issued, returned and outstanding units for a selected indent", async () => {
+  const indent = {
+    id: ids.occupancy,
+    outlet_id: ids.outlet,
+    hospital_id: ids.hospital,
+    department_id: ids.department,
+    kind: "patient",
+    ward_code: "W1",
+    room_code: "R2",
+    bed_code: "B3",
+    hospital_name: "TEST General",
+    department_name: "TEST Ward",
+    line_count: 1,
+    status: "open",
+    version: 1,
+    close_reason: null,
+    raised_at: "2026-11-26T04:00:00Z",
+    closed_at: null,
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("hospital-ward-indent-scopes"))
+        return page([scope(["pharmacy.indent.read", "workforce.ward_indent_actor.use"])]);
+      if (url.includes("ward-indent-outlet-choices"))
+        return page([
+          {
+            id: ids.outlet,
+            pharmacy_id: ids.pharmacy,
+            pharmacy_name: "TEST Pharmacy",
+            name: "Main",
+            code: "MAIN",
+          },
+        ]);
+      if (url.includes(`/ward-indents/${ids.occupancy}`))
+        return new Response(
+          JSON.stringify({
+            ...indent,
+            lines: [
+              {
+                line_number: 1,
+                product_id: ids.product,
+                brand_name: "TEST Brand",
+                generic_name: "TEST generic",
+                requested_units: 10,
+                issued_units: 4,
+                returned_units: 1,
+              },
+            ],
+          }),
+        );
+      return page([indent]);
+    }),
+  );
+  const { user } = renderWithProviders(<WardIndentRequests />);
+  await user.click(await screen.findByRole("button", { name: "TEST General · TEST Ward" }));
+  await user.click(await screen.findByRole("button", { name: "TEST Pharmacy · Main" }));
+  await user.click(
+    await screen.findByRole("button", { name: "View balances for room R2, bed B3" }),
+  );
+  expect(await screen.findByRole("cell", { name: "TEST Brand TEST generic" })).toBeVisible();
+  expect(screen.getByRole("columnheader", { name: "Outstanding" })).toBeVisible();
+  for (const quantity of ["10", "4", "1", "6"])
+    expect(screen.getByRole("cell", { name: quantity, exact: true })).toBeVisible();
+});

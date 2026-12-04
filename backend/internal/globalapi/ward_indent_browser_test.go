@@ -100,6 +100,9 @@ func assertWardIndentBrowser(t *testing.T, db *tenantdb.DB, files *attachments.G
 	command.Dir = root
 	command.Stdin = bytes.NewReader(material)
 	output, err := command.CombinedOutput()
+	for _, token := range tokens {
+		output = bytes.ReplaceAll(output, []byte(token), []byte("[redacted]"))
+	}
 	require.NoError(t, err, "ward indent browser acceptance: %s", output)
 	t.Log(string(output))
 	var receipt struct {

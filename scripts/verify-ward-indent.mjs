@@ -10,6 +10,8 @@ const contexts = [];
 let indent, sale;
 let lostRaise = false;
 const raiseAttempts = [];
+const responses = [];
+const pageErrors = [];
 try {
   async function open(actor, path) {
     const account = f.accounts[actor];
@@ -39,6 +41,7 @@ try {
         url: target,
         headers: { ...headers, authorization: `Bearer ${account.token}` },
       });
+      responses.push({ actor, path: url.pathname, status: response.status() });
       if (response.ok() && req.method() === "PUT") {
         if (/\/ward-indents\/[0-9a-f-]{36}$/.test(url.pathname))
           indent = (await response.json()).id;
@@ -59,6 +62,7 @@ try {
     });
     const page = await context.newPage();
     page.setDefaultTimeout(30000);
+    page.on("pageerror", (error) => pageErrors.push({ actor, message: error.message }));
     await page.goto(f.app_url + path);
     return page;
   }
@@ -156,6 +160,20 @@ try {
     await expect(balances.getByRole("cell", { name: value, exact: true })).toBeVisible();
   await expect(balances.getByRole("button", { name: "Cancel indent" })).toHaveCount(0);
   process.stdout.write(JSON.stringify({ indent_id: indent, sale_id: sale }) + "\n");
+} catch (error) {
+  for (const context of contexts) {
+    for (const page of context.pages()) {
+      const text = await page
+        .locator("body")
+        .innerText({ timeout: 3000 })
+        .catch(() => "Page unavailable");
+      console.error(JSON.stringify({ url: page.url(), text: text.slice(0, 6000) }));
+    }
+  }
+  console.error(
+    JSON.stringify({ responses: responses.slice(-40), pageErrors: pageErrors.slice(-10) }),
+  );
+  throw error;
 } finally {
   await Promise.all(contexts.map((context) => context.close()));
   await browser.close();

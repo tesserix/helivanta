@@ -682,6 +682,20 @@ export const pharmacyStocktakeStartInputSchema = z
   })
   .strict();
 
+export const pharmacyWardIndentLineInputSchema = z
+  .object({
+    product_id: identifier,
+    requested_units: z.number().int().min(1).max(1000000),
+  })
+  .strict();
+
+export const pharmacyWardIndentInputSchema = z
+  .object({
+    occupancy_id: identifier,
+    lines: z.array(pharmacyWardIndentLineInputSchema).min(1).max(50),
+  })
+  .strict();
+
 export const pharmacyStocktakeSummarySchema = z
   .object({
     id: identifier,
@@ -1280,5 +1294,13 @@ export const pharmacySupplierCreditMatchContextSchema = z
     credit: pharmacySupplierCreditContextSchema,
     match: pharmacySupplierCreditMatchViewSchema,
     returned: pharmacySupplierCreditReturnChoiceSchema,
+  })
+  .strict();
+
+export const pharmacyWardIndentIssueSummarySchema = z
+  .object({
+    sale_id: identifier,
+    invoice_number: z.string().min(1).max(100, "Use at most 100 characters."),
+    sale_date: z.string().regex(new RegExp("^\\d{4}-\\d{2}-\\d{2}$"), "Use the required format."),
   })
   .strict();

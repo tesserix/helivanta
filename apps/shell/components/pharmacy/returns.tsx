@@ -34,12 +34,22 @@ import { formatPharmacyMoney } from "./currency-amount-field";
  * one posted invoice (CGST Act s.34, Rule 53(1A)). Returned medicine goes to
  * quarantine; a pharmacist releases it before it can be sold again.
  */
-export function Returns({ scope, canReturn }: { scope: PharmacyScope; canReturn: boolean }) {
+export function Returns({
+  scope,
+  canReturn,
+  initialSaleId,
+}: {
+  scope: PharmacyScope;
+  canReturn: boolean;
+  initialSaleId?: string;
+}) {
   const sales = useApiPagedQuery<PharmacySale>(
     pharmacyKey(scope, "returns", "sales"),
     `${pharmacyRoot(scope)}/sales?limit=50`,
   );
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(
+    () => z.string().guid().safeParse(initialSaleId).data ?? null,
+  );
   const [issued, setIssued] = useState<PharmacyCreditNote | null>(null);
   if (issued)
     return (

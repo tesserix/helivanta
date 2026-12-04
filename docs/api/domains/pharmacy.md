@@ -2324,7 +2324,7 @@ record read evidence; IAM records the assignment disclosure. Tenant ownership
 alone produces no working scope. Expired, withdrawn, unacknowledged or ineligible
 assignments are omitted, with an empty page retaining its continuation cursor.
 
-The canonical `HospitalStocktakeScopeChoice` in `contracts/staff-access.json`
+The canonical `HospitalWorkScopeChoice` in `contracts/staff-access.json`
 contains reference IDs, hospital/department display names, the actual role name
 and permission snapshot, version, authority epoch and expiry. It exposes no
 Staff ID, login subject, email, generation or employment epoch. These assignment
@@ -2484,3 +2484,50 @@ rollout completed for revision `f6a36e9635a4e1226366e04d6693416c0afc763f`;
 remain distinct from tax-policy approval. Deployed-browser invoice, credit-note
 and report verification also passed; the linked evidence includes owner tax-setup
 instructions, effective-dated rate changes and the limits of rate automation.
+
+## Patient ward indents (#1886, candidate)
+
+Pharmacy owns an indent against one outlet, hospital, department and open occupancy.
+MediCore owns the stay; IAM and Workforce retain assignment and Staff authority.
+This adds no prescription, dose, substitution or clinical-administration authority
+(IN-PH-02–05). `pharmacy_ward_indents` remains compiled ineligible.
+
+Requester routes use `/v1/pharmacy/hospitals/:hospital/departments/:department`:
+`GET /ward-indent-outlet-choices`, `GET /outlets/:outlet/ward-indent-products`,
+`GET /outlets/:outlet/ward-indent-occupant`, list/detail/raise under
+`/outlets/:outlet/ward-indents`, and `PUT /outlets/:outlet/ward-indents/:indent/cancellation`.
+Read and raise require their separate department assignment plus
+`workforce.ward_indent_actor.use`, current Staff/link/employment, and held Organization
+ancestry. Broad ownership or stocktake permission cannot substitute. The requester
+frame discloses only its verified hospital/department; it never grants outlet access.
+Raise and cancellation accept bounded JSON bodies; cancellation accepts only `{}`.
+A raised ID replays its original intent; a different body conflicts.
+
+Pharmacist routes use `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents`:
+list, detail, `GET /:id/issues`, and `PUT /:id/closure`, under current outlet access
+and `pharmacy.indent.fulfil`. Issue invoices are keyset-paginated (default 50,
+maximum 200), uniquely by sale, with canonical `WardIndentIssueSummary` fields
+`sale_id`, `invoice_number`, and `sale_date`. Reads record disclosure evidence.
+An out-of-scope indent returns 404; unavailable authority or evidence fails closed.
+
+Issues use the existing replay-safe sale PUT and `ward_indent_id`; prescription,
+licence, price, batch, admission-account and stock rules remain the sale owner's.
+Fully issued indents close atomically with their final issue;
+closing outstanding units requires a short-supply reason. A return uses the existing
+credit-note command, refunds the admission account and receives stock into quarantine.
+Returned quantities are read from credit notes, preserving the original issued total.
+If final-issue audit or closure publication fails, `503 audit_unavailable` rolls back
+the sale, admission charge and stock issue together. The ward UI retries an
+uncertain raise with its original immutable ID and body before allowing edits.
+
+The ward board links occupied beds to `/pharmacy/ward-indent-requests` only when
+that canonical destination and permission are available. Bed hints prefill location
+fields; the requester must select a current department/outlet and re-resolve the bed.
+The ward screen shows requested, issued, returned and outstanding units. The
+pharmacist's paginated issue invoices link to the existing return form with the
+exact pharmacy, outlet and sale; that form retains its independent return authority.
+
+Migration `0080_pharmacy_ward_indents` follows main's prescription evidence migration
+`0079`; live migration and release remain separately approved operator actions.
+Ward-stock indents, in-charge approval, substitution and MIS remain outside slice 1.
+See the [design](../../superpowers/specs/2026-11-26-ward-indents-design.md).

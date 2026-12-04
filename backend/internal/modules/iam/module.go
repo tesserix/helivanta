@@ -193,6 +193,15 @@ var hospitalStocktakeTemplatesBeforeSchema string
 //go:embed hospital_stocktake_templates_after.sql
 var hospitalStocktakeTemplatesAfterSchema string
 
+//go:embed assignment_pharmacy_ward_indent_templates_generated.sql
+var hospitalWardIndentTemplatesSchema string
+
+//go:embed hospital_ward_indent_templates_before.sql
+var hospitalWardIndentTemplatesBeforeSchema string
+
+//go:embed hospital_ward_indent_templates_after.sql
+var hospitalWardIndentTemplatesAfterSchema string
+
 //go:embed staff_mfa_fences.sql
 var staffMFAFencesSchema string
 
@@ -399,7 +408,7 @@ CREATE TABLE IF NOT EXISTS login_account_choice (
 );
 CREATE INDEX IF NOT EXISTS login_account_choice_expires_at_idx ON login_account_choice (expires_at);
 `,
-	}, {ID: "0054_iam_staff_mfa_fences", SQL: staffMFAFencesSchema}, {ID: "0055_iam_stocktake_operating_templates", SQL: stocktakeTemplatesBeforeSchema + operatingTemplatesStocktakeSchema + stocktakeTemplatesAfterSchema}, {ID: "0056_iam_pharmacy_stocktake_templates", SQL: hospitalStocktakeTemplatesBeforeSchema + hospitalStocktakeTemplatesSchema + hospitalStocktakeTemplatesAfterSchema}, {ID: "0057_iam_security_keys", SQL: staffSelectionAuditRecaptureSchema + securityKeysSchema + securityKeysGuardSchema}, {ID: "0058_iam_manual_person_source_import", SQL: manualPersonSourceBeforeSchema + manualPersonSourceContractSchema + manualPersonSourceSchema}, {ID: "0059_iam_parked_sessions", SQL: parkedSessionsSchema}, {ID: "0060_iam_oidc_handshakes", SQL: oidcHandshakesSchema}, {ID: "0061_iam_staff_account_unlocks", SQL: staffAccountUnlocksSchema}, {ID: "0062_iam_staff_login_invitations", SQL: staffLoginInvitationsSchema}, {ID: "0063_iam_staff_login_invitation_followup", SQL: staffLoginInvitationFollowupSchema}, {ID: "0064_iam_login_link_reviews", SQL: loginLinkReviewsSchema}}
+	}, {ID: "0054_iam_staff_mfa_fences", SQL: staffMFAFencesSchema}, {ID: "0055_iam_stocktake_operating_templates", SQL: stocktakeTemplatesBeforeSchema + operatingTemplatesStocktakeSchema + stocktakeTemplatesAfterSchema}, {ID: "0056_iam_pharmacy_stocktake_templates", SQL: hospitalStocktakeTemplatesBeforeSchema + hospitalStocktakeTemplatesSchema + hospitalStocktakeTemplatesAfterSchema}, {ID: "0057_iam_security_keys", SQL: staffSelectionAuditRecaptureSchema + securityKeysSchema + securityKeysGuardSchema}, {ID: "0058_iam_manual_person_source_import", SQL: manualPersonSourceBeforeSchema + manualPersonSourceContractSchema + manualPersonSourceSchema}, {ID: "0059_iam_parked_sessions", SQL: parkedSessionsSchema}, {ID: "0060_iam_oidc_handshakes", SQL: oidcHandshakesSchema}, {ID: "0061_iam_staff_account_unlocks", SQL: staffAccountUnlocksSchema}, {ID: "0062_iam_staff_login_invitations", SQL: staffLoginInvitationsSchema}, {ID: "0063_iam_staff_login_invitation_followup", SQL: staffLoginInvitationFollowupSchema}, {ID: "0064_iam_login_link_reviews", SQL: loginLinkReviewsSchema}, {ID: "0065_iam_pharmacy_ward_indent_templates", SQL: hospitalWardIndentTemplatesBeforeSchema + hospitalWardIndentTemplatesSchema + hospitalWardIndentTemplatesAfterSchema}}
 }
 
 type role struct {

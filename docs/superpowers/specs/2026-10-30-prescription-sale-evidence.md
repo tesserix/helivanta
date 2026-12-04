@@ -35,3 +35,21 @@ appended after main's existing 0078. Draft PR #1895 supersedes #1477.
 The two-person production licence journey (#1391) must pass before merge.
 Production application of this forward-only migration needs explicit approval;
 rolling back an application image does not remove the database enforcement.
+
+## Counter recovery and verification
+
+A prescription basket links to its outlet's existing prescription-image page in
+a separate tab. The counter basket remains open while an authorized user fixes
+the evidence; returning to Price basket asks the server to evaluate the same
+basket again. The link grants no image access and does not approve a prescription.
+OTC-only baskets do not show this recovery step.
+
+The counter regression verifies a missing-evidence refusal, exact pharmacy/outlet
+link, retained basket, successful re-quote, identical quote payloads, and no sale
+posted by that recovery. Existing OTC and prescription posting tests remain.
+Database scenarios cover missing, upload-pending, scan-pending, rejected, scan-error
+and available evidence for G, H and H1 on both quote and posting; refusals preserve
+stock and prescription allowances, and a successful posting replays unchanged.
+These scenarios require the real database harness in CI; compilation alone is not
+execution evidence, and automated identities do not complete the independent live
+licence journey.

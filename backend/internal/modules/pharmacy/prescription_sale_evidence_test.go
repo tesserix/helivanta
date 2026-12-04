@@ -30,49 +30,66 @@ func TestPrescriptionSaleRequiresReleasedImageEvidence(t *testing.T) {
 }
 
 func TestPrescriptionEvidenceMustBeCleanAndBelongToTheCitedPrescription(t *testing.T) {
-	w := newSaleWorld(t, true)
-	product := w.product(t, "TEST-EVIDENCE-CLEAN", "H")
-	w.shelve(t, product, "2028-06-30", 12500, 30)
-	other := w.prescribe(t, product, 20, 1, false)
-	rx := w.prescribeWithoutImage(t, product, 20, 1, false)
-	require.NotEqual(t, other, rx)
-	saleID := uuid.Must(uuid.NewV7()).String()
-	body := rxSale(product, 10, tenUnits, rx, "")
-	refused := func() {
-		result := do(w.r, "PUT", salePath("/"+saleID), "pharmacist", body)
-		require.Equal(t, http.StatusConflict, result.Code, result.Body.String())
-		require.Contains(t, result.Body.String(), "released prescription image")
+	for _, class := range []string{"G", "H", "H1"} {
+		t.Run(class, func(t *testing.T) {
+			w := newSaleWorld(t, true)
+			product := w.product(t, "TEST-EVIDENCE-CLEAN-"+class, class)
+			w.shelve(t, product, "2028-06-30", 12500, 30)
+			other := w.prescribe(t, product, 20, 1, false)
+			rx := w.prescribeWithoutImage(t, product, 20, 1, false)
+			require.NotEqual(t, other, rx)
+			saleID := uuid.Must(uuid.NewV7()).String()
+			body := rxSale(product, 10, tenUnits, rx, "")
+			quote := fmt.Sprintf(`{"lines":[{"product_id":%q,"quantity_units":10,"prescription":{"prescription_id":%q,"line_number":1}}]}`, product, rx)
+			refused := func() {
+				t.Helper()
+				quoted := do(w.r, "POST", salePath("/quote"), "pharmacist", quote)
+				require.Equal(t, http.StatusConflict, quoted.Code, quoted.Body.String())
+				require.Contains(t, quoted.Body.String(), `"error":"not_sellable"`)
+				require.Contains(t, quoted.Body.String(), "released prescription image")
+				result := do(w.r, "PUT", salePath("/"+saleID), "pharmacist", body)
+				require.Equal(t, http.StatusConflict, result.Code, result.Body.String())
+				require.Contains(t, result.Body.String(), "released prescription image")
+				available, _ := w.available(t, product)
+				require.EqualValues(t, 30, available)
+				units, dispensings := w.remaining(t, rx)
+				require.EqualValues(t, 20, units)
+				require.Equal(t, 1, dispensings)
+			}
+			refused() // Another prescription's released image grants nothing.
+			rejected := w.prescriptionImage(t, rx)
+			require.Equal(t, 201, do(w.r, "PUT", rejected.path, "pharmacist", rejected.body).Code)
+			refused() // upload_pending
+			require.Equal(t, 202, rejected.upload("pharmacist", "image/png", rejected.data).Code)
+			refused() // scan_pending
+			status, err := rejected.processor(t, "stream: Eicar-Test-Signature FOUND\x00").Process(t.Context(), rejected.input())
+			require.NoError(t, err)
+			require.Equal(t, "rejected", status)
+			refused()
+			clean := w.prescriptionImage(t, rx)
+			require.Equal(t, 201, do(w.r, "PUT", clean.path, "pharmacist", clean.body).Code)
+			require.Equal(t, 202, clean.upload("pharmacist", "image/png", clean.data).Code)
+			status, err = clean.processor(t, "UNKNOWN COMMAND\x00").Process(t.Context(), clean.input())
+			require.Error(t, err)
+			require.Equal(t, "scan_error", status)
+			refused()
+			require.Equal(t, 202, do(w.r, "POST", clean.path+"/retry/2", "pharmacist", "").Code)
+			next := clean.input()
+			next.ScanAttempt = 2
+			status, err = clean.processor(t, "stream: OK\x00").Process(t.Context(), next)
+			require.NoError(t, err)
+			require.Equal(t, "available", status)
+			quoted := do(w.r, "POST", salePath("/quote"), "pharmacist", quote)
+			require.Equal(t, http.StatusOK, quoted.Code, quoted.Body.String())
+			posted := do(w.r, "PUT", salePath("/"+saleID), "pharmacist", body)
+			require.Equal(t, http.StatusCreated, posted.Code, posted.Body.String())
+			replay := do(w.r, "PUT", salePath("/"+saleID), "pharmacist", body)
+			require.Equal(t, http.StatusOK, replay.Code, replay.Body.String())
+			require.JSONEq(t, posted.Body.String(), replay.Body.String())
+			available, _ := w.available(t, product)
+			require.EqualValues(t, 20, available)
+		})
 	}
-	refused() // Another prescription's released image grants nothing.
-	rejected := w.prescriptionImage(t, rx)
-	require.Equal(t, 201, do(w.r, "PUT", rejected.path, "pharmacist", rejected.body).Code)
-	refused() // upload_pending
-	require.Equal(t, 202, rejected.upload("pharmacist", "image/png", rejected.data).Code)
-	refused() // scan_pending
-	status, err := rejected.processor(t, "stream: Eicar-Test-Signature FOUND\x00").Process(t.Context(), rejected.input())
-	require.NoError(t, err)
-	require.Equal(t, "rejected", status)
-	refused()
-	clean := w.prescriptionImage(t, rx)
-	require.Equal(t, 201, do(w.r, "PUT", clean.path, "pharmacist", clean.body).Code)
-	require.Equal(t, 202, clean.upload("pharmacist", "image/png", clean.data).Code)
-	status, err = clean.processor(t, "UNKNOWN COMMAND\x00").Process(t.Context(), clean.input())
-	require.Error(t, err)
-	require.Equal(t, "scan_error", status)
-	refused()
-	require.Equal(t, 202, do(w.r, "POST", clean.path+"/retry/2", "pharmacist", "").Code)
-	next := clean.input()
-	next.ScanAttempt = 2
-	status, err = clean.processor(t, "stream: OK\x00").Process(t.Context(), next)
-	require.NoError(t, err)
-	require.Equal(t, "available", status)
-	posted := do(w.r, "PUT", salePath("/"+saleID), "pharmacist", body)
-	require.Equal(t, http.StatusCreated, posted.Code, posted.Body.String())
-	replay := do(w.r, "PUT", salePath("/"+saleID), "pharmacist", body)
-	require.Equal(t, http.StatusOK, replay.Code, replay.Body.String())
-	require.JSONEq(t, posted.Body.String(), replay.Body.String())
-	available, _ := w.available(t, product)
-	require.EqualValues(t, 20, available)
 }
 
 func TestDatabaseRefusesPrescriptionSaleWithoutReleasedEvidence(t *testing.T) {

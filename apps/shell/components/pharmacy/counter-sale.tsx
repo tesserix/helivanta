@@ -576,6 +576,20 @@ function Counter({
           ))}
         </ul>
       )}
+      {basket.some((line) => line.prescription) && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          Each cited prescription needs an image that has passed its scan.{" "}
+          <a
+            className="underline underline-offset-4"
+            href={`/pharmacy/prescriptions?pharmacy=${encodeURIComponent(scope.pharmacyId)}&outlet=${encodeURIComponent(scope.outletId)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Manage prescription images (opens in a new tab)
+          </a>
+          . Return here and price the basket again after the image is ready.
+        </p>
+      )}
       {basket.length > 0 && services.isError && (
         <div className="mt-4">
           <RequestFailure

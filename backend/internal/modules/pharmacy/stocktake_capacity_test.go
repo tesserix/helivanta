@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"github.com/tesserix/helivanta/internal/testutil"
+	"github.com/tesserix/helivanta/pkg/tenantdb"
 	"gorm.io/gorm"
 )
 
@@ -125,6 +126,7 @@ func TestStocktakeCapacityAt10000Buckets(t *testing.T) {
 	require.Less(t, submitElapsed, 5*time.Second, "complete snapshot submission must fit the command budget")
 	approvalPath := path + "/decisions/" + uuid.Must(uuid.NewV7()).String()
 	body := `{"decision":"approve","expected_version":101,"reason":"TEST independent capacity review","extra_units_disposition":"no_extra_units"}`
+	beforeCosts := stocktakeFunctionCosts(t, db)
 	profileCtx, stopProfile := context.WithCancel(t.Context())
 	profileDone := make(chan struct{})
 	var activeQueries []string
@@ -188,18 +190,34 @@ func TestStocktakeCapacityAt10000Buckets(t *testing.T) {
 		require.EqualValues(t, 99500, ledger.Units, "only the 500 observed shortages reduce the opening 100000 units")
 		return nil
 	}))
-	require.NoError(t, db.WithTenant(t.Context(), testutil.TenantA, func(tx *gorm.DB) error {
-		var costs []struct {
-			Function string
-			Calls    int64
-			TotalMS  float64
-			SelfMS   float64
+	for name, cost := range stocktakeFunctionCosts(t, db) {
+		before := beforeCosts[name]
+		if cost.Calls > before.Calls {
+			t.Logf("approval SQL function %s calls=%d total_ms=%.2f self_ms=%.2f", name, cost.Calls-before.Calls, cost.TotalMS-before.TotalMS, cost.SelfMS-before.SelfMS)
 		}
-		if err := tx.Raw(`SELECT funcname AS function,calls,total_time AS total_ms,self_time AS self_ms FROM pg_stat_user_functions WHERE schemaname=current_schema() ORDER BY total_time DESC LIMIT 16`).Scan(&costs).Error; err != nil {
+	}
+	require.Less(t, postElapsed, 5*time.Second, "ADR-0073 post budget")
+}
+
+type stocktakeFunctionCost struct {
+	Function string
+	Calls    int64
+	TotalMS  float64
+	SelfMS   float64
+}
+
+func stocktakeFunctionCosts(t *testing.T, db *tenantdb.DB) map[string]stocktakeFunctionCost {
+	t.Helper()
+	result := map[string]stocktakeFunctionCost{}
+	require.NoError(t, db.WithTenant(t.Context(), testutil.TenantA, func(tx *gorm.DB) error {
+		var costs []stocktakeFunctionCost
+		if err := tx.Raw(`SELECT funcname AS function,calls,total_time AS total_ms,self_time AS self_ms FROM pg_stat_user_functions WHERE schemaname=current_schema()`).Scan(&costs).Error; err != nil {
 			return err
 		}
-		t.Logf("capacity SQL function costs: %+v", costs)
+		for _, cost := range costs {
+			result[cost.Function] = cost
+		}
 		return nil
 	}))
-	require.Less(t, postElapsed, 5*time.Second, "ADR-0073 post budget")
+	return result
 }

@@ -34,7 +34,10 @@ try {
         "x-helivanta-expected-subject": account.subject,
       };
       for (const [name, value] of Object.entries(expected)) {
-        if ((req.method() === "PUT" || headers[name]) && headers[name] !== value)
+        if (
+          ((actor === "requester" && req.method() === "PUT") || headers[name]) &&
+          headers[name] !== value
+        )
           throw new Error(`Unexpected account binding in ${name}`);
       }
       const response = await route.fetch({

@@ -1,6 +1,7 @@
 package pharmacy_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -124,9 +125,45 @@ func TestStocktakeCapacityAt10000Buckets(t *testing.T) {
 	require.Less(t, submitElapsed, 5*time.Second, "complete snapshot submission must fit the command budget")
 	approvalPath := path + "/decisions/" + uuid.Must(uuid.NewV7()).String()
 	body := `{"decision":"approve","expected_version":101,"reason":"TEST independent capacity review","extra_units_disposition":"no_extra_units"}`
+	profileCtx, stopProfile := context.WithCancel(t.Context())
+	profileDone := make(chan struct{})
+	var activeQueries []string
+	go func() {
+		defer close(profileDone)
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		last := ""
+		for {
+			select {
+			case <-profileCtx.Done():
+				return
+			case <-ticker.C:
+				var rows []struct {
+					WaitType  string
+					WaitEvent string
+					Query     string
+				}
+				err := db.WithTenant(profileCtx, testutil.TenantA, func(tx *gorm.DB) error {
+					return tx.Raw(`SELECT COALESCE(wait_event_type,'') AS wait_type,COALESCE(wait_event,'') AS wait_event,left(query,240) AS query FROM pg_stat_activity WHERE datname=current_database() AND usename=current_user AND pid<>pg_backend_pid() AND state='active'`).Scan(&rows).Error
+				})
+				if err == nil {
+					for _, row := range rows {
+						sample := row.WaitType + "/" + row.WaitEvent + " " + row.Query
+						if sample != last && len(activeQueries) < 24 {
+							activeQueries = append(activeQueries, sample)
+							last = sample
+						}
+					}
+				}
+			}
+		}
+	}()
 	start = time.Now()
 	response = do(r, "PUT", approvalPath, "reviewer", body)
 	postElapsed := time.Since(start)
+	stopProfile()
+	<-profileDone
+	t.Logf("500-adjustment approval returned HTTP %d in %s; active statements: %v", response.Code, postElapsed, activeQueries)
 	require.Equal(t, 200, response.Code, response.Body.String())
 	var receipt struct {
 		State           string `json:"state"`

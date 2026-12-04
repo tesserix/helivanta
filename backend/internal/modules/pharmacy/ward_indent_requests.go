@@ -210,7 +210,7 @@ func (h *catalogueHandlers) getWardIndentOccupant(c *gin.Context) {
 	}
 	bed, room := c.Query("bed_code"), c.Query("room_code")
 	if (bed == "") == (room == "") || !wardIndentLocation.MatchString(bed+room) {
-		respond.Error(c, 400, "invalid_request", "Look up exactly one bed or room code.")
+		respond.Error(c, 400, "invalid_request", "Supply a bed or room code; use both to identify one bed.")
 		return
 	}
 	column, code := "bed_code", bed

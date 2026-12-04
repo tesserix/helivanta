@@ -61,7 +61,7 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - name: Requester command transport
-        run: go test -count=1 -run '^TestWardIndentCommandBodiesReachAuthorization$' ./internal/modules/pharmacy
+        run: go test -count=1 -run '^TestWardIndentCommandBodiesReachAuthorization$|^TestWardIndentOccupantAcceptsRoomAndBed$' ./internal/modules/pharmacy
       - name: Indent tables, triggers and the seals they extend
         run: go test -race -v -count=1 -timeout 30m ./internal/modules/pharmacy -run 'WardIndent|StocktakeHospitalAuthorityIntegrity|StocktakeHospitalSourceRecoveryMigration|ReorderReadMigration'
       - name: Ward indent roles, purposes and actor sources

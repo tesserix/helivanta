@@ -74,3 +74,20 @@ func TestWardIndentNameRejectsUntrimmedOrOversized(t *testing.T) {
 	}
 	require.False(t, wardIndentName(string(long)))
 }
+
+func TestWardIndentOccupantAcceptsRoomAndBed(t *testing.T) {
+	for _, query := range []string{"room_code=SYN-R&bed_code=SYN-B", "bed_code=SYN-B", "room_code=SYN-R"} {
+		t.Run(query, func(t *testing.T) {
+			router := gin.New()
+			router.Use(func(c *gin.Context) {
+				c.Set("authn.principal", authn.Principal{TenantID: "0199e000-0000-4000-8000-000000000001", Subject: "TEST-requester"})
+			})
+			router.GET("/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indent-occupant", (&catalogueHandlers{}).getWardIndentOccupant)
+			req := httptest.NewRequest(http.MethodGet, wardIndentBase+"/outlets/0199e000-0000-7000-8000-000000000003/ward-indent-occupant?"+query, nil)
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, req)
+			require.Equal(t, http.StatusServiceUnavailable, response.Code, response.Body.String())
+			require.Contains(t, response.Body.String(), "authorization_unavailable", "valid location selectors reach the authority boundary")
+		})
+	}
+}

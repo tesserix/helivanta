@@ -373,12 +373,12 @@ export function HmsShell({
   const pathname = usePathname();
   const { can, tenantId, subject, isLoading: permissionsLoading } = usePermissions();
   const release = useReleaseCapabilities();
-  const isLoading = permissionsLoading || release.isLoading;
+  const workspace = useWorkspaceContext();
+  const isLoading = permissionsLoading || release.isLoading || workspace.isLoading;
   const pageCapability = capabilityForPage(pathname);
   const brandQuery = useApiQuery(["workspace", "branding"], "/workspace/branding");
   const parsedBrand = brandingSchema.safeParse(brandQuery.data);
   const branding = parsedBrand.success ? parsedBrand.data : DEFAULT_BRANDING;
-  const workspace = useWorkspaceContext();
   const zones = visibleZones(can, release.available, undefined, workspace.kind);
   // While permissions load, the zone comes from the route and the navigation
   // renders placeholders, never links: a partial list read as items appearing

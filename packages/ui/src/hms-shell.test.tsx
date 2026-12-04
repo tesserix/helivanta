@@ -10,6 +10,16 @@ import {
   type Branding,
 } from "@helivanta/api";
 import { HmsShell } from "./hms-shell";
+const workspaceContext = vi.hoisted(() => ({
+  kind: "hospital" as "hospital" | "pharmacy" | null,
+  isLoading: false,
+  error: null,
+  refresh: vi.fn(),
+}));
+beforeEach(() => {
+  workspaceContext.kind = "hospital";
+  workspaceContext.isLoading = false;
+});
 // These cases isolate chrome/session behavior. Release refusal and page mounting
 // are exercised with the real hook in hms-shell-release.test.tsx.
 vi.mock("@helivanta/api", async (importOriginal) => ({
@@ -20,12 +30,7 @@ vi.mock("@helivanta/api", async (importOriginal) => ({
     error: null,
     refresh: vi.fn(),
   }),
-  useWorkspaceContext: () => ({
-    kind: "hospital",
-    isLoading: false,
-    error: null,
-    refresh: vi.fn(),
-  }),
+  useWorkspaceContext: () => workspaceContext,
 }));
 import { WARNING_LEAD_MS, type IdleTracker } from "./idle-timer";
 // Teardown ends in one POST /logout, which ends both sessions server-side and
@@ -1060,6 +1065,38 @@ describe("expandable navigation", () => {
     pathname.current = "/pharmacy";
     renderWithProviders(<HmsShell>content</HmsShell>);
     expect(screen.getByRole("navigation", { name: "PharmaConnect" })).toBeInTheDocument();
+  });
+
+  it("keeps the pharmacy panel in place while workspace kind loads", () => {
+    grantPharmacyPages();
+    pathname.current = "/pharmacy/dispense";
+    workspaceContext.kind = null;
+    workspaceContext.isLoading = true;
+    function LoadingShell() {
+      const [loaded, setLoaded] = useState(false);
+      return (
+        <HmsShell>
+          <button
+            disabled={loaded}
+            onClick={() => {
+              workspaceContext.kind = "pharmacy";
+              workspaceContext.isLoading = false;
+              setLoaded(true);
+            }}
+          >
+            Finish loading workspace
+          </button>
+        </HmsShell>
+      );
+    }
+    renderWithProviders(<LoadingShell />);
+    const panel = screen.getByRole("navigation", { name: "PharmaConnect" });
+    expect(panel.parentElement).toHaveClass("md:w-56");
+    expect(within(panel).queryAllByRole("link")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Finish loading workspace" }));
+    expect(screen.getByRole("navigation", { name: "PharmaConnect" }).parentElement).toHaveClass(
+      "md:w-56",
+    );
   });
 
   // #1258 D1: a heading per section, once, before its first permitted page.

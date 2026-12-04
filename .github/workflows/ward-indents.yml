@@ -117,7 +117,7 @@ jobs:
             sleep 1
           done
           curl --fail --silent --max-time 2 "$HELIVANTA_WARD_INDENT_BROWSER_URL/login" > /dev/null
-          go -C backend test -race -v -count=1 -timeout=45m ./internal/globalapi -run '^TestPreEmploymentPersonReviewPreservesInactiveJoiner$'
+          go -C backend test -race -v -failfast -count=1 -timeout=45m ./internal/globalapi -run '^TestPreEmploymentPersonReviewPreservesInactiveJoiner$'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: failure()
         with:

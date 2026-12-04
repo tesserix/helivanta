@@ -26,9 +26,18 @@ try {
         /\/ward-indents\/[0-9a-f-]{36}$/.test(url.pathname)
       )
         raiseAttempts.push({ path: url.pathname, input: req.postDataJSON() });
+      const headers = req.headers();
+      const expected = {
+        "x-helivanta-expected-tenant": f.tenant_id,
+        "x-helivanta-expected-subject": account.subject,
+      };
+      for (const [name, value] of Object.entries(expected)) {
+        if (headers[name] && headers[name] !== value)
+          throw new Error(`Unexpected account binding in ${name}`);
+      }
       const response = await route.fetch({
         url: target,
-        headers: { ...req.headers(), authorization: `Bearer ${account.token}` },
+        headers: { ...headers, ...expected, authorization: `Bearer ${account.token}` },
       });
       if (response.ok() && req.method() === "PUT") {
         if (/\/ward-indents\/[0-9a-f-]{36}$/.test(url.pathname))
@@ -57,9 +66,13 @@ try {
   const choices = await ward
     .context()
     .request.get(`${f.gateway_url}/v1/iam/me/hospital-ward-indent-scopes?limit=20`, {
-      headers: { authorization: `Bearer ${f.accounts.requester.token}` },
+      headers: {
+        authorization: `Bearer ${f.accounts.requester.token}`,
+        "X-Helivanta-Expected-Tenant": f.tenant_id,
+        "X-Helivanta-Expected-Subject": f.accounts.requester.subject,
+      },
     });
-  expect(choices.ok()).toBe(true);
+  expect(choices.status(), await choices.text()).toBe(200);
   const choice = (await choices.json()).data.find(
     (s) =>
       s.hospital_id === f.hospital &&

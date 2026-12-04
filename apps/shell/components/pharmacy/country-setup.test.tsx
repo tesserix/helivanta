@@ -55,3 +55,66 @@ it("registers an Indian outlet, the only country offered, with unapproved regula
   );
   expect(submitted).not.toHaveProperty("licence_approved");
 });
+
+it("asks for the missing outlet code and name without posting", async () => {
+  const fetcher = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  const { user } = renderWithProviders(<OutletForm tenantId="TEST-tenant" pharmacy={pharmacy} />);
+  await user.click(screen.getByRole("button", { name: "Register outlet" }));
+  expect(await screen.findByText("Enter the outlet code.")).toBeVisible();
+  expect(screen.getByText("Enter the outlet name.")).toBeVisible();
+  expect(screen.getByLabelText("Outlet code")).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByLabelText("Outlet name")).toHaveAttribute("aria-invalid", "true");
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
+it.each([409, 503])(
+  "retains a refused outlet and retries its original registration (%s)",
+  async (status) => {
+    const writes: { url: string; body: unknown }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        writes.push({ url, body: JSON.parse(String(init?.body)) });
+        return writes.length === 1 || status === 409
+          ? Response.json(
+              {
+                error: status === 409 ? "conflict" : "internal",
+                message: "Registration refused; check and retry.",
+              },
+              { status },
+            )
+          : Response.json({ id: url.split("/").at(-1), regulatory_status: "pending_review" });
+      }),
+    );
+    const onSaved = vi.fn();
+    const { user } = renderWithProviders(
+      <OutletForm tenantId="TEST-tenant" pharmacy={pharmacy} onSaved={onSaved} />,
+    );
+    await user.type(screen.getByLabelText("Outlet code"), " qa-main ");
+    await user.type(screen.getByLabelText("Outlet name"), "SYNTHETIC QA Main Outlet");
+    await user.click(screen.getByRole("button", { name: "Register outlet" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Registration refused; check and retry.",
+    );
+    expect(screen.getByLabelText("Outlet code")).toHaveValue(" qa-main ");
+    expect(screen.getByLabelText("Outlet name")).toHaveValue("SYNTHETIC QA Main Outlet");
+    expect(onSaved).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Register outlet" }));
+    if (status === 409) {
+      await waitFor(() => expect(writes).toHaveLength(2));
+      expect(onSaved).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("Outlet name")).toHaveValue("SYNTHETIC QA Main Outlet");
+    } else {
+      await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    }
+    expect(writes).toHaveLength(2);
+    expect(writes[0]).toEqual(writes[1]);
+    expect(writes[0]?.body).toEqual({
+      code: "QA-MAIN",
+      name: "SYNTHETIC QA Main Outlet",
+      country_code: "IN",
+      timezone: "Asia/Kolkata",
+    });
+  },
+);

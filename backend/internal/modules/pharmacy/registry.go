@@ -229,7 +229,7 @@ func (h *catalogueHandlers) putOrganization(c *gin.Context) {
 		return tx.Create(&result).Error
 	})
 	if err != nil {
-		stockError(c, err)
+		registryWriteError(c, err, "pharmacy")
 		return
 	}
 	respond.OK(c, result)
@@ -332,7 +332,7 @@ func (h *catalogueHandlers) putOutlet(c *gin.Context) {
 		return tx.Create(&result).Error
 	})
 	if err != nil {
-		stockError(c, err)
+		registryWriteError(c, err, "outlet")
 		return
 	}
 	respond.OK(c, result)

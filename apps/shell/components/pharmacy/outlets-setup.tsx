@@ -18,7 +18,7 @@ import { DetailHeader, ListDetail, LoadMore, Panel, RequestFailure } from "@heli
 import { useListDetail } from "@/lib/use-list-detail";
 import { OutletForm, PharmacyRegistrySetup } from "./pharmacy-registry-setup";
 import { TaxRegistrationPanel } from "./tax-registration-panel";
-import { LicencePanel } from "./licence-panel";
+import { LicenceSetupPanel } from "./licence-setup-panel";
 import { OutletAccess } from "./outlet-access";
 import { StocktakeContinuations } from "./stocktake-continuations";
 
@@ -281,7 +281,7 @@ function OpenOutlet({
       )}
 
       {(can("pharmacy.licence.manage") || can("pharmacy.licence.review")) && (
-        <LicencePanel
+        <LicenceSetupPanel
           scope={scope}
           subject={subject}
           today={zonedDateTimeInput(new Date().toISOString(), row.timezone).slice(0, 10)}

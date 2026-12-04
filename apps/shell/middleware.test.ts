@@ -450,3 +450,26 @@ it("keeps docs and RSC admissions private and refuses anonymous downloads", () =
   expect(response.status).toBe(401);
   expect(response.headers.get("cache-control")).toContain("no-store");
 });
+
+it("allows the exact public onboarding availability and receipt-reset methods before login", () => {
+  for (const [path, method] of [
+    ["/api/v1/auth/release-capabilities", "GET"],
+    ["/api/v1/auth/signup/new", "POST"],
+  ]) {
+    expect(middleware(new NextRequest(`https://helivanta.app${path}`, { method })).status).toBe(
+      200,
+    );
+  }
+  for (const [path, method] of [
+    ["/api/v1/auth/release-capabilities", "POST"],
+    ["/api/v1/auth/release-capabilities/private", "GET"],
+    ["/api/v1/auth/signup/new", "GET"],
+    ["/api/v1/auth/signup/new/private", "POST"],
+    ["/api/v1/workspace/release-capabilities", "GET"],
+    ["/api/v1/pharmacy/pharmacies", "POST"],
+  ]) {
+    expect(middleware(new NextRequest(`https://helivanta.app${path}`, { method })).status).toBe(
+      401,
+    );
+  }
+});

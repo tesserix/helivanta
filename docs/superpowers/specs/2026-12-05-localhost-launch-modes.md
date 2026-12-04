@@ -43,3 +43,21 @@ focused tests. Check the real localhost CSS/JS and the production-backed login,
 dashboard/session/navigation and business-write rejection. Run hosted local QA
 and protected checks before merge. Record local-runtime availability separately;
 no clinical, financial or all-product readiness is inferred from these checks.
+
+## Local acceptance findings
+
+The pinned local Zitadel login image lacks its own HEALTHCHECK (#1983). Add a
+Compose-owned readiness probe with a timeout and refusal of redirects/errors;
+retain the startup gate and test actual endpoint responses.
+
+Fresh self-service signup still targets the production onboarding owner in the
+local API, and the local identity fixture excludes native provisioning (#1982).
+Add a separate opt-in no-mock local admission case and record its failure. The
+launcher change must not claim this missing integration is implemented.
+
+The no-mock browser also found that the shell denied the public onboarding
+availability GET with 401 (#1984), although its owner returned 200. Permit only
+that exact GET and the existing public receipt-reset POST, with regression
+coverage for wrong methods/lookalikes and protected routes. After the fix the
+real retail form submits, then fails with 403 at the missing local owner/origin
+boundary. Preserve that failed acceptance rather than mock a successful receipt.

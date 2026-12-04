@@ -7,6 +7,8 @@ on:
       - "scripts/remote-qa*.mjs"
       - "scripts/dev-remote.mjs"
       - "scripts/check-ui.mjs"
+      - "scripts/zitadel-login-health*.mjs"
+      - "docker-compose.dev.yml"
       - "scripts/lib/ui-assets*.mjs"
       - "package.json"
       - "Makefile"
@@ -15,6 +17,9 @@ on:
       - "Dockerfile.qa-*"
       - "compose.remote-qa.yml"
       - "apps/shell/next.config.ts"
+      - "apps/shell/middleware*.ts"
+      - "e2e/local-qa/**"
+      - "e2e/playwright.local-qa.config.ts"
       - "apps/shell/app/login/**"
       - "backend/cmd/global-api/**"
 permissions:
@@ -41,7 +46,8 @@ jobs:
       - name: Test QA transport, policies and login recovery
         run: |
           make qa-test
-          pnpm --filter @helivanta/shell exec vitest run app/login/login.test.tsx app/login/login-resume.test.tsx app/login/page.test.tsx lib/webauthn.test.ts
+          node --test scripts/zitadel-login-health.test.mjs
+          pnpm --filter @helivanta/shell exec vitest run app/login/login.test.tsx app/login/login-resume.test.tsx app/login/page.test.tsx lib/webauthn.test.ts middleware.test.ts lib/session-routes.test.ts app/signup/signup-form.test.tsx app/signup/page.test.tsx app/signup/verify/verification.test.tsx components/organization/business-profile.test.tsx components/organization/business-profile-prompt.test.tsx components/pharmacy/pharmacy-registry-setup.test.tsx components/pharmacy/licence-setup-panel.test.tsx
           pnpm --filter @helivanta/scripts lint
       - name: Build gateway and isolated QA shell output
         run: |

@@ -11,6 +11,7 @@
     "dev:local": "make up",
     "dev:remote": "node scripts/dev-remote.mjs",
     "dev:check": "node scripts/check-ui.mjs",
+    "test:local-retail": "pnpm --filter @helivanta/e2e exec playwright test --config playwright.local-qa.config.ts",
     "lint": "turbo run lint",
     "format:check": "turbo run format:check",
     "type-check": "turbo run type-check",

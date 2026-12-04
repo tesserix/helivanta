@@ -223,10 +223,10 @@ dev-infra: preflight
 	if [ "$$login_status" = "no-healthcheck" ]; then \
 		echo; \
 		echo "zitadel-login is running but reports no Docker HEALTHCHECK at all." >&2; \
-		echo "Cause: this gate depends entirely on the HEALTHCHECK baked into" >&2; \
-		echo "ghcr.io/zitadel/zitadel-login:v4.15.3 — if that image pin moved, or" >&2; \
-		echo "upstream dropped/restructured the probe, this gate is now blind to a" >&2; \
-		echo "wedged login the same way #923 found the rest of the stack to be." >&2; \
+		echo "Cause: the Compose-owned readiness healthcheck is missing." >&2; \
+		echo "Restore docker-compose.dev.yml and the healthcheck script mount." >&2; \
+		echo "The upstream image supplies no HEALTHCHECK. Restore our probe" >&2; \
+		echo "before continuing; missing readiness cannot be treated as healthy." >&2; \
 		echo "Remedy: 'docker inspect --format {{.Config.Healthcheck}}" >&2; \
 		echo "helivanta-dev-zitadel-login-1' to see what changed, then update this" >&2; \
 		echo "gate (and docker-compose.dev.yml) to match." >&2; \

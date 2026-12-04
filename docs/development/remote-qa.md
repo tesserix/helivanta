@@ -48,11 +48,19 @@ after source changes. Use a separate QA browser profile.
 
 Run `pnpm dev:local` (the existing `make up` stack) for local Postgres, NATS,
 cache, OpenFGA, Zitadel, core API, Global API, identity-owner fixture and Next
-development UI. Use **http://helivanta.localhost:4301**, rather than port 4399
+development UI. Compose owns the Zitadel login readiness healthcheck, including
+on upstream images that do not provide one. Use **http://helivanta.localhost:4301**, rather than port 4399
 (the dedicated idle-timeout test port). Local data is synthetic and persisted in
 Compose volumes; this command does not need production port-forwards. Run
 `make verify-local` in another terminal to verify dependencies, authentication
 and UI assets. `make down` stops the stack without deleting volumes.
+
+Fresh self-service signup is not yet connected to a local provisioning owner.
+The local identity fixture supports existing synthetic accounts; do not interpret
+its login checks as fresh pharmacy onboarding. Run `pnpm test:local-retail` for
+the no-mock admission gate and use the
+[retail acceptance cases](../qa/2026-12-05-retail-pharmacy-local-qa.md) to distinguish
+passed, failed and blocked work. See [#1982](https://github.com/tesserix/helivanta/issues/1982).
 
 `pnpm dev:check [origin]` checks the landing document and every referenced CSS
 and JavaScript asset. Remote startup and hosted compiled-UI acceptance perform

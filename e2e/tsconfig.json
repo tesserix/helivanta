@@ -7,6 +7,8 @@
   "include": [
     "playwright.config.ts",
     "tests/**/*.ts",
+    "playwright.local-qa.config.ts",
+    "local-qa/**/*.ts",
     "playwright.emergency.config.ts",
     "emergency-intake/**/*.ts",
     "playwright.oidc-spike.config.ts",

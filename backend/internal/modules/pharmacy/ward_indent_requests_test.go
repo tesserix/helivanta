@@ -19,7 +19,7 @@ func TestWardIndentCommandBodiesReachAuthorization(t *testing.T) {
 			router.Use(func(c *gin.Context) {
 				c.Set("authn.principal", authn.Principal{TenantID: "0199e000-0000-4000-8000-000000000001", Subject: "TEST-requester"})
 			})
-			wardIndentRoutes(platform.NewRouter(router.Group("/v1/pharmacy"), stockHoldRegistrationOnly{}), &catalogueHandlers{})
+			router.PUT("/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indents/:indent", (&catalogueHandlers{}).putWardIndent)
 			body := `{"occupancy_id":"0199e000-0000-7000-8000-000000000005","lines":[{"product_id":"0199e000-0000-7000-8000-000000000006","requested_units":2}]}`
 			req := httptest.NewRequest(http.MethodPut, wardIndentBase+"/outlets/0199e000-0000-7000-8000-000000000003/ward-indents/0199e000-0000-7000-8000-000000000004", strings.NewReader(body))
 			req.Header.Set("Content-Type", "application/json")

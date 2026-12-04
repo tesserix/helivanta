@@ -3852,6 +3852,11 @@
     },
     {
       "method": "GET",
+      "path": "/v1/workforce/workspace-context",
+      "capability": "baseline"
+    },
+    {
+      "method": "GET",
       "path": "/v1/workforce/hospitals",
       "capability": "staff_core"
     },

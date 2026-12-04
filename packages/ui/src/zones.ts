@@ -59,9 +59,10 @@ import {
   type LucideIcon,
   BookText,
 } from "lucide-react";
-import { capabilityForPage, type ReleaseCapabilityKey } from "@helivanta/api";
+import { capabilityForPage, type ReleaseCapabilityKey, type WorkspaceKind } from "@helivanta/api";
 
 export type ZonePage = {
+  workspaceKinds?: WorkspaceKind[];
   label: string;
   href: string;
   icon: LucideIcon;
@@ -77,6 +78,7 @@ export type ZoneHue = "rose" | "amber" | "violet";
 export type ZoneGroup = "overview" | "care" | "operations" | "admin";
 
 export type Zone = {
+  workspaceKinds: WorkspaceKind[] | "shared";
   key: string;
   label: string;
   /** Shown under the icon on a collapsed rail; at most 9 characters (#1286 D2). */
@@ -99,6 +101,7 @@ export type Zone = {
 export const ZONES: Zone[] = [
   {
     key: "dashboard",
+    workspaceKinds: "shared",
     width: "full",
     label: "Dashboard",
     railLabel: "Dashboard",
@@ -111,6 +114,7 @@ export const ZONES: Zone[] = [
   },
   {
     key: "patients",
+    workspaceKinds: ["hospital"],
     label: "Patients",
     railLabel: "Patients",
     icon: Users,
@@ -124,6 +128,7 @@ export const ZONES: Zone[] = [
   },
   {
     key: "medicore",
+    workspaceKinds: ["hospital"],
     label: "MediCore",
     railLabel: "MediCore",
     icon: HeartPulse,
@@ -138,6 +143,7 @@ export const ZONES: Zone[] = [
   },
   {
     key: "lab",
+    workspaceKinds: ["hospital"],
     label: "Lab",
     railLabel: "Lab",
     icon: FlaskConical,
@@ -149,6 +155,7 @@ export const ZONES: Zone[] = [
   },
   {
     key: "pharmacy",
+    workspaceKinds: ["hospital", "pharmacy"],
     label: "PharmaConnect",
     railLabel: "Pharmacy",
     icon: Pill,
@@ -310,6 +317,7 @@ export const ZONES: Zone[] = [
   },
   {
     key: "emergency",
+    workspaceKinds: ["hospital"],
     label: "EmergencyConnect",
     railLabel: "Emergency",
     icon: Ambulance,
@@ -342,6 +350,7 @@ export const ZONES: Zone[] = [
     // The billing desk (#197–#199): its own zone, since the billing desk
     // (receptionists) holds no MediCore clinical read.
     key: "billing",
+    workspaceKinds: ["hospital"],
     label: "Billing",
     railLabel: "Billing",
     icon: Banknote,
@@ -360,6 +369,7 @@ export const ZONES: Zone[] = [
   },
   {
     key: "supply",
+    workspaceKinds: ["hospital"],
     label: "Supply Connect",
     railLabel: "Supply",
     icon: Building2,
@@ -384,6 +394,7 @@ export const ZONES: Zone[] = [
   },
   {
     key: "workforce",
+    workspaceKinds: ["hospital"],
     width: "full",
     label: "Staff",
     railLabel: "Staff",
@@ -397,6 +408,7 @@ export const ZONES: Zone[] = [
       {
         label: "Pharmacy Staff",
         href: "/workforce/pharmacy-staff",
+        workspaceKinds: ["hospital", "pharmacy"],
         icon: BriefcaseMedical,
         permission: "public",
       },
@@ -463,6 +475,7 @@ export const ZONES: Zone[] = [
       {
         label: "Staff access",
         href: "/workforce/access",
+        workspaceKinds: ["hospital", "pharmacy"],
         icon: ShieldCheck,
         permission: "iam.assignment.manage",
         alternativePermissions: ["iam.member.manage", "iam.assignment.review"],
@@ -563,6 +576,7 @@ export const ZONES: Zone[] = [
   },
   {
     key: "docs",
+    workspaceKinds: "shared",
     label: "Documentation",
     railLabel: "Docs",
     icon: BookOpen,
@@ -575,6 +589,7 @@ export const ZONES: Zone[] = [
   },
   {
     key: "settings",
+    workspaceKinds: "shared",
     label: "Settings",
     railLabel: "Settings",
     icon: Settings,
@@ -592,6 +607,7 @@ export const ZONES: Zone[] = [
       {
         label: "Organization structure",
         href: "/settings/organization",
+        workspaceKinds: ["hospital"],
         icon: Building2,
         permission: "organization.structure.read",
       },
@@ -628,12 +644,15 @@ export function visibleZones(
   can: (permission: string) => boolean,
   released: (key: ReleaseCapabilityKey | "baseline" | undefined) => boolean,
   zones: Zone[] = ZONES,
+  workspaceKind: WorkspaceKind | null = null,
 ): Zone[] {
   return zones
     .map((zone) => {
       const pages = zone.pages.filter((page) => {
         const capability = capabilityForPage(page.href);
+        const kinds = page.workspaceKinds ?? zone.workspaceKinds;
         return (
+          (kinds === "shared" || (workspaceKind !== null && kinds.includes(workspaceKind))) &&
           capability !== undefined &&
           released(capability) &&
           (can(page.permission) || page.alternativePermissions?.some(can))

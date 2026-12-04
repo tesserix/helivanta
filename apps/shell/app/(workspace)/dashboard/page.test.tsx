@@ -18,6 +18,14 @@ function mockPermissions(perms: string[]) {
         tenantId: "11111111-1111-4111-8111-111111111111",
         subject: "synthetic-owner",
       };
+      if (url.endsWith("/workforce/workspace-context"))
+        return Promise.resolve(
+          jsonResponse(200, {
+            tenant_id: scope.tenantId,
+            subject: scope.subject,
+            kind: "hospital",
+          }),
+        );
       if (url.endsWith("/workspace/release-capabilities"))
         return Promise.resolve(jsonResponse(200, releaseSnapshotForTest(scope)));
       if (url.includes("/iam/me/permissions")) {

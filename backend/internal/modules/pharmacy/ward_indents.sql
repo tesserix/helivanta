@@ -136,6 +136,7 @@ BEGIN
  RETURN NEW;
 END $$;
 CREATE TRIGGER pharmacy_ward_indent_raise_guard BEFORE INSERT ON pharmacy_ward_indents FOR EACH ROW EXECUTE FUNCTION pharmacy_ward_indent_raise_guard();
+-- Lines and issues have no id for audit_record_change: the indent row and the issue sale carry their evidence.
 CREATE TRIGGER pharmacy_ward_indent_audit AFTER INSERT OR UPDATE ON pharmacy_ward_indents FOR EACH ROW EXECUTE FUNCTION audit_record_change();
 CREATE TRIGGER pharmacy_ward_indent_no_delete BEFORE DELETE OR TRUNCATE ON pharmacy_ward_indents FOR EACH STATEMENT EXECUTE FUNCTION pharmacy_catalogue_immutable();
 
@@ -165,7 +166,6 @@ DECLARE indent pharmacy_ward_indents;BEGIN
  RETURN NEW;
 END $$;
 CREATE TRIGGER pharmacy_ward_indent_line_guard BEFORE INSERT ON pharmacy_ward_indent_lines FOR EACH ROW EXECUTE FUNCTION pharmacy_ward_indent_line_guard();
-CREATE TRIGGER pharmacy_ward_indent_line_audit AFTER INSERT ON pharmacy_ward_indent_lines FOR EACH ROW EXECUTE FUNCTION audit_record_change();
 CREATE TRIGGER pharmacy_ward_indent_line_immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON pharmacy_ward_indent_lines FOR EACH STATEMENT EXECUTE FUNCTION pharmacy_catalogue_immutable();
 -- The raise sets this IMMEDIATE inside its frame; left deferred it reads no lines and refuses.
 CREATE FUNCTION pharmacy_ward_indent_complete()RETURNS trigger LANGUAGE plpgsql AS $$
@@ -224,7 +224,6 @@ DECLARE indent pharmacy_ward_indents;sale pharmacy_sales;sold pharmacy_sale_line
  RETURN NEW;
 END $$;
 CREATE TRIGGER pharmacy_ward_indent_issue_guard BEFORE INSERT ON pharmacy_ward_indent_issues FOR EACH ROW EXECUTE FUNCTION pharmacy_ward_indent_issue_guard();
-CREATE TRIGGER pharmacy_ward_indent_issue_audit AFTER INSERT ON pharmacy_ward_indent_issues FOR EACH ROW EXECUTE FUNCTION audit_record_change();
 CREATE TRIGGER pharmacy_ward_indent_issue_immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON pharmacy_ward_indent_issues FOR EACH STATEMENT EXECUTE FUNCTION pharmacy_catalogue_immutable();
 CREATE FUNCTION pharmacy_ward_indent_issue_complete()RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN

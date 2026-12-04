@@ -60,7 +60,7 @@ func TestWardIndentMigrationRefusesSealDrift(t *testing.T) {
 			}
 			before := state()
 			err := db.Migrate(t.Context(), []tenantdb.Migration{migration})
-			require.Error(t, err, "0076 must never bless a predecessor seal change")
+			require.Error(t, err, "0079 must never bless a predecessor seal change")
 			require.Equal(t, before, state(), "refusal must not leave tables, policies or re-pinned seals behind")
 		})
 	}
@@ -77,7 +77,7 @@ func TestWardIndentTablesCarryPurposeSeals(t *testing.T) {
 		}))
 		return s
 	}
-	require.Equal(t, sealState{true, true, true, true}, read(), "0076 re-pins every seal it extends")
+	require.Equal(t, sealState{true, true, true, true}, read(), "0079 re-pins every seal it extends")
 
 	for _, table := range wardIndentTables {
 		var forced bool

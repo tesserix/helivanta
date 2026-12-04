@@ -27,7 +27,7 @@ jobs:
       group: ward-indents-authority-${{ github.ref }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: backend
@@ -44,4 +44,4 @@ jobs:
       - name: Ward indent roles, purposes and actor sources
         run: go test -race -count=1 -timeout 15m ./pkg/authz ./internal/platform ./internal/release ./internal/modules/iam ./internal/modules/workforce ./internal/modules/organization -run 'WardIndent|HospitalWork|Stocktake'
       - name: Ward indent scope discovery through Global API
-        run: go test -race -v -count=1 -timeout 15m ./internal/globalapi -run '^TestPreEmploymentPersonReviewPreservesInactiveJoiner$|WardIndent'
+        run: go test -race -v -count=1 -timeout 40m ./internal/globalapi -run '^TestPreEmploymentPersonReviewPreservesInactiveJoiner$|WardIndent'

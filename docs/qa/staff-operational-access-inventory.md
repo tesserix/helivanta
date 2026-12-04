@@ -6,6 +6,15 @@
 This is source-review tooling. No employment guard, grant classification in a live
 database, migration, account change or runtime activation is performed by it.
 
+## Dependency source pin recheck — 4 December 2026
+
+For #1978, nine Staff MFA recovery reviews pin the full `backend/go.mod` file
+as evidence of the onboarding-service API version. The grouped dependency update
+leaves that API pin and every other authority source in those reviews unchanged.
+The source hashes and generated inventory are refreshed after that comparison.
+Classifications, permissions, scope checks and remaining runtime acceptance
+obligations are preserved. This refresh does not assert live MFA acceptance.
+
 ## Registry response wording recheck — 4 December 2026
 
 For #1972, the only `registry.go` changes select registration-specific error

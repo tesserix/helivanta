@@ -59,6 +59,11 @@ test("a hospital manager is prompted for missing details until they are saved", 
   await page.getByLabel("Head office city").fill("Pune");
   await page.getByLabel("Head office district").fill("Pune");
   await page.getByLabel("Head office PIN code").fill("411001");
+  await expect(page.getByRole("combobox", { name: "State", exact: true })).toHaveText(
+    "Select a state",
+  );
+  await page.getByRole("combobox", { name: "State", exact: true }).click();
+  await page.getByRole("option", { name: "Maharashtra", exact: true }).click();
   const saved = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === `${root}/business-profile` &&

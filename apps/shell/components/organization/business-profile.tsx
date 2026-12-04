@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { Controller } from "react-hook-form";
 import {
   ApiError,
   CustomerOrganizationProfileContract,
@@ -12,7 +13,7 @@ import {
 import {
   Button,
   Field,
-  FormSelectField,
+  SelectControl,
   Panel,
   RefreshButton,
   RequestFailure,
@@ -28,10 +29,9 @@ const emptyAddress = {
   city: "",
   district: "",
   postalCode: "",
-  stateCode: "MH" as const,
   countryCode: "IN" as const,
 };
-const emptyProfile: CustomerOrganizationProfile = {
+const emptyProfile = {
   contact: { phone: "", email: "" },
   headOffice: { ...emptyAddress },
   mainBranch: { name: "Main branch", address: { ...emptyAddress } },
@@ -142,7 +142,7 @@ function ProfileEditor({
   refresh: () => Promise<void>;
 }) {
   const initial = view.profile ?? emptyProfile;
-  const [same, setSame] = useState(() => sameAddress(initial));
+  const [same, setSame] = useState(() => (view.profile ? sameAddress(view.profile) : true));
   const form = useZodForm(CustomerOrganizationProfileContract, initial);
   const save = useSaveCustomerBusinessProfile(tenantId, kind, resourceId);
   // A stale version is someone else's newer save: offer it, never overwrite it. A changed
@@ -289,15 +289,33 @@ function AddressFields({
           </Field>
         );
       })}
-      <FormSelectField
+      <Controller
         control={form.control}
         name={`${prefix}.stateCode`}
-        id={`business-profile-${prefix.replaceAll(".", "-")}-state`}
-        label={label === "Head office" ? "State" : "Main branch state"}
-        options={[
-          { value: "MH", label: "Maharashtra" },
-          { value: "OD", label: "Odisha" },
-        ]}
+        render={({ field, fieldState }) => {
+          const id = `business-profile-${prefix.replaceAll(".", "-")}-state`;
+          return (
+            <Field
+              id={id}
+              label={label === "Head office" ? "State" : "Main branch state"}
+              error={fieldState.error && `Select the ${label.toLowerCase()} state.`}
+            >
+              <SelectControl
+                id={id}
+                name={field.name}
+                ref={field.ref}
+                value={field.value ?? ""}
+                onValueChange={field.onChange}
+                onBlur={field.onBlur}
+                placeholder="Select a state"
+                options={[
+                  { value: "MH", label: "Maharashtra" },
+                  { value: "OD", label: "Odisha" },
+                ]}
+              />
+            </Field>
+          );
+        }}
       />
       <p className="text-sm text-muted-foreground">Country: India</p>
     </fieldset>

@@ -209,13 +209,9 @@ func (h *catalogueHandlers) getWardIndentOccupant(c *gin.Context) {
 		return
 	}
 	bed, room := c.Query("bed_code"), c.Query("room_code")
-	if (bed == "") == (room == "") || !wardIndentLocation.MatchString(bed+room) {
+	if (bed == "" && room == "") || (bed != "" && !wardIndentLocation.MatchString(bed)) || (room != "" && !wardIndentLocation.MatchString(room)) {
 		respond.Error(c, 400, "invalid_request", "Supply a bed or room code; use both to identify one bed.")
 		return
-	}
-	column, code := "bed_code", bed
-	if room != "" {
-		column, code = "room_code", room
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 	defer cancel()
@@ -228,8 +224,15 @@ func (h *catalogueHandlers) getWardIndentOccupant(c *gin.Context) {
 		if !affiliated {
 			return gorm.ErrRecordNotFound
 		}
-		if err := tx.Table("pharmacy_bed_occupancies").Select("occupancy_id,ward_code,room_code,bed_code").
-			Where("tenant_id=? AND hospital_id=? AND started_at IS NOT NULL AND ended_at IS NULL AND "+column+"=?", p.TenantID, use.hospital, code).Limit(2).Scan(&found).Error; err != nil {
+		query := tx.Table("pharmacy_bed_occupancies").Select("occupancy_id,ward_code,room_code,bed_code").
+			Where("tenant_id=? AND hospital_id=? AND started_at IS NOT NULL AND ended_at IS NULL", p.TenantID, use.hospital)
+		if bed != "" {
+			query = query.Where("bed_code=?", bed)
+		}
+		if room != "" {
+			query = query.Where("room_code=?", room)
+		}
+		if err := query.Limit(2).Scan(&found).Error; err != nil {
 			return err
 		}
 		return wardIndentAudit(tx, p, "pharmacy.ward_indent_occupant.read", "hospital", use.hospital)
@@ -244,7 +247,7 @@ func (h *catalogueHandlers) getWardIndentOccupant(c *gin.Context) {
 	case 1:
 		respond.OK(c, found[0])
 	default:
-		respond.Error(c, 409, "ambiguous_occupant", "More than one patient is in that room. Look up the bed instead.")
+		respond.Error(c, 409, "ambiguous_occupant", "More than one current stay matches. Use a more specific bed and room code.")
 	}
 }
 

@@ -199,7 +199,7 @@ schedule rule is introduced.
 - Issue: partial issue twice reaches the requested units and closes the indent; a third issue
   over the balance is refused by the trigger even when the handler is bypassed. A stay ending
   between raise and issue refuses. A changed price is `409`. A replayed issue id posts one sale.
-- Return: a credit note on an issue's sale lowers the line's returned balance, quarantines the
+- Return: a credit note on an issue's sale records returned units separately from issued units, quarantines the
   units and publishes one `AdmissionChargeReversed`.
 - Row security: the requester frame sees its department's indents only, and nothing outside
   the frame; the pharmacist sees only outlets with access.

@@ -76,7 +76,7 @@ func TestWardIndentNameRejectsUntrimmedOrOversized(t *testing.T) {
 }
 
 func TestWardIndentOccupantAcceptsRoomAndBed(t *testing.T) {
-	for _, query := range []string{"room_code=SYN-R&bed_code=SYN-B", "bed_code=SYN-B", "room_code=SYN-R"} {
+	for _, query := range []string{"room_code=SYN-R&bed_code=SYN-B", "bed_code=SYN-B", "room_code=SYN-R", "room_code=" + strings.Repeat("R", 20) + "&bed_code=" + strings.Repeat("B", 20)} {
 		t.Run(query, func(t *testing.T) {
 			router := gin.New()
 			router.Use(func(c *gin.Context) {

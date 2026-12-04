@@ -198,7 +198,12 @@ export function OutletForm({
             key={name}
             id={`outlet-${name}`}
             label={label}
-            error={form.formState.errors[name]?.message}
+            error={
+              form.formState.errors[name] &&
+              (form.getValues(name).trim()
+                ? form.formState.errors[name]?.message
+                : `Enter the outlet ${name}.`)
+            }
           >
             <Input id={`outlet-${name}`} {...form.register(name)} />
           </Field>

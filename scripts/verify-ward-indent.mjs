@@ -32,12 +32,12 @@ try {
         "x-helivanta-expected-subject": account.subject,
       };
       for (const [name, value] of Object.entries(expected)) {
-        if (headers[name] && headers[name] !== value)
+        if ((req.method() === "PUT" || headers[name]) && headers[name] !== value)
           throw new Error(`Unexpected account binding in ${name}`);
       }
       const response = await route.fetch({
         url: target,
-        headers: { ...headers, ...expected, authorization: `Bearer ${account.token}` },
+        headers: { ...headers, authorization: `Bearer ${account.token}` },
       });
       if (response.ok() && req.method() === "PUT") {
         if (/\/ward-indents\/[0-9a-f-]{36}$/.test(url.pathname))

@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/tesserix/helivanta/internal/modules/drugmaster" //nolint:depguard // own module under test
+	"github.com/tesserix/helivanta/internal/testinfra"
 	"github.com/tesserix/helivanta/pkg/stockproduct"
 	"gorm.io/gorm"
 )
@@ -18,9 +19,11 @@ func TestOutletCatalogueQueriesUseBoundedIndexedCandidates(t *testing.T) {
 	barcode := "8901234567890"
 	file.Products[123].GTIN = &barcode
 	s.publish(t, file)
-	require.NoError(t, s.db.WithAdmin(t.Context(), func(tx *gorm.DB) error {
-		return tx.Exec(`ANALYZE drugmaster_releases; ANALYZE drugmaster_molecules; ANALYZE drugmaster_formulations; ANALYZE drugmaster_formulation_versions; ANALYZE drugmaster_formulation_ingredients; ANALYZE drugmaster_products; ANALYZE drugmaster_product_versions; ANALYZE drugmaster_published_product_search; ANALYZE drugmaster_published_molecule_search`).Error
+	var database string
+	require.NoError(t, s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
+		return tx.Raw(`SELECT current_database()`).Scan(&database).Error
 	}))
+	testinfra.AnalyzeDrugCatalogue(t, database)
 	var leakproof, rls, forced bool
 	require.NoError(t, s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
 		return tx.Raw(`SELECT p.proleakproof,c.relrowsecurity,c.relforcerowsecurity FROM pg_operator o JOIN pg_proc p ON p.oid=o.oprcode JOIN pg_class c ON c.oid='public.drugmaster_product_versions'::regclass WHERE o.oprnamespace='public'::regnamespace AND o.oprname='%' AND o.oprleft='text'::regtype AND o.oprright='text'::regtype`).Row().Scan(&leakproof, &rls, &forced)

@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"github.com/tesserix/helivanta/internal/modules/drugmaster" //nolint:depguard // own module under test
+	"github.com/tesserix/helivanta/internal/testinfra"
 	"github.com/tesserix/helivanta/pkg/stockproduct"
 	"gorm.io/gorm"
 )
@@ -313,11 +314,13 @@ func TestOutletCatalogueSimilarThresholdIsRestoredOnPooledSuccessAndFailure(t *t
 	afterPID, after := settings()
 	require.Equal(t, pid, afterPID, "inspect the same actual pooled session")
 	require.Equal(t, before, after)
-	require.NoError(t, s.db.WithAdmin(t.Context(), func(tx *gorm.DB) error {
-		return tx.Exec(`REVOKE SELECT ON public.drugmaster_product_versions FROM hms_app`).Error
+	var database string
+	require.NoError(t, s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
+		return tx.Raw(`SELECT current_database()`).Scan(&database).Error
 	}))
+	testinfra.RevokeDrugCatalogueRead(t, database)
 	var canRead bool
-	require.NoError(t, s.db.WithAdmin(t.Context(), func(tx *gorm.DB) error {
+	require.NoError(t, s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
 		return tx.Raw(`SELECT has_table_privilege('hms_app','public.drugmaster_product_versions','SELECT')`).Scan(&canRead).Error
 	}))
 	require.False(t, canRead, "the fixture must actually remove the reader's table privilege before testing a failed read")

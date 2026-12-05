@@ -21,6 +21,7 @@ on:
       - "backend/pkg/tenantdb/concurrent_indexes*"
       - "backend/pkg/tenantdb/types.go"
       - "backend/internal/testutil/harness_key*"
+      - "backend/internal/testinfra/drug_catalogue.go"
       - ".github/workflows/medicine-identity.yml"
 permissions:
   contents: read
@@ -73,6 +74,8 @@ jobs:
         run: go test -race -v -count=1 -timeout 30m ./internal/globalapi -run '^TestOutletMedicineImportThroughGlobalAPIPinsIdentityAndRejectsStaleOrUnauthorizedCommands$'
       - name: Published catalogue search and composition
         run: go test -race -v -count=1 -timeout 15m ./internal/modules/drugmaster
+      - name: Privileged database pool boundaries
+        run: go test -race -v -count=1 ./internal/archtest -run '^TestWith(Admin|AllTenants)IsOnlyCalledFromTheAllowlist$'
       - name: Source reference wire models
         run: go test -race -v -count=1 ./pkg/stockproduct
   contract-docs:

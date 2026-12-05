@@ -78,10 +78,14 @@ func (g stockProductGuard) SearchCatalogue(ctx context.Context, in stockproduct.
 		}
 		brandCandidate, brandArgs := catalogueNameMatch("search_key", key, similar)
 		moleculeCandidate, moleculeArgs := catalogueNameMatch("m.search_key", key, similar)
+		brandTable, moleculeTable, moleculeID := "drugmaster_product_versions", "drugmaster_molecules", "m.id"
+		if similar {
+			brandTable, moleculeTable, moleculeID = "drugmaster_published_product_search", "drugmaster_published_molecule_search", "m.molecule_id"
+		}
 		predicate := `WHERE pv.status='active' AND p.product_id IN (
- SELECT product_id FROM drugmaster_product_versions WHERE ` + brandCandidate + `
+ SELECT product_id FROM ` + brandTable + ` WHERE ` + brandCandidate + `
  UNION SELECT dp.id FROM drugmaster_products dp WHERE dp.formulation_id IN (
- SELECT v.formulation_id FROM drugmaster_molecules m JOIN drugmaster_formulation_ingredients i ON i.molecule_id=m.id
+ SELECT v.formulation_id FROM ` + moleculeTable + ` m JOIN drugmaster_formulation_ingredients i ON i.molecule_id=` + moleculeID + `
  JOIN drugmaster_formulation_versions v ON v.id=i.version_id WHERE ` + moleculeCandidate + `))`
 		args := append(brandArgs, moleculeArgs...)
 		if barcode {

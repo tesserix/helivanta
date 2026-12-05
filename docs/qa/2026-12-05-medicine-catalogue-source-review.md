@@ -91,3 +91,42 @@ Only the two append-only drugmaster migration registrations/concurrent GIN
 metadata differ; routes, permissions and event payloads do not. The dependent
 source ledger is regenerated for this registry snapshot. No local Go build or
 live migration was run, and fresh exact-head hosted checks remain required.
+
+## Published-key performance continuation
+
+Hosted source job 145726376028 measured the runtime application's forced-RLS
+similarity query scanning 100,000 product versions; the existing approver used
+the trigram index for the same SQL. This is the failing performance regression
+for the continuation. New publication/ACL/upgrade regressions were committed
+before implementation and remain pending hosted execution; no security-test
+passing claim is made from inspection or from the plan failure.
+
+Only approximate candidate lookup now uses source-owned published key/ID tables.
+Protected owner queries still recheck current names, active status, effective
+versions, exact form and same-ingredient strength before the output bound.
+Default prefix and exact GTIN paths retain their existing candidates. The source
+lock, exact outlet editor, version-pinned adoption and immutable replay bodies
+are unchanged. The source module's routes and permissions are unchanged.
+
+Invoker-rights publication triggers populate only actual published product keys
+and molecules used by published ingredients. Inserts validate exact canonical
+source keys; application/stager writes are denied, and updates/deletes/truncation
+are forbidden. Rollback includes both publication and keys. Backfill uses only
+already published facts, with temporary migration-owner read policies removed
+in the same transaction. No authoritative RLS, role or leakproof flag changes.
+The plan regression retains the original 1,000-tuple owner bound and additionally
+applies it to the derived product-key table; it cannot pass by moving a full scan.
+
+Fetched main still contains only shipped drugmaster migrations 0001–0003.
+Those files/registrations remain unchanged. Unmerged draft 0005 is reconciled to
+create/backfill the published-key tables, and draft 0006 builds their GIN indexes
+concurrently, replacing the ineffective draft raw-table GIN targets before the
+similarity PR can merge. No production migration has been run or authorized.
+Hosted contract generation must refresh the registered migration metadata.
+
+The same three source-review records retain their classifications, scopes,
+permissions and remaining obligations. Updated pins cover the module's migration
+registration and the unchanged adoption guard's whole file. These changes confer
+no Staff employment, professional, clinical or licensed-content authority.
+Full reader-plan, publication/rollback/backfill, Global API and browser evidence,
+required checks and complete supported-model acceptance remain open.

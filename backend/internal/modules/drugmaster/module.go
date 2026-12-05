@@ -31,6 +31,9 @@ var moleculeEvents string
 //go:embed catalogue_trigram.sql
 var catalogueTrigram string
 
+//go:embed published_search.sql
+var publishedSearch string
+
 type Module struct{}
 
 func New() *Module { return &Module{} }
@@ -45,9 +48,10 @@ func (m *Module) Migrations() []tenantdb.Migration {
 	return []tenantdb.Migration{
 		{ID: "0001_drugmaster", SQL: schema}, {ID: "0002_drugmaster", SQL: readPolicies}, {ID: "0003_drugmaster", SQL: moleculeEvents},
 		{ID: "0004_drugmaster", SQL: catalogueTrigram},
-		{ID: "0005_drugmaster", ConcurrentIndexes: []tenantdb.ConcurrentIndex{
-			{Name: "drugmaster_product_search_trigram", Table: "drugmaster_product_versions", Method: "gin", Columns: []tenantdb.IndexColumn{{Name: "search_key", OperatorClass: "gin_trgm_ops"}}},
-			{Name: "drugmaster_molecule_search_trigram", Table: "drugmaster_molecules", Method: "gin", Columns: []tenantdb.IndexColumn{{Name: "search_key", OperatorClass: "gin_trgm_ops"}}},
+		{ID: "0005_drugmaster", SQL: publishedSearch},
+		{ID: "0006_drugmaster", ConcurrentIndexes: []tenantdb.ConcurrentIndex{
+			{Name: "drugmaster_published_product_trigram", Table: "drugmaster_published_product_search", Method: "gin", Columns: []tenantdb.IndexColumn{{Name: "search_key", OperatorClass: "gin_trgm_ops"}}},
+			{Name: "drugmaster_published_molecule_trigram", Table: "drugmaster_published_molecule_search", Method: "gin", Columns: []tenantdb.IndexColumn{{Name: "search_key", OperatorClass: "gin_trgm_ops"}}},
 		}},
 	}
 }

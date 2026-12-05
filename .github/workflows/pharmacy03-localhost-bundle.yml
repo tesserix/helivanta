@@ -1,0 +1,54 @@
+name: Pharmacy 03 localhost UI bundle
+on:
+  push:
+    branches: [qa/pharmacy03-local-bundle]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pharmacy03-localhost-bundle-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm --filter @helivanta/shell... install --frozen-lockfile
+      - name: Build the candidate UI in hosted CI
+        run: pnpm --filter @helivanta/shell build
+        env:
+          API_URL: http://127.0.0.1:8081
+          NEXT_PUBLIC_ZITADEL_CLIENT_ID: ci-build-client-id
+          NEXT_PUBLIC_ZITADEL_ISSUER_URL: http://auth.tesserix.localhost:20080
+      - name: Package the standalone UI without runtime credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          standalone=apps/shell/.next/standalone/apps/shell
+          mkdir -p "$standalone/.next/static"
+          cp -R apps/shell/.next/static/. "$standalone/.next/static/"
+          if [ -d apps/shell/public ]; then
+            mkdir -p "$standalone/public"
+            cp -R apps/shell/public/. "$standalone/public/"
+          fi
+          for private_file in .env .env.local .env.production .env.production.local; do
+            if [ -e "$standalone/$private_file" ]; then
+              echo "Unexpected runtime environment file in standalone output"
+              exit 1
+            fi
+          done
+          node --input-type=module -e 'import {writeFileSync} from "node:fs"; writeFileSync(process.env.RUNNER_TEMP+"/pharmacy03-bundle.json",JSON.stringify({build_commit:process.env.GITHUB_SHA,application_commit:"5d6fe7011eeae882c51c8950ee6f8b5c09bb539a",node_major:24,purpose:"Synthetic localhost UI to real Global API/owner persistence acceptance; no native sign-in or release claim"},null,2)+"\n")'
+          tar -C apps/shell/.next/standalone -czf "$RUNNER_TEMP/pharmacy03-ui.tgz" .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pharmacy03-localhost-ui
+          path: |
+            ${{ runner.temp }}/pharmacy03-ui.tgz
+            ${{ runner.temp }}/pharmacy03-bundle.json
+          retention-days: 3

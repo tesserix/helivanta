@@ -133,3 +133,11 @@ Previous completed local identity evidence PR #2045 also passed its rebased
 required checks (including 133 E2E tests and two isolated follow-ups); actual
 logs/cache restoration were inspected. It merged without bypass as
 `0a4a969c8a9f624fb8c461d9ce660fa4d0d5cf31`. Story #2037 remains completed.
+
+
+Native harness source/config and its retained-account setup prerequisites are in
+[consolidated test revision c2100a83](https://github.com/tesserix/helivanta/tree/c2100a8334f9539dc67616844a3f57c75ceb42d2/e2e/local-qa).
+Run the native command from that repository checkout with its task-owned private
+QA state and active local evidence provider. This story evidence layer retains
+documents/screenshots/results; it does not duplicate recipient credentials or
+claim the harness prerequisites are deployed production integrations.

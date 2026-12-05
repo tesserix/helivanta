@@ -182,3 +182,22 @@ before publication; 01–04 retain original setup evidence.
 [Sanitized result and runtime summary](results.json).
 The provisional Staff reviewer appointment expires at 2026-12-05 09:38 UTC;
 ordinary membership and evidence history remain separate from current authority.
+
+
+## Diagram reconciliation and merge request
+
+The existing pharmacy domain-01 PNG and editable board were reconciled with this
+journal: historical signup failure text was replaced by current passed evidence,
+independent review is recorded, the bounded outlet setup read is an implemented
+candidate, and expired provisional authority and remaining gates remain explicit.
+The status card was resized and the diagram visually checked before PNG export.
+
+Hosted secret scan on `a97eb746` flagged only the public API/Global Git revision
+in `results.json` as a generic API key. `.gitleaks.toml` exempts only that exact
+public commit hash, following the existing value-only exception policy. A red
+scan found one result; the same branch range then scanned clean. An isolated
+synthetic unrelated API-key-shaped value remained detected (one finding, exit 1).
+No credential, path, rule or scan gate was broadly excluded.
+
+The user requested merging the integration. Required current-head hosted checks
+remain enforced; remaining domain stories are not closed by the merge request.

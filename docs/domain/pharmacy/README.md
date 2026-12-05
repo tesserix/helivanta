@@ -108,9 +108,19 @@ user journey, existing and proposed APIs, integration owners and acceptance gaps
 [Planning epic #1989](https://github.com/tesserix/helivanta/issues/1989) ·
 [Acceptance matrix #2011](https://github.com/tesserix/helivanta/issues/2011)
 
-Snapshot: 5 December 2026. This is a planning reference; proposed endpoints,
-current-policy decisions and unfinished acceptance remain explicitly identified.
-The image does not establish implemented, released or professional authority.
+Snapshot: 5 December 2026, reconciled with the implemented integration and
+[recorded native reviewer QA](../../qa/retail01/reviewer-20261205/README.md).
+The diagram now distinguishes passed local signup/MFA, independent Staff and
+licence review, the implemented bounded outlet setup read, and remaining
+professional, lifecycle, consumer and release acceptance. The earlier admission
+403 remains historical evidence. The provisional reviewer appointment expired
+at 09:38 UTC; its evidence does not grant current authority.
+
+Runtime and result details, ten reviewed screenshots and chronological
+failures/fixes are retained in the QA journal. The PNG is exported from the
+editable tldraw page; the original pharmacy atlas remains unchanged. Proposed
+contracts, qualified policy and unfinished acceptance remain explicit. An
+integration merge does not establish deployment or professional authority.
 
 ### Subsequent exploration
 

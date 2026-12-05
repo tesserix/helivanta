@@ -16,6 +16,9 @@ useDefault = true
 id = "generic-api-key"
 [rules.allowlist]
 regexes = [
+  # Public Git commit recorded as the API/Global runtime revision in QA evidence.
+  # Exact value only; other revision fields and credential values remain scanned.
+  '''^8beea9f534501179d309a8a814b65b1229d850e6$''',
   # The dev Ed25519 seed, committed on purpose as
   # config.DevSessionSigningKey and mirrored in the Makefile's dev-api
   # target. It is not a leak: SessionSigningKeySeed REFUSES to honour it

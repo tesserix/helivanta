@@ -16,6 +16,7 @@ import { nativeMFAIdentityEnvironment } from "./ci/native-mfa-identity-env.mjs";
 import { verifyUiAssets } from "./lib/ui-assets.mjs";
 import { snapshotLocalSource } from "./lib/local-source-snapshot.mjs";
 import { detachLocalAppContainers } from "./lib/local-namespace.mjs";
+import { localMasterKey } from "./lib/local-master-key.mjs";
 
 const source = fileURLToPath(new URL("../", import.meta.url)).replace(/\/$/, "");
 const command = process.argv[2] ?? "up";
@@ -45,6 +46,7 @@ const file = path.join(directory, "compose.env");
 if (!existsSync(file)) writeFileSync(file, "", { mode: 0o600 });
 const environment = {
   ...process.env,
+  HELIVANTA_DEV_ZITADEL_MASTERKEY: localMasterKey(root, process.env),
   COMPOSE_PROJECT_NAME: "helivanta-local",
   HELIVANTA_IDLE_WEB_PORT: "14399",
   HELIVANTA_RENEWAL_WEB_PORT: "14398",

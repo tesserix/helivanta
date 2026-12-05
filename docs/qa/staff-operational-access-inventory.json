@@ -10310,7 +10310,7 @@
         "registration_sha256": "ddd79e1aa4f05cf784b81c91b0904cf80775f20e9d0c5c8deb78c9bbefe6fcad",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified current tenant/actor, exact private pharmacy organization/outlet, licence and state/category fact record.",
-        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required.",
+        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required. Revocation receipt GET and identical PUT replay require an audit write; both reject a present changed/blank/ambiguous expected-subject precondition. Original audit failure rolls back the command; recovery keeps its ID, actor, intent and original receipt.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/source_administration.go",
@@ -10329,7 +10329,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/licence_revocations.go",
-            "sha256": "a96757ef2776b89574279124231aafaba880504343b424715ff6e3e595c743d5",
+            "sha256": "022dff3b6eeb37bf3c2c212b6b8633111148672acfadd63c389642260ea7e47f",
             "symbol": "func (h *tradingScopeHandlers) revokeLicence("
           }
         ],
@@ -11378,7 +11378,7 @@
         "registration_sha256": "2effef8cb9dec5e63407b1dfb263cebea532282ce74a131ffa060c6fd4f4b5fa",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified current tenant/actor, exact private pharmacy organization/outlet, licence and state/category fact record.",
-        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required.",
+        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required. Revocation receipt GET and identical PUT replay require an audit write; both reject a present changed/blank/ambiguous expected-subject precondition. Original audit failure rolls back the command; recovery keeps its ID, actor, intent and original receipt.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/source_administration.go",
@@ -11397,7 +11397,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/licence_revocations.go",
-            "sha256": "a96757ef2776b89574279124231aafaba880504343b424715ff6e3e595c743d5",
+            "sha256": "022dff3b6eeb37bf3c2c212b6b8633111148672acfadd63c389642260ea7e47f",
             "symbol": "func (h *tradingScopeHandlers) revokeLicence("
           }
         ],
@@ -11426,7 +11426,7 @@
         "registration_sha256": "3888a5e37ccb54e8bf5d73dde502d3aa2f74fe42e38c8c011292f6fd7b0e4f38",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified current tenant/actor, exact private pharmacy organization/outlet, licence and state/category fact record.",
-        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required.",
+        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required. Revocation receipt GET and identical PUT replay require an audit write; both reject a present changed/blank/ambiguous expected-subject precondition. Original audit failure rolls back the command; recovery keeps its ID, actor, intent and original receipt.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/source_administration.go",
@@ -11445,7 +11445,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/licence_revocations.go",
-            "sha256": "a96757ef2776b89574279124231aafaba880504343b424715ff6e3e595c743d5",
+            "sha256": "022dff3b6eeb37bf3c2c212b6b8633111148672acfadd63c389642260ea7e47f",
             "symbol": "func (h *tradingScopeHandlers) revokeLicence("
           }
         ],
@@ -11474,7 +11474,7 @@
         "registration_sha256": "cdb77b676963e196fa0676d1099399c54c95eb669a13e10ce46842caa16e655c",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified current tenant/actor, exact private pharmacy organization/outlet, licence and state/category fact record.",
-        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required.",
+        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required. Revocation receipt GET and identical PUT replay require an audit write; both reject a present changed/blank/ambiguous expected-subject precondition. Original audit failure rolls back the command; recovery keeps its ID, actor, intent and original receipt.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/source_administration.go",
@@ -11493,7 +11493,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/licence_revocations.go",
-            "sha256": "a96757ef2776b89574279124231aafaba880504343b424715ff6e3e595c743d5",
+            "sha256": "022dff3b6eeb37bf3c2c212b6b8633111148672acfadd63c389642260ea7e47f",
             "symbol": "func (h *tradingScopeHandlers) revokeLicence("
           }
         ],
@@ -11522,7 +11522,7 @@
         "registration_sha256": "4382ab165d335f6a27f6104c23150b601b43c180b7acfa452a823a61d0ca0737",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified current tenant/actor, exact private pharmacy organization/outlet, licence and state/category fact record.",
-        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required.",
+        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required. Revocation receipt GET and identical PUT replay require an audit write; both reject a present changed/blank/ambiguous expected-subject precondition. Original audit failure rolls back the command; recovery keeps its ID, actor, intent and original receipt.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/source_administration.go",
@@ -11541,7 +11541,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/licence_revocations.go",
-            "sha256": "a96757ef2776b89574279124231aafaba880504343b424715ff6e3e595c743d5",
+            "sha256": "022dff3b6eeb37bf3c2c212b6b8633111148672acfadd63c389642260ea7e47f",
             "symbol": "func (h *tradingScopeHandlers) revokeLicence("
           }
         ],
@@ -13226,7 +13226,7 @@
         "registration_sha256": "d158c3a4e2442546e36266ccd8f28f9e95c35b5d457c8413470331708636f19f",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified current tenant/actor, exact private pharmacy organization/outlet, licence and state/category fact record.",
-        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required.",
+        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required. Revocation receipt GET and identical PUT replay require an audit write; both reject a present changed/blank/ambiguous expected-subject precondition. Original audit failure rolls back the command; recovery keeps its ID, actor, intent and original receipt.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/source_administration.go",
@@ -13245,7 +13245,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/licence_revocations.go",
-            "sha256": "a96757ef2776b89574279124231aafaba880504343b424715ff6e3e595c743d5",
+            "sha256": "022dff3b6eeb37bf3c2c212b6b8633111148672acfadd63c389642260ea7e47f",
             "symbol": "func (h *tradingScopeHandlers) revokeLicence("
           }
         ],
@@ -13578,7 +13578,7 @@
         "registration_sha256": "06b8eb09e9fb5b20d95b609acdb173f50165ae1edbbb7515e8640a2b27eff4c4",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified current tenant/actor, exact private pharmacy organization/outlet, licence and state/category fact record.",
-        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required.",
+        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required. Revocation receipt GET and identical PUT replay require an audit write; both reject a present changed/blank/ambiguous expected-subject precondition. Original audit failure rolls back the command; recovery keeps its ID, actor, intent and original receipt.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/source_administration.go",
@@ -13597,7 +13597,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/licence_revocations.go",
-            "sha256": "a96757ef2776b89574279124231aafaba880504343b424715ff6e3e595c743d5",
+            "sha256": "022dff3b6eeb37bf3c2c212b6b8633111148672acfadd63c389642260ea7e47f",
             "symbol": "func (h *tradingScopeHandlers) revokeLicence("
           }
         ],
@@ -13626,7 +13626,7 @@
         "registration_sha256": "7a103953d8ec9d0ab10dd36fdd0522f39870d784efaf02ae1fff2df90d0bda21",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified current tenant/actor, exact private pharmacy organization/outlet, licence and state/category fact record.",
-        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required.",
+        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required. Revocation receipt GET and identical PUT replay require an audit write; both reject a present changed/blank/ambiguous expected-subject precondition. Original audit failure rolls back the command; recovery keeps its ID, actor, intent and original receipt.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/source_administration.go",
@@ -13645,7 +13645,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/licence_revocations.go",
-            "sha256": "a96757ef2776b89574279124231aafaba880504343b424715ff6e3e595c743d5",
+            "sha256": "022dff3b6eeb37bf3c2c212b6b8633111148672acfadd63c389642260ea7e47f",
             "symbol": "func (h *tradingScopeHandlers) revokeLicence("
           }
         ],

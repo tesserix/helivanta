@@ -31,7 +31,7 @@ export async function startNativeRetailSignup(page: Page) {
   ).toBe(200);
 }
 
-async function signupRetailOutlet(page: Page) {
+export async function signupRetailOutlet(page: Page) {
   const email = `qa-retail-${randomUUID()}@helivanta.invalid`;
   const password = `${randomBytes(24).toString("base64url")}!Aa42`;
   await expect(page.getByRole("heading", { name: "Your organisation", exact: true })).toBeVisible();
@@ -203,14 +203,21 @@ export async function nativeRetailOwner(page: Page) {
     await signupRetailOutlet(page);
 
   await signOut(page);
+  const signedOutSecond = Math.floor(Date.now() / 1000);
   await expect(page.getByText("You are signed out.", { exact: true })).toBeVisible();
   expect((await page.request.get("/api/v1/iam/me/permissions")).status()).toBe(401);
   await expect
-    .poll(() => Math.floor(Date.now() / 30_000), {
-      timeout: 35_000,
-      message: "Use a fresh native authenticator time step after enrollment",
-    })
-    .toBeGreaterThan(enrolledCounter);
+    .poll(
+      () =>
+        Math.floor(Date.now() / 1000) > signedOutSecond &&
+        Math.floor(Date.now() / 30_000) > enrolledCounter,
+      {
+        timeout: 35_000,
+        message:
+          "Use a fresh credential issue second after sign-out and an unused authenticator time step",
+      },
+    )
+    .toBe(true);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.getByLabel("Email or username", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);

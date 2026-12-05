@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { isHostedRetailCheckout } from "../lib/local-hosted-runtime.mjs";
 
@@ -27,13 +27,16 @@ for (const service of ["api", "identity-owner", "identity-provisioner"]) {
       .split(/\s+/)
       .filter(Boolean);
     if (ids.length !== 1 || !/^[a-f0-9]{12,64}$/.test(ids[0])) continue;
-    const log = execFileSync("docker", ["logs", "--tail", "200", ids[0]], {
-      encoding: "utf8",
-      timeout: 10_000,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
     const file = path.resolve(`.local-qa/hosted-private-diagnostics/${service}.log`);
-    writeFileSync(file, log, { mode: 0o600 });
+    const descriptor = openSync(file, "w", 0o600);
+    try {
+      execFileSync("docker", ["logs", "--tail", "200", ids[0]], {
+        timeout: 10_000,
+        stdio: ["ignore", descriptor, descriptor],
+      });
+    } finally {
+      closeSync(descriptor);
+    }
     console.log(JSON.stringify({ nativeDiagnosticService: service }));
     execFileSync(process.execPath, ["scripts/ci/recovery-owner-diagnostics.mjs", file], {
       timeout: 10_000,

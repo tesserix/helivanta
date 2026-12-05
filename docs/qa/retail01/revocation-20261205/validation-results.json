@@ -1,0 +1,72 @@
+[
+  {
+    "name": "command-matrix",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "test",
+      "-race",
+      "-count=1",
+      "-timeout=10m",
+      "./internal/globalapi",
+      "-run",
+      "^(TestLicenceRevocation.*|TestPharmacyTradingScopeNeedsCurrentSourceAdministrationAndIndependentEvidence|TestCurrentSourceAdministrationPreservesCredentialAndPrivatePurposeBoundaries)$"
+    ],
+    "exit_code": 0,
+    "wall_seconds": 73.26
+  },
+  {
+    "name": "retail-cutoff",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "test",
+      "-race",
+      "-count=1",
+      "-timeout=10m",
+      "./internal/modules/pharmacy",
+      "-run",
+      "^Test(RevokedRetailLicenceCannotAuthorizeStatusQuoteOrSale|RetailLicenceCheckHoldsTheRevocationSourceLock|TradingCommandsRejectChangedTenantBeforeBodyValidation|LicenceRevocationFailsClosedWithoutSourceAdministration)$"
+    ],
+    "exit_code": 0,
+    "wall_seconds": 41.64
+  },
+  {
+    "name": "vet",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "vet",
+      "./internal/globalapi",
+      "./internal/modules/pharmacy"
+    ],
+    "exit_code": 0,
+    "wall_seconds": 8.28
+  },
+  {
+    "name": "contractdocs",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "run",
+      "./cmd/contractdocs",
+      "-check"
+    ],
+    "exit_code": 0,
+    "wall_seconds": 15.43
+  },
+  {
+    "name": "inventory-tests",
+    "command": [
+      "node",
+      "--test",
+      "scripts/staff-operational-access-inventory.test.mjs"
+    ],
+    "exit_code": 0,
+    "wall_seconds": 2.03
+  }
+]

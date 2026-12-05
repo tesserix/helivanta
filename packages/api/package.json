@@ -4,7 +4,8 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/testing.tsx"
+    "./testing": "./src/testing.tsx",
+    "./stock-product-contract": "./src/stock-product-contract.ts"
   },
   "scripts": {
     "lint": "eslint .",

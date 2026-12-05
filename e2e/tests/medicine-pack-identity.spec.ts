@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { CatalogueProductContract, type PharmacyProduct } from "@helivanta/api";
+import type { PharmacyProduct } from "@helivanta/api";
+import { CatalogueProductContract } from "@helivanta/api/stock-product-contract";
 import { api, freshOutlet } from "./support/pharmacy";
 
 for (const viewport of [

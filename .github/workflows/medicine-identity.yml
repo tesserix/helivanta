@@ -7,6 +7,7 @@ on:
       - "apps/shell/components/pharmacy/catalogue-panel*"
       - "contracts/stock-products.json"
       - "packages/api/src/stock-product-contract*"
+      - "packages/api/package.json"
       - "scripts/generate-stock-products.mjs"
       - "scripts/seed-clinical-e2e.mjs"
       - "e2e/fixtures/opd-drugs.json"
@@ -33,6 +34,8 @@ jobs:
         run: node scripts/generate-stock-products.mjs --check
       - name: Deliberate pack identity and existing catalogue behavior
         run: pnpm --filter @helivanta/shell exec vitest run components/pharmacy/drug-catalogue-picker.test.tsx components/pharmacy/catalogue-panel.test.tsx
+      - name: Discover the real browser journey without loading unrelated SDK services
+        run: pnpm --dir e2e exec playwright test tests/medicine-pack-identity.spec.ts --list
       - name: Affected static checks
         run: |
           pnpm --filter @helivanta/api type-check

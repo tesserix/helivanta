@@ -137,3 +137,6 @@ and original hospital-owned/native wider consumer gates remain #2011/#1989/#169.
 Scoped local #1965 cutoff/recovery acceptance is complete; current-head hosted
 checks and merge remain pending. This does not complete the wider domain matrix,
 independent appointment approval, professional authority or production deployment.
+
+The native runner/config are included in this acceptance PR. Retained native-account
+setup prerequisites are linked at [consolidated 012c61a6](https://github.com/tesserix/helivanta/tree/012c61a684c3dc6086ccdbe318c8849fdd1e9990/e2e/local-qa).

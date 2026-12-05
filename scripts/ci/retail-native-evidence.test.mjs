@@ -14,6 +14,7 @@ function completed() {
   return {
     candidate: "d".repeat(40),
     exitCode: 0,
+    reviewerExitCode: 0,
     screenshotCount: 3,
     run: {
       finished: true,

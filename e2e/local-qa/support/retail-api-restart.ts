@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import path from "node:path";
+import { isHostedRetailCheckout } from "../../../scripts/lib/local-hosted-runtime.mjs";
 
 function localDocker() {
   if (!process.env.DOCKER_HOST?.startsWith("unix://"))
@@ -12,20 +13,7 @@ function localDocker() {
       timeout: 90_000,
     }).trim();
   const security: string[] = JSON.parse(docker(["info", "--format", "{{json .SecurityOptions}}"]));
-  let hosted = false;
-  if (
-    process.env.GITHUB_ACTIONS === "true" &&
-    process.env.RUNNER_ENVIRONMENT === "github-hosted" &&
-    process.env.GITHUB_REPOSITORY === "tesserix/helivanta" &&
-    process.env.DOCKER_HOST === "unix:///var/run/docker.sock" &&
-    process.env.GITHUB_WORKSPACE
-  ) {
-    try {
-      hosted = realpathSync(process.env.GITHUB_WORKSPACE) === realpathSync(process.cwd());
-    } catch {
-      hosted = false;
-    }
-  }
+  const hosted = isHostedRetailCheckout();
   if (!security.some((option) => option.includes("rootless")) && !hosted)
     throw new Error("Licence recovery requires rootless QA or the isolated GitHub-hosted checkout");
   return docker;

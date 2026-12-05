@@ -13,6 +13,7 @@ type Run = {
   responses: { subject: string; status: number }[];
   droppedWinner?: boolean;
   finished?: boolean;
+  restart?: ReturnType<typeof restartRetailApi>;
   runtimeAttempts?: ReturnType<typeof readRetailRuntime>[];
 };
 const runFile = ".local-qa/retail01-licence-recovery-private.json";
@@ -254,6 +255,8 @@ test("two native pharmacy reviewers preserve one decision through response loss 
     );
     stage = "actual API and Global API process restart and fresh-context recovery";
     const restarted = restartRetailApi();
+    run.restart = restarted;
+    save();
     first.record(stage, JSON.stringify(restarted));
     for (const [i, session] of [first.reviewerSession, second.reviewerSession].entries()) {
       const fresh = await open(session);

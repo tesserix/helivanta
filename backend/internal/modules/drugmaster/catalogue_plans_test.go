@@ -1,0 +1,121 @@
+package drugmaster_test
+
+import (
+	"encoding/json"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/tesserix/helivanta/internal/modules/drugmaster" //nolint:depguard // own module under test
+	"github.com/tesserix/helivanta/pkg/stockproduct"
+	"gorm.io/gorm"
+)
+
+func TestOutletCatalogueQueriesUseBoundedIndexedCandidates(t *testing.T) {
+	s := newStack(t)
+	file := largeSyntheticCatalogue("outlet-plan-fixture", 100000)
+	barcode := "8901234567890"
+	file.Products[123].GTIN = &barcode
+	s.publish(t, file)
+	require.NoError(t, s.db.WithAdmin(t.Context(), func(tx *gorm.DB) error {
+		return tx.Exec(`ANALYZE drugmaster_releases; ANALYZE drugmaster_molecules; ANALYZE drugmaster_formulations; ANALYZE drugmaster_formulation_versions; ANALYZE drugmaster_formulation_ingredients; ANALYZE drugmaster_products; ANALYZE drugmaster_product_versions`).Error
+	}))
+	const callback = "test:outlet-catalogue-plan"
+	var hooks *gorm.DB
+	var mu sync.Mutex
+	var query string
+	var args []any
+	require.NoError(t, s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
+		hooks = tx
+		return tx.Callback().Row().Before("gorm:row").Register(callback, func(tx *gorm.DB) {
+			if tx.DryRun || !strings.HasPrefix(tx.Statement.SQL.String(), "SELECT p.product_id,p.version_id,p.formulation_id,") {
+				return
+			}
+			mu.Lock()
+			query, args = tx.Statement.SQL.String(), append([]any(nil), tx.Statement.Vars...)
+			mu.Unlock()
+		})
+	}))
+	t.Cleanup(func() { require.NoError(t, hooks.Callback().Row().Remove(callback)) })
+	source := drugmaster.New().StockProducts(s.db).(stockproduct.CatalogueSource)
+	value := func(s string) *string { return &s }
+	brand := file.Products[123].BrandName
+	molecule := file.Molecules[123].INNName
+	for _, tc := range []struct {
+		name string
+		in   stockproduct.CatalogueSearch
+	}{
+		{"brand prefix", stockproduct.CatalogueSearch{Q: brand[:6]}},
+		{"similar brand with exact strength", stockproduct.CatalogueSearch{Q: brand[:10] + "z" + brand[11:], Matching: value("similar"), Form: value("tablet"), StrengthValue: value("500"), StrengthUnit: value("mg")}},
+		{"similar ingredient", stockproduct.CatalogueSearch{Q: "Moleculx" + molecule[8:], Matching: value("similar")}},
+		{"exact GTIN", stockproduct.CatalogueSearch{Q: barcode, Matching: value("similar")}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			page, err := source.SearchCatalogue(t.Context(), tc.in)
+			require.NoError(t, err)
+			require.NotEmpty(t, page.Data)
+			mu.Lock()
+			statement, parameters := query, append([]any(nil), args...)
+			mu.Unlock()
+			require.NotEmpty(t, statement, "inspect the actual owner query rather than a separately copied SQL statement")
+			var raw []byte
+			var role string
+			var superuser, bypass bool
+			require.NoError(t, s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
+				if err := tx.Raw(`SELECT current_user,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user`).Row().Scan(&role, &superuser, &bypass); err != nil {
+					return err
+				}
+				if tc.in.Matching != nil && page.Matching == "similar" {
+					if err := tx.Exec(`SELECT set_config('pg_trgm.similarity_threshold','0.4',true)`).Error; err != nil {
+						return err
+					}
+				}
+				return tx.Statement.ConnPool.QueryRowContext(tx.Statement.Context, "EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) "+statement, parameters...).Scan(&raw)
+			}))
+			require.False(t, superuser)
+			require.False(t, bypass, "explain must run with the real reader's publication policies")
+			var plans []struct {
+				Plan        cataloguePlanNode `json:"Plan"`
+				ExecutionMS float64           `json:"Execution Time"`
+			}
+			require.NoError(t, json.Unmarshal(raw, &plans))
+			require.Len(t, plans, 1)
+			require.LessOrEqual(t, plans[0].Plan.Rows, float64(21))
+			t.Logf("100,000 published packs: mode=%s returned=%d truncated=%t execution_ms=%g plan=%s", page.Matching, len(page.Data), page.Truncated, plans[0].ExecutionMS, raw)
+			seenLargeOwner, seenTrigram := false, false
+			var inspect func(cataloguePlanNode)
+			inspect = func(n cataloguePlanNode) {
+				if n.Index == "drugmaster_product_search_trigram" || n.Index == "drugmaster_molecule_search_trigram" {
+					seenTrigram = true
+				}
+				if n.Relation == "drugmaster_products" || n.Relation == "drugmaster_product_versions" {
+					seenLargeOwner = true
+					work := (n.Rows + n.Filtered + n.Rechecked) * n.Loops
+					t.Logf("reader=%s node=%s relation=%s index=%s rows=%g loops=%g filtered=%g hits=%g", role, n.Kind, n.Relation, n.Index, n.Rows, n.Loops, n.Filtered, n.Hits)
+					require.LessOrEqual(t, work, float64(1000), "a selective pick must not visit the entire 100,000-pack owner table")
+				}
+				for _, child := range n.Plans {
+					inspect(child)
+				}
+			}
+			inspect(plans[0].Plan)
+			require.True(t, seenLargeOwner)
+			if page.Matching == "similar" {
+				require.True(t, seenTrigram, "the actual spelling candidate query should use the installed trigram indexes")
+			}
+		})
+	}
+}
+
+type cataloguePlanNode struct {
+	Kind      string              `json:"Node Type"`
+	Relation  string              `json:"Relation Name"`
+	Index     string              `json:"Index Name"`
+	Rows      float64             `json:"Actual Rows"`
+	Loops     float64             `json:"Actual Loops"`
+	Rechecked float64             `json:"Rows Removed by Index Recheck"`
+	Filtered  float64             `json:"Rows Removed by Filter"`
+	Hits      float64             `json:"Shared Hit Blocks"`
+	Plans     []cataloguePlanNode `json:"Plans"`
+}

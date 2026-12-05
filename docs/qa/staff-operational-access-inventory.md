@@ -8,6 +8,16 @@ database, migration, account change or runtime activation is performed by it.
 
 ## Dependency source pin recheck — 4 December 2026
 
+For #1985 on 5 December, the onboarding API dependency moves from `225a40ececb4`
+to `5a371429af76` for the build-tagged local customer runtime. The production
+onboarding, HTTP API, store, native identity and workload verification packages
+are byte-identical. The ordinary signup mail constructor retains the fixed
+production verification origin; only the tagged local constructor changes it.
+The operator dependency adds a tagged local command and documentation. The nine
+existing MFA reviews preserve their handler/fence sources, authority, scope and
+remaining acceptance obligations. Their dependency hashes were refreshed after
+that comparison. This is source review, not new runtime cutoff acceptance.
+
 For #1978, nine Staff MFA recovery reviews pin the full `backend/go.mod` file
 as evidence of the onboarding-service API version. The grouped dependency update
 leaves that API pin and every other authority source in those reviews unchanged.

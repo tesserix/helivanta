@@ -1,3 +1,5 @@
+import { prepareLocalOnboardingState } from "./lib/local-onboarding-state.mjs";
+import { waitLocalSignup } from "./lib/local-signup-ready.mjs";
 import { waitLocalAPI } from "./lib/local-api-ready.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
@@ -63,6 +65,7 @@ const environment = {
   ADMIN_DATABASE_URL: "postgres://helivanta:helivanta@127.0.0.1:25432/helivanta?sslmode=disable",
   APP_DATABASE_URL: "postgres://hms_app:hms_app@127.0.0.1:25432/helivanta?sslmode=disable",
   LOCAL_RUNTIME_ENV_FILE: file,
+  LOCAL_ONBOARDING_DIR: path.join(directory, "local-onboarding"),
   LOCAL_RUNTIME_UID: String(process.getuid()),
   LOCAL_RUNTIME_GID: String(process.getgid()),
 };
@@ -115,15 +118,47 @@ if (launches) {
     { mode: 0o600 },
   );
   chmodSync(file, 0o600);
+  await prepareLocalOnboardingState(root);
+  for (const child of [
+    "archive",
+    "mailpit",
+    "helivanta-api/customer-onboarding",
+    "onboarding-api",
+    "identity-operator",
+  ])
+    mkdirSync(path.join(environment.LOCAL_ONBOARDING_DIR, child), { recursive: true, mode: 0o700 });
+  run("docker", [
+    ...compose,
+    "up",
+    "--build",
+    "-d",
+    "--wait",
+    "--wait-timeout",
+    "240",
+    "local-kube-api",
+    "mailpit",
+  ]);
+
+  run("docker", [...compose, "build", "--with-dependencies", "ingress"]);
   detachLocalAppContainers(root, environment);
-  run("docker", [...compose, "up", "--build", "-d", "--wait", "--wait-timeout", "240", "ingress"]);
+  run("docker", [
+    ...compose,
+    "up",
+    "--no-build",
+    "-d",
+    "--wait",
+    "--wait-timeout",
+    "240",
+    "ingress",
+  ]);
   const result = await verifyUiAssets("http://helivanta.localhost:4301");
   await waitLocalAPI();
+  await waitLocalSignup();
   console.log(
     `Local app ready at http://helivanta.localhost:4301 (${result.stylesheets} stylesheets, ${result.scripts} scripts).`,
   );
   console.log(
-    "Local identity recovery fixtures use synthetic QA accounts; fresh retail signup remains a separate acceptance gate.",
+    "Local verification inbox: http://mail.helivanta.localhost:4304 — use TEST workspace names and @helivanta.invalid dummy owners.",
   );
 } else if (command === "down") {
   detachLocalAppContainers(root, environment);

@@ -11,6 +11,7 @@ on:
       - "docker-compose.dev.yml"
       - "compose.local*.yml"
       - "Dockerfile.local-identity"
+      - "Dockerfile.local-onboarding-runtime"
       - "Dockerfile.shell"
       - "dev/local/**"
       - "scripts/local-*.mjs"

@@ -47,3 +47,19 @@ func NewLocalPasswordRecoveryOwner(environment, issuer, enabled, identityEnabled
 	resolver.broker.origin = "http://helivanta.localhost:4301"
 	return resolver.broker, nil
 }
+
+// NewLocalCustomerOwner binds explicitly enabled signup to its local workload.
+func NewLocalCustomerOwner(environment, issuer, enabled, identityEnabled string) (*Handlers, error) {
+	if enabled != "true" {
+		return nil, errors.New("local signup requires explicit development configuration")
+	}
+	resolver, err := NewLocalIdentityResolver(environment, issuer, identityEnabled)
+	if err != nil {
+		return nil, err
+	}
+	owner := resolver.broker
+	owner.origin = "http://helivanta.localhost:4301"
+	owner.tokenFile = "/var/run/customer-onboarding/token"
+	owner.localIdentityFixture = false
+	return owner, nil
+}

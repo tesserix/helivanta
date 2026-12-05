@@ -1,5 +1,52 @@
 # Full localhost Compose acceptance — 5 December 2026
 
+## Latest complete run before the provisioning runtime
+
+Private run `acceptance-hgnyTp` completed all six phases: **135 passed, 2 failed,
+1 skipped**, without retries. Native recovery had 3 passes; main had 128 passes,
+1 failure and 1 skip; bulk, idle and renewal each passed; retail had 1 pass and
+1 failure. Fresh retail admission still returned 403. The other failure was the
+pharmacy outlet test's setup PUT returning `503 identity_unavailable`, before its
+UI assertion. Neither failure is treated as resolved by an isolated successful
+retry. This evidence remains retained under the private Compose workspace.
+
+The follow-up in [#1985](https://github.com/tesserix/helivanta/pull/1985) adds the
+real local provisioning dependencies. Its local control plane and owner images
+build; real workload RBAC, focused race tests, backend signup integration tests,
+contract documentation checks and launcher tests pass. A new complete suite is
+still pending the final image rebuild. The results below describe earlier runs
+and are not a clean acceptance of that follow-up.
+
+## Held-browser fresh independent pharmacy
+
+The visible Chrome session completed a new `TEST` independent pharmacy in Odisha
+through the actual UI. Admission returned 202. A native verification email arrived
+through local SMTP in Mailpit; its real proof verified the email and set the
+password (200). The production identity controller reconciled the native
+organization, project enrollment, membership, callback and retained archive.
+The onboarding owner reached `ready` with email and primary credential verified.
+
+The owner completed native authenticator MFA. Permissions and workspace-context
+reads returned 200 for the new subject/tenant and `kind: pharmacy`; the dashboard
+showed pharmacy navigation without Hospital overview. Contact, head-office and
+main-branch details saved (200) and survived reload. The first outlet registered
+(200). Its explicit Editor grant was confirmed through the owner UI (200).
+Sign-out revoked the session (permissions 401); password/MFA re-login returned to
+the same tenant, with the saved profile and outlet intact. No direct database
+writes, synthetic receipts or administrator-grant bypass created this account.
+
+The dummy account, password, native MFA setup and scoped context are retained in
+the ignored `.local-qa/retail-pharmacy-account.json` (0600; parent directory 0700).
+No credential values are recorded in this report. The original earlier QA
+account file is preserved. The Chrome window remains open for manual testing.
+
+Outlet regulatory review is pending and no licence declaration or trading
+approval is claimed. Before the explicit outlet grant, read denials were expected.
+The automated journey exposed stale denied licence/stocktake panels after a grant;
+the outlet mutation now invalidates that outlet's query prefix. A new component
+regression failed before the fix; all 74 affected component cases then passed.
+Its complete unmocked browser journey is included in the next full-suite run.
+
 ## Scope and reproduction
 
 The application UI, Global API, owning backend, Postgres, NATS, cache, OpenFGA,

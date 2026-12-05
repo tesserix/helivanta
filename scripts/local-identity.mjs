@@ -32,6 +32,7 @@ bridge.once("listening", () => {
       "/secrets/helivanta-seed.pat",
       "-dsn",
       "postgres://helivanta:helivanta@127.0.0.1:5432/onboarding_fixture?sslmode=disable",
+      ...(process.env.HELIVANTA_LOCAL_ONBOARDING === "true" ? ["-customer-onboarding"] : []),
       "-staff-mfa-recovery",
       "-password-recovery-outbox",
       "/secrets/password-recovery-mailbox",

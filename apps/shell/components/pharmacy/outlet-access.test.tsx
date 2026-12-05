@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@helivanta/api/testing";
+import { pharmacyKey, pharmacyRoot, useApiPagedQuery } from "@helivanta/api";
 import { chooseOption } from "../../test/select";
 import { OutletAccess } from "./outlet-access";
 
@@ -123,6 +124,43 @@ const writes = (sent: Sent[]) =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe("OutletAccess", () => {
+  it("refreshes outlet resources denied before the owner grants their own access", async () => {
+    let allowed = false;
+    serve({ grants: () => (allowed ? [grant(me, "editor")] : []) });
+    const original = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (init?.method === "PUT" && url.endsWith(`/access/${me}`)) allowed = true;
+      if (url.endsWith("/licences")) return allowed ? page([]) : json({ error: "not found" }, 404);
+      if (url.endsWith("/access") && !allowed) return json({ error: "not found" }, 404);
+      return original(url, init);
+    });
+    function LicenceRead() {
+      const query = useApiPagedQuery(
+        pharmacyKey(scope, "licences"),
+        `${pharmacyRoot(scope)}/licences`,
+      );
+      return (
+        <p>
+          {query.isError
+            ? "Outlet licences unavailable"
+            : query.isPending
+              ? "Checking licences"
+              : "Outlet licences available"}
+        </p>
+      );
+    }
+    const { user } = renderWithProviders(
+      <>
+        <OutletAccess scope={scope} subject={me} outletName="TEST Main Outlet" canManage />
+        <LicenceRead />
+      </>,
+    );
+    await screen.findByText("Outlet licences unavailable");
+    await chooseOption(user, screen.getByRole("combobox", { name: "Person" }), optionName(me));
+    await user.click(screen.getByLabelText("Confirm this is the outlet to grant access at"));
+    await user.click(screen.getByRole("button", { name: "Grant pharmacy access" }));
+    expect(await screen.findByText("Outlet licences available")).toBeInTheDocument();
+  });
   it("withholds other identities if any member-detail request loses owner authority", async () => {
     serve({ grants: () => [grant("user-outside", "reader")] });
     const original = globalThis.fetch;

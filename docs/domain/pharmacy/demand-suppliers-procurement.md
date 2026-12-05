@@ -88,6 +88,9 @@ SDK, UI, actual persistence tests and recovery before merge.
 India acceptance: `IN-PH-01/03/06/07/08/09/10` in
 [pharmacy and supply](../india/pharmacy-and-supply.md). Qualified pharmacy,
 procurement, finance and compliance reviewers own consequential applicability.
-No actual supplier, credentials, reviewed spending policy or approved vendor
-transport has been selected by this design. Those remain explicit acceptance
-dependencies, alongside all unexecuted runtime and supported-model cases.
+The user subsequently authorized a
+[synthetic REST/CSV supplier simulator](../../qa/pharmacy03-supplier-simulator.md)
+for development before a real vendor is selected. No actual supplier, credentials,
+reviewed spending policy or approved real-vendor transport has been selected.
+Those remain real-provider acceptance dependencies; they do not block synthetic
+integration work. All unexecuted runtime and supported-model cases remain open.

@@ -48,6 +48,16 @@ purchase recommendations explicitly dependent on the missing procurement inputs.
 Then build policy/evidence and supplier/quote slices in order above. Do not mistake
 a read-only minimum difference for #1144 completion.
 
+The user authorized supplier mocks on 6 December to unblock development under
+#490. The [synthetic REST/CSV simulator](../../qa/pharmacy03-supplier-simulator.md)
+is the test counterparty for that work, with reference acknowledgement, partial
+allocation, duplicate/conflict and uncertain-response cases. It does not replace
+the real UI/Global API, authorization, database, stock, receiving or finance owners.
+Connect it to the approved-order workflow and extend it for catalogue/ASN/invoice/
+return documents as those vertical integrations are built. Named vendor contracts
+and credentials remain required for real-provider acceptance, not for continuing
+synthetic development. Matrix cases retain their full owner and recovery criteria.
+
 For Go/React/SQL changes load matching stack skills, risk-based-testing and the
 affected backend/frontend standards. Read current release capability/runbook
 before changing classification or testing enabled business surfaces. Regenerate

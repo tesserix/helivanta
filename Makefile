@@ -170,11 +170,12 @@ preflight:
 # comment above) — the alternative, guessing each image's uid and chowning,
 # needs root on the host and breaks the next time an image changes its user.
 # This is the dev stack only; nothing here is ever deployed.
+DEV_COMPOSE_FILES ?= -f docker-compose.dev.yml
 dev-infra: preflight
 	mkdir -p dev/zitadel/secrets
 	chmod 0777 dev/zitadel/secrets
-	docker compose -f docker-compose.dev.yml up -d --wait postgres nats redis openfga
-	docker compose -f docker-compose.dev.yml up -d zitadel-db zitadel zitadel-login zitadel-proxy
+	docker compose $(DEV_COMPOSE_FILES) up -d --wait postgres nats redis openfga
+	docker compose $(DEV_COMPOSE_FILES) up -d zitadel-db zitadel zitadel-login zitadel-proxy
 	@printf 'Waiting for Zitadel on http://$(HELIVANTA_ZITADEL_HOST):$(HELIVANTA_ZITADEL_PORT)…'
 	@until curl -fsS --max-time 2 http://$(HELIVANTA_ZITADEL_HOST):$(HELIVANTA_ZITADEL_PORT)/debug/healthz >/dev/null 2>&1; do printf '.'; sleep 1; done
 	@echo ' ready.'
@@ -216,17 +217,18 @@ dev-infra: preflight
 	@printf 'Waiting for zitadel-login to report healthy…'
 	@login_status=""; i=0; \
 	while [ "$$i" -le 210 ]; do \
-		login_status=$$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}no-healthcheck{{end}}' helivanta-dev-zitadel-login-1 2>/dev/null || echo ""); \
+		login_container=$$(docker compose $(DEV_COMPOSE_FILES) ps -q zitadel-login); \
+		login_status=$$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}no-healthcheck{{end}}' "$$login_container" 2>/dev/null || echo ""); \
 		if [ "$$login_status" = "healthy" ] || [ "$$login_status" = "no-healthcheck" ]; then break; fi; \
 		i=$$((i + 1)); printf '.'; sleep 2; \
 	done; \
 	if [ "$$login_status" = "no-healthcheck" ]; then \
 		echo; \
 		echo "zitadel-login is running but reports no Docker HEALTHCHECK at all." >&2; \
-		echo "Cause: this gate depends entirely on the HEALTHCHECK baked into" >&2; \
-		echo "ghcr.io/zitadel/zitadel-login:v4.15.3 — if that image pin moved, or" >&2; \
-		echo "upstream dropped/restructured the probe, this gate is now blind to a" >&2; \
-		echo "wedged login the same way #923 found the rest of the stack to be." >&2; \
+		echo "Cause: the Compose-owned readiness healthcheck is missing." >&2; \
+		echo "Restore docker-compose.dev.yml and the healthcheck script mount." >&2; \
+		echo "The upstream image supplies no HEALTHCHECK. Restore our probe" >&2; \
+		echo "before continuing; missing readiness cannot be treated as healthy." >&2; \
 		echo "Remedy: 'docker inspect --format {{.Config.Healthcheck}}" >&2; \
 		echo "helivanta-dev-zitadel-login-1' to see what changed, then update this" >&2; \
 		echo "gate (and docker-compose.dev.yml) to match." >&2; \
@@ -237,8 +239,7 @@ dev-infra: preflight
 		echo "Cause: unknown from here — this is NOT the cached-PAT wedge (that" >&2; \
 		echo "requires a running container). Check 'docker compose -f" >&2; \
 		echo "docker-compose.dev.yml ps zitadel-login' and its logs; also confirm" >&2; \
-		echo "no COMPOSE_PROJECT_NAME override renamed the container away from" >&2; \
-		echo "helivanta-dev-zitadel-login-1." >&2; \
+		echo "the selected Compose project contains its zitadel-login service." >&2; \
 		exit 1; \
 	elif [ "$$login_status" != "healthy" ]; then \
 		echo; \
@@ -636,10 +637,29 @@ qa-zitadel-apply:
 	node scripts/remote-qa-zitadel.mjs --apply
 
 qa-test:
-	node --test scripts/lib/remote-qa*.test.mjs
+	node --test scripts/lib/remote-qa*.test.mjs scripts/lib/ui-assets.test.mjs
 
 dev-identity-owner-setup:
 	HELIVANTA_ENV=dev HELIVANTA_IDENTITY_FIXTURE=true ZITADEL_ISSUER_URL=$(ZITADEL_ISSUER_URL) bash scripts/ci/identity-owner-fixture.sh setup
 
 dev-identity-owner:
 	HELIVANTA_ENV=dev HELIVANTA_IDENTITY_FIXTURE=true ZITADEL_ISSUER_URL=$(ZITADEL_ISSUER_URL) bash scripts/ci/identity-owner-fixture.sh run
+
+.PHONY: local-up local-rebuild local-down local-status local-logs local-test
+local-up:
+	node scripts/local-compose.mjs up
+
+local-rebuild:
+	node scripts/local-compose.mjs rebuild
+
+local-down:
+	node scripts/local-compose.mjs down
+
+local-status:
+	node scripts/local-compose.mjs status
+
+local-logs:
+	node scripts/local-compose.mjs logs
+
+local-test:
+	node scripts/local-compose-e2e.mjs

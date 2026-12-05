@@ -5,11 +5,36 @@ on:
     paths:
       - ".github/workflows/local-qa.yml"
       - "scripts/remote-qa*.mjs"
+      - "scripts/dev-remote.mjs"
+      - "scripts/check-ui.mjs"
+      - "scripts/zitadel-login-health*.mjs"
+      - "docker-compose.dev.yml"
+      - "compose.local*.yml"
+      - "Dockerfile.local-identity"
+      - "Dockerfile.shell"
+      - "dev/local/**"
+      - "scripts/local-*.mjs"
+      - "scripts/lib/local-*.mjs"
+      - "scripts/zitadel-bootstrap.mjs"
+      - "scripts/seed-dev.mjs"
+      - "scripts/e2e-payments-provider.mjs"
+      - "e2e/playwright.compose.config.ts"
+      - "e2e/tests/support/hosts.ts"
+      - "e2e/tests/support/staff-mfa-native.ts"
+      - "e2e/tests/staff-access.spec.ts"
+      - "e2e/tests/pharmacy-stock-pane.spec.ts"
+      - "e2e/tsconfig.json"
+      - "scripts/lib/ui-assets*.mjs"
+      - "package.json"
+      - "Makefile"
       - "scripts/qa-tcp-bridge.mjs"
       - "scripts/lib/remote-qa*.mjs"
       - "Dockerfile.qa-*"
       - "compose.remote-qa.yml"
       - "apps/shell/next.config.ts"
+      - "apps/shell/middleware*.ts"
+      - "e2e/local-qa/**"
+      - "e2e/playwright.local-qa.config.ts"
       - "apps/shell/app/login/**"
       - "backend/cmd/global-api/**"
 permissions:
@@ -36,8 +61,11 @@ jobs:
       - name: Test QA transport, policies and login recovery
         run: |
           make qa-test
-          pnpm --filter @helivanta/shell exec vitest run app/login/login.test.tsx app/login/login-resume.test.tsx app/login/page.test.tsx lib/webauthn.test.ts
+          node --test scripts/zitadel-login-health.test.mjs
+          node --test scripts/local-compose.test.mjs scripts/lib/local-*.test.mjs
+          pnpm --filter @helivanta/shell exec vitest run app/login/login.test.tsx app/login/login-resume.test.tsx app/login/page.test.tsx lib/webauthn.test.ts middleware.test.ts lib/session-routes.test.ts app/signup/signup-form.test.tsx app/signup/page.test.tsx app/signup/verify/verification.test.tsx components/organization/business-profile.test.tsx components/organization/business-profile-prompt.test.tsx components/pharmacy/pharmacy-registry-setup.test.tsx components/pharmacy/licence-setup-panel.test.tsx
           pnpm --filter @helivanta/scripts lint
+          pnpm --dir e2e exec tsc --noEmit
       - name: Build gateway and isolated QA shell output
         run: |
           (cd backend && go build -o /tmp/helivanta-qa-gateway ./cmd/global-api)
@@ -53,8 +81,9 @@ jobs:
           docker build -f Dockerfile.qa-ui --build-context qa-ui-build=.local-qa/ui-build -t helivanta-qa-ui .
           docker run --rm --entrypoint node helivanta-qa-ui -e 'if (process.getuid() === 0) process.exit(1)'
           docker run -d --name helivanta-qa-ui-check -e HELIVANTA_LOCAL_QA=true -e API_URL=http://bridge:14302 -p 127.0.0.1:14303:4301 helivanta-qa-ui
-          for attempt in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             if curl --fail --silent --output /dev/null 'http://127.0.0.1:14303/login?authRequest=synthetic'; then
+              node scripts/check-ui.mjs http://127.0.0.1:14303
               exit 0
             fi
             sleep 1

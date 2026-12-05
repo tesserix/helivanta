@@ -31,8 +31,11 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { managementAPI, readMachinePAT } from "./lib/zitadel.mjs";
+import { localWebPort } from "./lib/local-web-port.mjs";
 
 const ISSUER = process.env.ZITADEL_ISSUER_URL ?? "http://auth.tesserix.localhost:20080";
+const idlePort = localWebPort(process.env.HELIVANTA_IDLE_WEB_PORT, 4399);
+const renewalPort = localWebPort(process.env.HELIVANTA_RENEWAL_WEB_PORT, 4398);
 
 // The app's host in dev. NOT "localhost" (#916 Task 4, design spec D6):
 // production serves the app at helivanta.app and this IdP at
@@ -274,8 +277,8 @@ async function main() {
   // wholly separate OIDC app rather than reusing helivanta-web's.
   const idleTimeoutClientId = await provisionApp(pat, project, {
     appName: "helivanta-web-idle-timeout",
-    redirectUris: callbacks(4399),
-    postLogoutRedirectUris: [`${webOrigin(4399)}/login`],
+    redirectUris: callbacks(idlePort),
+    postLogoutRedirectUris: [`${webOrigin(idlePort)}/login`],
     envOutPath: `${SECRETS_DIR}zitadel-idle-timeout.env`,
   });
 
@@ -287,8 +290,8 @@ async function main() {
   // borrowing either of the other two's registration.
   const renewalClientId = await provisionApp(pat, project, {
     appName: "helivanta-web-renewal",
-    redirectUris: callbacks(4398),
-    postLogoutRedirectUris: [`${webOrigin(4398)}/login`],
+    redirectUris: callbacks(renewalPort),
+    postLogoutRedirectUris: [`${webOrigin(renewalPort)}/login`],
     envOutPath: `${SECRETS_DIR}zitadel-renewal.env`,
   });
 

@@ -17,6 +17,8 @@ import {
   fail,
 } from "./lib/remote-qa.mjs";
 
+import { verifyUiAssets } from "./lib/ui-assets.mjs";
+
 const root = resolve(import.meta.dirname, "..");
 const state = resolve(root, ".local-qa");
 const envFile = resolve(root, process.env.QA_ENV_FILE || ".env.qa");
@@ -343,6 +345,7 @@ async function run() {
     );
   }
   await ready(14303, "/login");
+  await verifyUiAssets("http://127.0.0.1:14303");
   const authorize = createAuthorizationHandoff(cfg);
   const makeEdgeServer = (handler) => {
     const server = httpsServer(tls, handler);

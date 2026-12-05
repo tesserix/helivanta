@@ -63,6 +63,8 @@ export function middleware(req: NextRequest) {
   }
   if (
     PUBLIC_PAGES.includes(pathname) ||
+    (pathname === "/api/v1/auth/release-capabilities" && req.method === "GET") ||
+    (pathname === "/api/v1/auth/signup/new" && req.method === "POST") ||
     [
       "/api/v1/auth/password-recovery",
       "/api/v1/auth/password-recovery/verify",

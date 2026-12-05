@@ -101,6 +101,9 @@ echo "Frontend:"
 # `localhost` here would pass (Next binds every interface) while a human
 # following the printed URL below could not complete a sign-in.
 check "shell (4301)"  "http://$WEB_HOST:4301/login"    10 20
+if ! node "$(dirname "${BASH_SOURCE[0]}")/check-ui.mjs" "http://$WEB_HOST:4301"; then
+  fail=1
+fi
 
 # One authenticated round trip, at the API level (#838 Task 6). This used
 # to go through the shell's own /api/session route (issue #772) — every

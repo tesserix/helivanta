@@ -135,6 +135,8 @@ test("administrator first-enrolls a verified identity without business permissio
     expect(existingOrg.ok, `Synthetic tenant read status ${existingOrg.status}`).toBe(true);
   }
   const email = `e2e-enrollment-${randomUUID()}@helivanta.dev`;
+  const familyName = `Enrollment ${randomUUID()}`;
+  const displayName = `Synthetic ${familyName}`;
   const password = randomBytes(24).toString("base64url") + "Aa1!";
   const foreign = await fetch(`${ZITADEL_ORIGIN}/v2/users/human`, {
     method: "POST",
@@ -155,7 +157,7 @@ test("administrator first-enrolls a verified identity without business permissio
     body: JSON.stringify({
       organization: { orgId: organizationId },
       username: email,
-      profile: { givenName: "Synthetic", familyName: "Enrollment" },
+      profile: { givenName: "Synthetic", familyName },
       email: { email, isVerified: true },
       password: { password, changeRequired: false },
     }),
@@ -198,7 +200,7 @@ test("administrator first-enrolls a verified identity without business permissio
     });
     expect(presentation.status()).toBe(200);
     expect((await presentation.json()).data).toEqual([
-      { subject, available: true, name: "Synthetic Enrollment", email, roles: [] },
+      { subject, available: true, name: displayName, email, roles: [] },
     ]);
     const rejected = await page.request.put(`/api/v1/iam/membership-enrollments/${uuidv7()}`, {
       headers,
@@ -234,7 +236,7 @@ test("administrator first-enrolls a verified identity without business permissio
     expect(enrollment.subject).toBe(subject);
     await page.reload();
     const history = page.getByRole("region", { name: "Enrollment history", exact: true });
-    await expect(history.getByText("Synthetic Enrollment", { exact: true })).toBeVisible({
+    await expect(history.getByText(displayName, { exact: true })).toBeVisible({
       timeout: 20_000,
     });
     await expect(history).not.toContainText(enrollment.id);

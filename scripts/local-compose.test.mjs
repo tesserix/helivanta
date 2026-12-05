@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+
+const root = path.resolve(import.meta.dirname, "..");
+
+function configuration(e2e = false) {
+  const directory = mkdtempSync(path.join(tmpdir(), "helivanta-compose-test-"));
+  const file = path.join(directory, "runtime.env");
+  const integrations = path.join(directory, "integrations.env");
+  writeFileSync(
+    integrations,
+    "OPENBAO_ADDR=http://127.0.0.1:18894\nTEMPORAL_ADDRESS=127.0.0.1:18912\n",
+    { mode: 0o600 },
+  );
+  writeFileSync(
+    file,
+    "ZITADEL_LOGIN_CLIENT_TOKEN=synthetic-local-test\nZITADEL_CLIENT_ID=local-test\n",
+    { mode: 0o600 },
+  );
+  try {
+    return JSON.parse(
+      execFileSync(
+        "docker",
+        [
+          "compose",
+          "-f",
+          "docker-compose.dev.yml",
+          "-f",
+          "compose.local.yml",
+          ...(e2e ? ["-f", "compose.local-e2e.yml"] : []),
+          "config",
+          "--format",
+          "json",
+        ],
+        {
+          cwd: root,
+          env: {
+            ...process.env,
+            COMPOSE_PROFILES: e2e ? "e2e" : "",
+            LOCAL_RUNTIME_ENV_FILE: file,
+            LOCAL_RUNTIME_UID: "1000",
+            LOCAL_RUNTIME_GID: "1000",
+            LOCAL_PAYMENT_ENV_FILE: integrations,
+            LOCAL_EVIDENCE_ENV_FILE: integrations,
+            LOCAL_IDLE_ENV_FILE: file,
+            LOCAL_RENEWAL_ENV_FILE: file,
+            LOCAL_OPENBAO_TOKEN_FILE: file,
+          },
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+        },
+      ),
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+test("local Compose runs the production API, gateway and standalone shell artifacts", () => {
+  const { services } = configuration();
+  assert.equal(services.api.build.dockerfile, "Dockerfile.api");
+  assert.equal(services.shell.build.dockerfile, "Dockerfile.shell");
+  assert.equal(services.shell.build.args.NODE_OPTIONS, "--max-old-space-size=4096");
+  assert.deepEqual(services["global-api"].entrypoint, ["/app/global-api"]);
+  assert.equal(services["global-api"].environment.GLOBAL_API_UPSTREAM_URL, "http://127.0.0.1:8080");
+  assert.equal(services["global-api"].network_mode, "service:app-network");
+  assert.equal(services.api.depends_on["identity-owner"].condition, "service_healthy");
+  assert.equal(services["global-api"].depends_on.api.condition, "service_started");
+  assert.ok(services.ingress.healthcheck.test.includes("http://global-api:8081/readyz"));
+  assert.equal(services["identity-owner"].depends_on.api, undefined);
+  assert.equal(services.shell.environment.API_URL, "http://global-api:8081");
+  assert.equal(services.ingress.depends_on.shell.condition, "service_healthy");
+});
+
+test("local Compose pins data, identity and browser configuration to local owners", () => {
+  const { services } = configuration();
+  assert.equal(new URL(services.api.environment.APP_DATABASE_URL).hostname, "postgres");
+  assert.equal(new URL(services.api.environment.SYSTEM_DATABASE_URL).hostname, "postgres");
+  assert.equal(new URL(services.api.environment.VALKEY_URL).hostname, "redis");
+  assert.equal(services.api.environment.ZITADEL_ISSUER_URL, "http://auth.tesserix.localhost:20080");
+  assert.equal(services.api.environment.HELIVANTA_WEB_ORIGIN, "http://helivanta.localhost:4301");
+  assert.equal(services.api.environment.WEBAUTHN_RP_ID, "helivanta.localhost");
+  assert.equal(services.api.environment.HELIVANTA_IDENTITY_FIXTURE, "true");
+  assert.ok(
+    services["identity-origin"].networks.default.aliases.includes("auth.tesserix.localhost"),
+  );
+  assert.equal(services.api.depends_on["identity-origin"].condition, "service_healthy");
+  assert.ok(
+    services["identity-origin"].healthcheck.test.includes("http://zitadel:8080/debug/ready"),
+  );
+  assert.equal(services["identity-owner"].network_mode, "service:app-network");
+  assert.equal(services["identity-owner"].depends_on["app-network"].condition, "service_started");
+});
+
+test("local Compose never exposes business APIs or infrastructure off loopback", () => {
+  const { services } = configuration();
+  for (const name of [
+    "app-network",
+    "api",
+    "global-api",
+    "shell",
+    "identity-owner",
+    "identity-origin",
+  ])
+    assert.equal(services[name].ports, undefined, name);
+  for (const name of ["nats", "redis", "openfga", "zitadel-db"])
+    assert.equal(services[name].ports, undefined, name);
+  for (const name of ["postgres", "zitadel-proxy", "ingress"])
+    for (const port of services[name].ports) assert.equal(port.host_ip, "127.0.0.1", name);
+  assert.equal(services.postgres.ports[0].published, "25432");
+  assert.equal(services.api.user, "1000:1000");
+  assert.equal(services.api.privileged, undefined);
+  assert.equal(services.api.read_only, true);
+});
+
+test("browser fixture APIs keep short session settings out of the main application", () => {
+  const { services } = configuration(true);
+  assert.equal(services["api-idle"].environment.IDLE_TIMEOUT, "20s");
+  assert.equal(services["api-renewal"].environment.SESSION_TTL, "3m");
+  assert.equal(services.api.environment.IDLE_TIMEOUT, undefined);
+  assert.equal(services.api.environment.SESSION_TTL, undefined);
+  assert.equal(services["api-idle"].network_mode, "service:app-network");
+  assert.equal(
+    services["global-idle"].environment.GLOBAL_API_UPSTREAM_URL,
+    "http://127.0.0.1:8099",
+  );
+  assert.equal(services["shell-renewal"].environment.API_URL, "http://global-renewal:8198");
+  assert.equal(services.api.environment.OPENBAO_TOKEN_PATH, "/provider-token");
+  assert.equal(services["identity-owner"].environment.HELIVANTA_E2E, "1");
+  for (const name of ["api-idle", "api-renewal"]) {
+    for (const key of ["OPENBAO_ADDR", "TEMPORAL_ADDRESS", "OPENBAO_TOKEN_PATH", "HELIVANTA_E2E"])
+      assert.equal(
+        services[name].environment[key],
+        services.api.environment[key],
+        `${name} ${key}`,
+      );
+    assert.ok(
+      services[name].volumes.some(
+        (volume) => volume.target === "/provider-token" && volume.read_only,
+      ),
+    );
+  }
+  assert.deepEqual(services["e2e-ingress"].ports.map((port) => port.published).sort(), [
+    "14398",
+    "14399",
+  ]);
+});

@@ -13,8 +13,9 @@ mode also needs Docker Desktop or Colima and `docker compose` or `docker-compose
 
 ```sh
 cp .env.qa.example .env.qa  # first setup only; preserve an existing configuration
-make qa-check
-make qa                  # UI development server on the host, GKE product APIs
+pnpm dev:remote --check
+pnpm dev:remote          # read-only even if .env.qa contains QA_ACCESS=write
+make qa                  # legacy environment-driven runner; honors QA_ACCESS
 make qa-compose          # build UI on host, run compiled UI in Compose
 ```
 
@@ -42,6 +43,29 @@ is never disabled. Private files and backups stay in gitignored `.local-qa/`.
 
 Host mode supports live reload; Compose serves a compiled QA build, so rerun it
 after source changes. Use a separate QA browser profile.
+
+## Fully local database and app
+
+Run `pnpm dev:local` or `make local-up` for the complete local Compose stack,
+including the production API/gateway and standalone UI artifacts. Use
+**http://helivanta.localhost:4301**. Data and issuer credentials are isolated from
+the older host-process `make up` workflow. No production port-forward is needed.
+Run `make local-test` for the full browser phases and unmocked retail admission;
+`make local-down` retains database volumes. See the [local stack guide](local-stack.md)
+for topology, fixtures and the known fresh-signup acceptance failure.
+
+Fresh self-service signup is not yet connected to a local provisioning owner.
+The local identity fixture supports existing synthetic accounts; do not interpret
+its login checks as fresh pharmacy onboarding. Run `pnpm test:local-retail` for
+the no-mock admission gate and use the
+[retail acceptance cases](../qa/2026-12-05-retail-pharmacy-local-qa.md) to distinguish
+passed, failed and blocked work. See [#1982](https://github.com/tesserix/helivanta/issues/1982).
+
+`pnpm dev:check [origin]` checks the landing document and every referenced CSS
+and JavaScript asset. Remote startup and hosted compiled-UI acceptance perform
+this check before reporting readiness. HTML HTTP 200 alone is insufficient. A
+standalone Next server also needs its matching `.next/static` and `public`
+files; use the supported development runner rather than an old worktree build.
 
 ## Stop localhost testing
 
@@ -135,8 +159,21 @@ claim check does not authenticate tokens: owners still verify signatures,
 identity, current membership, permissions and narrower resource scope.
 
 ```sh
-QA_ACCESS=write QA_TENANT_ID=<qa-tenant-uuid> make qa
+pnpm dev:remote --write --tenant <qa-tenant-uuid>
+# Legacy equivalent: QA_ACCESS=write QA_TENANT_ID=<qa-tenant-uuid> make qa
 ```
+
+`pnpm dev:remote --readonly` explicitly selects read-only access; omitting flags
+also selects read-only, overriding ambient `QA_ACCESS`. Write access always needs
+both CLI flags. Unknown, duplicate and conflicting flags fail before any tunnel
+starts. Existing `make qa` remains environment-driven for compatibility.
+
+The UI connects to production Postgres through the product APIs, which retain
+tenant/resource authorization and audit. A raw Postgres port-forward is not a
+read-only control: SQL access needs a separately provisioned restricted role and
+normal database authorization. Do not connect a local API to the production
+database: API startup runs migrations, reconciliation and background writers.
+Use the fully local stack or the isolated full-mode QA scopes below.
 
 For hybrid routing, selected destinations must be local **Global APIs**:
 

@@ -117,8 +117,8 @@ export async function exerciseNativeStaffMFARecovery(
     ZITADEL_ORIGIN !== "http://auth.tesserix.localhost:20080"
   )
     throw new Error("native Staff MFA recovery requires the isolated explicit fixture");
-  const target = specPharmacist();
-  if (target.email !== `e2e-${slug}-pharmacist@helivanta.dev`)
+  const seededTarget = specPharmacist();
+  if (seededTarget.email !== `e2e-${slug}-pharmacist@helivanta.dev`)
     throw new Error("native Staff MFA account is not isolated");
   const file = resolve(__dirname, "../../../dev/zitadel/secrets/native-staff-setup.pat");
   const info = lstatSync(file);
@@ -146,6 +146,37 @@ export async function exerciseNativeStaffMFARecovery(
     expect(response.status).toBe(200);
     return await response.json();
   }
+  // Each run needs a fresh native subject: retained recovery requirements and
+  // reviewed Staff links belong to their original subject and remain evidence.
+  const target = { ...seededTarget, email: `e2e-mfa-${kind}-${randomUUID()}@helivanta.dev` };
+  const created = await native("/v2/users/human", {
+    organization: { orgId: `helivanta-${tenant}` },
+    username: target.email,
+    profile: { givenName: "Synthetic", familyName: "Native MFA Staff" },
+    email: { email: target.email, isVerified: true },
+    password: { password: target.password, changeRequired: false },
+  });
+  expect(created.userId).toMatch(/^[A-Za-z0-9_-]{1,200}$/);
+  const setupProof = await native(`/v2/users/${created.userId}`);
+  expect(setupProof.user.userId).toBe(created.userId);
+  expect(setupProof.user.username).toBe(target.email);
+  expect(setupProof.user.human.email.email).toBe(target.email);
+  expect(setupProof.user.details.resourceOwner).toBe(`helivanta-${tenant}`);
+  await signInNativeStaff(page, specAdmin(), tenant);
+  await page.waitForURL((url) => url.pathname === "/dashboard");
+  const actor = await identity(page.request, tenant);
+  const enrollmentCommand = uuidv7();
+  await expect(async () => {
+    const enrollment = await page.request.put(
+      `/api/v1/iam/membership-enrollments/${enrollmentCommand}`,
+      {
+        headers: actor.headers,
+        data: { subject: created.userId, reason: "Synthetic isolated native MFA Staff fixture" },
+      },
+    );
+    expect(enrollment.status()).toBe(202);
+    await enrollment.dispose();
+  }).toPass({ timeout: 15000, intervals: [250, 500, 1000] });
   const targetContext = await browser.newContext({ baseURL: test.info().project.use.baseURL });
   const reviewerContext = await browser.newContext({ baseURL: test.info().project.use.baseURL });
   const foreignContext =
@@ -218,9 +249,6 @@ export async function exerciseNativeStaffMFARecovery(
     );
     if (!old?.value) throw new Error("normal native sign-in did not establish a session");
     const oldCookie = `helivanta_session=${old.value}`;
-    await signInNativeStaff(page, specAdmin(), tenant);
-    await page.waitForURL((url) => url.pathname === "/dashboard");
-    const actor = await identity(page.request, tenant);
     await signInNativeStaff(
       reviewerPage,
       { email: `e2e-${slug}-reviewer@helivanta.dev`, password: target.password },

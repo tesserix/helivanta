@@ -1,0 +1,218 @@
+# Medicine identity and formulary — technical foundation
+
+Epic #1990; stories #159, #476, #619, #1683, #988; closure #2012.
+Baseline `d770e492`, 5 December 2026. Status: design and source inventory;
+new contracts below are proposed, not registered or approved endpoints.
+
+[Journey, ownership and dataset gate](../../domain/pharmacy/medicine-identity-formulary.md) ·
+[Implementation plan](../plans/2026-12-05-medicine-identity-formulary.md)
+
+## Architecture and trust boundaries
+
+Keep the current Go/Gin/GORM modular monolith, PostgreSQL, existing outbox/NATS,
+Global API and Next.js/React shared API/UI packages. Add no separate medicine
+service, copied catalogue, new cache or orchestration engine merely to organize
+the subdomain. Use existing durable workflow infrastructure only where an actual
+long-running bounded import needs it.
+
+```mermaid
+flowchart LR
+  Vendor[Licensed source] --> Stage[Private archive + staging CLI]
+  Stage --> Review[Independent release review]
+  Review --> Master[Drugmaster published versions]
+  UI[Scoped pharmacy UI] --> Global[Global API]
+  Global --> Pharmacy[Pharmacy catalogue / formulary / imports]
+  Pharmacy --> Boundary[Published stockproduct owner boundary]
+  Boundary --> Master
+  Pharmacy --> Local[(Pharmacy-owned records + receipts)]
+  Master --> Outbox[Reference change outbox]
+  Outbox --> Consumers[Owner consumers / reconciliation]
+  Consumers --> Check[Fresh source + policy check at command]
+```
+
+Vendor input is untrusted. The API application reads published references only;
+stager and approver credentials remain independent. An outlet editor cannot
+publish global classifications. A source licence is not a professional grant.
+SupplyConnect/clinical owners consume published contracts; they never query or
+write pharmacy tables directly. A published event is not downstream completion.
+
+Protected assets: medicine/safety integrity, private customer import files and
+commercial configuration, tenant isolation and retained decision history.
+Threats include malicious uploads, a foreign-tenant caller, a scoped actor trying
+to loosen a classification, stale clients and duplicate deliveries. Revalidate
+principal, current scope, source version and proposed transition at each boundary.
+
+## Current implementation anchors
+
+| Responsibility                                    | Authoritative source                                                                       |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Registered master reads/permissions               | `backend/internal/modules/drugmaster/module.go`, `reads.go`                                |
+| Strict release input and decisions                | `drugmaster/release.go`, `stage.go`, `decide.go`, `drugmaster.sql`                         |
+| Feed fetch/archive                                | `drugmaster/fetch.go`, `docs/drugmaster.md`                                                |
+| Current source callback held through commit       | `drugmaster/catalogue.go`, `stock_reference.go`; `backend/pkg/stockproduct/reference.go`   |
+| Shared import/reference wire models               | `contracts/stock-products.json` → `scripts/generate-stock-products.mjs` → Go/Zod outputs   |
+| Scoped outlet catalogue and immutable source link | `pharmacy/catalogue.go`, `drug_catalogue.go`, `drug_catalogue.sql`                         |
+| Local product input schema                        | `contracts/pharmacy.json` and its generator                                                |
+| Actual picker and API use                         | `apps/shell/components/pharmacy/drug-catalogue-picker.tsx`, `packages/api/src/pharmacy.ts` |
+| Events and runtime registry evidence              | Owner `contract/events.go`, generated `docs/api/reference/`                                |
+
+Verify exact current filenames before editing. Generated models are not edited
+by hand. Historical issue SQL/paths and legacy Redis/Keycloak recommendations
+are proposals; current sources and accepted ADRs govern implementation.
+
+## Dataset layers
+
+1. **Licensed source layer:** exact archived bytes, source/licence/version,
+   stable source codes and checksum. Vendor conversion preserves every required
+   field and rejects missing/unsupported facts. The original is review evidence.
+2. **Global identity layer:** molecule → formulation version → branded pack
+   version. Strength numerator and denominator are exact decimal/unit pairs;
+   pack count and issue unit are distinct. Publication is append-only and
+   effective-dated; no retroactive overwrite of previous transactions.
+3. **Clinical knowledge layer (unfinished #476):** independently versioned,
+   attributable allergy-class membership, interaction pairs/severity/notes,
+   dosing constraints and substitution groups. Unknown knowledge stays unknown;
+   do not provide dose defaults or infer therapeutic interchangeability.
+4. **Local use layer:** outlet product and immutable source projection, then
+   explicit formulary decisions/commercial configuration. Locally compounded or
+   non-drug products follow their reviewed private-item class; they cannot be
+   promoted automatically into the global master or represented as reviewed drugs.
+5. **Operational layer:** stock, lots, prescriptions, verification and money
+   remain in their respective owners. Keep original source/policy versions in
+   accepted evidence rather than migrating history to the newest pack.
+
+Existing `ReleaseFile` and `CatalogueProduct` do not contain the complete clinical
+knowledge model. Extend canonical sources through reviewed compatible contracts;
+do not claim these data arrive through today's feed.
+
+## Proposed search contract
+
+Preserve the existing `q` call and 20-result bound. Add only reviewed explicit
+filters for form and strength, with closed supported units and exact decimal
+normalization matching the owner. Combination/concentration queries require
+unambiguous ingredient/denominator meaning. Fuzzy matching is a candidate aid,
+never an automatic identity or clinical equivalence decision.
+
+Display brand, manufacturer, ingredients/strengths, form/route, pack/issue units,
+current source dates and versions. Ranking by local membership/stock must use
+authorized owner projections; unavailable stock cannot be scored as zero. No
+new stock access is implied by catalogue-read permission.
+
+An empty no-match response is distinct from no published release or an unavailable
+owner. Any new response metadata or error semantics need actual consumer tests
+and canonical Go/Zod models before rollout. Preserve existing clients in mixed
+versions. Existing global formulation search and outlet pack search are different
+purposes; do not silently replace one with the other.
+
+## Proposed formulary decision contract
+
+Pharmacy owns policy at an explicit verified tenant and narrower outlet/hospital
+scope. Resolve the hospital versus outlet policy precedence with the owning
+pharmacist before implementing overlapping effective decisions. Source facts
+are immutable. Local policy can prefer or restrict use but cannot loosen source
+controls, validate a professional, release stock or authorize substitution.
+
+Do not collapse `not_stocked` into `forbidden`: #476 explicitly permits a doctor
+to prescribe a non-stocked medicine with a warning. A clinical restriction needs
+its own reviewed policy, actor and consumer enforcement. A local inactive product
+and globally recalled pack are also distinct states.
+
+The canonical command must bind resource, generated command ID, expected current
+version, exact source version(s), effective date, decision and reason. Server
+records actor/time, never trusts them from the body. Immutable decision receipts
+and history support recovery. Same command/content returns its original outcome;
+changed content conflicts. Reauthorize recovery reads; no deleted history.
+Reject stale source/policy or ambiguous precedence before effect. Retain
+original historical decisions while current commands use current authority.
+
+## Proposed bulk-import contract (#619)
+
+Keep all original #619 CSV/XLSX, mapping reuse, matching, review, non-drug/private
+item, commercial/unit, sign-off, commit/retry and reconciliation requirements.
+An isolated import has these owner records:
+
+- Batch: tenant/outlet, command identity, private file reference/hash, mapping
+  version, source snapshot, state/version and reconciliation counters.
+- Row: original position/local code, bounded raw input, explicit item class,
+  normalized candidate data, match evidence and exact source versions, validation
+  errors, review/version and committed-product/receipt reference.
+- Decisions: authorized actor/reason/time, exact row/input/source fingerprint and
+  classification concern; retain history and separation of duties.
+- Commit receipt: immutable command fingerprint, per-row accepted/rejected/held
+  outcomes, owner effects and downstream acknowledgement state.
+
+Lifecycle: uploaded → mapped → validated/review-required → signed-off →
+committing → completed/partially-completed, with explicit rejected/cancelled and
+recovery outcomes where no accepted effect is erased. Exact names belong in the
+canonical contract before implementation. Changing file, mapping, match,
+classification decision or source invalidates affected sign-off. Cancelling a
+client wait does not undo committed rows.
+
+Validate bounded upload size, ZIP/XLSX expansion/entry count, rows/cells/strings,
+encoding, headers, duplicate local codes, precision and unit conversions. Do not
+execute macros/formulas or evaluate spreadsheet expressions. Reports escape CSV
+formula injection, use private files and reauthorize downloads. Retention is an
+owner/source-licence decision, not an invented default.
+
+Match by validated GTIN, then reviewed structured identity, then human-reviewed
+fuzzy candidates. A GTIN/pack conflict is not permission to reinterpret pack size.
+Chief-pharmacist review binds the canonical classification; a consultant cannot
+loosen it. No global publish from a tenant import. Commercial/tax/reorder changes
+use owning commands and required review, not direct cross-module writes.
+
+**Batch gate versus row atomicity:** #619 requires no row writes before all
+mandatory classification concerns/sign-off are resolved. After that batch-level
+gate, each accepted row and its command receipt/event commit atomically, so
+partial execution can resume without duplicate products. Per-row invalid data
+may be explicitly rejected in the approved preview; held rows cannot silently
+be omitted to claim a completed batch. Reconciliation must account for every
+source row, including duplicates and excluded rows, without double counting.
+
+Retain a durable batch command identity and row effect identities through restarts.
+Use existing owner commands/locks for admission. No vendor network calls or
+unbounded work inside a database transaction. Bound background batches and
+expose pending/progress/failed counts; retry failed eligible work only. Timeout
+after commit recovers the original receipt before any new write. Source or
+authority changes during the job stop unsafe remaining writes; they do not erase
+previous accepted history. New events use transactional outbox and idempotent
+consumer receipts; no stock, cash, charge or prescription is created by import.
+
+Historical issue paths and universal `Idempotency-Key` are not existing API
+guarantees. Implement/review exact route names, limits, statuses, permissions,
+fingerprint/replay retention and recovery lookup in canonical inputs first.
+Use the current `{error,message}` convention and domain conflict codes, not an
+unreviewed platform-wide error migration.
+
+## Source changes and downstream safety
+
+Existing source callbacks serialize current-version admission against publication.
+Keep that guarantee through the consumer commit. Never replace it with a stale
+cache check or event-only block. Verify classification-only changes, recalled or
+discontinued packs, future effective versions and response loss after success.
+
+Existing tenant-less events include catalogue/molecule publication, formulation
+reclassification and product-status change. Define new consumers only with their
+owner and actual use. Revalidate against authoritative current state; duplicate
+or out-of-order events cannot undo a newer decision. An unavailable owner means
+unavailable/denied consequential action, with a bounded recovery path. Historical
+reads continue to explain the original version after current use is blocked.
+
+## Decisions and open review
+
+Chosen: existing modular owners, immutable canonical versions, exact source
+references and scoped local policy, strict reviewed imports, hosted validation.
+Rejected: a tenant-maintained copy of the global catalogue; brand-only matching;
+automatic clinical defaults; silent stock-unit migration; UI-only restrictions;
+new services/caches without measured need; replacing all v1 contracts at once.
+
+Open: licensed source and current release, qualified clinical content model,
+platform steward authority/custody, hospital/outlet formulary precedence,
+private-item curation authority, #988 discount precedence and rule approvals,
+data retention/licence limits, supported-model live acceptance and consumer SLOs.
+Existing sizing in `docs/drugmaster.md` is planning evidence, not measured load.
+#619's 5,000-row validation/commit budgets and 90% matching metric require hosted
+measurement and subsequent real licensed customer cohorts; synthetic tests cannot
+prove a customer matching ratio.
+
+No production migration, feature activation, credential change, source purchase
+or physical/financial/clinical operation is authorized by this specification.

@@ -2,6 +2,11 @@
 
 Design: [drug master spec](superpowers/specs/2026-10-27-drug-master-design.md) (#476).
 
+The [medicine identity and formulary deep dive](domain/pharmacy/medicine-identity-formulary.md)
+maps the complete subdomain-02 journey, dataset rights/coverage gate, existing
+versus proposed API contracts and remaining linked story acceptance. It does not
+replace this operations contract or establish a licensed release.
+
 The drug master is one catalogue for every tenant: molecules, formulations
 (strength, dose form, route, Drugs Rules class, NDPS and teleconsult flags)
 and branded packs (GTIN, HSN, status). The application can only read it, and

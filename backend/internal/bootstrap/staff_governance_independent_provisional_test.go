@@ -134,7 +134,7 @@ func TestSoleOwnerIndependentEmployerLinkRetainsProvisionalReview(t *testing.T) 
 			denied := call("GET", path, "foreign", "", 403)
 			require.JSONEq(t, denied, call("GET", base+"/staff/"+uuid.Must(uuid.NewV7()).String()+"/account-links/"+uuid.Must(uuid.NewV7()).String(), "foreign", "", 403), "permission-before-object denial does not disclose existence")
 			decision := `{"expected_version":2,"decision":"approve","reason":"TEST self review refused"}`
-			call("PUT", path+"/commands/"+uuid.Must(uuid.NewV7()).String(), "admin", decision, 403)
+			call("PUT", path+"/commands/"+uuid.Must(uuid.NewV7()).String(), "admin", decision, 409)
 
 			require.NoError(t, graph.GrantRole(t.Context(), testutil.TenantA, "user-owner2", authz.RoleTenantAdmin))
 			require.NoError(t, db.WithTenant(t.Context(), testutil.TenantA, func(tx *gorm.DB) error {

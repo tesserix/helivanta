@@ -408,7 +408,7 @@ func (h *handlers) decideIndependentLink(c *gin.Context) {
 		return
 	}
 	if command == "review" && (current.Link.Subject == p.Subject || current.Link.ProposedBySubject == p.Subject) {
-		respond.Forbidden(c, "This action requires a different authorized person")
+		independentError(c, errLoginLinkConflict)
 		return
 	}
 	if in.Decision == "approve" && !h.independentCandidate(c, p, current.Link.Subject) {

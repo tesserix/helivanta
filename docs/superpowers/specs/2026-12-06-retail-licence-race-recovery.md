@@ -87,3 +87,12 @@ candidate branch revision never substitutes for a running artifact revision.
 The restart must retain each selected API container's original image ID as well
 as its container ID while changing its start time. No environment dump is read
 or recorded. This candidate instrumentation is still awaiting execution.
+
+Hosted red evidence: Local QA run47531668899/job145710021716 on cb97370c
+failed TypeScript with TS2552 at the existing independent Staff review's
+recipientLink call. The shared fixture extraction had retained its internal use
+but omitted that second caller from its returned surface. Restore the original
+helper through the factory return and spec destructure; both callers use the
+same Mailpit lookup. No browser assertion, account/MFA setup step or authority
+check is removed. The shared source and dependent race layer were cleanly
+restacked. Current-head hosted typecheck/native regression remain pending.

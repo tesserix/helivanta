@@ -87,6 +87,7 @@ var governanceNoticeAcknowledgementInputFields = []string{"expected_version"}
 type LoginLinkReviewNotice struct {
 	ID              uuid.UUID `json:"id" binding:"required"`
 	TenantID        uuid.UUID `json:"tenant_id" binding:"required"`
+	EmployerKind    *string   `json:"employer_kind,omitempty" binding:"oneof=hospital pharmacy supplier"`
 	EmployerID      uuid.UUID `json:"employer_id" binding:"required"`
 	StaffID         uuid.UUID `json:"staff_id" binding:"required"`
 	LinkID          uuid.UUID `json:"link_id" binding:"required"`

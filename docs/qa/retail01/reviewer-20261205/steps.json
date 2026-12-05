@@ -1,0 +1,387 @@
+[
+  {
+    "step": "fresh independent owner",
+    "result": "signup, email, native MFA and independent outlet verified",
+    "at": "2026-12-05T08:32:27.823Z"
+  },
+  {
+    "step": "register pharmacy employer",
+    "result": "FAILED; frozen state retained for investigation",
+    "at": "2026-12-05T08:34:49.557Z"
+  },
+  {
+    "step": "fresh independent owner",
+    "result": "resumed current native owner session",
+    "at": "2026-12-05T08:34:53.166Z"
+  },
+  {
+    "step": "register pharmacy employer",
+    "result": "normal signup already registered the canonical pharmacy employer",
+    "at": "2026-12-05T08:34:53.982Z"
+  },
+  {
+    "step": "create distinct reviewer Staff record",
+    "result": "saved in independent pharmacy directory; no authority implied",
+    "at": "2026-12-05T08:34:57.185Z"
+  },
+  {
+    "step": "protected native account creation",
+    "result": "original command HTTP 200",
+    "at": "2026-12-05T08:34:59.416Z"
+  },
+  {
+    "step": "private recipient invitation and setup",
+    "result": "local invitation delivered; native email and password verified",
+    "at": "2026-12-05T08:35:03.562Z"
+  },
+  {
+    "step": "ordinary membership admission",
+    "result": "FAILED; frozen state retained for investigation",
+    "at": "2026-12-05T08:35:04.223Z"
+  },
+  {
+    "step": "fresh independent owner",
+    "result": "resumed current native owner session",
+    "at": "2026-12-05T08:36:30.976Z"
+  },
+  {
+    "step": "ordinary membership admission",
+    "result": "recovered the original accepted membership receipt",
+    "at": "2026-12-05T08:36:33.645Z"
+  },
+  {
+    "step": "ordinary membership admission",
+    "result": "current verified recipient has one retained staff_member admission",
+    "at": "2026-12-05T08:36:33.763Z"
+  },
+  {
+    "step": "recipient personal native sign-in",
+    "result": "distinct recipient password/MFA/session verified; no premature licence or outlet authority",
+    "at": "2026-12-05T08:36:38.022Z"
+  },
+  {
+    "step": "bounded nonclinical reviewer appointment",
+    "result": "original appointment HTTP 202",
+    "at": "2026-12-05T08:38:12.334Z"
+  },
+  {
+    "step": "bounded nonclinical reviewer appointment",
+    "result": "FAILED; exact appointment retained",
+    "at": "2026-12-05T08:38:12.337Z"
+  },
+  {
+    "step": "reviewer authority and scope denial",
+    "result": "FAILED; exact appointment retained",
+    "at": "2026-12-05T08:39:14.778Z"
+  },
+  {
+    "step": "reviewer authority and scope denial",
+    "result": "current narrow review grant; exact pharmacy readable; missing employer source denied 403; hidden Staff denied 404; no account administration or licence authority",
+    "at": "2026-12-05T08:40:32.278Z"
+  },
+  {
+    "step": "third distinct recipient for independent review",
+    "result": "separate native account, private setup and ordinary membership verified",
+    "at": "2026-12-05T08:42:45.007Z"
+  },
+  {
+    "step": "maker prepares current Staff/account link",
+    "result": "FAILED; original target, proposal and decision retained",
+    "at": "2026-12-05T08:42:45.076Z"
+  },
+  {
+    "step": "third distinct recipient for independent review",
+    "result": "separate native account, private setup and ordinary membership verified",
+    "at": "2026-12-05T08:43:30.719Z"
+  },
+  {
+    "step": "maker prepares current Staff/account link",
+    "result": "retained proposal; maker approval denied 409 without changing version",
+    "at": "2026-12-05T08:43:39.167Z"
+  },
+  {
+    "step": "independent reviewer durable decision and replay",
+    "result": "distinct reviewer approved; exact replay stable; changed intent denied; one version increment",
+    "at": "2026-12-05T08:43:42.715Z"
+  },
+  {
+    "step": "maker scanned licence evidence",
+    "result": "FAILED; original licence and evidence retained",
+    "at": "2026-12-05T08:47:09.139Z"
+  },
+  {
+    "step": "maker scanned licence evidence",
+    "result": "clean generation released; maker self-review denied 409 four_eyes",
+    "at": "2026-12-05T08:47:56.804Z"
+  },
+  {
+    "step": "temporary product role and exact outlet scope",
+    "result": "existing product role temporarily granted through IAM; exact outlet Editor; no tenant-admin grant",
+    "at": "2026-12-05T08:47:59.469Z"
+  },
+  {
+    "step": "independent native licence review",
+    "result": "FAILED; original licence and evidence retained",
+    "at": "2026-12-05T08:48:01.784Z"
+  },
+  {
+    "step": "restore temporary licence QA authority",
+    "result": "outlet grant and temporary product role removed through owner APIs",
+    "at": "2026-12-05T08:48:02.165Z"
+  },
+  {
+    "step": "maker scanned licence evidence",
+    "result": "clean generation released; maker self-review denied 409 four_eyes",
+    "at": "2026-12-05T08:49:27.885Z"
+  },
+  {
+    "step": "temporary product role and exact outlet scope",
+    "result": "existing product role temporarily granted through IAM; exact outlet Editor; no tenant-admin grant",
+    "at": "2026-12-05T08:49:30.547Z"
+  },
+  {
+    "step": "independent native licence review",
+    "result": "separate reviewer downloaded exact bytes and approved; reload retained approval; duplicate review denied; professional source still unknown",
+    "at": "2026-12-05T08:49:35.550Z"
+  },
+  {
+    "step": "restore temporary licence QA authority",
+    "result": "outlet grant and temporary product role removed through owner APIs",
+    "at": "2026-12-05T08:49:35.899Z"
+  },
+  {
+    "step": "fresh independent owner",
+    "result": "resumed current native owner session",
+    "at": "2026-12-05T08:50:54.828Z"
+  },
+  {
+    "step": "recipient personal native sign-in",
+    "result": "distinct recipient password/MFA/session verified; no premature licence or outlet authority",
+    "at": "2026-12-05T08:50:59.893Z"
+  },
+  {
+    "step": "reviewer authority and scope denial",
+    "result": "current narrow review grant; exact pharmacy readable; missing employer source denied 403; hidden Staff denied 404; no account administration or licence authority",
+    "at": "2026-12-05T08:51:03.604Z"
+  },
+  {
+    "step": "third distinct recipient for independent review",
+    "result": "separate native account, private setup and ordinary membership verified",
+    "at": "2026-12-05T08:51:03.903Z"
+  },
+  {
+    "step": "maker prepares current Staff/account link",
+    "result": "retained proposal; maker approval denied 409 without changing version",
+    "at": "2026-12-05T08:51:05.068Z"
+  },
+  {
+    "step": "independent reviewer durable decision and replay",
+    "result": "distinct reviewer approved; exact replay stable; changed intent denied; one version increment",
+    "at": "2026-12-05T08:51:07.049Z"
+  },
+  {
+    "step": "maker scanned licence evidence",
+    "result": "clean generation released; maker self-review denied 409 four_eyes",
+    "at": "2026-12-05T08:51:09.251Z"
+  },
+  {
+    "step": "temporary product role and exact outlet scope",
+    "result": "existing product role temporarily granted through IAM; exact outlet Editor; no tenant-admin grant",
+    "at": "2026-12-05T08:51:11.145Z"
+  },
+  {
+    "step": "independent native licence review",
+    "result": "separate reviewer downloaded exact bytes and approved; reload retained approval; duplicate review denied; professional source still unknown",
+    "at": "2026-12-05T08:51:15.851Z"
+  },
+  {
+    "step": "restore temporary licence QA authority",
+    "result": "outlet grant and temporary product role removed through owner APIs",
+    "at": "2026-12-05T08:51:16.203Z"
+  },
+  {
+    "step": "fresh independent owner",
+    "result": "resumed current native owner session",
+    "at": "2026-12-05T08:55:35.015Z"
+  },
+  {
+    "step": "recipient personal native sign-in",
+    "result": "distinct recipient password/MFA/session verified; no premature licence or outlet authority",
+    "at": "2026-12-05T08:55:40.618Z"
+  },
+  {
+    "step": "reviewer authority and scope denial",
+    "result": "current narrow review grant; exact pharmacy readable; missing employer source denied 403; hidden Staff denied 404; no account administration or licence authority",
+    "at": "2026-12-05T08:55:44.828Z"
+  },
+  {
+    "step": "third distinct recipient for independent review",
+    "result": "separate native account, private setup and ordinary membership verified",
+    "at": "2026-12-05T08:55:45.099Z"
+  },
+  {
+    "step": "maker prepares current Staff/account link",
+    "result": "retained proposal; maker approval denied 409 without changing version",
+    "at": "2026-12-05T08:55:46.382Z"
+  },
+  {
+    "step": "independent reviewer durable decision and replay",
+    "result": "distinct reviewer approved; exact replay stable; changed intent denied; one version increment",
+    "at": "2026-12-05T08:55:49.361Z"
+  },
+  {
+    "step": "maker scanned licence evidence",
+    "result": "clean generation released; maker self-review denied 409 four_eyes",
+    "at": "2026-12-05T08:55:51.518Z"
+  },
+  {
+    "step": "temporary product role and exact outlet scope",
+    "result": "existing product role temporarily granted through IAM; exact outlet Editor; no tenant-admin grant",
+    "at": "2026-12-05T08:55:53.767Z"
+  },
+  {
+    "step": "independent native licence review",
+    "result": "separate reviewer downloaded exact bytes and approved; reload retained approval; duplicate review denied; professional source still unknown",
+    "at": "2026-12-05T08:55:58.086Z"
+  },
+  {
+    "step": "restore temporary licence QA authority",
+    "result": "outlet grant and temporary product role removed through owner APIs",
+    "at": "2026-12-05T08:55:58.404Z"
+  },
+  {
+    "step": "fresh independent owner",
+    "result": "resumed current native owner session",
+    "at": "2026-12-05T09:07:16.364Z"
+  },
+  {
+    "step": "recipient personal native sign-in",
+    "result": "distinct recipient password/MFA/session verified; no premature licence or outlet authority",
+    "at": "2026-12-05T09:07:23.573Z"
+  },
+  {
+    "step": "bounded nonclinical reviewer appointment",
+    "result": "FAILED; exact appointment retained",
+    "at": "2026-12-05T09:07:39.147Z"
+  },
+  {
+    "step": "fresh independent owner",
+    "result": "resumed current native owner session",
+    "at": "2026-12-05T09:29:54.840Z"
+  },
+  {
+    "step": "recipient personal native sign-in",
+    "result": "distinct recipient password/MFA/session verified; no premature licence or outlet authority",
+    "at": "2026-12-05T09:30:01.878Z"
+  },
+  {
+    "step": "pharmacy-specific reviewer form",
+    "result": "verified Pharmacy default, pharmacy employer selector and no Hospital control",
+    "at": "2026-12-05T09:30:04.950Z"
+  },
+  {
+    "step": "reviewer authority and scope denial",
+    "result": "current narrow review grant; exact pharmacy readable; missing employer source denied 403; hidden Staff denied 404; no account administration or licence authority",
+    "at": "2026-12-05T09:30:09.480Z"
+  },
+  {
+    "step": "third distinct recipient for independent review",
+    "result": "separate native account, private setup and ordinary membership verified",
+    "at": "2026-12-05T09:30:09.906Z"
+  },
+  {
+    "step": "maker prepares current Staff/account link",
+    "result": "retained proposal; maker approval denied 409 without changing version",
+    "at": "2026-12-05T09:30:11.743Z"
+  },
+  {
+    "step": "independent reviewer durable decision and replay",
+    "result": "distinct reviewer approved; exact replay stable; changed intent denied; one version increment",
+    "at": "2026-12-05T09:30:14.942Z"
+  },
+  {
+    "step": "maker scanned licence evidence",
+    "result": "clean generation released; maker self-review denied 409 four_eyes",
+    "at": "2026-12-05T09:30:18.076Z"
+  },
+  {
+    "step": "temporary product role and exact outlet scope",
+    "result": "existing product role temporarily granted through IAM; exact outlet Editor; no tenant-admin grant",
+    "at": "2026-12-05T09:30:20.379Z"
+  },
+  {
+    "step": "independent native licence review",
+    "result": "separate reviewer downloaded exact bytes and approved; reload retained approval; duplicate review denied; professional source still unknown",
+    "at": "2026-12-05T09:30:25.871Z"
+  },
+  {
+    "step": "restore temporary licence QA authority",
+    "result": "outlet grant and temporary product role removed through owner APIs",
+    "at": "2026-12-05T09:30:26.202Z"
+  },
+  {
+    "step": "shared seeded workspace Pharmacy default",
+    "result": "selected existing TEST pharmacy; no appointment submitted or workspace authority changed",
+    "at": "2026-12-05T09:30:30.599Z"
+  },
+  {
+    "step": "fresh independent owner",
+    "result": "resumed current native owner session",
+    "at": "2026-12-05T09:36:12.752Z"
+  },
+  {
+    "step": "recipient personal native sign-in",
+    "result": "distinct recipient password/MFA/session verified; no premature licence or outlet authority",
+    "at": "2026-12-05T09:36:16.420Z"
+  },
+  {
+    "step": "pharmacy-specific reviewer form",
+    "result": "verified Pharmacy default, pharmacy employer selector and no Hospital control",
+    "at": "2026-12-05T09:36:18.397Z"
+  },
+  {
+    "step": "reviewer authority and scope denial",
+    "result": "current narrow review grant; exact pharmacy readable; missing employer source denied 403; hidden Staff denied 404; no account administration or licence authority",
+    "at": "2026-12-05T09:36:19.988Z"
+  },
+  {
+    "step": "third distinct recipient for independent review",
+    "result": "separate native account, private setup and ordinary membership verified",
+    "at": "2026-12-05T09:36:20.272Z"
+  },
+  {
+    "step": "maker prepares current Staff/account link",
+    "result": "retained proposal; maker approval denied 409 without changing version",
+    "at": "2026-12-05T09:36:21.487Z"
+  },
+  {
+    "step": "independent reviewer durable decision and replay",
+    "result": "distinct reviewer approved; exact replay stable; changed intent denied; one version increment",
+    "at": "2026-12-05T09:36:23.996Z"
+  },
+  {
+    "step": "maker scanned licence evidence",
+    "result": "clean generation released; maker self-review denied 409 four_eyes",
+    "at": "2026-12-05T09:36:25.836Z"
+  },
+  {
+    "step": "temporary product role and exact outlet scope",
+    "result": "existing product role temporarily granted through IAM; exact outlet Editor; no tenant-admin grant",
+    "at": "2026-12-05T09:36:27.684Z"
+  },
+  {
+    "step": "independent native licence review",
+    "result": "separate reviewer downloaded exact bytes and approved; reload retained approval; duplicate review denied; professional source still unknown",
+    "at": "2026-12-05T09:36:32.065Z"
+  },
+  {
+    "step": "restore temporary licence QA authority",
+    "result": "outlet grant and temporary product role removed through owner APIs",
+    "at": "2026-12-05T09:36:32.292Z"
+  },
+  {
+    "step": "shared seeded workspace Pharmacy default",
+    "result": "selected existing TEST pharmacy; no appointment submitted or workspace authority changed",
+    "at": "2026-12-05T09:36:36.647Z"
+  }
+]

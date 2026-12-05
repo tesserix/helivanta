@@ -1,0 +1,71 @@
+[
+  {
+    "name": "onboarding-race",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "test",
+      "-race",
+      "-count=1",
+      "-timeout=10m",
+      "./internal/customeronboarding"
+    ],
+    "extra_environment": {},
+    "exit_code": 1,
+    "elapsed_seconds": 30.92
+  },
+  {
+    "name": "onboarding-race",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "test",
+      "-race",
+      "-count=1",
+      "-timeout=10m",
+      "./internal/customeronboarding"
+    ],
+    "extra_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 25.02,
+    "fixture_preparation": "scripts/ci/fetch-staff-identity-schema.sh; SHA-256 e997985ae65f6cf8f8c6dd79abbf6ecaa8c9c5472df910a546e634edd8e98478"
+  },
+  {
+    "name": "profile-race",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "test",
+      "-race",
+      "-count=1",
+      "-timeout=10m",
+      "./internal/modules/pharmacy",
+      "-run",
+      "^Test(PharmacyBusinessProfile.*|PharmacyList.*|Registry.*)$"
+    ],
+    "extra_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 21.28
+  },
+  {
+    "name": "operating-race",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "test",
+      "-race",
+      "-count=1",
+      "-timeout=15m",
+      "./internal/globalapi",
+      "-run",
+      "^TestIndependent(Operating.*|PharmacyReceiver.*)$"
+    ],
+    "extra_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 116.55
+  }
+]

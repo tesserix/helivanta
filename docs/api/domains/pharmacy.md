@@ -82,7 +82,57 @@ How a patient pays differs, and the module does not own that difference:
   discharge. Hospital billing asks for that payment; the pharmacy reports what
   was dispensed against the encounter and does not collect it.
 
+## Retail licence revocation — development candidate (#2034)
+
+Migration `0081_pharmacy_retail_licence_revocation` aligns new retail quote/sale
+eligibility with retained licence revocations. The status read excludes revoked
+declarations and holds the same bounded per-licence source locks as the general
+licence predicate. The retail predicate shares those locks with revocation so a
+new sale cannot race a completed revocation. Effective dates use the outlet's
+timezone; an independently approved eligible licence may still qualify. Existing
+declaration/review/revocation history and completed sales remain unchanged.
+
+This is a source candidate, not a live migration, professional verification or
+policy approval. See [the retail delivery design](../../superpowers/specs/2026-12-05-retail-domain-01-delivery.md).
+
+Licence withdrawal receipt recovery (`GET` and an identical `PUT` replay) is an
+audited sensitive read. If its audit write fails, return the existing 503
+unavailable response and disclose no receipt. A failed original revocation audit
+rolls back the withdrawal; recovery reuses its original command ID and intent.
+Both revocation handlers reject a present mismatched, blank or ambiguous
+`X-Helivanta-Expected-Subject` with `409 session_changed` before processing input.
+The optional-header compatibility rule is unchanged for clients that omit it;
+verified principal, current source-administration and exact outlet authorization
+remain mandatory. This adds no schema, authority, route or migration.
+
+
 ## Scope and authority
+
+### Current outlet setup evidence — development candidate (#2035)
+
+`GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/operating-readiness`
+requires catalogue-read permission and the same verified tenant and explicit
+outlet grant as licence reads. Administrative pharmacy ownership does not create
+that working-outlet grant. It accepts no filters and records an audited read;
+missing scope is 404 and unavailable required source/audit is 503 without a
+partial checklist. Release classification is `pharmacy_setup`, including the
+`pharmacy.setup_readiness` nested panel. Availability never grants object access.
+
+The bounded canonical `OutletSetupReadiness` response contains tenant/outlet,
+evaluation time, current business-profile version, three typed setup checks and
+at most three next-step codes. It discloses no profile/contact/credential content.
+Business-profile presence and current non-revoked retail-licence eligibility are
+owner facts. `professional_authority` stays `unknown` until the reviewed source,
+policy and consuming integration in #418/#169 exist; this checklist cannot report
+professional clearance or authorize an operation. Manager/reviewer permissions
+filter actionable preparation steps; other readers are directed to a manager.
+
+The SDK binds each result to account, tenant and outlet, rejects duplicate or
+misbound checks and does not fetch during account transition. The UI gates the
+panel before fetching, discards prior-account content and hides stale facts when
+refresh fails. Each stock, financial or clinical command independently checks
+current sources at commit. This adds no source-version master, automatic policy,
+professional grant or background `OperatingReady` event.
 
 The hierarchy is tenant → pharmacy organization → outlet, with optional hospital affiliations. Independent pharmacies do not need a fake hospital. Route permission and a current explicit outlet grant are separate. An affiliation, even a verified one, is neither patient consent nor prescription/stock authority. See [ADR-0024](../../adr/0024-pharmacy-ownership-and-outlet-tenancy.md), [country/trading boundaries](../../adr/0026-pharmaconnect-country-and-trading-boundaries.md) and [existing API detail](../../architecture/pharmaconnect-api.md).
 

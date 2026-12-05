@@ -1,0 +1,184 @@
+[
+  {
+    "name": "canonical-pharmacy",
+    "command": ["node", "scripts/generate-pharmacy-contract.mjs", "--check"],
+    "exit_code": 0,
+    "elapsed_seconds": 0.97
+  },
+  {
+    "name": "canonical-governance",
+    "command": ["node", "scripts/generate-staff-governance.mjs", "--check"],
+    "exit_code": 0,
+    "elapsed_seconds": 0.59
+  },
+  {
+    "name": "canonical-release",
+    "command": ["node", "scripts/generate-release-capabilities.mjs", "--check"],
+    "exit_code": 0,
+    "elapsed_seconds": 0.58
+  },
+  {
+    "name": "source-inventory",
+    "command": [
+      "node",
+      "scripts/staff-operational-access-inventory.mjs",
+      "--check"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.68
+  },
+  {
+    "name": "contractdocs",
+    "command": ["go", "-C", "backend", "run", "./cmd/contractdocs"],
+    "exit_code": 0,
+    "elapsed_seconds": 1.91
+  },
+  {
+    "name": "contractdocs-check",
+    "command": ["go", "-C", "backend", "run", "./cmd/contractdocs", "-check"],
+    "exit_code": 0,
+    "elapsed_seconds": 0.71
+  },
+  {
+    "name": "runtime-inventory-tests",
+    "command": [
+      "node",
+      "--test",
+      "scripts/lib/local-master-key.test.mjs",
+      "scripts/local-compose.test.mjs",
+      "scripts/staff-operational-access-inventory.test.mjs"
+    ],
+    "exit_code": 1,
+    "elapsed_seconds": 1.72
+  },
+  {
+    "name": "runtime-inventory-tests",
+    "command": [
+      "node",
+      "--test",
+      "scripts/lib/local-master-key.test.mjs",
+      "scripts/local-compose.test.mjs",
+      "scripts/staff-operational-access-inventory.test.mjs"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 2.03
+  },
+  {
+    "name": "sdk-tests",
+    "command": [
+      "pnpm",
+      "--dir",
+      "packages/api",
+      "exec",
+      "vitest",
+      "run",
+      "src/pharmacy-setup-readiness.test.ts",
+      "src/pharmacy-licences.test.ts",
+      "src/staff-governance.test.ts",
+      "src/staff-governance-contract.test.ts",
+      "--maxWorkers=2"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 2.64
+  },
+  {
+    "name": "ui-tests",
+    "command": [
+      "pnpm",
+      "--dir",
+      "apps/shell",
+      "exec",
+      "vitest",
+      "run",
+      "components/pharmacy/setup-readiness-panel.test.tsx",
+      "components/pharmacy/licence-panel.test.tsx",
+      "components/pharmacy/licence-setup-panel.test.tsx",
+      "components/pharmacy/outlet-access.test.tsx",
+      "components/workforce/governance-inbox.test.tsx"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 14.72
+  },
+  {
+    "name": "sdk-typecheck",
+    "command": ["pnpm", "--dir", "packages/api", "run", "type-check"],
+    "exit_code": 0,
+    "elapsed_seconds": 14.71
+  },
+  {
+    "name": "shell-typecheck",
+    "command": ["pnpm", "--dir", "apps/shell", "run", "type-check"],
+    "exit_code": 0,
+    "elapsed_seconds": 0.91
+  },
+  {
+    "name": "e2e-typecheck",
+    "command": [
+      "pnpm",
+      "--dir",
+      "e2e",
+      "exec",
+      "tsc",
+      "--noEmit",
+      "--pretty",
+      "false"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 0.49
+  },
+  {
+    "name": "sdk-lint",
+    "command": [
+      "pnpm",
+      "--dir",
+      "packages/api",
+      "exec",
+      "eslint",
+      "src/pharmacy-setup-readiness.ts",
+      "src/pharmacy-setup-readiness.test.ts",
+      "src/pharmacy-licences.ts",
+      "src/staff-governance.ts",
+      "src/staff-governance-contract.ts"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 2.09
+  },
+  {
+    "name": "ui-lint",
+    "command": [
+      "pnpm",
+      "--dir",
+      "apps/shell",
+      "exec",
+      "eslint",
+      "components/pharmacy/setup-readiness-panel.tsx",
+      "components/pharmacy/setup-readiness-panel.test.tsx",
+      "components/pharmacy/licence-panel.tsx",
+      "components/pharmacy/outlets-setup.tsx"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 1.48
+  },
+  {
+    "name": "go-vet",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "vet",
+      "./internal/modules/pharmacy",
+      "./internal/modules/workforce",
+      "./internal/modules/iam",
+      "./internal/bootstrap",
+      "./internal/globalapi"
+    ],
+    "exit_code": 0,
+    "elapsed_seconds": 6.72
+  },
+  {
+    "name": "tracked-diff",
+    "command": ["git", "diff", "--exit-code"],
+    "exit_code": 0,
+    "elapsed_seconds": 0.05
+  }
+]

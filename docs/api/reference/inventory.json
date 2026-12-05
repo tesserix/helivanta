@@ -1616,6 +1616,11 @@
           "id": "0065_iam_pharmacy_ward_indent_templates",
           "sql_sha256": "8b11ad3a83e9085c5e824d4abca9c11ce631583ff30cd3830ec1dabc21dd9f43",
           "creates_tables": []
+        },
+        {
+          "id": "0066_iam_independent_link_reviews",
+          "sql_sha256": "df6967bf0b5deb3a5bee403621b58a1bd3687c78a7d54d0d1aadf55850f3b611",
+          "creates_tables": []
         }
       ]
     },
@@ -6038,6 +6043,15 @@
         },
         {
           "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/operating-readiness",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
           "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/overview",
           "permission": "pharmacy.catalogue.read",
           "authentication_required": true,
@@ -8112,6 +8126,11 @@
             "pharmacy_ward_indent_lines",
             "pharmacy_ward_indent_issues"
           ]
+        },
+        {
+          "id": "0081_pharmacy_retail_licence_revocation",
+          "sql_sha256": "9745e2584595a6d3e649e94d8896a7f72cc8fea3e09a2fbd5e3c6d78e8ab4fba",
+          "creates_tables": []
         }
       ]
     },
@@ -16864,6 +16883,11 @@
         {
           "id": "0125_workforce_login_link_provisional",
           "sql_sha256": "5105751cb5e56dec02d6edbaec96b472c135794d96c5ecfdb86ca85d7ec21399",
+          "creates_tables": []
+        },
+        {
+          "id": "0126_workforce_independent_provisional_links",
+          "sql_sha256": "7ec7db8a7abe370a753f41d8181037fa465a235caa4397fdb583858daf066584",
           "creates_tables": []
         }
       ]

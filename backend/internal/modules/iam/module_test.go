@@ -17,7 +17,9 @@ func TestMigrationIDIsPhaseScoped(t *testing.T) {
 	for i, migration := range migs {
 		ids[i] = migration.ID
 	}
-	require.Len(t, ids, 65)
+	require.Len(t, ids, 66)
+	require.Equal(t, "0066_iam_independent_link_reviews", migs[65].ID)
+	require.NotEmpty(t, migs[65].SQL)
 	require.Equal(t, "0065_iam_pharmacy_ward_indent_templates", migs[64].ID)
 	require.NotEmpty(t, migs[64].SQL)
 	require.Equal(t, "0064_iam_login_link_reviews", migs[63].ID)

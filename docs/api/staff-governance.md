@@ -56,6 +56,26 @@ revocation command. Automated component/SDK tests are recorded in the QA ledger;
 hosted CI, live owner appointment and independent-consumer acceptance remain
 separate gates. It does not complete every lifecycle consumer described below.
 
+## Retail pharmacy appointment context
+
+Staff access and reviewer appointments consume the existing verified, account-bound
+`GET /workforce/workspace-context` contract. Independent pharmacy workspaces default
+to Pharmacy and filter the canonical template `scope_kinds` to pharmacy/workspace
+scopes that are released. They do not request a hospital list or display hospital
+assignment panels. Hospital workspaces retain their existing hospital/pharmacy
+flows. Loading, unavailable or switched context withholds domain controls; a
+verified context is retained during background refresh without remounting drafts.
+Changing the verified account or kind resets the form and selected source.
+
+Pharmacy choices still come from the authorized Workforce employer projection.
+An empty page with continuation remains pageable. A terminal empty page explains
+employer registration/current Staff access, while dependency failure remains an
+explicit retryable error. No pharmacy ID is selected automatically. These are
+presentation rules over existing contracts, not new authority: canonical
+`GovernanceGrantInput` membership epoch, scope, validity, immutable retry and all
+server-side current-source/independence checks remain unchanged. No schema,
+endpoint, migration or release availability is added by this UI correction.
+
 ## Candidate hospital assignment administration
 
 ### Qualified Staff/account choices (candidate)
@@ -833,3 +853,5 @@ The full coverage run on `a8c87dee` also returned scoped-source 503s during
 employment review/posting. This repair is not evidence that those availability
 failures are fixed. Required success assertions and production deadlines remain
 unchanged; full real-service acceptance is still required.
+
+The shared Staff appointment form also prefers Pharmacy when that scope is available, including legacy hospital-kind QA workspaces. Role changes preserve a supported explicit choice, then prefer Pharmacy. This presentation default never changes the verified workspace kind or grants authority; hospital scope remains an explicit option only in hospital workspaces.

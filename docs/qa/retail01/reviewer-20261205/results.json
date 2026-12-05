@@ -1,0 +1,33 @@
+{
+  "runtime": {
+    "shell": "b2aa2d5953a0d84a837d2a3537bbf27ad79e9e32",
+    "api_global": "8beea9f534501179d309a8a814b65b1229d850e6",
+    "identity": "a9a377b7f7319c9930c3d19abe45a0e5cfedea59"
+  },
+  "suites": [
+    {
+      "suite": "reviewer",
+      "command": "pnpm exec playwright test --config e2e/playwright.local-reviewer.config.ts",
+      "exit_code": 0,
+      "wall_seconds": 39.73
+    },
+    {
+      "suite": "baseline",
+      "command": "pnpm exec playwright test --config e2e/playwright.local-qa.config.ts",
+      "exit_code": 0,
+      "wall_seconds": 127.81
+    },
+    {
+      "suite": "evidence",
+      "command": "pnpm exec playwright test --config e2e/playwright.local-evidence.config.ts",
+      "exit_code": 0,
+      "wall_seconds": 211.38
+    }
+  ],
+  "final_screenshot_rerun": {
+    "command": "pnpm exec playwright test --config e2e/playwright.local-reviewer.config.ts --reporter list,json",
+    "passed": 2,
+    "runner_seconds": 25.2,
+    "exit_code": 0
+  }
+}

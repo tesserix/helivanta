@@ -159,3 +159,57 @@ cat >>internal/modules/sample/sample_test.go <<'EOF'
 func TestBroken(t *testing.T) { t.Fatal("synthetic shard regression") }
 EOF
 expect_fail 'a failing test fails its shard' 'synthetic shard regression'
+
+# Split packages (#1962): a package over the weight target is cut by test name
+# and the check proves every test ran exactly once across the shards.
+cat >"$fixture/weights" <<'EOF'
+4 github.com/tesserix/helivanta/internal/modules/sample
+EOF
+cat >internal/modules/sample/sample_test.go <<'EOF'
+package sample_test
+import (
+ "testing"
+ "github.com/tesserix/helivanta/internal/modules/sample"
+)
+func TestFirst(t *testing.T) { if sample.First() != 1 { t.Fatal("wrong first value") } }
+func TestSecond(t *testing.T) { if sample.Second() != 2 { t.Fatal("wrong second value") } }
+func TestThird(t *testing.T) { if sample.First() != 1 { t.Fatal("wrong third value") } }
+func TestFourth(t *testing.T) { if sample.Second() != 2 { t.Fatal("wrong fourth value") } }
+EOF
+export COVERAGE_SHARD_WEIGHTS="$fixture/weights" COVERAGE_SPLIT_TARGET=2
+run_gate() { shards; }
+expect_pass 'a split package merges its parts from separate shards'
+if [ -s "$fixture/shards/1/tests" ] && [ -s "$fixture/shards/2/tests" ]; then
+  echo 'PASS: the split package ran on both shards'
+else
+  echo 'FAIL: the split package did not spread over both shards'
+  exit 1
+fi
+if [ "$(cat "$fixture"/shards/*/tests | awk '{print $3}' | sort | paste -sd' ' -)" != 'TestFirst TestFourth TestSecond TestThird' ]; then
+  echo 'FAIL: the parts did not run each test exactly once'
+  exit 1
+fi
+
+run_gate() {
+  rm -rf "$fixture/shards"
+  bash "$gate" run 1 2 "$fixture/shards/1" && bash "$gate" run 2 2 "$fixture/shards/2" || return 1
+  : >"$fixture/shards/2/parts"
+  bash "$gate" check "$fixture/shards"
+}
+expect_fail 'a missing part of a split package fails the merged check' 'did not run every part of each split package'
+
+run_gate() {
+  rm -rf "$fixture/shards"
+  bash "$gate" run 1 2 "$fixture/shards/1" && bash "$gate" run 2 2 "$fixture/shards/2" || return 1
+  head -n 1 "$fixture/shards/2/tests" >"$fixture/t" && mv "$fixture/t" "$fixture/shards/2/tests"
+  bash "$gate" check "$fixture/shards"
+}
+expect_fail 'a test dropped from a part fails the merged check' 'ran 3 of 4 tests'
+
+run_gate() {
+  rm -rf "$fixture/shards"
+  bash "$gate" run 1 2 "$fixture/shards/1" && bash "$gate" run 2 2 "$fixture/shards/2" || return 1
+  cat "$fixture/shards/1/tests" >>"$fixture/shards/2/tests"
+  bash "$gate" check "$fixture/shards"
+}
+expect_fail 'a test run on two shards fails the merged check' 'test run more than once'

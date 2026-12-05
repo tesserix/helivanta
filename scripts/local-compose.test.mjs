@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { localMasterKey } from "./lib/local-master-key.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 
@@ -40,6 +41,7 @@ function configuration(e2e = false) {
           cwd: root,
           env: {
             ...process.env,
+            HELIVANTA_DEV_ZITADEL_MASTERKEY: localMasterKey(root, process.env),
             COMPOSE_PROFILES: e2e ? "e2e" : "",
             LOCAL_RUNTIME_ENV_FILE: file,
             LOCAL_RUNTIME_UID: "1000",
@@ -62,6 +64,10 @@ function configuration(e2e = false) {
 
 test("local Compose runs the production API, gateway and standalone shell artifacts", () => {
   const { services } = configuration();
+  const keyIndex = services.zitadel.command.indexOf("--masterkey") + 1;
+  assert.ok(
+    keyIndex > 0 && services.zitadel.command[keyIndex] === localMasterKey(root, process.env),
+  );
   assert.equal(services.api.build.dockerfile, "Dockerfile.api");
   assert.equal(services.shell.build.dockerfile, "Dockerfile.shell");
   assert.equal(services.shell.build.args.NODE_OPTIONS, "--max-old-space-size=4096");

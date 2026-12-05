@@ -13,10 +13,10 @@ hosted, deployed, licensed, pharmacy-reviewed or end-to-end acceptance evidence.
 [Technical specification](../../superpowers/specs/2026-12-05-medicine-identity-formulary.md) ·
 [Implementation and acceptance plan](../../superpowers/plans/2026-12-05-medicine-identity-formulary.md)
 
-The tldraw page has been created. Import of this rendered diagram into that page
-is pending: the browser attachment requires a desktop-app network-policy update,
-and native file-picker confirmation has not completed. The committed SVG above
-is the reviewed diagram; the live page is not yet equivalent evidence.
+The tldraw page contains the rendered diagram as an image with an accessible
+description, visually verified on 5 December 2026. The committed SVG above is the
+editable diagram source; the live board does not contain individual editable
+shapes for each card. Update the source and board snapshot together.
 
 ## Where it fits
 

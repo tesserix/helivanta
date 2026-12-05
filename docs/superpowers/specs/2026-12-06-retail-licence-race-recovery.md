@@ -144,3 +144,21 @@ still run when the journey itself failed. Mark a run finished only after an
 accepted journey and successful restoration; do not disable the lint rule.
 Corrected race source90ac1fae and the restacked hosted layer need current-head
 validation. Hosted native preflight now runs E2E lint before an expensive boot.
+
+First hosted native run47535355774/head6cf6670c passed policy/export8/8 and
+TypeScript/lint/browser preflight, then failed its build/start step after5m20s.
+Both native suites were unexecuted. The inspected allowlisted artifact records
+not_run,0 screenshots,no runtime/receipt/restart and incomplete cleanup; retain
+it under docs/qa/retail01/licence-recovery-20261206/failures. Earlier diagnostics
+only selected product/owner services and gave no infrastructure/bootstrap cause.
+No root cause or application fix is inferred. Test-first run47538358042 on
+ec2dc28c passed the existing8 tests and failed the absent bootstrap diagnostic
+module; native execution was skipped by that gate. The new bounded exporter
+classifies only known phases/status/error categories and selected infrastructure
+health/exit facts. It does not export raw build logs, response/health bodies,
+paths, environment, credentials or arbitrary labels. The next native attempt
+must expose enough safe evidence to diagnose the actual bootstrap failure.
+
+Next acceptance story #2071 (native receipt/provisioning interruption) now owns
+RET01-02's6 unexecuted loss/replay/isolation cases. It follows #2058/#2070 and
+does not substitute mocked signup receipt states for native proof.

@@ -3,6 +3,7 @@ package globalapi
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -32,10 +33,17 @@ func TestOutletMedicineImportThroughGlobalAPIPinsIdentityAndRejectsStaleOrUnauth
 	t.Cleanup(server.Close)
 	gateway, err := New(Config{Development: true, Timeout: 5 * time.Second, Upstreams: map[string]string{"pharmacy": server.URL}})
 	require.NoError(t, err)
-	call := func(method, path, token, body string, want int) string {
+	call := func(method, path, token, body string, want int, headers ...http.Header) string {
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		r.Header.Set("Authorization", "Bearer "+token)
 		r.Header.Set("Content-Type", "application/json")
+		for _, set := range headers {
+			for key, values := range set {
+				for _, value := range values {
+					r.Header.Add(key, value)
+				}
+			}
+		}
 		w := httptest.NewRecorder()
 		gateway.ServeHTTP(w, r)
 		require.Equal(t, want, w.Code, w.Body.String())
@@ -84,11 +92,48 @@ func TestOutletMedicineImportThroughGlobalAPIPinsIdentityAndRejectsStaleOrUnauth
 		call("GET", search+suffix, "editor", "", 400)
 	}
 	command := fmt.Sprintf(`{"version_id":%q,"formulation_version_id":%q,"currency":"INR","mrp_minor":12500,"sku":"TEST.MOX-500"}`, source.VersionID, source.FormulationVersionID)
+	for _, tc := range []struct {
+		name    string
+		headers http.Header
+	}{
+		{"wrong-subject", http.Header{"X-Helivanta-Expected-Subject": {"user-other"}}},
+		{"empty-subject", http.Header{"X-Helivanta-Expected-Subject": {""}}},
+		{"repeated-subject", http.Header{"X-Helivanta-Expected-Subject": {"user-editor", "user-editor"}}},
+		{"wrong-tenant", http.Header{"X-Helivanta-Expected-Tenant": {testutil.TenantB}}},
+		{"repeated-tenant", http.Header{"X-Helivanta-Expected-Tenant": {testutil.TenantA, testutil.TenantA}}},
+	} {
+		t.Run("adoption-expectation-"+tc.name, func(t *testing.T) {
+			caseRoot := "/v1/pharmacy/pharmacies/" + organization.String() + "/outlets/" + uuid.Must(uuid.NewV7()).String()
+			call("PUT", caseRoot, "editor", fmt.Sprintf(`{"code":%q,"name":"TEST Actor Outlet","country_code":"IN","timezone":"Asia/Kolkata"}`, "TEST-"+tc.name), 200)
+			call("PUT", caseRoot+"/access/user-editor", "editor", `{"level":"editor"}`, 200)
+			casePath := caseRoot + "/catalogue/products/" + uuid.Must(uuid.NewV7()).String()
+			r := httptest.NewRequest(http.MethodPut, casePath+"/from-drugmaster", strings.NewReader(command))
+			r.Header.Set("Authorization", "Bearer editor")
+			r.Header.Set("Content-Type", "application/json")
+			for key, values := range tc.headers {
+				for _, value := range values {
+					r.Header.Add(key, value)
+				}
+			}
+			w := httptest.NewRecorder()
+			gateway.ServeHTTP(w, r)
+			require.Equal(t, http.StatusConflict, w.Code, w.Body.String())
+			require.Contains(t, w.Body.String(), `"session_changed"`)
+			call("GET", casePath, "editor", "", 404)
+			var products struct {
+				Data []map[string]any
+			}
+			require.NoError(t, json.Unmarshal([]byte(call("GET", caseRoot+"/catalogue/products?limit=25", "editor", "", 200)), &products))
+			require.Empty(t, products.Data, "refused actor expectations must not adopt an outlet product")
+		})
+	}
 	path := root + "/catalogue/products/" + product.String()
 	call("PUT", path+"/from-drugmaster", "reader", command, 404)
 	call("PUT", path+"/from-drugmaster", "foreign", command, 404)
+	call("PUT", path+"/from-drugmaster", "reader", command, 404, http.Header{"X-Helivanta-Expected-Tenant": {testutil.TenantA}, "X-Helivanta-Expected-Subject": {"user-reader"}})
+	call("PUT", path+"/from-drugmaster", "foreign", command, 404, http.Header{"X-Helivanta-Expected-Tenant": {testutil.TenantB}, "X-Helivanta-Expected-Subject": {"user-foreign"}})
 	call("PUT", path+"/from-drugmaster", "editor", fmt.Sprintf(`{"version_id":%q,"currency":"INR","mrp_minor":12500}`, source.VersionID), 400)
-	first := call("PUT", path+"/from-drugmaster", "editor", command, 200)
+	first := call("PUT", path+"/from-drugmaster", "editor", command, 200, http.Header{"X-Helivanta-Expected-Tenant": {testutil.TenantA}, "X-Helivanta-Expected-Subject": {"user-editor"}})
 	require.NotNil(t, source.Gtin)
 	barcode := root + "/catalogue/barcodes/" + *source.Gtin
 	require.JSONEq(t, first, call("GET", barcode, "editor", "", 200))

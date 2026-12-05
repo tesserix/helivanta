@@ -82,6 +82,8 @@ test("two native pharmacy reviewers preserve one decision through response loss 
   const cleanup: (() => Promise<void>)[] = [];
   let stage = "fresh maker declaration and exact released evidence";
   let accepted = false;
+  const journeyErrors: unknown[] = [];
+  const cleanupErrors: unknown[] = [];
   const get = async (page: Page, url: string, subject: string) => {
     const response = await page.request.get(url, { headers: headers(subject) });
     expect(response.status()).toBe(200);
@@ -294,9 +296,9 @@ test("two native pharmacy reviewers preserve one decision through response loss 
       stage,
       "FAILED; original private fixture, declaration, response statuses and decision retained",
     );
-    throw error;
+    journeyErrors.push(error);
   } finally {
-    const failures: unknown[] = [];
+    const failures = cleanupErrors;
     for (const restore of cleanup.reverse()) {
       try {
         await restore();
@@ -318,21 +320,30 @@ test("two native pharmacy reviewers preserve one decision through response loss 
         }
       }
     }
-    for (const context of contexts) await context.close();
+    for (const context of contexts) {
+      try {
+        await context.close();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
     if (failures.length) {
       first.record(
         "restore temporary authority",
         "FAILED; inspect retained synthetic grants before any further run",
       );
-      throw new AggregateError(failures, "Temporary licence QA authority restoration failed");
-    }
-    first.record(
-      "restore temporary authority",
-      "temporary exact outlet grants and product roles removed; ordinary recipients and immutable history retained",
-    );
-    if (accepted) {
-      run.finished = true;
-      save();
+    } else {
+      first.record(
+        "restore temporary authority",
+        "temporary exact outlet grants and product roles removed; ordinary recipients and immutable history retained",
+      );
+      if (accepted && !journeyErrors.length) {
+        run.finished = true;
+        save();
+      }
     }
   }
+  const errors = [...journeyErrors, ...cleanupErrors];
+  if (errors.length)
+    throw new AggregateError(errors, "Native licence journey or authority restoration failed");
 });

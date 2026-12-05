@@ -249,12 +249,18 @@ func (h *catalogueHandlers) licenceStatus(c *gin.Context) {
 			return err
 		}
 		out.Today = today
-		var rows []outletLicence
-		if err := tx.Raw(licenceQuery+` WHERE l.tenant_id=? AND l.outlet_id=? AND r.decision='approved' AND ? BETWEEN l.valid_from AND l.valid_until
-			ORDER BY l.valid_until DESC, l.id DESC LIMIT 1`, p.TenantID, outlet, today).Scan(&rows).Error; err != nil {
+		var inForce bool
+		if err := tx.Raw(`SELECT pharmacy_outlet_licence_in_force(?, ?, ?::date)`, p.TenantID, outlet, today).Scan(&inForce).Error; err != nil {
 			return err
 		}
-		if len(rows) == 1 {
+		var rows []outletLicence
+		if err := tx.Raw(licenceQuery+` WHERE l.tenant_id=? AND l.outlet_id=? AND r.decision='approved' AND ? BETWEEN l.valid_from AND l.valid_until
+			AND NOT EXISTS(SELECT 1 FROM pharmacy_licence_revocations v WHERE (v.tenant_id,v.outlet_id,v.licence_id)=(l.tenant_id,l.outlet_id,l.id)
+			AND (timezone(?,v.revoked_at))::date<=?::date)
+			ORDER BY l.valid_until DESC, l.id DESC LIMIT 1`, p.TenantID, outlet, today, o.Timezone, today).Scan(&rows).Error; err != nil {
+			return err
+		}
+		if inForce && len(rows) == 1 {
 			out.InForce, out.Licence = true, &rows[0]
 			return nil
 		}

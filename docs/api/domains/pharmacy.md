@@ -82,6 +82,19 @@ How a patient pays differs, and the module does not own that difference:
   discharge. Hospital billing asks for that payment; the pharmacy reports what
   was dispensed against the encounter and does not collect it.
 
+## Retail licence revocation — development candidate (#2034)
+
+Migration `0081_pharmacy_retail_licence_revocation` aligns new retail quote/sale
+eligibility with retained licence revocations. The status read excludes revoked
+declarations and holds the same bounded per-licence source locks as the general
+licence predicate. The retail predicate shares those locks with revocation so a
+new sale cannot race a completed revocation. Effective dates use the outlet's
+timezone; an independently approved eligible licence may still qualify. Existing
+declaration/review/revocation history and completed sales remain unchanged.
+
+This is a source candidate, not a live migration, professional verification or
+policy approval. See [the retail delivery design](../../superpowers/specs/2026-12-05-retail-domain-01-delivery.md).
+
 ## Scope and authority
 
 The hierarchy is tenant → pharmacy organization → outlet, with optional hospital affiliations. Independent pharmacies do not need a fake hospital. Route permission and a current explicit outlet grant are separate. An affiliation, even a verified one, is neither patient consent nor prescription/stock authority. See [ADR-0024](../../adr/0024-pharmacy-ownership-and-outlet-tenancy.md), [country/trading boundaries](../../adr/0026-pharmaconnect-country-and-trading-boundaries.md) and [existing API detail](../../architecture/pharmaconnect-api.md).

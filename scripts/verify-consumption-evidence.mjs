@@ -23,6 +23,8 @@ try {
     await route.fulfill({ response });
   });
   const page = await context.newPage();
+  const capture = (view) =>
+    page.screenshot({ path: `/tmp/helivanta-consumption-${fixture.ownership}-${view}.png` });
   page.setDefaultTimeout(20_000);
   await page.goto(
     `${fixture.app_url}/pharmacy/low-stock?pharmacy=${fixture.pharmacy}&outlet=${fixture.outlet}`,
@@ -61,6 +63,10 @@ try {
   await evidence.getByLabel("From date", { exact: true }).fill(reads[0].body.from_date);
   await evidence.getByRole("button", { name: "View recorded evidence", exact: true }).click();
   await expect(evidence.getByText("0 capsule", { exact: true })).toHaveCount(3);
+  await evidence.getByText(/^Window:/).scrollIntoViewIfNeeded();
+  await expect(evidence.locator("dl")).toBeInViewport({ ratio: 1 });
+  await expect(evidence.getByText(/^Window:/)).toBeInViewport({ ratio: 1 });
+  await capture("desktop-totals");
   await evidence.getByRole("button", { name: "Close evidence", exact: true }).click();
   await expect(evidence).toHaveCount(0);
   await expect(trigger).toBeFocused();
@@ -69,12 +75,26 @@ try {
   await expect(
     evidence.getByRole("heading", { name: "Recorded sales and returns", exact: true }),
   ).toBeVisible();
+  await evidence.getByLabel("From date", { exact: true }).scrollIntoViewIfNeeded();
+  for (const control of [
+    evidence.getByLabel("From date", { exact: true }),
+    evidence.getByLabel("Through date", { exact: true }),
+    evidence.getByRole("button", { name: "View recorded evidence", exact: true }),
+  ]) {
+    await expect(control).toBeInViewport({ ratio: 1 });
+  }
+  await capture("mobile-dates");
+  await expect(evidence.getByText("0 capsule", { exact: true })).toHaveCount(3);
+  await evidence.getByText(/^Window:/).scrollIntoViewIfNeeded();
+  await expect(evidence.locator("dl")).toBeInViewport({ ratio: 1 });
+  await expect(evidence.getByText(/^Window:/)).toBeInViewport({ ratio: 1 });
+  for (let index = 0; index < 3; index++)
+    await expect(evidence.getByText("0 capsule", { exact: true }).nth(index)).toBeInViewport({
+      ratio: 1,
+    });
   for (const value of [fixture.tenant_id, fixture.pharmacy, fixture.outlet, fixture.product])
     await expect(page.locator("body")).not.toContainText(value, { useInnerText: true });
-  await page.screenshot({
-    path: `/tmp/helivanta-consumption-${fixture.ownership}.png`,
-    fullPage: true,
-  });
+  await capture("mobile-totals");
   console.log(
     `${fixture.ownership}: actual Global API evidence, exact quantities, period editing, validation, focus and narrow-screen rendering passed; no purchase commitment created.`,
   );

@@ -112,6 +112,27 @@ Snapshot: 5 December 2026. This is a planning reference; proposed endpoints,
 current-policy decisions and unfinished acceptance remain explicitly identified.
 The image does not establish implemented, released or professional authority.
 
+### 02 — Medicine identity and formulary
+
+The [subdomain journey and dataset contract](medicine-identity-formulary.md)
+maps licensed source acquisition, independent publication, deliberate pack
+selection, outlet adoption, bulk import, local formulary governance and current
+consumer validation. It distinguishes existing APIs from proposed contracts and
+retains the complete linked story scope under
+[epic #1990](https://github.com/tesserix/helivanta/issues/1990) and
+[acceptance #2012](https://github.com/tesserix/helivanta/issues/2012).
+
+![Medicine identity and formulary journey, owner boundaries, dataset and API contracts, stories and acceptance gates](medicine-identity-formulary.svg)
+
+[Open the full-resolution diagram](medicine-identity-formulary.svg) ·
+[tldraw page](https://www.tldraw.com/f/KQmhYndo8qv7HvqGWyRsO?d=v0.0.1468.857.Jl4ooTUMg0btLbXNkP2vu) ·
+[Technical specification](../../superpowers/specs/2026-12-05-medicine-identity-formulary.md) ·
+[Implementation plan and 22-case matrix](../../superpowers/plans/2026-12-05-medicine-identity-formulary.md)
+
+Snapshot: 5 December 2026; source baseline `d770e492`. This foundation does not
+establish completed software, a licensed/current Indian dataset, clinical policy
+approval or supported-model live acceptance. Those cases remain open.
+
 ### Subsequent exploration
 
 Start with 01–02 (scope and medicine identity), then 03–08 (sourcing and stock),

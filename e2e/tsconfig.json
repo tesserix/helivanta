@@ -11,6 +11,7 @@
     "playwright.local-qa.config.ts",
     "playwright.local-evidence.config.ts",
     "playwright.local-readiness.config.ts",
+    "playwright.local-registry.config.ts",
     "local-qa/**/*.ts",
     "playwright.emergency.config.ts",
     "emergency-intake/**/*.ts",

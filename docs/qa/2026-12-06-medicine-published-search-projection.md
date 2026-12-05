@@ -1,7 +1,8 @@
 # Published medicine search keys
 
-Status: implemented in draft #2062 at `43ca1c4e`, with acceptance tests in
-#2065/#1990. Not verified, accepted or deployed.
+Status: implemented in draft #2062, with acceptance tests in #2065/#1990.
+Boundary and backfill cases passed before current-version query correction
+`b2fc99f7`; its complete bounded-plan acceptance remains pending. Not deployed.
 The measured failure and unchanged acceptance bound are recorded in the
 [runtime-reader baseline](2026-12-06-medicine-catalogue-plan-baseline.md).
 
@@ -96,8 +97,8 @@ preflight and named approval.
 
 The original hosted 100,000-row scan supplies the observed failing regression
 for this performance implementation. New publication/ACL/backfill tests were
-committed before implementation but have not yet executed; their passing results
-cannot be inferred from the design, SQL inspection or that performance failure.
+committed before implementation; their passing results below came from actual
+subsequent hosted execution, not design, SQL inspection or that plan failure.
 
 The first projection source run (47542598034/job 145744007089) stopped during
 schema audit: the two new global table names were not classified as tenantless
@@ -105,4 +106,14 @@ reference data. The correction adds those exact names and forced RLS/policies on
 the projections. The existing catalogue security test expands from seven to all
 nine tables while retaining each forced-RLS/SELECT-only assertion. The new
 boundary test also checks directed-write classification denial. These corrections
-still require hosted execution; no audit or acceptance check is relaxed.
+were subsequently verified as scoped below; no audit or acceptance check is relaxed.
+
+Subsequent source job 145749756634 passed the corrected parent Global API/source
+and wire suites. Child job 145749656801 passed the publication/rollback/ACL,
+directed-write denial, upgrade/backfill and nine-table forced-RLS/read-only cases.
+Its similar-brand plan passed; similar ingredient still hashed all 100,000 owner
+versions at the redundant outer `pv` join. The current query correction reuses
+release ID, status and search key from the same version already selected by the
+date/sequence owner query, removing that duplicate join. Public models, source
+policies and all existing selection/authorization conditions remain unchanged.
+Both the corrected runtime-reader plans and fresh integrated checks are required.

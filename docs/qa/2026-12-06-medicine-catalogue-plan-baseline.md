@@ -27,11 +27,19 @@ implies therapeutic equivalence or authorizes dispensing. A performance fix must
 preserve current publication, exact same-ingredient filtering, scoped API
 admission, source-version adoption and the source lock through the outlet commit.
 The [published-key projection design](2026-12-06-medicine-published-search-projection.md)
-is implemented in draft #2062 at `43ca1c4e`. The first projection run stopped at
-schema classification; the corrected exact global-table registration and forced
-RLS on the projections remain unverified. New regression-first
-publication/ACL/upgrade cases and the actual improved reader plan still await
-hosted verification. The unchanged owner bound additionally covers the derived
-product-key table; no passing improvement is inferred from implementation.
-Licensed content and qualified
+is implemented in draft #2062. After the initial schema-classification failure,
+the corrected parent source suite and Global API passed in job 145749756634/run 47544433752. Child job 145749656801/run 47544402572 passed publication/rollback,
+rejected-key/write denial, directed-write denial, upgrade/backfill and all nine
+forced-RLS/SELECT-only table checks. Similar brand passed at 17.916 ms. Similar
+ingredient used bounded indexed candidates and returned 20/truncated at 59.075 ms,
+but a hash join over the redundant outer `pv` relation still scanned 100,000
+owner versions, failing the unchanged tuple bound. Both full logs were inspected.
+
+Draft `b2fc99f7` carries the selected current version's internal release/search
+keys through the shared owner projection and removes that second version-table
+join. It retains current-date/sequence selection, source policies, active status,
+name/ingredient filters, ranking and public response models. Its passing plan is
+not yet established. The unchanged owner bound additionally covers the derived
+product-key table. No planner flag, arbitrary candidate cap or weaker assertion
+is introduced. Licensed content and qualified
 clinical/full supported-model acceptance remain open.

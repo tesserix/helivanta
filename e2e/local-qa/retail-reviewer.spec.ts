@@ -5,6 +5,7 @@ import { freshNativeRetailOwner, startNativeRetailSignup } from "./support/retai
 import { temporaryPharmacyOwner } from "../tests/support/pharmacy-counter";
 import { uuidv7 } from "../tests/support/pharmacy";
 import { generateTOTP } from "../tests/support/totp";
+import { login, SEEDED_PASSWORD } from "../tests/support/login";
 
 const stateFile = ".local-qa/retail01-reviewer-private.json";
 const ownerSession = ".local-qa/retail01-reviewer-owner-session.json";
@@ -30,7 +31,7 @@ function record(step: string, result: string) {
   const events = existsSync(eventsFile) ? JSON.parse(readFileSync(eventsFile, "utf8")) : [];
   events.push({ step, result, at: new Date().toISOString() });
   writeFileSync(eventsFile, JSON.stringify(events, null, 2), { mode: 0o600 });
-  console.info(`${step}: ${result}`);
+  test.info().annotations.push({ type: "qa-step", description: `${step}: ${result}` });
 }
 function save(state: State) {
   writeFileSync(stateFile, JSON.stringify(state), { mode: 0o600 });
@@ -917,4 +918,24 @@ test("retail reviewer completes native setup, scoped Staff review and retained l
     verifyIndependentStaffReview(browser));
   await test.step("Private licence evidence, independent review and authority restoration", () =>
     verifyLicenceReview(browser));
+});
+
+test("shared seeded Staff form prefers Pharmacy without changing workspace authority", async ({
+  page,
+}) => {
+  await login(page, { email: "test@helivanta.dev", password: SEEDED_PASSWORD });
+  await page.goto("/workforce/access");
+  await expect(page.getByRole("combobox", { name: "Appointment scope", exact: true })).toHaveText(
+    "Pharmacy",
+  );
+  await expect(page.getByRole("combobox", { name: "Hospital", exact: true })).toHaveCount(0);
+  const pharmacy = page.getByRole("combobox", { name: "Pharmacy", exact: true });
+  await pharmacy.click();
+  await page.getByRole("option").filter({ hasText: "TEST Retail Integration" }).click();
+  await pharmacy.scrollIntoViewIfNeeded();
+  await safeScreenshot(page, "10-shared-seeded-workspace-pharmacy-default");
+  record(
+    "shared seeded workspace Pharmacy default",
+    "selected existing TEST pharmacy; no appointment submitted or workspace authority changed",
+  );
 });

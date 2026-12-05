@@ -51,3 +51,5 @@ shell and exercise the native pharmacy reviewer form with screenshots, alongside
 personal setup/MFA, independent Staff review, licence byte download/review,
 self-review denial, wrong scope, exact replay and authority cleanup. Stories and
 PR remain open/draft while other epic acceptance gates remain incomplete.
+
+The shared Staff appointment form also prefers Pharmacy when that scope is available, including legacy hospital-kind QA workspaces. Role changes preserve a supported explicit choice, then prefer Pharmacy. This presentation default never changes the verified workspace kind or grants authority; hospital scope remains an explicit option only in hospital workspaces.

@@ -145,6 +145,8 @@ async function prepare(user: ReturnType<typeof setup>["user"]) {
   await user.click(
     await screen.findByRole("option", { name: /QA Reviewer.*reviewer@example.test.*Staff member/ }),
   );
+  await user.click(screen.getByRole("combobox", { name: "Appointment scope" }));
+  await user.click(screen.getByRole("option", { name: "Hospital" }));
   await user.click(screen.getByRole("combobox", { name: "Hospital" }));
   await user.click(await screen.findByRole("option", { name: "Main branch" }));
   await user.type(screen.getByLabelText("Starts at (UTC)"), "2026-11-17T15:00");
@@ -359,8 +361,18 @@ it("clears a pharmacy draft when verified workspace context changes", async () =
   const result = setup({ contextSwitch: true });
   await result.user.type(await screen.findByLabelText("Appointment reason"), "Old pharmacy draft");
   await result.user.click(screen.getByRole("button", { name: "Switch verified test workspace" }));
-  expect(await screen.findByRole("combobox", { name: "Hospital" })).toBeInTheDocument();
+  expect(await screen.findByRole("combobox", { name: "Pharmacy" })).toBeInTheDocument();
   expect(screen.getByLabelText("Appointment reason")).toHaveValue("");
-  expect(screen.queryByRole("combobox", { name: "Pharmacy" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("combobox", { name: "Hospital" })).not.toBeInTheDocument();
   expect(result.commands).toHaveLength(0);
+});
+
+it("prefers Pharmacy on the shared Staff page even for the legacy hospital fixture", async () => {
+  const { commands } = setup();
+  expect(await screen.findByRole("combobox", { name: "Appointment scope" })).toHaveTextContent(
+    "Pharmacy",
+  );
+  expect(await screen.findByRole("combobox", { name: "Pharmacy" })).toBeInTheDocument();
+  expect(screen.queryByRole("combobox", { name: "Hospital" })).not.toBeInTheDocument();
+  expect(commands).toHaveLength(0);
 });

@@ -104,7 +104,9 @@ function Appointments({
     (kind) =>
       inWorkspace(kind) && release.available(capabilityForPanel(`staff.governance.scope.${kind}`)),
   );
-  const [kind, setKind] = useState<Kind>(workspaceKind);
+  const [kind, setKind] = useState<Kind>(() =>
+    kinds.includes("pharmacy") ? "pharmacy" : (kinds[0] ?? workspaceKind),
+  );
   const allowed = Boolean(definition && kinds.some((value) => value === kind));
   const form = useZodForm(schema, {
     subject: "",
@@ -341,11 +343,16 @@ function Appointments({
               onValueChange={(value) => {
                 const t = templates.find((item) => item.key === value);
                 if (!t) return;
-                const nextKind = t.scope_kinds.find(
+                const nextKinds = t.scope_kinds.filter(
                   (k) =>
                     inWorkspace(k) &&
                     release.available(capabilityForPanel(`staff.governance.scope.${k}`)),
                 );
+                const nextKind = nextKinds.includes(kind)
+                  ? kind
+                  : nextKinds.includes("pharmacy")
+                    ? "pharmacy"
+                    : nextKinds[0];
                 if (!nextKind) return;
                 setTemplate(t.key);
                 setKind(nextKind);

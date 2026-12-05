@@ -74,7 +74,7 @@ export default function StaffAccessPage() {
           pharmacy
             ? "Manage pharmacy Staff accounts and scoped reviewer appointments."
             : workspace.kind === "hospital"
-              ? "Propose and independently review hospital-scoped assignments."
+              ? "Manage pharmacy reviewer access and independently review scoped Staff assignments."
               : "Manage Staff accounts and reviewer appointments."
         }
       />

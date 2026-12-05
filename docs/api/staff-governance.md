@@ -853,3 +853,5 @@ The full coverage run on `a8c87dee` also returned scoped-source 503s during
 employment review/posting. This repair is not evidence that those availability
 failures are fixed. Required success assertions and production deadlines remain
 unchanged; full real-service acceptance is still required.
+
+The shared Staff appointment form also prefers Pharmacy when that scope is available, including legacy hospital-kind QA workspaces. Role changes preserve a supported explicit choice, then prefer Pharmacy. This presentation default never changes the verified workspace kind or grants authority; hospital scope remains an explicit option only in hospital workspaces.

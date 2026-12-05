@@ -256,3 +256,21 @@ it("does not steal focus if a retrying user moves to another task", async () => 
   await screen.findByText("Reviewed retail licence in force");
   expect(screen.getByRole("button", { name: "Another task" })).toHaveFocus();
 });
+
+it("restores a refresh control blurred while its current read was busy", async () => {
+  const { user } = renderWithProviders(<SetupReadinessPanel scope={scope} />);
+  await screen.findByText("Reviewed retail licence in force");
+  let complete!: (response: Response) => void;
+  fetcher.mockImplementation(
+    () =>
+      new Promise<Response>((resolve) => {
+        complete = resolve;
+      }),
+  );
+  const refresh = screen.getByRole("button", { name: "Refresh setup evidence" });
+  await user.click(refresh);
+  refresh.blur();
+  complete(Response.json(payload));
+  await screen.findByText("Reviewed retail licence in force");
+  await waitFor(() => expect(refresh).toHaveFocus());
+});

@@ -130,8 +130,9 @@ The SDK binds each result to account, tenant and outlet, rejects duplicate or
 misbound checks and does not fetch during account transition. The UI gates the
 panel before fetching, discards prior-account content and withholds old facts while
 a refresh is pending or failed. Loading and refresh state are announced; keyboard
-retry returns focus to the checklist when its removed retry button had focus,
-without moving a user who has already switched tasks. A supplied mismatched,
+refresh retains its control's focus and retry returns focus to the checklist when
+its removed retry button had focus, without moving a user who has already switched
+tasks. A supplied mismatched,
 blank or repeated expected-account header returns `409 session_changed` before
 filter validation; omitting that optional v1 precondition remains compatible.
 Each stock, financial or clinical command independently checks

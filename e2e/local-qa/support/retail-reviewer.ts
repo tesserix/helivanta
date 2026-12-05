@@ -393,6 +393,7 @@ export function retailReviewerFixture(options: ReviewerOptions) {
     record,
     save,
     privateSession,
+    recipientLink,
     safeScreenshot,
     setupReviewer,
   };

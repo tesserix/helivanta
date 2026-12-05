@@ -16,6 +16,7 @@ const {
   record,
   save,
   privateSession,
+  recipientLink,
   safeScreenshot,
   setupReviewer,
 } = retailReviewerFixture({

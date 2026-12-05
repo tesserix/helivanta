@@ -11,6 +11,7 @@ import {
   useApiMutation,
   CatalogueSearchResultContract,
   CatalogueSearchContract,
+  CatalogueImportContract,
   catalogueDoseForms,
   catalogueStrengthUnits,
   cataloguePerUnits,
@@ -96,6 +97,18 @@ const perOptions = [
   ...cataloguePerUnits.map((value) => ({ value, label: value })),
 ];
 
+const localCodeSchema = z.object({
+  sku: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .transform((value) => value || undefined)
+    .refine((value) => CatalogueImportContract.shape.sku.safeParse(value).success, {
+      message:
+        "Use up to 40 letters, numbers, dots, underscores or hyphens; start with a letter or number.",
+    }),
+});
+
 export function DrugCataloguePicker({
   scope,
   onSaved,
@@ -115,6 +128,7 @@ export function DrugCataloguePicker({
     per_unit: "",
   });
   const draft = form.watch();
+  const codeForm = useZodForm(localCodeSchema, { sku: "" });
   const query = draft.q;
   const identityId = useId();
   // The backend refuses a query over 200 characters (drugmaster/catalogue.go SearchCatalogue).
@@ -142,18 +156,21 @@ export function DrugCataloguePicker({
     { suppressErrorToast: true },
   );
   const add = useApiMutation(
-    async () => {
+    async (input: z.output<typeof localCodeSchema>) => {
       if (!selection) throw new Error("Choose a medicine first.");
       return apiFetch<PharmacyProduct>(
         `${pharmacyRoot(scope)}/catalogue/products/${id}/from-drugmaster`,
         {
           method: "PUT",
-          body: JSON.stringify({
-            version_id: selection.version_id,
-            formulation_version_id: selection.formulation_version_id,
-            currency: "INR",
-            mrp_minor: price,
-          }),
+          body: JSON.stringify(
+            CatalogueImportContract.parse({
+              version_id: selection.version_id,
+              formulation_version_id: selection.formulation_version_id,
+              currency: "INR",
+              mrp_minor: price,
+              ...(input.sku ? { sku: input.sku } : {}),
+            }),
+          ),
         },
       );
     },
@@ -332,6 +349,22 @@ export function DrugCataloguePicker({
             initialMinor={0}
             onChange={setPrice}
           />
+          <Field
+            id="master-local-code"
+            label="Local item code (optional)"
+            error={codeForm.formState.errors.sku?.message}
+          >
+            <Input
+              id="master-local-code"
+              disabled={add.isPending}
+              aria-describedby="master-local-code-help"
+              {...codeForm.register("sku")}
+            />
+          </Field>
+          <p id="master-local-code-help" className="text-sm text-muted-foreground">
+            Leave blank for an automatic code. Codes are saved in uppercase and identify this
+            outlet's item, not the medicine master.
+          </p>
           {add.isError && <p role="alert">{add.error.message}</p>}
           <Button
             type="button"
@@ -342,7 +375,7 @@ export function DrugCataloguePicker({
               price < 0 ||
               price > 1_000_000_000_000
             }
-            onClick={() => add.mutate()}
+            onClick={codeForm.handleSubmit((input) => add.mutate(input))}
           >
             {add.isPending ? "Adding…" : "Add selected medicine"}
           </Button>

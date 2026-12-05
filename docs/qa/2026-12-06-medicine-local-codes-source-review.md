@@ -35,9 +35,20 @@ implementation now accepts and normalizes the optional code, compares immutable
 receipts and retains automatic-code compatibility. Added API assertions cover
 normalization replay, invalid codes/no effect, changed/omitted custom codes,
 SKU collision across different source versions, and null/omitted defaults.
-Their passing results remain pending. The optional UI field is not yet implemented;
-its regression awaits hosted execution. Existing viewport/browser and foreign-scope
-acceptance still apply.
+Their passing results remain pending. Hosted component job 145733364929 in run
+47539185256 then failed exactly because the optional local-code field was absent;
+19 existing tests passed. The field is now implemented after deliberate pack
+selection with React Hook Form and canonical SKU validation. Blank UI input omits
+the property, preserving the automatic-code command; explicit input is trimmed
+and uppercased. Invalid values show an associated inline error before any adoption
+request; codes are not truncated. Added cases cover invalid characters, an invalid
+initial character, overlength input, no request on failure and successful
+correction. The existing default-code component path is retained. Browser cases
+check custom codes in desktop/390px similar-search journeys and default codes in
+prefix journeys, through command, response, readback and displayed product.
+New-head component/browser passing evidence and foreign-scope acceptance remain
+pending. This UI change does not change the parent catalogue's authorization,
+route, capability, stock or clinical gates.
 
 Only canonical Node generation/drift checks, gofmt, scoped Prettier, the source
 ledger generator/static check and diff checks ran locally. No local Go build,

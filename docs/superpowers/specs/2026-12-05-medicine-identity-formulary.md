@@ -395,5 +395,8 @@ foreign scope, alongside desktop/390px and existing automatic-code behavior.
 This continuation supplies an import prerequisite; it does not implement or
 close the full CSV/XLSX, reviewed sign-off, resumable commit or reconciliation
 story. The backend command is implemented in draft after the hosted 400-versus-200
-regression. New-head passing evidence and the optional UI field remain pending;
-this is not an available or activated release capability.
+regression. The optional UI field is implemented after the hosted missing-field
+regression, using canonical validation and inline errors before a request. Blank
+UI input omits the code; invalid input is not truncated or silently regenerated.
+New-head API/component/browser passing evidence remains pending; this is not an
+available or activated release capability.

@@ -309,3 +309,39 @@ it("preserves an entered local item code when adopting the deliberately selected
     expect(saved).toHaveBeenCalledWith({ id, sku: "TEST.MOX-500", drug_master: medicine }),
   );
 });
+
+it.each(["bad code", ".CODE", "A".repeat(41)])(
+  "refuses invalid local code %s before a request and allows correction",
+  async (invalidCode) => {
+    const saved = vi.fn();
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("/catalogue/drugmaster?"))
+        return new Response(
+          JSON.stringify({ data: [medicine], matching: "prefix", truncated: false }),
+        );
+      expect(JSON.parse(init?.body as string).sku).toBe("TEST.CORRECTED");
+      return new Response(JSON.stringify({ id, sku: "TEST.CORRECTED", drug_master: medicine }));
+    });
+    vi.stubGlobal("fetch", fetcher);
+    renderWithProviders(<DrugCataloguePicker scope={scope} onSaved={saved} />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Medicine name, composition or barcode"), "TEST");
+    await user.click(screen.getByRole("button", { name: "Search medicines" }));
+    await user.click(await screen.findByRole("button", { name: /TEST medicine ·/ }));
+    const code = screen.getByLabelText("Local item code (optional)");
+    await user.type(code, invalidCode);
+    await user.click(screen.getByRole("button", { name: "Add selected medicine" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Use up to 40 letters");
+    expect(code).toHaveAttribute("aria-invalid", "true");
+    expect(code).toHaveAccessibleDescription(/Use up to 40 letters/);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(saved).not.toHaveBeenCalled();
+
+    await user.clear(code);
+    await user.type(code, " test.corrected ");
+    await user.click(screen.getByRole("button", { name: "Add selected medicine" }));
+    await waitFor(() =>
+      expect(saved).toHaveBeenCalledWith({ id, sku: "TEST.CORRECTED", drug_master: medicine }),
+    );
+  },
+);

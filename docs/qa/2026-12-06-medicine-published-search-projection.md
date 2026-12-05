@@ -1,6 +1,6 @@
 # Published medicine search keys
 
-Status: implemented in draft #2062 at `14f99827`, with acceptance tests in
+Status: implemented in draft #2062 at `43ca1c4e`, with acceptance tests in
 #2065/#1990. Not verified, accepted or deployed.
 The measured failure and unchanged acceptance bound are recorded in the
 [runtime-reader baseline](2026-12-06-medicine-catalogue-plan-baseline.md).
@@ -43,10 +43,14 @@ and unpublished entries before uniqueness checks. Updates, deletes and truncatio
 are forbidden. Public privileges are revoked. No definer helper, role elevation,
 new bypass role or leakproof declaration is introduced.
 
-Published-only keys intentionally need no row policy: their entire contents are
-already readable to the application under the owner's existing policies. All
-authoritative tables retain forced RLS. Publication's source lock and immutable
-release rules continue to serialize decisions and protect adoption.
+Both projections enable and force RLS, preserving the all-catalogue invariant.
+Their SELECT policies are true for the application and approver because every
+stored key is already published. Only the approver has an insert policy, and
+source-validating guards still apply. Their exact names join the existing global
+reference classification; the tenant-isolation audit itself is unchanged.
+Declaring either as a tenant-directed write destination remains refused. All
+authoritative tables retain their existing forced RLS and policies. Publication's
+source lock and immutable release rules continue to protect adoption.
 
 ## Query and migration
 
@@ -94,3 +98,11 @@ The original hosted 100,000-row scan supplies the observed failing regression
 for this performance implementation. New publication/ACL/backfill tests were
 committed before implementation but have not yet executed; their passing results
 cannot be inferred from the design, SQL inspection or that performance failure.
+
+The first projection source run (47542598034/job 145744007089) stopped during
+schema audit: the two new global table names were not classified as tenantless
+reference data. The correction adds those exact names and forced RLS/policies on
+the projections. The existing catalogue security test expands from seven to all
+nine tables while retaining each forced-RLS/SELECT-only assertion. The new
+boundary test also checks directed-write classification denial. These corrections
+still require hosted execution; no audit or acceptance check is relaxed.

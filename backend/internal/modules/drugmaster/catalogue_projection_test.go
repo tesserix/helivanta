@@ -92,6 +92,10 @@ func TestPublishedCatalogueSearchKeysAreReadOnlyToApplication(t *testing.T) {
 	s := newStack(t)
 	s.publish(t, amoxicillin("search-key-grants", "2020-01-01", "H", "active"))
 	for _, table := range []string{"drugmaster_published_product_search", "drugmaster_published_molecule_search"} {
+		bad, err := s.db.LintDirectedProvenance(t.Context(), []string{table})
+		require.NoError(t, err)
+		require.Len(t, bad, 1)
+		require.Contains(t, bad[0], "allowlist", "global search keys cannot be declared as a tenant-directed write destination")
 		require.NoError(t, s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
 			var readable, writable bool
 			if err := tx.Raw(`SELECT has_table_privilege(current_user,?,'SELECT'),has_table_privilege(current_user,?,'INSERT,UPDATE,DELETE,TRUNCATE')`, table, table).Row().Scan(&readable, &writable); err != nil {

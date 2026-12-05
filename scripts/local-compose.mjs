@@ -139,9 +139,9 @@ if (launches) {
     "mailpit",
   ]);
 
+  run("docker", [...compose, "build", "--with-dependencies", "ingress"]);
   detachLocalAppContainers(root, environment);
-  run("docker", [...compose, "up", "--build", "-d", "--wait", "--wait-timeout", "240", "ingress"]);
-  run("docker", [...compose, "restart", "ingress"]);
+  run("docker", [...compose, "up", "--no-build", "-d", "--wait", "--wait-timeout", "240", "ingress"]);
   const result = await verifyUiAssets("http://helivanta.localhost:4301");
   await waitLocalAPI();
   await waitLocalSignup();

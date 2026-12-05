@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 // These processes have no durable data; application/identity databases stay put.
 export function detachLocalAppContainers(root, env) {
   for (const service of [
+    "ingress",
     "global-idle",
     "global-renewal",
     "global-api",

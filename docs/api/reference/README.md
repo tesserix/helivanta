@@ -322,8 +322,9 @@ None.
 Migration table declarations:
 
 - `0001_drugmaster`: `drugmaster_releases`, `drugmaster_molecules`, `drugmaster_formulations`, `drugmaster_formulation_versions`, `drugmaster_formulation_ingredients`, `drugmaster_products`, `drugmaster_product_versions`.
-- `0005_drugmaster`: concurrent index `drugmaster_product_search_trigram` on `drugmaster_product_versions (search_key)`.
-- `0005_drugmaster`: concurrent index `drugmaster_molecule_search_trigram` on `drugmaster_molecules (search_key)`.
+- `0005_drugmaster`: `drugmaster_published_product_search`, `drugmaster_published_molecule_search`.
+- `0006_drugmaster`: concurrent index `drugmaster_published_product_trigram` on `drugmaster_published_product_search (search_key)`.
+- `0006_drugmaster`: concurrent index `drugmaster_published_molecule_trigram` on `drugmaster_published_molecule_search (search_key)`.
 
 ## practitioner
 

@@ -144,3 +144,37 @@ canonical-source insert guards still apply. The migration owner's temporary
 projection backfill policies are removed in the same transaction. The catalogue
 read-only test now checks all nine tables, retaining every forced-RLS and app
 SELECT-only assertion. Fresh hosted execution is still required.
+
+Projection contract generation ran successfully in job 145749756799/run
+47544433752 before its committed-output gate refused the expected migration
+metadata drift. Artifact 15942997647 is copied unchanged. Its actual checkout
+`e49a5c3bbd67721292da896aa591bca825389a46` has byte-identical non-test backend
+generator inputs to native parent head `0dda9d4d`; the published-search SQL digest
+also matches the generated 0005 entry. Only Drugmaster migration metadata changes
+in the registry; event payload output is byte-identical. The source ledger's
+registry digest is regenerated, retaining all review records and obligations.
+Fresh hosted no-drift verification and runtime acceptance remain required.
+
+## Reuse the selected current version
+
+After the schema correction, parent source job 145749756634/run 47544433752
+passed the real Global API, complete source suite and stock-reference wire tests.
+Child job 145749656801/run 47544402572 additionally passed publication/rollback,
+rejected-key/write denial, directed-write classification, upgrade/backfill and
+the nine-table forced-RLS/SELECT-only assertions. Its similar-brand plan passed
+in 17.916 ms; similar ingredient returned bounded output in 59.075 ms but still
+failed the unchanged work bound. The actual plan hashes all 100,000 active
+`drugmaster_product_versions` rows for the redundant outer `pv` join. The
+published-key candidate lookup itself is indexed and bounded. These are single
+synthetic observations, not production or p95 acceptance.
+
+The shared current-product query now also selects that same version's internal
+release ID and search key. Catalogue output, status/name checks and ranking reuse
+those facts, removing the second version-table join. The date/sequence selection,
+publication policies, exact version, active status, ingredient filters, editor,
+publication lock and immutable receipt conditions remain the same. Product and
+stock-reference response structs are unchanged; the extra internal columns do
+not become response fields. The three affected reviews additionally pin this
+direct shared-query dependency, retaining all remaining obligations. Fresh
+runtime-reader plans and all source/API/wire checks remain required; no planner
+flags, role/policy changes, candidate caps or weaker assertions are introduced.

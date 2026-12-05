@@ -14,7 +14,7 @@ const catalogueQuery = `SELECT p.product_id,p.version_id,p.formulation_id,f.id A
  f.label AS formulation_label,f.dose_form,f.route,f.regulatory_class,f.ndps,p.valid_from,
  p.pack_size,p.unit_of_issue,p.gtin,p.hsn_code
  FROM (` + productQuery + `) p
- JOIN drugmaster_product_versions pv ON pv.id=p.version_id JOIN drugmaster_releases r ON r.id=pv.release_id
+ JOIN drugmaster_releases r ON r.id=p.release_id
  JOIN LATERAL (SELECT x.* FROM drugmaster_formulation_versions x JOIN drugmaster_releases fr ON fr.id=x.release_id
  WHERE x.formulation_id=p.formulation_id AND x.valid_from<=` + todayIST + `
  ORDER BY x.valid_from DESC,fr.sequence DESC LIMIT 1) f ON true `
@@ -82,14 +82,14 @@ func (g stockProductGuard) SearchCatalogue(ctx context.Context, in stockproduct.
 		if similar {
 			brandTable, moleculeTable, moleculeID = "drugmaster_published_product_search", "drugmaster_published_molecule_search", "m.molecule_id"
 		}
-		predicate := `WHERE pv.status='active' AND p.product_id IN (
+		predicate := `WHERE p.status='active' AND p.product_id IN (
  SELECT product_id FROM ` + brandTable + ` WHERE ` + brandCandidate + `
  UNION SELECT dp.id FROM drugmaster_products dp WHERE dp.formulation_id IN (
  SELECT v.formulation_id FROM ` + moleculeTable + ` m JOIN drugmaster_formulation_ingredients i ON i.molecule_id=` + moleculeID + `
  JOIN drugmaster_formulation_versions v ON v.id=i.version_id WHERE ` + moleculeCandidate + `))`
 		args := append(brandArgs, moleculeArgs...)
 		if barcode {
-			predicate = `WHERE pv.status='active' AND p.product_id IN (SELECT product_id FROM drugmaster_product_versions WHERE gtin=?) AND p.gtin=?`
+			predicate = `WHERE p.status='active' AND p.product_id IN (SELECT product_id FROM drugmaster_product_versions WHERE gtin=?) AND p.gtin=?`
 			args = []any{gtin14(strings.TrimSpace(in.Q)), gtin14(strings.TrimSpace(in.Q))}
 		}
 		if in.Form != nil {
@@ -97,7 +97,7 @@ func (g stockProductGuard) SearchCatalogue(ctx context.Context, in stockproduct.
 			args = append(args, *in.Form)
 		}
 		if !barcode || in.StrengthValue != nil {
-			brand, ba := catalogueNameMatch("pv.search_key", key, similar)
+			brand, ba := catalogueNameMatch("p.search_key", key, similar)
 			molecule, ma := catalogueNameMatch("m.search_key", key, similar)
 			ingredient := `SELECT 1 FROM drugmaster_formulation_ingredients i JOIN drugmaster_molecules m ON m.id=i.molecule_id WHERE i.version_id=f.id`
 			if in.StrengthValue == nil {
@@ -122,10 +122,10 @@ func (g stockProductGuard) SearchCatalogue(ctx context.Context, in stockproduct.
 			}
 		}
 		if similar {
-			brandPrefix, ba := catalogueNameMatch("pv.search_key", key, false)
+			brandPrefix, ba := catalogueNameMatch("p.search_key", key, false)
 			moleculePrefix, ma := catalogueNameMatch("m.search_key", key, false)
 			predicate += ` ORDER BY CASE WHEN ` + brandPrefix + ` OR EXISTS (SELECT 1 FROM drugmaster_formulation_ingredients i JOIN drugmaster_molecules m ON m.id=i.molecule_id WHERE i.version_id=f.id AND ` + moleculePrefix + `) THEN 0 ELSE 1 END,
- GREATEST(public.similarity(pv.search_key,?),COALESCE((SELECT max(public.similarity(m.search_key,?)) FROM drugmaster_formulation_ingredients i JOIN drugmaster_molecules m ON m.id=i.molecule_id WHERE i.version_id=f.id),0)) DESC,p.brand_name,p.manufacturer,p.version_id`
+ GREATEST(public.similarity(p.search_key,?),COALESCE((SELECT max(public.similarity(m.search_key,?)) FROM drugmaster_formulation_ingredients i JOIN drugmaster_molecules m ON m.id=i.molecule_id WHERE i.version_id=f.id),0)) DESC,p.brand_name,p.manufacturer,p.version_id`
 			args = append(args, ba...)
 			args = append(args, ma...)
 			args = append(args, key, key)
@@ -186,7 +186,7 @@ func (g stockProductGuard) WithCatalogueProduct(ctx context.Context, version uui
 		if err := tx.Exec(`SELECT pg_advisory_xact_lock_shared(?)`, publicationLock).Error; err != nil {
 			return stockproduct.ErrUnavailable
 		}
-		rows, err := catalogueProducts(tx, `WHERE p.version_id=? AND pv.status='active'`, version)
+		rows, err := catalogueProducts(tx, `WHERE p.version_id=? AND p.status='active'`, version)
 		if err != nil {
 			return stockproduct.ErrUnavailable
 		}

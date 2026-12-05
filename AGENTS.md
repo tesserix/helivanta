@@ -42,6 +42,12 @@ Before proposing a design, changing application code or reviewing healthcare beh
    [organization knowledge index](docs/domain/organization/README.md) and use the
    [organization access skill](.agents/skills/hms-organization-access/SKILL.md).
 
+For pharmacy or pharma-supply work, always read the
+[pharmacy domain atlas](docs/domain/pharmacy/README.md) and inspect its linked
+diagram before scoping the affected subdomain. Use its ownership boundaries and
+follow the linked contracts and India requirements; the atlas is a proposed domain
+map, not evidence of implementation or an approved operating policy.
+
 For release flags or pilot activation, also read the
 [release capability contract](docs/api/release-capabilities.md) and
 [operator runbook](docs/runbooks/feature-flags.md). A scoped acceptance pilot is

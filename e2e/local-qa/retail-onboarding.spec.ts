@@ -224,7 +224,10 @@ test("fresh independent pharmacy verifies, enrolls MFA, sets up an outlet and si
     ).status(),
   ).toBe(409);
   await expect(
-    page.getByText("Professional authority is not verified by this checklist.", { exact: true }),
+    page
+      .getByRole("region", { name: "Outlet setup evidence" })
+      .getByRole("listitem")
+      .filter({ hasText: "Professional authority is not verified by this checklist." }),
   ).toBeVisible();
 
   await signOut(page);

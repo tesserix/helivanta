@@ -1,0 +1,242 @@
+[
+  {
+    "step": "native current facts and unknown professional authority",
+    "result": "PASS; real owner facts, missing licence blocked, professional authority unknown",
+    "at": "2026-12-05T12:13:32.655Z"
+  },
+  {
+    "step": "native scope, permission and stale-account denials",
+    "result": "PASS; ungranted outlet404, distinct actual reviewer denied, stale tenant/account409",
+    "at": "2026-12-05T12:13:33.265Z"
+  },
+  {
+    "step": "native keyboard and long-name narrow layout",
+    "result": "FAILED; fixture retained",
+    "at": "2026-12-05T12:13:50.376Z"
+  },
+  {
+    "step": "controlled initial loading",
+    "result": "PASS; only readiness GET delayed; normal owner response retained; no fabricated completion",
+    "at": "2026-12-05T12:13:53.775Z"
+  },
+  {
+    "step": "controlled pending keyboard refresh",
+    "result": "FAILED; controlled UI scenario, not a real backend acceptance result",
+    "at": "2026-12-05T12:14:09.079Z"
+  },
+  {
+    "step": "native current facts and unknown professional authority",
+    "result": "PASS; real owner facts, missing licence blocked, professional authority unknown",
+    "at": "2026-12-05T12:20:04.208Z"
+  },
+  {
+    "step": "native scope, permission and stale-account denials",
+    "result": "PASS; ungranted outlet404, distinct actual reviewer denied, real foreign tenant404, stale tenant/account409",
+    "at": "2026-12-05T12:20:08.227Z"
+  },
+  {
+    "step": "native keyboard and long-name narrow layout",
+    "result": "PASS;390px reflow, real keyboard refresh200, named outlet and explicit unknown authority",
+    "at": "2026-12-05T12:20:10.815Z"
+  },
+  {
+    "step": "controlled initial loading",
+    "result": "PASS; only readiness GET delayed; normal owner response retained; no fabricated completion",
+    "at": "2026-12-05T12:20:12.529Z"
+  },
+  {
+    "step": "controlled pending keyboard refresh",
+    "result": "PASS; old facts withheld and duplicate refresh disabled until actual read completes",
+    "at": "2026-12-05T12:20:12.738Z"
+  },
+  {
+    "step": "controlled HTTP503 and safe recovery",
+    "result": "PASS; fault-injected readonly response; private facts hidden, permitted recovery only; normal data restored",
+    "at": "2026-12-05T12:20:12.909Z"
+  },
+  {
+    "step": "controlled HTTP409 and safe recovery",
+    "result": "PASS; fault-injected readonly response; private facts hidden, permitted recovery only; normal data restored",
+    "at": "2026-12-05T12:20:13.078Z"
+  },
+  {
+    "step": "controlled HTTP403 and safe recovery",
+    "result": "PASS; fault-injected readonly response; private facts hidden, permitted recovery only; normal data restored",
+    "at": "2026-12-05T12:20:14.778Z"
+  },
+  {
+    "step": "controlled HTTP404 and safe recovery",
+    "result": "PASS; fault-injected readonly response; private facts hidden, permitted recovery only; normal data restored",
+    "at": "2026-12-05T12:20:16.032Z"
+  },
+  {
+    "step": "settled browser after recovery",
+    "result": "PASS; actual normal owner response restored; no command/write was intercepted",
+    "at": "2026-12-05T12:20:16.113Z"
+  },
+  {
+    "step": "fresh isolated native owner for global sign-out",
+    "result": "PASS; new real signup/email/MFA/profile/outlet; separate person and pharmacy tenant",
+    "at": "2026-12-05T12:28:58.378Z"
+  },
+  {
+    "step": "native switch while an actual owner read is delayed",
+    "result": "PASS; actual switch withheld old facts before logout completed; late owner response could not repopulate; original session401",
+    "at": "2026-12-05T12:28:59.502Z"
+  },
+  {
+    "step": "separate reviewer's native password/MFA and new current context",
+    "result": "PASS; distinct native reviewer authenticated in its own pharmacy; no inherited owner administration or old outlet facts",
+    "at": "2026-12-05T12:29:02.950Z"
+  },
+  {
+    "step": "native outlet selection while the old actual source response is delayed",
+    "result": "FAILED; original source data and fixture retained",
+    "at": "2026-12-05T12:35:02.074Z"
+  },
+  {
+    "step": "native outlet selection while the old actual source response is delayed",
+    "result": "PASS; actual unlicensed\u2192independently reviewed outlet selection; late old read cancelled/ignored, new named scope and eligible fact retained",
+    "at": "2026-12-05T12:37:07.000Z"
+  },
+  {
+    "step": "native current facts and unknown professional authority",
+    "result": "PASS; real owner facts, missing licence blocked, professional authority unknown",
+    "at": "2026-12-05T12:42:33.502Z"
+  },
+  {
+    "step": "native scope, permission and stale-account denials",
+    "result": "PASS; ungranted outlet404, distinct actual reviewer denied, real foreign tenant404, stale tenant/account409",
+    "at": "2026-12-05T12:42:37.699Z"
+  },
+  {
+    "step": "native keyboard and long-name narrow layout",
+    "result": "PASS;390px reflow, real keyboard refresh200, named outlet and explicit unknown authority",
+    "at": "2026-12-05T12:42:39.129Z"
+  },
+  {
+    "step": "controlled initial loading",
+    "result": "PASS; only readiness GET delayed; normal owner response retained; no fabricated completion",
+    "at": "2026-12-05T12:42:40.901Z"
+  },
+  {
+    "step": "controlled pending keyboard refresh",
+    "result": "PASS; old facts withheld and duplicate refresh disabled until actual read completes",
+    "at": "2026-12-05T12:42:41.074Z"
+  },
+  {
+    "step": "controlled HTTP503 and safe recovery",
+    "result": "PASS; fault-injected readonly response; private facts hidden, permitted recovery only; normal data restored",
+    "at": "2026-12-05T12:42:41.244Z"
+  },
+  {
+    "step": "controlled HTTP409 and safe recovery",
+    "result": "PASS; fault-injected readonly response; private facts hidden, permitted recovery only; normal data restored",
+    "at": "2026-12-05T12:42:41.420Z"
+  },
+  {
+    "step": "controlled HTTP403 and safe recovery",
+    "result": "PASS; fault-injected readonly response; private facts hidden, permitted recovery only; normal data restored",
+    "at": "2026-12-05T12:42:43.149Z"
+  },
+  {
+    "step": "controlled HTTP404 and safe recovery",
+    "result": "PASS; fault-injected readonly response; private facts hidden, permitted recovery only; normal data restored",
+    "at": "2026-12-05T12:42:44.914Z"
+  },
+  {
+    "step": "settled browser after recovery",
+    "result": "PASS; actual normal owner response restored; no command/write was intercepted",
+    "at": "2026-12-05T12:42:45.011Z"
+  },
+  {
+    "step": "fresh isolated native owner for global sign-out",
+    "result": "PASS; new real signup/email/MFA/profile/outlet; separate person and pharmacy tenant",
+    "at": "2026-12-05T12:44:28.238Z"
+  },
+  {
+    "step": "native switch while an actual owner read is delayed",
+    "result": "PASS; actual switch withheld old facts before logout completed; late owner response could not repopulate; original session401",
+    "at": "2026-12-05T12:44:29.001Z"
+  },
+  {
+    "step": "separate reviewer's native password/MFA and new current context",
+    "result": "PASS; distinct native reviewer authenticated in its own pharmacy; no inherited owner administration or old outlet facts",
+    "at": "2026-12-05T12:44:31.347Z"
+  },
+  {
+    "step": "native outlet selection while the old actual source response is delayed",
+    "result": "PASS; actual unlicensed\u2192independently reviewed outlet selection; late old read cancelled/ignored, new named scope and eligible fact retained",
+    "at": "2026-12-05T12:44:34.146Z"
+  },
+  {
+    "step": "native current facts and unknown professional authority",
+    "result": "PASS; real owner facts, missing licence blocked, professional authority unknown",
+    "at": "2026-12-05T12:44:48.957Z"
+  },
+  {
+    "step": "native scope, permission and stale-account denials",
+    "result": "PASS; ungranted outlet404, distinct actual reviewer denied, real foreign tenant404, stale tenant/account409",
+    "at": "2026-12-05T12:44:52.430Z"
+  },
+  {
+    "step": "native keyboard and long-name narrow layout",
+    "result": "PASS;390px reflow, real keyboard refresh200, named outlet and explicit unknown authority",
+    "at": "2026-12-05T12:44:53.850Z"
+  },
+  {
+    "step": "controlled initial loading",
+    "result": "PASS; only readiness GET delayed; normal owner response retained; no fabricated completion",
+    "at": "2026-12-05T12:44:55.598Z"
+  },
+  {
+    "step": "controlled pending keyboard refresh",
+    "result": "PASS; old facts withheld and duplicate refresh disabled until actual read completes",
+    "at": "2026-12-05T12:44:55.933Z"
+  },
+  {
+    "step": "controlled HTTP503 and safe recovery",
+    "result": "PASS; fault-injected readonly response; private facts hidden, permitted recovery only; normal data restored",
+    "at": "2026-12-05T12:44:56.282Z"
+  },
+  {
+    "step": "controlled HTTP409 and safe recovery",
+    "result": "PASS; fault-injected readonly response; private facts hidden, permitted recovery only; normal data restored",
+    "at": "2026-12-05T12:44:56.504Z"
+  },
+  {
+    "step": "controlled HTTP403 and safe recovery",
+    "result": "PASS; fault-injected readonly response; private facts hidden, permitted recovery only; normal data restored",
+    "at": "2026-12-05T12:44:58.264Z"
+  },
+  {
+    "step": "controlled HTTP404 and safe recovery",
+    "result": "PASS; fault-injected readonly response; private facts hidden, permitted recovery only; normal data restored",
+    "at": "2026-12-05T12:45:00.652Z"
+  },
+  {
+    "step": "settled browser after recovery",
+    "result": "PASS; actual normal owner response restored; no command/write was intercepted",
+    "at": "2026-12-05T12:45:00.764Z"
+  },
+  {
+    "step": "fresh isolated native owner for global sign-out",
+    "result": "PASS; new real signup/email/MFA/profile/outlet; separate person and pharmacy tenant",
+    "at": "2026-12-05T12:46:43.053Z"
+  },
+  {
+    "step": "native switch while an actual owner read is delayed",
+    "result": "PASS; actual switch withheld old facts before logout completed; late owner response could not repopulate; original session401",
+    "at": "2026-12-05T12:46:44.701Z"
+  },
+  {
+    "step": "separate reviewer's native password/MFA and new current context",
+    "result": "PASS; distinct native reviewer authenticated in its own pharmacy; no inherited owner administration or old outlet facts",
+    "at": "2026-12-05T12:46:48.033Z"
+  },
+  {
+    "step": "native outlet selection while the old actual source response is delayed",
+    "result": "PASS; actual unlicensed\u2192independently reviewed outlet selection; late old read cancelled/ignored, new named scope and eligible fact retained",
+    "at": "2026-12-05T12:46:50.983Z"
+  }
+]

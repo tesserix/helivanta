@@ -18,7 +18,8 @@ type GovernanceEstablishmentScope struct {
 
 // GovernanceTopologyReference is current only during its guarded callback.
 type GovernanceTopologyReference struct {
-	HospitalCount int64
+	HospitalCount            int64
+	IndependentEmployerCount int64
 }
 
 // CurrentGovernanceTopologyGuard retains the owner topology gate during admission or use.

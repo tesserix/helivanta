@@ -455,21 +455,25 @@ type provisionalAdmission struct {
 // topology), the link waits for an independent reviewer as before. An owner's
 // proposal for their own account is never admitted provisionally.
 func (h *handlers) proposeProvisionalLoginLink(c *gin.Context, p authn.Principal, hospital, staffID, link uuid.UUID, subject string, create func(*gorm.DB, staff, *provisionalAdmission) error) (bool, error) {
+	return h.proposeProvisionalAccountLink(c, p, establishment{kind: hospitalEstablishmentKind, id: hospital}, staffID, link, subject, create)
+}
+
+func (h *handlers) proposeProvisionalAccountLink(c *gin.Context, p authn.Principal, root establishment, staffID, link uuid.UUID, subject string, create func(*gorm.DB, staff, *provisionalAdmission) error) (bool, error) {
+	hospital := root.id
 	guard, supported := h.governanceSources.(authz.GovernanceProvisionalLinkGuard)
 	if !supported || subject == p.Subject {
 		return false, nil
 	}
-	root := establishment{kind: hospitalEstablishmentKind, id: hospital}
 	called := false
 	err := guard.WithGovernanceProvisionalLink(c.Request.Context(), authz.GovernanceSourceRequest{
 		Principal: p, Capability: authz.GovernanceAccountLinkReview,
-		Scope: authz.GovernanceEstablishmentScope{TenantID: p.TenantID, Kind: hospitalEstablishmentKind, ID: &hospital},
+		Scope: authz.GovernanceEstablishmentScope{TenantID: p.TenantID, Kind: root.kind, ID: &hospital},
 	}, func(commandCtx context.Context, source authz.GovernanceSourceEvidence, recorder authz.ProvisionalLinkRecorder) error {
 		called = true
 		if source.Kind != authz.GovernanceOwnerSource || source.OwnerCount != 1 || recorder == nil || !validLoginReviewSource(p, root, source) {
 			return authz.ErrScopedAuthorizationUnavailable
 		}
-		proof, err := json.Marshal(map[string]any{"capability": "workforce.account_link.provisional", "kind": source.Kind, "owner_count": source.OwnerCount, "owner_membership_id": source.OwnerMembershipID, "tenant_id": p.TenantID, "employer_kind": hospitalEstablishmentKind, "employer_id": hospital, "staff_id": staffID, "link_id": link, "actor_subject": p.Subject, "expires_at": source.ExpiresAt})
+		proof, err := json.Marshal(map[string]any{"capability": "workforce.account_link.provisional", "kind": source.Kind, "owner_count": source.OwnerCount, "owner_membership_id": source.OwnerMembershipID, "tenant_id": p.TenantID, "employer_kind": root.kind, "employer_id": hospital, "staff_id": staffID, "link_id": link, "actor_subject": p.Subject, "expires_at": source.ExpiresAt})
 		if err != nil {
 			return err
 		}
@@ -480,11 +484,25 @@ func (h *handlers) proposeProvisionalLoginLink(c *gin.Context, p authn.Principal
 			if err := tx.Exec(`SELECT set_config('app.workforce_login_link_access','authorized',true),set_config('app.workforce_login_link_command','manage',true)`).Error; err != nil {
 				return err
 			}
-			if err := requireStaffAccess(tx, p.TenantID, hospital, true); err != nil {
+			if root.kind != hospitalEstablishmentKind {
+				if err := root.requireKind(tx, p.TenantID); err != nil {
+					return err
+				}
+				if err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtextextended(?,0))`, "workforce.independent_identity:"+p.TenantID+":"+hospital.String()).Error; err != nil {
+					return err
+				}
+				if err := lockDirectoryManager(tx, p, hospital); err != nil {
+					return err
+				}
+			} else if err := requireStaffAccess(tx, p.TenantID, hospital, true); err != nil {
 				return err
 			}
 			var person staff
-			if err := tx.Table("workforce_staff").Select(staffColumns).Where("tenant_id=? AND hospital_id=? AND id=?", p.TenantID, hospital, staffID).Clauses(clause.Locking{Strength: "UPDATE"}).Take(&person).Error; err != nil {
+			columns := staffColumns
+			if root.kind != hospitalEstablishmentKind {
+				columns += ",version"
+			}
+			if err := tx.Table("workforce_staff").Select(columns).Where("tenant_id=? AND hospital_id=? AND id=?", p.TenantID, hospital, staffID).Clauses(clause.Locking{Strength: "UPDATE"}).Take(&person).Error; err != nil {
 				return err
 			}
 			return create(tx, person, admission)

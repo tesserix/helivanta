@@ -57,6 +57,9 @@ func (g *governanceTopologyGuard) WithGovernanceTopology(ctx context.Context, sc
 		if err := tx.Table("workforce_hospitals").Where("tenant_id=? AND establishment_kind='hospital'", scope.TenantID).Count(&ref.HospitalCount).Error; err != nil {
 			return errors.Join(authz.ErrScopedAuthorizationUnavailable, err)
 		}
+		if err := tx.Table("workforce_hospitals").Where("tenant_id=? AND establishment_kind IN ('pharmacy','supplier')", scope.TenantID).Count(&ref.IndependentEmployerCount).Error; err != nil {
+			return errors.Join(authz.ErrScopedAuthorizationUnavailable, err)
+		}
 		return action(ctx, ref)
 	})
 }

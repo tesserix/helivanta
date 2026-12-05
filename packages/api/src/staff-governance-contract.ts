@@ -242,6 +242,7 @@ export const LoginLinkReviewNoticeContract = z
   .object({
     id: identifier,
     tenant_id: identifier,
+    employer_kind: z.enum(["hospital", "pharmacy", "supplier"]).optional(),
     employer_id: identifier,
     staff_id: identifier,
     link_id: identifier,

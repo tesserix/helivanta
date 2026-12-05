@@ -87,6 +87,32 @@ do not claim these data arrive through today's feed.
 
 ## Proposed search contract
 
+The next additive pack-search slice keeps `q` and the 20-result bound, and accepts
+optional `form`, `strength_value`, `strength_unit`, `per_value`, `per_unit` query
+fields on the existing outlet medicine-master search. Filter before the SQL limit
+against the current effective formulation, never a client-side subset of the
+first 20 rows. `form` uses the existing source's closed dose-form vocabulary.
+Strength requires a positive exact decimal value and its supported source unit;
+denominator value/unit must be supplied together and only with strength. A plain
+strength matches an ingredient without a denominator; a concentration query
+matches both numerator and denominator exactly. All filters apply to one
+ingredient row, not a strength from one ingredient and a denominator from another.
+Decimal spelling such as `500.0` has the same value as `500`; no unit conversion
+or therapeutic-equivalence inference is performed. Form may be used alone.
+`q` still searches brand/ingredient prefix or exact valid GTIN; filters also apply
+to GTIN results. Unknown, repeated, empty, unsupported or incomplete filters are
+400 `invalid_request`, valid no-match is an empty list, and existing scope and
+unavailable-owner errors remain unchanged. Existing `q`-only callers and barcode
+lookup retain their behavior. Search does not grant current supply eligibility.
+
+Use `contracts/stock-products.json` for the generated optional query model and
+accepted form/strength/denominator vocabularies. Move existing source vocabulary
+values into that canonical input rather than maintaining a second UI list.
+Preserve strict owner validation and exact publication/commit admission; search
+results remain a selection snapshot. UI fields must make the numerator and
+optional denominator explicit, expose validation/retry states, and retain all
+structured comparison facts from the pack-identity slice.
+
 Preserve the existing `q` call and 20-result bound. Add only reviewed explicit
 filters for form and strength, with closed supported units and exact decimal
 normalization matching the owner. Combination/concentration queries require

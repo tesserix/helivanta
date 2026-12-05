@@ -62,6 +62,11 @@ func TestOutletMedicineImportThroughGlobalAPIPinsIdentityAndRejectsStaleOrUnauth
 	require.NoError(t, json.Unmarshal([]byte(call("GET", search, "editor", "", 200)), &found))
 	require.Len(t, found.Data, 1)
 	source := found.Data[0]
+	var filtered struct {
+		Data []stockproduct.CatalogueProduct
+	}
+	require.NoError(t, json.Unmarshal([]byte(call("GET", search+"&form=capsule&strength_value=500.0&strength_unit=mg", "editor", "", 200)), &filtered))
+	require.Equal(t, found.Data, filtered.Data, "exact form and strength filters preserve the current source versions")
 	command := fmt.Sprintf(`{"version_id":%q,"formulation_version_id":%q,"currency":"INR","mrp_minor":12500}`, source.VersionID, source.FormulationVersionID)
 	path := root + "/catalogue/products/" + product.String()
 	call("PUT", path+"/from-drugmaster", "reader", command, 404)

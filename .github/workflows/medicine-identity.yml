@@ -12,6 +12,10 @@ on:
       - "scripts/seed-clinical-e2e.mjs"
       - "e2e/fixtures/opd-drugs.json"
       - "e2e/tests/medicine-pack-identity.spec.ts"
+      - "backend/internal/modules/drugmaster/**"
+      - "backend/internal/modules/pharmacy/drug_catalogue*"
+      - "backend/internal/globalapi/drug_catalogue*"
+      - "backend/pkg/stockproduct/**"
       - ".github/workflows/medicine-identity.yml"
 permissions:
   contents: read
@@ -43,3 +47,23 @@ jobs:
           pnpm --filter @helivanta/shell lint
           pnpm --dir e2e type-check
           pnpm --dir e2e lint
+  catalogue-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Current pack identity through Global API and owner persistence
+        run: go test -race -v -count=1 -timeout 30m ./internal/globalapi -run '^TestOutletMedicineImportThroughGlobalAPIPinsIdentityAndRejectsStaleOrUnauthorizedCommands$'
+      - name: Published catalogue search and composition
+        run: go test -race -v -count=1 -timeout 10m ./internal/modules/drugmaster -run '^TestOutletCatalogue'
+      - name: Registry contract documentation
+        run: |
+          go run ./cmd/contractdocs
+          go run ./cmd/contractdocs -check

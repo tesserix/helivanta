@@ -88,6 +88,18 @@
       "gtin": null,
       "hsn_code": "30049099",
       "status": "active"
+    },
+    {
+      "code": "TEST-PACK-COMPARE-TABLET",
+      "formulation": "TEST-E2E-TABLET",
+      "valid_from": "2020-01-01",
+      "brand_name": "TEST Pack comparison",
+      "manufacturer": "TEST Pack Maker C",
+      "pack_size": 10,
+      "unit_of_issue": "tablet",
+      "gtin": null,
+      "hsn_code": "30049099",
+      "status": "active"
     }
   ]
 }

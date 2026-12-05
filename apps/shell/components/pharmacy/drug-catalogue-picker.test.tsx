@@ -167,3 +167,53 @@ it("sends the selected form and exact strength and denominator as source search 
     per_unit: "mL",
   });
 });
+
+it("keeps incomplete and non-positive filters local and lets the user correct them", async () => {
+  const fetcher = vi.fn(async () => new Response(JSON.stringify({ data: [] })));
+  vi.stubGlobal("fetch", fetcher);
+  renderWithProviders(<DrugCataloguePicker scope={scope} onSaved={vi.fn()} />);
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Medicine name, composition or barcode"), "TEST");
+  const strength = screen.getByLabelText("Strength value", { exact: true });
+  await user.type(strength, "125.5");
+  await user.click(screen.getByRole("button", { name: "Search medicines", exact: true }));
+  expect(await screen.findByText("Enter both a strength value and its unit.")).toBeVisible();
+  expect(fetcher).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("combobox", { name: "Strength unit", exact: true }));
+  await user.click(await screen.findByRole("option", { name: "mg", exact: true }));
+  await user.clear(strength);
+  await user.type(strength, "0");
+  await user.click(screen.getByRole("button", { name: "Search medicines", exact: true }));
+  expect(await screen.findByText("Enter a positive strength.")).toBeVisible();
+  expect(fetcher).not.toHaveBeenCalled();
+  await user.clear(strength);
+  await user.type(strength, "125.5");
+  await user.type(screen.getByLabelText("Per quantity", { exact: true }), "5");
+  await user.click(screen.getByRole("button", { name: "Search medicines", exact: true }));
+  expect(await screen.findByText("Enter both the per quantity and its unit.")).toBeVisible();
+  expect(fetcher).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("combobox", { name: "Per unit", exact: true }));
+  await user.click(await screen.findByRole("option", { name: "mL", exact: true }));
+  await user.click(screen.getByRole("button", { name: "Search medicines", exact: true }));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+  expect(await screen.findByRole("status")).toHaveTextContent("No published medicines match");
+});
+
+it("hides a prior choice when the draft no longer matches the submitted search", async () => {
+  const fetcher = vi.fn(async () => new Response(JSON.stringify({ data: [medicine] })));
+  vi.stubGlobal("fetch", fetcher);
+  renderWithProviders(<DrugCataloguePicker scope={scope} onSaved={vi.fn()} />);
+  const user = userEvent.setup();
+  const query = screen.getByLabelText("Medicine name, composition or barcode");
+  await user.type(query, "TEST");
+  await user.click(screen.getByRole("button", { name: "Search medicines", exact: true }));
+  await user.click(await screen.findByRole("button", { name: /TEST medicine/ }));
+  expect(screen.getByRole("button", { name: "Add selected medicine", exact: true })).toBeVisible();
+  await user.clear(query);
+  await user.type(query, "different query");
+  expect(
+    screen.queryByRole("button", { name: "Add selected medicine", exact: true }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /TEST medicine/ })).not.toBeInTheDocument();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});

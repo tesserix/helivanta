@@ -1,7 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import type { PharmacyProduct } from "@helivanta/api";
 import { CatalogueProductContract } from "@helivanta/api/stock-product-contract";
 import { api, freshOutlet } from "./support/pharmacy";
+
+async function choose(page: Page, label: string, option: string) {
+  await page.getByRole("combobox", { name: label, exact: true }).click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+}
 
 for (const viewport of [
   { width: 1440, height: 1000 },
@@ -18,7 +23,7 @@ for (const viewport of [
       `${outlet}/catalogue/drugmaster?q=${encodeURIComponent("TEST Pack comparison")}`,
     );
     const choices = CatalogueProductContract.array().parse(search.data);
-    expect(choices).toHaveLength(2);
+    expect(choices).toHaveLength(3);
     const selected = choices.find((choice) => choice.pack_size === 100)!;
     expect(selected.manufacturer).toBe("TEST Pack Maker A");
     expect(selected.unit_of_issue).toBe("mL");
@@ -31,13 +36,43 @@ for (const viewport of [
     await page
       .getByLabel("Medicine name, composition or barcode", { exact: true })
       .fill("TEST Pack comparison");
+    await choose(page, "Dose form", "solution");
+    await page.getByLabel("Strength value", { exact: true }).fill("125.5");
+    await choose(page, "Strength unit", "mg");
+    await page.getByLabel("Per quantity", { exact: true }).fill("5");
+    await choose(page, "Per unit", "mL");
+    const searched = page.waitForResponse(
+      (response) =>
+        response.request().method() === "GET" &&
+        new URL(response.url()).pathname.endsWith("/catalogue/drugmaster"),
+    );
     await page.getByRole("button", { name: "Search medicines", exact: true }).click();
+    const searchResponse = await searched;
+    expect(searchResponse.status(), await searchResponse.text()).toBe(200);
+    expect(Object.fromEntries(new URL(searchResponse.url()).searchParams)).toEqual({
+      q: "TEST Pack comparison",
+      form: "solution",
+      strength_value: "125.5",
+      strength_unit: "mg",
+      per_value: "5",
+      per_unit: "mL",
+    });
+    const matching = CatalogueProductContract.array().parse((await searchResponse.json()).data);
+    expect(matching.map((pack) => pack.version_id).sort()).toEqual(
+      choices
+        .filter((pack) => pack.dose_form === "solution")
+        .map((pack) => pack.version_id)
+        .sort(),
+    );
+    expect(matching).toHaveLength(2);
+    expect((await api(page, "GET", `${outlet}/catalogue/products?limit=20`)).data).toHaveLength(0);
 
     const choice = page.getByRole("button", {
       name: "TEST Pack comparison · TEST Pack comparison solution · 100 mL · TEST Pack Maker A",
       exact: true,
     });
     await expect(choice).toBeVisible();
+    await expect(page.getByRole("button", { name: /TEST Pack Maker C/ })).toHaveCount(0);
     await expect(
       page.getByRole("button", {
         name: "TEST Pack comparison · TEST Pack comparison solution · 200 mL · TEST Pack Maker B",
@@ -86,5 +121,6 @@ for (const viewport of [
     expect(retained.drug_master).toEqual(selected);
     expect(retained.pack_size).toBe(100);
     expect(retained.unit_of_issue).toBe("mL");
+    expect((await api(page, "GET", `${outlet}/catalogue/products?limit=20`)).data).toHaveLength(1);
   });
 }

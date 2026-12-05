@@ -130,7 +130,15 @@ the result bound, and an ingredient-name query cannot borrow another ingredient'
 strength or denominator. The detailed proposed wire and precision contract is in
 the technical specification. The first real Global API assertion failed with
 400 instead of 200 before implementation (run `47519654164`, job `145672907192`).
-Final-head hosted validation and the new UI filter controls remain pending.
+The UI candidate now includes canonical form/unit choices, exact decimal fields,
+value/unit-pair and positivity errors, and hides previous results/selection while
+the edited draft differs from the submitted query. Component coverage includes
+correcting incomplete filters without sending invalid requests. The desktop and
+390px browser cases now verify the actual filtered API response excludes a
+different-form pack, no product is created by
+search, and exactly one selected pack is retained by the owner after adoption.
+Final-head hosted validation remains pending. This does not complete fuzzy
+matching, account-switch acceptance, full formulary governance or linked stories.
 
 ## Dataset contract and acquisition gate
 

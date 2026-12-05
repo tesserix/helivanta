@@ -107,6 +107,13 @@ owning handler's contract. See [operations](../../drugmaster.md),
 [Global API boundary](../../api/global-connector.md) and
 [technical contract decisions](../../superpowers/specs/2026-12-05-medicine-identity-formulary.md).
 
+The pack-comparison candidate in PR #2051 displays the source's structured
+ingredient strengths and concentration denominators, dose form and route beside
+each search choice before selection. Screen-reader descriptions bind those facts
+to the corresponding choice, and long choice labels can wrap. It uses the current
+source payload without calculating dose, converting units or changing import
+identity. Hosted final-head and browser acceptance remain separate evidence.
+
 ## Dataset contract and acquisition gate
 
 Existing `ReleaseFile` is a strict **delta**, not a vendor response format. It

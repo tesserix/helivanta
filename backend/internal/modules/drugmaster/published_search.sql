@@ -21,6 +21,19 @@ CREATE INDEX drugmaster_published_molecule_prefix ON drugmaster_published_molecu
 REVOKE ALL ON drugmaster_published_product_search,drugmaster_published_molecule_search FROM PUBLIC,hms_app,helivanta_drug_stager,helivanta_drug_approver;
 GRANT SELECT ON drugmaster_published_product_search,drugmaster_published_molecule_search TO hms_app,helivanta_drug_approver;
 GRANT INSERT ON drugmaster_published_product_search,drugmaster_published_molecule_search TO helivanta_drug_approver;
+ALTER TABLE drugmaster_published_product_search ENABLE ROW LEVEL SECURITY;
+ALTER TABLE drugmaster_published_product_search FORCE ROW LEVEL SECURITY;
+ALTER TABLE drugmaster_published_molecule_search ENABLE ROW LEVEL SECURITY;
+ALTER TABLE drugmaster_published_molecule_search FORCE ROW LEVEL SECURITY;
+-- Every stored key is already published; source guards protect the insert.
+CREATE POLICY drugmaster_published_key_read ON drugmaster_published_product_search
+ FOR SELECT TO hms_app,helivanta_drug_approver USING (true);
+CREATE POLICY drugmaster_published_key_read ON drugmaster_published_molecule_search
+ FOR SELECT TO hms_app,helivanta_drug_approver USING (true);
+CREATE POLICY drugmaster_publish_key ON drugmaster_published_product_search
+ FOR INSERT TO helivanta_drug_approver WITH CHECK (true);
+CREATE POLICY drugmaster_publish_key ON drugmaster_published_molecule_search
+ FOR INSERT TO helivanta_drug_approver WITH CHECK (true);
 
 CREATE FUNCTION drugmaster_published_product_search_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog,public AS $$
@@ -84,6 +97,8 @@ CREATE POLICY drugmaster_search_backfill ON drugmaster_releases FOR SELECT TO CU
 CREATE POLICY drugmaster_search_backfill ON drugmaster_product_versions FOR SELECT TO CURRENT_USER USING (true);
 CREATE POLICY drugmaster_search_backfill ON drugmaster_molecules FOR SELECT TO CURRENT_USER USING (true);
 CREATE POLICY drugmaster_search_backfill ON drugmaster_formulation_ingredients FOR SELECT TO CURRENT_USER USING (true);
+CREATE POLICY drugmaster_search_backfill ON drugmaster_published_product_search FOR ALL TO CURRENT_USER USING (true) WITH CHECK (true);
+CREATE POLICY drugmaster_search_backfill ON drugmaster_published_molecule_search FOR ALL TO CURRENT_USER USING (true) WITH CHECK (true);
 INSERT INTO drugmaster_published_product_search(version_id,product_id,search_key)
  SELECT v.id,v.product_id,v.search_key FROM drugmaster_product_versions v
  JOIN drugmaster_releases r ON r.id=v.release_id WHERE r.status='published';
@@ -95,3 +110,5 @@ DROP POLICY drugmaster_search_backfill ON drugmaster_releases;
 DROP POLICY drugmaster_search_backfill ON drugmaster_product_versions;
 DROP POLICY drugmaster_search_backfill ON drugmaster_molecules;
 DROP POLICY drugmaster_search_backfill ON drugmaster_formulation_ingredients;
+DROP POLICY drugmaster_search_backfill ON drugmaster_published_product_search;
+DROP POLICY drugmaster_search_backfill ON drugmaster_published_molecule_search;

@@ -130,3 +130,17 @@ registration and the unchanged adoption guard's whole file. These changes confer
 no Staff employment, professional, clinical or licensed-content authority.
 Full reader-plan, publication/rollback/backfill, Global API and browser evidence,
 required checks and complete supported-model acceptance remain open.
+
+The first hosted projection run (47542598034/job 145744007089) stopped at the
+schema audit, before API assertions: the two new global tables were not in the
+explicit tenantless reference list. They are now classified by exact table name,
+with the same global published-reference rationale as their owners. The audit
+implementation and unrelated table checks are unchanged; declaring either table
+as a directed tenant-write destination remains refused by the existing checker.
+Both projections also enable and force RLS, preserving the existing all-catalogue
+invariant. Published-key reads have a true policy because every stored row is
+already published; only the existing approver has an insert policy and the
+canonical-source insert guards still apply. The migration owner's temporary
+projection backfill policies are removed in the same transaction. The catalogue
+read-only test now checks all nine tables, retaining every forced-RLS and app
+SELECT-only assertion. Fresh hosted execution is still required.

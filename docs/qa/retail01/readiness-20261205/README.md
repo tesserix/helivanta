@@ -99,3 +99,33 @@ pending and recovery states are visible. Scoped UI component/parent tests passed
 - [06-native-account-transition](screenshots/06-native-account-transition.png)
 - [07-native-next-account](screenshots/07-native-next-account.png)
 - [08-native-current-outlet-after-late-response](screenshots/08-native-current-outlet-after-late-response.png)
+
+## Local evidence runner recovery — 6 December (Australia/Melbourne)
+
+The subsequent #2059 native Staff acceptance reproduced a runner defect before
+browser startup: a shared worktree path did not match Compose's canonical working
+path, and recreating every helper with the host UID broke rootless Podman bind
+mounts. The corrected runner resolves the shared workspace, preserves explicitly
+supplied runtime IDs, and recreates only its five stateless application services
+with `--no-deps`. Existing databases and helper services stay in place. The normal
+local services and temporary role cleanup were verified after a successful run.
+
+In the explicitly authorized rootless Podman development environment, the caller
+uses `LOCAL_RUNTIME_UID=0 LOCAL_RUNTIME_GID=0` for its existing private VM bind
+mounts. This is the mapped development container user, not a product role or a
+production deployment change. Identity passwords/MFA and the configured master
+key are retained. Never publish the private environment or logs.
+
+The optional `HELIVANTA_LOCAL_QA_EVIDENCE_CONFIG` selects a native QA configuration;
+its default remains `e2e/playwright.local-evidence.config.ts`. #2059's two-case
+native reviewer suite passed34.1s with a fresh synthetic evidence cycle; namespace
+and master-key helper tests passed4/4. A run with the default configuration is
+recorded separately before this evidence layer is merged.
+
+The default runner regression then passed **1 native test /3.4m**, exit0, with two
+fresh native retail owners, exact retained-byte download, maker self-review409 and
+foreign-tenant file denial. Normal local services were restored and the evidence
+fixture stopped. A direct local catalogue read confirmed the restricted test
+worker has `rolcanlogin=false` and its password is cleared. No account password,
+MFA reset, broad role or production service was changed. Public application builds
+remain the recorded runtime; no build or production rollout is inferred here.

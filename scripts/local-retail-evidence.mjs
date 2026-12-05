@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, openSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
@@ -7,7 +7,7 @@ import { localMasterKey } from "./lib/local-master-key.mjs";
 import { nativeMFAIdentityEnvironment } from "./ci/native-mfa-identity-env.mjs";
 import { detachLocalAppContainers } from "./lib/local-namespace.mjs";
 const source = fileURLToPath(new URL("../", import.meta.url));
-const root = path.join(source, ".local-qa/compose-workspace");
+const root = realpathSync(path.join(source, ".local-qa/compose-workspace"));
 const state = path.join(root, ".local-qa");
 const logroot = path.join(state, `retail-evidence-${Date.now()}`);
 mkdirSync(logroot, { recursive: true, mode: 0o700 });
@@ -23,8 +23,8 @@ const environment = {
   ADMIN_DATABASE_URL: "postgres://helivanta:helivanta@127.0.0.1:25432/helivanta?sslmode=disable",
   LOCAL_RUNTIME_ENV_FILE: path.join(state, "compose.env"),
   LOCAL_ONBOARDING_DIR: path.join(state, "local-onboarding"),
-  LOCAL_RUNTIME_UID: String(process.getuid()),
-  LOCAL_RUNTIME_GID: String(process.getgid()),
+  LOCAL_RUNTIME_UID: process.env.LOCAL_RUNTIME_UID ?? String(process.getuid()),
+  LOCAL_RUNTIME_GID: process.env.LOCAL_RUNTIME_GID ?? String(process.getgid()),
   HELIVANTA_DEV_ZITADEL_MASTERKEY: localMasterKey(root, process.env),
 };
 Object.assign(environment, nativeMFAIdentityEnvironment(root, environment));
@@ -43,6 +43,7 @@ const fixture = spawn(process.execPath, ["scripts/e2e-evidence-provider.mjs"], {
   ],
 });
 const base = ["compose", "-f", "docker-compose.dev.yml", "-f", "compose.local.yml"];
+const applications = ["identity-owner", "identity-provisioner", "api", "global-api", "ingress"];
 let configured = false;
 function compose(args, log) {
   const fd = openSync(path.join(logroot, log), "w", 0o600);
@@ -94,12 +95,13 @@ try {
       "-f",
       overlay,
       "up",
+      "--no-deps",
       "--no-build",
       "-d",
       "--wait",
       "--wait-timeout",
       "180",
-      "ingress",
+      ...applications,
     ],
     "enable.log",
   );
@@ -107,7 +109,13 @@ try {
   const fd = openSync(path.join(logroot, "browser.log"), "w", 0o600);
   const test = spawnSync(
     "pnpm",
-    ["exec", "playwright", "test", "--config", "e2e/playwright.local-evidence.config.ts"],
+    [
+      "exec",
+      "playwright",
+      "test",
+      "--config",
+      process.env.HELIVANTA_LOCAL_QA_EVIDENCE_CONFIG ?? "e2e/playwright.local-evidence.config.ts",
+    ],
     {
       cwd: source,
       env: environment,
@@ -123,7 +131,17 @@ try {
     if (configured) {
       detachLocalAppContainers(root, environment);
       compose(
-        [...base, "up", "--no-build", "-d", "--wait", "--wait-timeout", "180", "ingress"],
+        [
+          ...base,
+          "up",
+          "--no-deps",
+          "--no-build",
+          "-d",
+          "--wait",
+          "--wait-timeout",
+          "180",
+          ...applications,
+        ],
         "restore.log",
       );
     }

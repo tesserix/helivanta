@@ -60,7 +60,7 @@ Candidate command, only when local runtime validation is authorized:
 ```sh
 LOCAL_RUNTIME_UID=0 LOCAL_RUNTIME_GID=0 \
 HELIVANTA_LOCAL_QA_EVIDENCE_CONFIG=e2e/playwright.local-licence-recovery.config.ts \
-node scripts/local-retail-evidence.mjs
+HELIVANTA_LOCAL_QA_FRESH_EVIDENCE=1 node scripts/local-retail-evidence.mjs
 ```
 
 This continuation did not execute that command, start local applications/databases/
@@ -72,3 +72,9 @@ Hosted type/lint/build checks and actual native execution remain pending. The pr
 shared reviewer implementation's recorded2-case native pass is baseline evidence
 only; it does not prove this refactor or the new race. Keep both PRs draft and #2058
 open until current-source acceptance, screenshots and cleanup evidence are recorded.
+
+An explicit fresh evidence cycle archives a completed private run, preserves its
+original declaration/decision and reuses the retained native recipients for a new
+TEST declaration/image/race. It refuses to replace an incomplete run; recover that
+original outcome and restore authority first. A repeat does not claim new recipient
+creation or durability of bytes from a stopped emulator.

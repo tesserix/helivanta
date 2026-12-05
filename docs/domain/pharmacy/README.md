@@ -129,6 +129,19 @@ retains the complete linked story scope under
 [Technical specification](../../superpowers/specs/2026-12-05-medicine-identity-formulary.md) ·
 [Implementation plan and 22-case matrix](../../superpowers/plans/2026-12-05-medicine-identity-formulary.md)
 
+### 03 — Demand, suppliers and procurement
+
+The [end-to-end journey and source review](demand-suppliers-procurement.md)
+connects demand, eligible supplier/quote selection, requisition/approval, purchase
+commitment, delivery, receiving and financial reconciliation. The
+[editable tldraw page](https://www.tldraw.com/f/KQmhYndo8qv7HvqGWyRsO?d=v-100.-100.2200.3500.OV0IPzjmXLeja7LI-lIjU)
+contains the current/proposed API and database map. The
+[technical specification](../../superpowers/specs/2026-12-06-pharmacy-procurement.md)
+and [dependent delivery / acceptance plan](../../superpowers/plans/2026-12-06-pharmacy-procurement.md)
+retain epic #1991, closure #2013 and canonical implementation stories #1144,
+#1000, #1001 and #490. This is a proposed design; retail buyer scope, complete
+procurement functionality and actual supported-model acceptance remain open.
+
 Snapshot: 5 December 2026; source baseline `d770e492`. This foundation does not
 establish completed software, a licensed/current Indian dataset, clinical policy
 approval or supported-model live acceptance. Those cases remain open.

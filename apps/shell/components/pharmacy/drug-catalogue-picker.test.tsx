@@ -279,3 +279,33 @@ it.each([
   expect(screen.queryByRole("button", { name: /TEST medicine ·/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Add selected medicine" })).not.toBeInTheDocument();
 });
+
+it("preserves an entered local item code when adopting the deliberately selected medicine", async () => {
+  const saved = vi.fn();
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes("/catalogue/drugmaster?"))
+      return new Response(
+        JSON.stringify({ data: [medicine], matching: "prefix", truncated: false }),
+      );
+    expect(url).toContain("/from-drugmaster");
+    expect(JSON.parse(init?.body as string)).toEqual({
+      version_id: id,
+      formulation_version_id: id,
+      currency: "INR",
+      mrp_minor: 0,
+      sku: "TEST.MOX-500",
+    });
+    return new Response(JSON.stringify({ id, sku: "TEST.MOX-500", drug_master: medicine }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  renderWithProviders(<DrugCataloguePicker scope={scope} onSaved={saved} />);
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Medicine name, composition or barcode"), "TEST");
+  await user.click(screen.getByRole("button", { name: "Search medicines" }));
+  await user.click(await screen.findByRole("button", { name: /TEST medicine ·/ }));
+  await user.type(screen.getByLabelText("Local item code (optional)"), " test.mox-500 ");
+  await user.click(screen.getByRole("button", { name: "Add selected medicine" }));
+  await waitFor(() =>
+    expect(saved).toHaveBeenCalledWith({ id, sku: "TEST.MOX-500", drug_master: medicine }),
+  );
+});

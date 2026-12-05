@@ -83,7 +83,7 @@ func TestOutletMedicineImportThroughGlobalAPIPinsIdentityAndRejectsStaleOrUnauth
 	for _, suffix := range []string{"&form=", "&form=capsule&form=tablet", "&unknown=value", "&strength_value=500", "&strength_unit=mg", "&per_value=5&per_unit=mL", "&strength_value=500&strength_unit=mg&per_value=5"} {
 		call("GET", search+suffix, "editor", "", 400)
 	}
-	command := fmt.Sprintf(`{"version_id":%q,"formulation_version_id":%q,"currency":"INR","mrp_minor":12500}`, source.VersionID, source.FormulationVersionID)
+	command := fmt.Sprintf(`{"version_id":%q,"formulation_version_id":%q,"currency":"INR","mrp_minor":12500,"sku":"TEST.MOX-500"}`, source.VersionID, source.FormulationVersionID)
 	path := root + "/catalogue/products/" + product.String()
 	call("PUT", path+"/from-drugmaster", "reader", command, 404)
 	call("PUT", path+"/from-drugmaster", "foreign", command, 404)
@@ -96,6 +96,10 @@ func TestOutletMedicineImportThroughGlobalAPIPinsIdentityAndRejectsStaleOrUnauth
 	require.JSONEq(t, first, call("PUT", path+"/from-drugmaster", "editor", command, 200))
 	var result map[string]any
 	require.NoError(t, json.Unmarshal([]byte(first), &result))
+	require.Equal(t, "TEST.MOX-500", result["sku"], "adoption preserves the outlet's chosen local item code atomically with the exact medicine identity")
+	call("PUT", path+"/from-drugmaster", "editor", strings.Replace(command, "TEST.MOX-500", "TEST.OTHER", 1), 409)
+	call("PUT", path+"/from-drugmaster", "editor", strings.Replace(command, `,"sku":"TEST.MOX-500"`, "", 1), 409)
+
 	link := result["drug_master"].(map[string]any)
 	require.Equal(t, source.VersionID.String(), link["version_id"])
 	require.Equal(t, source.FormulationVersionID.String(), link["formulation_version_id"])

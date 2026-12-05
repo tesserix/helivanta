@@ -18,6 +18,8 @@ on:
       - "backend/internal/modules/pharmacy/barcodes*"
       - "backend/internal/globalapi/drug_catalogue*"
       - "backend/pkg/stockproduct/**"
+      - "backend/pkg/tenantdb/concurrent_indexes*"
+      - "backend/pkg/tenantdb/types.go"
       - ".github/workflows/medicine-identity.yml"
 permissions:
   contents: read
@@ -72,6 +74,8 @@ jobs:
         run: go test -race -v -count=1 -timeout 15m ./internal/modules/drugmaster
       - name: Source reference wire models
         run: go test -race -v -count=1 ./pkg/stockproduct
+      - name: Concurrent migration safety and compatibility
+        run: go test -race -v -count=1 -timeout 15m ./pkg/tenantdb -run 'Concurrent|Migration|Migrate'
       - name: Registry contract documentation
         run: |
           go run ./cmd/contractdocs

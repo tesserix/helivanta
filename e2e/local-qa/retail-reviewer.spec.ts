@@ -42,6 +42,7 @@ async function privateSession(page: Page, path: string) {
 async function safeScreenshot(page: Page, name: string) {
   mkdirSync(".local-qa/retail01-reviewer-screenshots", { recursive: true, mode: 0o700 });
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  await expect(page.getByText("Checking current member names…", { exact: true })).toHaveCount(0);
   await page.screenshot({
     path: `.local-qa/retail01-reviewer-screenshots/${name}.png`,
     fullPage: true,
@@ -874,6 +875,7 @@ async function verifyLicenceReview(browser: Browser) {
     await expect(reviewer.locator("summary").filter({ hasText: licence.number })).toBeVisible();
     await reviewer.locator("summary").filter({ hasText: licence.number }).click();
     await reviewer.locator("details").filter({ hasText: licence.number }).scrollIntoViewIfNeeded();
+    await expect(reviewer.getByText("Loading image status…", { exact: true })).toHaveCount(0);
     await safeScreenshot(reviewer, "08-independent-licence-review-retained");
     record(
       stage,

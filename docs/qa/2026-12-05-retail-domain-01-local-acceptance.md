@@ -12,9 +12,9 @@ verification, an approved state policy, or production release authorization.
 | ----- | ------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | 1     | #2037 / #2038 | Local launcher preserves Make-owned identity key for every Compose call                                                 | Hosted checks passed; native localhost signup/sign-in passed                         |
 | 2     | #2034 / #2036 | Effective retained licence revocation blocks retail status/quote/sale under shared source locks                         | Hosted checks passed; PostgreSQL/race coverage passed                                |
-| 3     | #1965 / #2039 | Sole-owner independent pharmacy/supplier proposes another person's provisional Staff link, retaining independent review | Native distinct-recipient invitation/MFA/link acceptance remains open                |
+| 3     | #1965 / #2039 | Sole-owner independent pharmacy/supplier proposes another person's provisional Staff link, retaining independent review | Native recipient/MFA/link later passed; reviewer appointment review remains open                |
 | 4     | #2035 / #2040 | Exact-outlet audited setup assessment through Global API, account-scoped SDK/UI                                         | No professional readiness grant; current hosted rerun pending                        |
-| 5     | #1391 / #2041 | Fresh native owner licence image upload, scan release, byte download and self-review refusal                            | Native two-owner evidence pipeline passed; distinct authorized reviewer remains open |
+| 5     | #1391 / #2041 | Fresh native owner licence image upload, scan release, byte download and self-review refusal                            | Native independent reviewer later passed; remaining hostile-file cases open |
 
 PR #2039 is stacked on #2036; #2040 is stacked on #2039. The evidence follow-up
 includes the independent #2038 local-runtime prerequisite and stacks on #2040.
@@ -196,8 +196,8 @@ responses or silently skips an unavailable upload.
 | Cases        | Established local evidence                                                                                     | Still open                                                       |
 | ------------ | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | RET01-01, 03 | Fresh independent native signup/email/MFA, pharmacy context, profile and named outlet persist through re-login | Released/live supported-model acceptance                         |
-| RET01-06     | Actual IAM/Workforce/FGA sole-owner topology, notice/replay and independent rejection tests                    | Native distinct-recipient/reviewer journey                       |
-| RET01-07, 08 | Fresh owner private upload/scan/download, exact bytes, owner self-review 409 and unchanged decision            | Independent authorized reviewer and remaining hostile-file cases |
+| RET01-06     | Actual IAM/Workforce/FGA sole-owner topology, notice/replay and independent rejection tests                    | Independent review of reviewer appointment and cutoff/recovery   |
+| RET01-07, 08 | Fresh owner private upload/scan/download, exact bytes, owner self-review 409 and unchanged decision            | Remaining hostile-file cases and production-source acceptance     |
 | RET01-12     | Effective revocation denies status/quote/new sale; source lock and stock/history preservation                  | Every remaining consumer, suspension and approved policy         |
 | RET01-17     | Readiness audit refusal and Staff notice rollback; professional unknown                                        | Full source/scanner failure and consumer acceptance              |
 | RET01-18, 19 | Account/scope/stale refresh refusal in SDK/UI plus native expected-tenant 409                                  | Complete release-switch and consequential-command coverage       |
@@ -209,9 +209,11 @@ neighboring component or source tests.
 
 ## Open gates
 
-- #1391: separate independently authorized reviewer account, real invitation /
-  recipient setup/MFA, reviewed source, file disclosure and independent licence
-  review. Owner self-review is not a substitute.
+- #1391: the local distinct-recipient/MFA, reviewed Staff link, byte disclosure
+  and independent licence review journey is now recorded in the
+  [reviewer journal](retail01/reviewer-20261205/README.md). The one-hour Staff
+  reviewer appointment is provisional; temporary product/outlet grants were
+  removed. Remaining hostile-file, production-source and cutoff gates stay open.
 - #418 / #169: current professional source, qualified reviewed state/service
   policy, coverage, suspension/reinstatement and clinical consumer gates.
   Awaiting an approved policy and Indian state/UT. Unknown remains unknown;

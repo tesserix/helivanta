@@ -79,3 +79,106 @@ inventory still has 1,218 unclassified surfaces out of 1,382.
 The new shell/API runtime build and its post-build native results will be
 recorded below before any resolution or readiness transition. The integration
 PR and identity fixture PR remain draft.
+
+
+## Pharmacy-first correction on the shared workspace
+
+The initial independent-pharmacy-only UI correction still selected Hospital in
+`test Seed / Synthetic local fixture`, whose verified workspace kind is hospital.
+The failing shared-workspace regression reproduced the user-visible defect. Commit
+`b2aa2d5953a0d84a837d2a3537bbf27ad79e9e32` makes the shared appointment form
+prefer Pharmacy whenever available, preserves a supported explicit scope on role
+changes, and uses pharmacy-first page wording. It neither rewrites workspace kind
+nor changes permissions. Hospital scope remains an explicit choice in hospital
+workspaces; independent pharmacy workspaces omit it entirely.
+
+No schema, endpoint or migration was necessary: canonical
+`contracts/staff-governance.json` already owns the pharmacy scope contract.
+`docs/api/staff-governance.md` and the design were updated in the same change.
+
+Focused regression commands completed:
+
+- From `apps/shell`: `pnpm exec vitest run components/workforce/governance-appointments.test.tsx 'app/(workspace)/workforce/access/page.test.tsx' 'app/(workspace)/workforce/access/release.test.tsx'`: **99 passed**.
+- `pnpm --filter @helivanta/shell type-check`: passed.
+- Scoped shell ESLint for the changed component, test and page: passed.
+- From `e2e`: `pnpm exec tsc --noEmit` and ESLint for `local-qa/retail-reviewer.spec.ts`: passed.
+- An initially overbroad test invocation was stopped and is not counted as completed validation.
+
+The prior hosted web job rejected routine `console.info` in the QA ledger.
+Playwright annotations now retain the steps without disabling the lint rule.
+Latest hosted checks remain pending; local success is not a hosted CI result.
+
+Local runtime tuple: shell `b2aa2d5953a0d84a837d2a3537bbf27ad79e9e32`,
+API/Global API `8beea9f534501179d309a8a814b65b1229d850e6`,
+identity owner `a9a377b7f7319c9930c3d19abe45a0e5cfedea59`.
+Shell-only rebuild/recreate completed healthy; persisted databases, private
+identity state and evidence providers were retained. Native Chrome was refreshed
+on the user's exact seeded workspace: Appointment scope displayed Pharmacy and
+its existing TEST Retail Integration pharmacy was selectable without a command.
+
+Post-rebuild reviewer suite: **2 passed (38.8 seconds)**. It resumed the real
+native recipient session, verified personal MFA and narrow pharmacy scope,
+rechecked retained independent Staff approval and replay conflicts, downloaded
+exact clean licence evidence bytes and independently approved through the UI,
+confirmed approval after reload and removed temporary product/outlet authority.
+The second test exercised the same seeded workspace the user reported. A further
+screenshot pass waits for member-name loading to finish before capture.
+
+
+Fresh onboarding baseline rerun: **2 passed (127.81 seconds wall time)**,
+including native email verification, personal MFA, outlet registration and
+logout/re-login. The login helper waits past both the actual logout second and
+an unused TOTP step; authentication checks were preserved.
+
+Historical evidence correction: the earlier test used GET `/content` (the upload
+route) for the foreign file check. That did not prove download isolation. The
+updated test first asserts owner success and byte equality on GET `/download`,
+then tests a foreign authenticated account on that same route. Forged expected
+account headers must return **409 `session_changed`**; an earlier 404 expectation
+failed and was corrected against the implementation. No server denial behavior
+was weakened to satisfy the test.
+
+Screenshots 01–04 record the original native setup; 05–10 are refreshed on the
+retained workflow. The step ledger preserves failed attempts as well as later
+passing checks. Screenshots exclude private recipient codes, passwords, MFA
+secrets, cookies and browser chrome. The local evidence hold still serves the
+restricted worker login and synthetic scanner; cleanup is not claimed while it
+is active.
+
+
+Corrected real-download isolation suite: **1 passed (3.5 minutes)**. Owner
+`/download` returned the exact uploaded bytes; another real tenant received 404
+on that same route. Forged expected-account headers returned 409
+`session_changed`. Maker review remained denied and professional authority
+remained unknown. These checks used the retained local private-storage emulator,
+real Temporal worker, synthetic scanner and native identity owners.
+
+The three serial post-build suites passed **5 native tests total**. This does
+not close all 22 domain cases: independently approved reviewer appointments,
+applicable professional/suspension/locum policy, complete consumer/restart/cutoff
+and hostile-file matrices, hospital-owned pharmacy evidence and comprehensive
+accessibility remain partial/open. Stories remain open; PRs remain draft.
+
+
+Final settled-screenshot reviewer rerun: **2 passed (25.2 seconds)** after
+waiting for member-name and evidence-image loading to finish. No reviewer grant
+renewal or broad authority was needed. Screenshots below were visually reviewed
+before publication; 01–04 retain original setup evidence.
+
+| Evidence | Screenshot |
+| --- | --- |
+| Pharmacy Staff source | [01](screenshots/01-native-reviewer-staff-record.png) |
+| Native account created, no access implied | [02](screenshots/02-native-account-created.png) |
+| Private recipient setup complete, MFA next | [03](screenshots/03-recipient-completed-no-membership.png) |
+| Ordinary membership retained | [04](screenshots/04-ordinary-membership-recorded.png) |
+| Personal native recipient sign-in | [05](screenshots/05-personal-login-without-review-authority.png) |
+| Bounded provisional reviewer appointment | [06](screenshots/06-bounded-provisional-reviewer-appointment.png) |
+| Independently reviewed active Staff link | [07](screenshots/07-independent-staff-link-approved.png) |
+| Independently approved scanned licence | [08](screenshots/08-independent-licence-review-retained.png) |
+| Independent pharmacy form | [09](screenshots/09-pharmacy-specific-reviewer-form.png) |
+| Same legacy seeded workspace, Pharmacy selected | [10](screenshots/10-shared-seeded-workspace-pharmacy-default.png) |
+
+[Chronological steps and retained failures](steps.json) ·
+[Sanitized result and runtime summary](results.json).
+The provisional Staff reviewer appointment expires at 2026-12-05 09:38 UTC;
+ordinary membership and evidence history remain separate from current authority.

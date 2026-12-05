@@ -42,7 +42,9 @@ passed (30.138s). Go vet, source pins/inventory and 15 inventory-tool tests pass
 ## Open acceptance
 
 Native distinct-recipient invitation, password/MFA, reviewed Staff link and
-first independent reviewer bootstrap remain open. Candidate migrations need
+first provisional independent reviewer bootstrap were subsequently exercised in
+[the reviewer execution journal](reviewer-20261205/README.md). Independent
+review of the reviewer appointment and wider cutoff/recovery remain open. Candidate migrations need
 separate live approval. Source pinning is not runtime source-cutoff acceptance.
 
 A later hosted Stocktake capacity regression returned 500 at its existing

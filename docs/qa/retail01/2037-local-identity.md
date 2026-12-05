@@ -32,9 +32,10 @@ was intercepted. All records use labelled TEST data and .invalid contacts.
 ## Remaining boundaries
 
 A later evidence run observed a Sign in click remain on the signed-out page;
-it is retained as intermittent behavior, not erased by passing runs. Native
-recipient invitations/reviewer bootstrap, production identity, professional
-policy and broad release acceptance are not proved by a local owner login.
+it is retained as intermittent behavior, not erased by passing runs. The subsequent
+[reviewer execution journal](reviewer-20261205/README.md) records native recipient
+setup, MFA and provisional reviewer bootstrap. Production identity, professional
+policy and broad release acceptance remain unproved.
 One other attempt failed because the task VM stopped; it was not counted as a
 pass. Private logs, keys and recipient credentials remain outside Git.
 

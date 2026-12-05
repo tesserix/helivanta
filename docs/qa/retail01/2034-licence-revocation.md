@@ -40,3 +40,22 @@ to operate. No implementation PR has been merged/deployed by this task.
 
 Documentation-only follow-up: reviewed against the implementation and retained
 local/hosted logs. No new application test was needed for this text change.
+
+
+## Current scoped acceptance — local pass, merge pending
+
+The [current command/native execution journal](revocation-20261205/README.md)
+now supplies the previously missing source-command receipt, replay, changed
+intent, wrong actor/tenant/outlet, stale account/credential, and audit/authority
+failure evidence. Two actual bugs were reproduced and fixed: unaudited PUT
+receipt replay and ignored expected-account drift. Real PostgreSQL/IAM/OpenFGA
+Global API tests, core retail cutoff/race, wholesale/calendar/scope, vet,
+contract/inventory, E2E type/lint and repeated native browser checks passed.
+
+Source implementation #2036 is `380fc70e`; tested API/Global runtime is
+`d89ddfea` with byte-identical changed handler/test sources. Reviewed before,
+blocked-after and independently approved-alternate screenshots are attached.
+All six scoped story criteria have local evidence. Exact-head hosted checks
+remain required before merge and closure; no live migration, policy activation
+or production deployment is claimed. Wider clinical/suspension/consumer domain
+closure remains #2011/#169 and does not become complete with this slice.

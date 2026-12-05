@@ -1,0 +1,112 @@
+[
+  {
+    "step": "isolated retail outlets",
+    "result": "two named outlets under the existing independent pharmacy; native personal owner/reviewer sessions; explicit owner outlet grants",
+    "at": "2026-12-05T10:19:28.157Z"
+  },
+  {
+    "step": "independent licence evidence",
+    "result": "real local private upload/scan and second-person approval; no verified professional authority inferred",
+    "at": "2026-12-05T10:20:20.450Z"
+  },
+  {
+    "step": "native revocation journey",
+    "result": "FAILED; original fixture, command and evidence retained for investigation",
+    "at": "2026-12-05T10:20:36.208Z"
+  },
+  {
+    "step": "restore temporary reviewer authority",
+    "result": "FAILED; inspect retained task-owned grant/role before further QA",
+    "at": "2026-12-05T10:20:36.501Z"
+  },
+  {
+    "step": "native revocation journey",
+    "result": "FAILED; original fixture, command and evidence retained for investigation",
+    "at": "2026-12-05T10:28:09.616Z"
+  },
+  {
+    "step": "isolated retail outlets",
+    "result": "two named outlets under the existing independent pharmacy; native personal owner/reviewer sessions; explicit owner outlet grants",
+    "at": "2026-12-05T10:30:18.251Z"
+  },
+  {
+    "step": "independent licence evidence",
+    "result": "real local private upload/scan and second-person approval; no verified professional authority inferred",
+    "at": "2026-12-05T10:30:24.259Z"
+  },
+  {
+    "step": "retained revocation and consumers",
+    "result": "original receipt recovered and exact replay stable; changed intent 409; status and setup blocked; quote/new-sale deny the current licence; history retained",
+    "at": "2026-12-05T10:30:28.460Z"
+  },
+  {
+    "step": "current-account and object isolation",
+    "result": "same-tenant changed account rejected 409 on GET/PUT; wrong premise and other actor/tenant cannot recover the private receipt",
+    "at": "2026-12-05T10:30:32.761Z"
+  },
+  {
+    "step": "restore temporary reviewer authority",
+    "result": "temporary product role and exact target-outlet grant removed; original evidence and withdrawal retained",
+    "at": "2026-12-05T10:30:33.287Z"
+  },
+  {
+    "step": "isolated retail outlets",
+    "result": "two named outlets under the existing independent pharmacy; native personal owner/reviewer sessions; explicit owner outlet grants",
+    "at": "2026-12-05T10:34:01.122Z"
+  },
+  {
+    "step": "independent licence evidence",
+    "result": "real local private upload/scan and second-person approval; no verified professional authority inferred",
+    "at": "2026-12-05T10:34:10.930Z"
+  },
+  {
+    "step": "retained revocation and consumers",
+    "result": "original receipt recovered and exact replay stable; changed intent 409; status and setup blocked; quote/new-sale deny the current licence; history retained",
+    "at": "2026-12-05T10:34:14.645Z"
+  },
+  {
+    "step": "alternate eligible retail licence",
+    "result": "second-person approval of separate clean evidence restores retail licence eligibility; original withdrawal receipt remains identical",
+    "at": "2026-12-05T10:34:29.407Z"
+  },
+  {
+    "step": "current-account and object isolation",
+    "result": "same-tenant changed account rejected 409 on GET/PUT; wrong premise and other actor/tenant cannot recover the private receipt",
+    "at": "2026-12-05T10:34:39.547Z"
+  },
+  {
+    "step": "restore temporary reviewer authority",
+    "result": "temporary product role and exact target-outlet grant removed; original evidence and withdrawal retained",
+    "at": "2026-12-05T10:34:41.004Z"
+  },
+  {
+    "step": "isolated retail outlets",
+    "result": "two named outlets under the existing independent pharmacy; native personal owner/reviewer sessions; explicit owner outlet grants",
+    "at": "2026-12-05T10:35:24.227Z"
+  },
+  {
+    "step": "independent licence evidence",
+    "result": "real local private upload/scan and second-person approval; no verified professional authority inferred",
+    "at": "2026-12-05T10:35:35.077Z"
+  },
+  {
+    "step": "retained revocation and consumers",
+    "result": "original receipt recovered and exact replay stable; changed intent 409; status and setup blocked; quote/new-sale deny the current licence; history retained",
+    "at": "2026-12-05T10:35:40.417Z"
+  },
+  {
+    "step": "alternate eligible retail licence",
+    "result": "second-person approval of separate clean evidence restores retail licence eligibility; original withdrawal receipt remains identical",
+    "at": "2026-12-05T10:35:52.312Z"
+  },
+  {
+    "step": "current-account and object isolation",
+    "result": "same-tenant changed account rejected 409 on GET/PUT; wrong premise and other actor/tenant cannot recover the private receipt",
+    "at": "2026-12-05T10:35:56.333Z"
+  },
+  {
+    "step": "restore temporary reviewer authority",
+    "result": "temporary product role and exact target-outlet grant removed; original evidence and withdrawal retained",
+    "at": "2026-12-05T10:35:57.091Z"
+  }
+]

@@ -1,0 +1,267 @@
+[
+  {
+    "step": "fresh independent owner",
+    "result": "resumed current native owner session",
+    "at": "2026-12-05T13:15:54.724Z"
+  },
+  {
+    "step": "recipient personal native sign-in",
+    "result": "distinct recipient password/MFA/session verified; no premature licence or outlet authority",
+    "at": "2026-12-05T13:15:59.296Z"
+  },
+  {
+    "step": "pharmacy-specific reviewer form",
+    "result": "verified Pharmacy default, pharmacy employer selector and no Hospital control",
+    "at": "2026-12-05T13:16:00.785Z"
+  },
+  {
+    "step": "reviewer authority and scope denial",
+    "result": "FAILED; exact appointment retained",
+    "at": "2026-12-05T13:16:30.405Z"
+  },
+  {
+    "step": "shared seeded workspace Pharmacy default",
+    "result": "selected existing TEST pharmacy; no appointment submitted or workspace authority changed",
+    "at": "2026-12-05T13:16:35.847Z"
+  },
+  {
+    "step": "fresh independent owner",
+    "result": "resumed current native owner session",
+    "at": "2026-12-05T13:17:57.279Z"
+  },
+  {
+    "step": "recipient personal native sign-in",
+    "result": "distinct recipient password/MFA/session verified; no premature licence or outlet authority",
+    "at": "2026-12-05T13:18:01.952Z"
+  },
+  {
+    "step": "pharmacy-specific reviewer form",
+    "result": "verified Pharmacy default, pharmacy employer selector and no Hospital control",
+    "at": "2026-12-05T13:18:03.444Z"
+  },
+  {
+    "step": "expired QA reviewer appointment",
+    "result": "original receipt retained; expired source grants no current authority; prepare a new explicit one-hour UI appointment",
+    "at": "2026-12-05T13:18:03.536Z"
+  },
+  {
+    "step": "bounded nonclinical reviewer appointment",
+    "result": "original appointment HTTP 202",
+    "at": "2026-12-05T13:18:04.016Z"
+  },
+  {
+    "step": "reviewer authority and scope denial",
+    "result": "current narrow review grant; exact pharmacy readable; missing employer source denied 403; hidden Staff denied 404; no account administration or licence authority",
+    "at": "2026-12-05T13:18:06.320Z"
+  },
+  {
+    "step": "third distinct recipient for independent review",
+    "result": "separate native account, private setup and ordinary membership verified",
+    "at": "2026-12-05T13:18:06.590Z"
+  },
+  {
+    "step": "maker prepares current Staff/account link",
+    "result": "retained proposal; maker approval denied 409 without changing version",
+    "at": "2026-12-05T13:18:07.773Z"
+  },
+  {
+    "step": "independent reviewer durable decision and replay",
+    "result": "FAILED; original target, proposal and decision retained",
+    "at": "2026-12-05T13:18:08.351Z"
+  },
+  {
+    "step": "shared seeded workspace Pharmacy default",
+    "result": "selected existing TEST pharmacy; no appointment submitted or workspace authority changed",
+    "at": "2026-12-05T13:18:13.540Z"
+  },
+  {
+    "step": "fresh independent owner",
+    "result": "resumed current native owner session",
+    "at": "2026-12-05T13:21:19.582Z"
+  },
+  {
+    "step": "recipient personal native sign-in",
+    "result": "distinct recipient password/MFA/session verified; no premature licence or outlet authority",
+    "at": "2026-12-05T13:21:24.539Z"
+  },
+  {
+    "step": "pharmacy-specific reviewer form",
+    "result": "verified Pharmacy default, pharmacy employer selector and no Hospital control",
+    "at": "2026-12-05T13:21:25.905Z"
+  },
+  {
+    "step": "reviewer authority and scope denial",
+    "result": "current narrow review grant; exact pharmacy readable; missing employer source denied 403; hidden Staff denied 404; no account administration or licence authority",
+    "at": "2026-12-05T13:21:27.648Z"
+  },
+  {
+    "step": "third distinct recipient for independent review",
+    "result": "separate native account, private setup and ordinary membership verified",
+    "at": "2026-12-05T13:21:27.917Z"
+  },
+  {
+    "step": "maker prepares current Staff/account link",
+    "result": "retained proposal; maker approval denied 409 without changing version",
+    "at": "2026-12-05T13:21:29.170Z"
+  },
+  {
+    "step": "independent reviewer durable decision and replay",
+    "result": "distinct reviewer receipt version 3; exact replay stable; changed intent denied; current version 4 unchanged by historical replay",
+    "at": "2026-12-05T13:21:31.807Z"
+  },
+  {
+    "step": "maker scanned licence evidence",
+    "result": "clean generation released; maker self-review denied 409 four_eyes",
+    "at": "2026-12-05T13:21:33.822Z"
+  },
+  {
+    "step": "temporary product role and exact outlet scope",
+    "result": "existing product role temporarily granted through IAM; exact outlet Editor; no tenant-admin grant",
+    "at": "2026-12-05T13:21:36.217Z"
+  },
+  {
+    "step": "independent native licence review",
+    "result": "FAILED; original licence and evidence retained",
+    "at": "2026-12-05T13:21:38.000Z"
+  },
+  {
+    "step": "restore temporary licence QA authority",
+    "result": "outlet grant and temporary product role removed through owner APIs",
+    "at": "2026-12-05T13:21:38.210Z"
+  },
+  {
+    "step": "shared seeded workspace Pharmacy default",
+    "result": "selected existing TEST pharmacy; no appointment submitted or workspace authority changed",
+    "at": "2026-12-05T13:21:43.662Z"
+  },
+  {
+    "step": "fresh independent owner",
+    "result": "resumed current native owner session",
+    "at": "2026-12-05T13:31:54.238Z"
+  },
+  {
+    "step": "recipient personal native sign-in",
+    "result": "distinct recipient password/MFA/session verified; no premature licence or outlet authority",
+    "at": "2026-12-05T13:31:59.631Z"
+  },
+  {
+    "step": "pharmacy-specific reviewer form",
+    "result": "verified Pharmacy default, pharmacy employer selector and no Hospital control",
+    "at": "2026-12-05T13:32:01.986Z"
+  },
+  {
+    "step": "reviewer authority and scope denial",
+    "result": "current narrow review grant; exact pharmacy readable; missing employer source denied 403; hidden Staff denied 404; no account administration or licence authority",
+    "at": "2026-12-05T13:32:04.757Z"
+  },
+  {
+    "step": "third distinct recipient for independent review",
+    "result": "separate native account, private setup and ordinary membership verified",
+    "at": "2026-12-05T13:32:05.112Z"
+  },
+  {
+    "step": "maker prepares current Staff/account link",
+    "result": "retained proposal; maker approval denied 409 without changing version",
+    "at": "2026-12-05T13:32:06.571Z"
+  },
+  {
+    "step": "independent reviewer durable decision and replay",
+    "result": "distinct reviewer receipt version 3; exact replay stable; changed intent denied; current version 4 unchanged by historical replay",
+    "at": "2026-12-05T13:32:10.072Z"
+  },
+  {
+    "step": "explicit fresh synthetic evidence cycle",
+    "result": "old declaration reference retained; temporary emulator bytes are not claimed durable; prepare new native TEST evidence",
+    "at": "2026-12-05T13:32:10.103Z"
+  },
+  {
+    "step": "maker scanned licence evidence",
+    "result": "clean generation released; maker self-review denied 409 four_eyes",
+    "at": "2026-12-05T13:32:13.912Z"
+  },
+  {
+    "step": "temporary product role and exact outlet scope",
+    "result": "existing product role temporarily granted through IAM; exact outlet Editor; no tenant-admin grant",
+    "at": "2026-12-05T13:32:17.641Z"
+  },
+  {
+    "step": "independent native licence review",
+    "result": "FAILED; original licence and evidence retained",
+    "at": "2026-12-05T13:32:38.407Z"
+  },
+  {
+    "step": "restore temporary licence QA authority",
+    "result": "outlet grant and temporary product role removed through owner APIs",
+    "at": "2026-12-05T13:32:38.732Z"
+  },
+  {
+    "step": "shared seeded workspace Pharmacy default",
+    "result": "selected existing TEST pharmacy; no appointment submitted or workspace authority changed",
+    "at": "2026-12-05T13:32:44.637Z"
+  },
+  {
+    "step": "fresh independent owner",
+    "result": "resumed current native owner session",
+    "at": "2026-12-05T13:35:25.753Z"
+  },
+  {
+    "step": "recipient personal native sign-in",
+    "result": "distinct recipient password/MFA/session verified; no premature licence or outlet authority",
+    "at": "2026-12-05T13:35:30.211Z"
+  },
+  {
+    "step": "pharmacy-specific reviewer form",
+    "result": "verified Pharmacy default, pharmacy employer selector and no Hospital control",
+    "at": "2026-12-05T13:35:32.013Z"
+  },
+  {
+    "step": "reviewer authority and scope denial",
+    "result": "current narrow review grant; exact pharmacy readable; missing employer source denied 403; hidden Staff denied 404; no account administration or licence authority",
+    "at": "2026-12-05T13:35:33.923Z"
+  },
+  {
+    "step": "third distinct recipient for independent review",
+    "result": "separate native account, private setup and ordinary membership verified",
+    "at": "2026-12-05T13:35:34.210Z"
+  },
+  {
+    "step": "maker prepares current Staff/account link",
+    "result": "retained proposal; maker approval denied 409 without changing version",
+    "at": "2026-12-05T13:35:35.600Z"
+  },
+  {
+    "step": "independent reviewer durable decision and replay",
+    "result": "distinct reviewer receipt version 3; exact replay stable; changed intent denied; current version 4 unchanged by historical replay",
+    "at": "2026-12-05T13:35:38.163Z"
+  },
+  {
+    "step": "explicit fresh synthetic evidence cycle",
+    "result": "old declaration reference retained; temporary emulator bytes are not claimed durable; prepare new native TEST evidence",
+    "at": "2026-12-05T13:35:38.176Z"
+  },
+  {
+    "step": "maker scanned licence evidence",
+    "result": "clean generation released; maker self-review denied 409 four_eyes",
+    "at": "2026-12-05T13:35:44.598Z"
+  },
+  {
+    "step": "temporary product role and exact outlet scope",
+    "result": "existing product role temporarily granted through IAM; exact outlet Editor; no tenant-admin grant",
+    "at": "2026-12-05T13:35:46.918Z"
+  },
+  {
+    "step": "independent native licence review",
+    "result": "separate reviewer downloaded exact bytes; new approval verified; reload retained original decision; duplicate review denied; professional source still unknown",
+    "at": "2026-12-05T13:35:51.557Z"
+  },
+  {
+    "step": "restore temporary licence QA authority",
+    "result": "outlet grant and temporary product role removed through owner APIs",
+    "at": "2026-12-05T13:35:51.947Z"
+  },
+  {
+    "step": "shared seeded workspace Pharmacy default",
+    "result": "selected existing TEST pharmacy; no appointment submitted or workspace authority changed",
+    "at": "2026-12-05T13:35:57.650Z"
+  }
+]

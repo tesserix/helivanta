@@ -4,6 +4,7 @@
     "types": ["@playwright/test", "node"],
     "allowImportingTsExtensions": true
   },
+  "exclude": ["node_modules"],
   "include": [
     "playwright.config.ts",
     "playwright.compose.config.ts",
@@ -11,6 +12,7 @@
     "playwright.local-qa.config.ts",
     "playwright.local-evidence.config.ts",
     "playwright.local-readiness.config.ts",
+    "playwright.local-reviewer.config.ts",
     "playwright.local-registry.config.ts",
     "local-qa/**/*.ts",
     "playwright.emergency.config.ts",
@@ -18,6 +20,5 @@
     "playwright.oidc-spike.config.ts",
     "oidc-spike/**/*.ts",
     "unit/**/*.ts"
-  ],
-  "exclude": ["node_modules"]
+  ]
 }

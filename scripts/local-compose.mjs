@@ -141,6 +141,7 @@ if (launches) {
 
   detachLocalAppContainers(root, environment);
   run("docker", [...compose, "up", "--build", "-d", "--wait", "--wait-timeout", "240", "ingress"]);
+  run("docker", [...compose, "restart", "ingress"]);
   const result = await verifyUiAssets("http://helivanta.localhost:4301");
   await waitLocalAPI();
   await waitLocalSignup();

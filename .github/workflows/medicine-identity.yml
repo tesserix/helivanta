@@ -38,6 +38,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Verify canonical source models
         run: node scripts/generate-stock-products.mjs --check
+      - name: Verify reviewed authority sources
+        run: node scripts/staff-operational-access-inventory.mjs --check
       - name: Deliberate pack identity and existing catalogue behavior
         run: pnpm --filter @helivanta/shell exec vitest run components/pharmacy/drug-catalogue-picker.test.tsx components/pharmacy/catalogue-panel.test.tsx
       - name: Shared select compatibility

@@ -21,6 +21,13 @@ func TestOutletCatalogueQueriesUseBoundedIndexedCandidates(t *testing.T) {
 	require.NoError(t, s.db.WithAdmin(t.Context(), func(tx *gorm.DB) error {
 		return tx.Exec(`ANALYZE drugmaster_releases; ANALYZE drugmaster_molecules; ANALYZE drugmaster_formulations; ANALYZE drugmaster_formulation_versions; ANALYZE drugmaster_formulation_ingredients; ANALYZE drugmaster_products; ANALYZE drugmaster_product_versions`).Error
 	}))
+	var leakproof, rls, forced bool
+	require.NoError(t, s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
+		return tx.Raw(`SELECT p.proleakproof,c.relrowsecurity,c.relforcerowsecurity FROM pg_operator o JOIN pg_proc p ON p.oid=o.oprcode JOIN pg_class c ON c.oid='public.drugmaster_product_versions'::regclass WHERE o.oprnamespace='public'::regnamespace AND o.oprname='%' AND o.oprleft='text'::regtype AND o.oprright='text'::regtype`).Row().Scan(&leakproof, &rls, &forced)
+	}))
+	require.True(t, rls)
+	require.True(t, forced)
+	t.Logf("actual index/operator metadata: public.%% leakproof=%t product_versions_rls=%t forced=%t", leakproof, rls, forced)
 	const callback = "test:outlet-catalogue-plan"
 	var hooks *gorm.DB
 	var mu sync.Mutex
@@ -75,14 +82,39 @@ func TestOutletCatalogueQueriesUseBoundedIndexedCandidates(t *testing.T) {
 			}))
 			require.False(t, superuser)
 			require.False(t, bypass, "explain must run with the real reader's publication policies")
-			var plans []struct {
-				Plan        cataloguePlanNode `json:"Plan"`
-				ExecutionMS float64           `json:"Execution Time"`
-			}
+			var plans []catalogueQueryPlan
 			require.NoError(t, json.Unmarshal(raw, &plans))
 			require.Len(t, plans, 1)
 			require.LessOrEqual(t, plans[0].Plan.Rows, float64(21))
 			t.Logf("100,000 published packs: mode=%s returned=%d truncated=%t execution_ms=%g plan=%s", page.Matching, len(page.Data), page.Truncated, plans[0].ExecutionMS, raw)
+			if page.Matching == "similar" {
+				var comparison []byte
+				var steward string
+				require.NoError(t, s.approver.WithSystem(t.Context(), func(tx *gorm.DB) error {
+					if err := tx.Raw(`SELECT current_user`).Scan(&steward).Error; err != nil {
+						return err
+					}
+					if err := tx.Exec(`SELECT set_config('pg_trgm.similarity_threshold','0.4',true)`).Error; err != nil {
+						return err
+					}
+					return tx.Statement.ConnPool.QueryRowContext(tx.Statement.Context, "EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) "+statement, parameters...).Scan(&comparison)
+				}))
+				var stewardPlans []catalogueQueryPlan
+				require.NoError(t, json.Unmarshal(comparison, &stewardPlans))
+				require.Len(t, stewardPlans, 1)
+				var indexes []string
+				var names func(cataloguePlanNode)
+				names = func(n cataloguePlanNode) {
+					if n.Index != "" {
+						indexes = append(indexes, n.Index)
+					}
+					for _, child := range n.Plans {
+						names(child)
+					}
+				}
+				names(stewardPlans[0].Plan)
+				t.Logf("diagnostic comparison only: steward=%s execution_ms=%g indexes=%v; runtime-reader plan alone determines acceptance", steward, stewardPlans[0].ExecutionMS, indexes)
+			}
 			seenLargeOwner, seenTrigram := false, false
 			var inspect func(cataloguePlanNode)
 			inspect = func(n cataloguePlanNode) {
@@ -106,6 +138,11 @@ func TestOutletCatalogueQueriesUseBoundedIndexedCandidates(t *testing.T) {
 			}
 		})
 	}
+}
+
+type catalogueQueryPlan struct {
+	Plan        cataloguePlanNode `json:"Plan"`
+	ExecutionMS float64           `json:"Execution Time"`
 }
 
 type cataloguePlanNode struct {

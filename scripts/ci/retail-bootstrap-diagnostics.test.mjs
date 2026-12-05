@@ -38,3 +38,16 @@ test("publish selected health facts only, including sanitized stderr/health outp
   assert.equal(JSON.stringify(result).includes("PRIVATE-"), false);
   assert.equal(publicContainerState("PRIVATE-LABEL", { Status: "running" }), null);
 });
+
+test("retain only known Node bootstrap failure codes without publishing URLs or values", () => {
+  for (const code of ["ENOENT", "ENOTFOUND", "ECONNREFUSED", "UND_ERR_HEADERS_TIMEOUT"]) {
+    const result = summarizeBootstrap(
+      `node scripts/zitadel-bootstrap.mjs\nTypeError: fetch failed PRIVATE-URL\n{ cause: { code: '${code}', token: 'PRIVATE-PAT' } }\n`,
+    );
+    assert.deepEqual(result.errorCodes, [code]);
+    assert.equal(JSON.stringify(result).includes("PRIVATE-"), false);
+  }
+  const unknown = summarizeBootstrap("{ code: 'PRIVATE-UNKNOWN-ERROR' }");
+  assert.deepEqual(unknown.errorCodes, []);
+  assert.equal(JSON.stringify(unknown).includes("PRIVATE-"), false);
+});

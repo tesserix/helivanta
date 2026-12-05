@@ -20,7 +20,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - name: Verify local and hosted runtime boundaries
-        run: node --test scripts/ci/retail-runtime-policy.test.mjs scripts/ci/retail-native-evidence.test.mjs
+        run: node --test scripts/ci/retail-runtime-policy.test.mjs scripts/ci/retail-native-evidence.test.mjs scripts/ci/retail-bootstrap-diagnostics.test.mjs
   native:
     needs: runtime-policy
     if: github.repository == 'tesserix/helivanta'

@@ -12,7 +12,7 @@ import (
 )
 
 func (h *catalogueHandlers) setupReadiness(c *gin.Context) {
-	p, outlet, ok := catalogueScope(c)
+	p, outlet, ok := stockCommandScope(c)
 	if !ok {
 		return
 	}

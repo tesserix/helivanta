@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import {
   capabilityForPanel,
   usePermissions,
@@ -64,20 +65,37 @@ const steps = {
 } as const;
 function CurrentSetup({ scope }: { scope: OutletSetupScope }) {
   const query = useOutletSetupReadiness(scope);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const retryFocus = useRef(false);
+  useEffect(() => {
+    if (query.isFetching || !retryFocus.current) return;
+    retryFocus.current = false;
+    if (document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
+  }, [query.isFetching, query.dataUpdatedAt, query.errorUpdatedAt]);
+  const retry = () => {
+    retryFocus.current = true;
+    void query.refetch();
+  };
   return (
-    <Panel className="space-y-3" aria-label="Outlet setup evidence">
-      <h3 className="font-semibold">Outlet setup evidence</h3>
+    <Panel className="space-y-3" aria-label="Outlet setup evidence" aria-busy={query.isFetching}>
+      <h3 ref={heading} tabIndex={-1} className="font-semibold">
+        Outlet setup evidence
+      </h3>
       <p>
         This checklist does not authorize receiving, dispensing or sales. Each action checks current
         access and its own required evidence.
       </p>
-      {query.isPending ? (
-        <p role="status">Loading current setup evidence…</p>
+      {query.isPending || query.isFetching ? (
+        <p role="status">
+          {query.isPending
+            ? "Loading current setup evidence…"
+            : "Refreshing current setup evidence…"}
+        </p>
       ) : query.isError ? (
         <RequestFailure
           message="Current setup evidence could not be verified."
           error={query.error}
-          retry={query.refetch}
+          retry={retry}
         />
       ) : (
         <>

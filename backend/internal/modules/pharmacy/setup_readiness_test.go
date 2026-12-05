@@ -3,6 +3,7 @@ package pharmacy_test
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -53,4 +54,32 @@ func TestOutletSetupReadinessDoesNotDiscloseForeignOutlet(t *testing.T) {
 	response := do(r, "GET", licencePath("/operating-readiness"), "foreign", "")
 	require.Equal(t, http.StatusNotFound, response.Code, response.Body.String())
 	require.NotContains(t, response.Body.String(), "business_profile_version")
+}
+
+func TestOutletSetupReadinessRejectsChangedAccountBeforeFilters(t *testing.T) {
+	w := newSaleWorld(t, true)
+	for _, values := range [][]string{{"user-other"}, {""}, {"user-pharmacist", "user-other"}} {
+		for _, suffix := range []string{"", "?unexpected=true"} {
+			request := httptest.NewRequest(http.MethodGet, licencePath("/operating-readiness")+suffix, nil)
+			request.Header.Set("Authorization", "Bearer pharmacist")
+			for _, value := range values {
+				request.Header.Add("X-Helivanta-Expected-Subject", value)
+			}
+			response := httptest.NewRecorder()
+			w.r.ServeHTTP(response, request)
+			require.Equal(t, http.StatusConflict, response.Code, response.Body.String())
+			require.Contains(t, response.Body.String(), `"error":"session_changed"`)
+			require.NotContains(t, response.Body.String(), "business_profile_version")
+		}
+	}
+	for _, subject := range []string{"", "user-pharmacist"} {
+		request := httptest.NewRequest(http.MethodGet, licencePath("/operating-readiness"), nil)
+		request.Header.Set("Authorization", "Bearer pharmacist")
+		if subject != "" {
+			request.Header.Set("X-Helivanta-Expected-Subject", subject)
+		}
+		response := httptest.NewRecorder()
+		w.r.ServeHTTP(response, request)
+		require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	}
 }

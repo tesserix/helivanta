@@ -113,6 +113,38 @@ it("distinguishes unconfigured products from a zero-availability warning", async
   renderPanel();
   expect(await screen.findByText(/Products without a minimum are not counted/)).toBeVisible();
 });
+it("withholds low-stock evidence with an inconsistent outlet date and recovers after refresh", async () => {
+  let localDate = "2026-11-20";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      json(
+        page([
+          {
+            id: product.id,
+            outlet_id: scope.outletId,
+            sku: product.sku,
+            brand_name: product.brand_name,
+            unit_of_issue: product.unit_of_issue,
+            minimum_units: 10,
+            available_units: "4",
+            observed_at: "2026-11-20T20:00:00Z",
+            local_date: localDate,
+            time_zone: "Asia/Kolkata",
+          },
+        ]),
+      ),
+    ),
+  );
+  const { user } = renderPanel();
+  expect(await screen.findByText("Low-stock availability could not be loaded.")).toBeVisible();
+  expect(screen.queryByText(product.brand_name)).not.toBeInTheDocument();
+  expect(screen.queryByText(/No low-stock warnings/)).not.toBeInTheDocument();
+  localDate = "2026-11-21";
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText(product.brand_name)).toBeVisible();
+  expect(screen.getByText("4 capsule")).toBeVisible();
+});
 it("recovers an uncertain committed save by the original command, without a second write", async () => {
   let receipt: Record<string, unknown> | null = null;
   let latest: Record<string, unknown> | null = null;

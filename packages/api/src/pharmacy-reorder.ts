@@ -72,13 +72,18 @@ export async function readLowStockOverview(scope: PharmacyScope, signal?: AbortS
   );
   if (row.outlet_id !== scope.outletId)
     throw new Error("The low-stock count does not match this outlet.");
+  verifyLowStockObservation(row);
+  return row;
+}
+function verifyLowStockObservation(
+  row: Pick<PharmacyLowStockOverview, "observed_at" | "local_date" | "time_zone">,
+) {
   if (
     new Intl.DateTimeFormat("en-CA", { timeZone: row.time_zone }).format(
       new Date(row.observed_at),
     ) !== row.local_date
   )
     throw new Error("The low-stock observation date could not be verified.");
-  return row;
 }
 function request(scope: PharmacyScope, signal?: AbortSignal): RequestInit {
   const timeout = AbortSignal.timeout(15000);
@@ -157,6 +162,7 @@ export async function fetchLowStockPage(
   );
   if (page.data.some((row) => row.outlet_id !== scope.outletId))
     throw new Error("Low-stock results do not match this outlet.");
+  page.data.forEach(verifyLowStockObservation);
   if (page.data.some((row) => BigInt(row.available_units) > BigInt(row.minimum_units)))
     throw new Error("Low-stock quantities are inconsistent. Refresh before using this result.");
   if (page.page.has_more !== Boolean(page.page.next_cursor))

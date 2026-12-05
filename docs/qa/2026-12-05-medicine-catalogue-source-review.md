@@ -65,3 +65,16 @@ and deployment/runtime evidence remain separate gates. Source run
 47528267329/job 145699542388 passed the API/persistence and full source suites at
 `7c5178b2`; later UI, session-failure and migration fixture changes still require
 fresh exact-head validation.
+
+## Pooled-reader failure fixture
+
+Native-head source job 145710632589 in run 47531866074 passed the Global API
+owner-persistence/race case and all other drugmaster checks, but correctly
+rejected the session test's ineffective failure setup: revoking execution from
+PUBLIC did not make the read fail. The fixture now revokes SELECT on its own
+scratch `drugmaster_product_versions` table from `hms_app` and asserts the
+privilege is actually absent before expecting an unavailable read. It then
+checks restoration on the same pooled backend PID. The successful-read setting
+restoration already passed. This fixture changes no live grants, runtime roles,
+source policy or production behavior; fresh exact-head hosted validation remains
+required.

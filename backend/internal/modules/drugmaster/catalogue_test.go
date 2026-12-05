@@ -314,8 +314,13 @@ func TestOutletCatalogueSimilarThresholdIsRestoredOnPooledSuccessAndFailure(t *t
 	require.Equal(t, pid, afterPID, "inspect the same actual pooled session")
 	require.Equal(t, before, after)
 	require.NoError(t, s.db.WithAdmin(t.Context(), func(tx *gorm.DB) error {
-		return tx.Exec(`REVOKE EXECUTE ON FUNCTION public.similarity(text,text) FROM PUBLIC`).Error
+		return tx.Exec(`REVOKE SELECT ON public.drugmaster_product_versions FROM hms_app`).Error
 	}))
+	var canRead bool
+	require.NoError(t, s.db.WithAdmin(t.Context(), func(tx *gorm.DB) error {
+		return tx.Raw(`SELECT has_table_privilege('hms_app','public.drugmaster_product_versions','SELECT')`).Scan(&canRead).Error
+	}))
+	require.False(t, canRead, "the fixture must actually remove the reader's table privilege before testing a failed read")
 	_, err = source.SearchCatalogue(t.Context(), in)
 	require.ErrorIs(t, err, stockproduct.ErrUnavailable, "a matching infrastructure failure must not be an empty successful search")
 	afterPID, after = settings()

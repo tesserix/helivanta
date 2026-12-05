@@ -54,3 +54,15 @@ retry can be requested. This docs follow-up does not declare all CI green.
 Documentation-only: cross-checked implementation and retained logs. No new
 application test was needed for this text change; no implementation was merged
 or deployed by this task.
+
+## Capacity follow-up
+
+The exact isolated failing capacity test passed locally on `e02e2ec6`, with
+unchanged code, assertions and limits (180.286s):
+`HELIVANTA_STOCKTAKE_CAPACITY=1 go test -v -count=1 -timeout=15m
+./internal/modules/pharmacy -run '^TestStocktakeCapacityAt10000Buckets$'`.
+The 10,000-bucket snapshot took 1.16s, pagination p99 15.19ms, and all 500
+adjustments posted in 1.125s with HTTP 200. The original hosted deadline failure
+is retained. Once its sibling job completed, GitHub accepted the failed-job
+retry; that retry is still running. This local result does not assert all hosted
+checks passed and no deadline/assertion/cache was modified.

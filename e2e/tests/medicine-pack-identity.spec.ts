@@ -179,7 +179,7 @@ for (const matching of ["prefix", "similar"] as const) {
         expect(beforeRetry.sku).toBe(customCode);
         expect(beforeRetry.version).toBe(1);
         expect(beforeRetry.drug_master).toMatchObject({
-          product_version_id: selected.version_id,
+          version_id: selected.version_id,
           formulation_version_id: selected.formulation_version_id,
         });
         await retry.click();

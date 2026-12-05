@@ -24,6 +24,12 @@ Unknown or switched context withholds product-specific shortcuts and offers a
 retry on the dashboard. Baseline security remains reachable. This is navigation
 context, not a new authorization or tenant-module subscription system.
 
+Staff access and reviewer appointments also use this verified context. Independent
+pharmacies see pharmacy reviewer scopes and named pharmacy employers, without a
+hospital selector or hospital assignment panels. Unverified context withholds the
+form; background refresh does not discard a verified same-account draft. Existing
+IAM/Workforce source validation remains authoritative for every command.
+
 The new read and navigation behavior require coordinated API/Shell release;
 candidate tests and source registration alone are not deployed acceptance.
 

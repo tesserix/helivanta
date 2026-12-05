@@ -53,11 +53,22 @@ try {
     });
     const page = await context.newPage();
     page.setDefaultTimeout(20_000);
+    const workspaceContext = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === "/api/v1/workforce/workspace-context",
+    );
     const discovery = page.waitForResponse(
       (response) =>
         new URL(response.url()).pathname === "/api/v1/workforce/assignment-authority-scopes",
     );
     await page.goto(`${fixture.app_url}/workforce/access`);
+    const verifiedContext = await workspaceContext;
+    expect(verifiedContext.status()).toBe(200);
+    expect(verifiedContext.headers()["cache-control"]).toBe("no-store");
+    expect(await verifiedContext.json()).toEqual({
+      tenant_id: fixture.tenant_id,
+      subject: `user-${actor}`,
+      kind: "hospital",
+    });
     const response = await discovery;
     expect(response.status()).toBe(200);
     const choices = (await response.json()).data;

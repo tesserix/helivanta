@@ -353,6 +353,11 @@ var lintAllowlist = map[string]bool{
 	"drugmaster_formulation_ingredients": true,
 	"drugmaster_products":                true,
 	"drugmaster_product_versions":        true,
+	// Derived keys/IDs of the same global published catalogue. Both force
+	// RLS, app access is SELECT only, and invoker publication/insert guards
+	// exclude staged, rejected and fabricated keys. No tenant data or PHI.
+	"drugmaster_published_product_search":  true,
+	"drugmaster_published_molecule_search": true,
 	// MediCore's projection of the drug master's published molecules
 	// (#1373 A4): the same global reference data, read-only to requests;
 	// only the medicore-molecule-published consumer inserts.

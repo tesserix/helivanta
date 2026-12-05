@@ -24,7 +24,7 @@ func (h *catalogueHandlers) searchDrugCatalogue(c *gin.Context) {
 	}
 	query := c.Request.URL.Query()
 	for key, values := range query {
-		if (key != "q" && key != "form" && key != "strength_value" && key != "strength_unit" && key != "per_value" && key != "per_unit") || len(values) != 1 || values[0] == "" {
+		if (key != "q" && key != "matching" && key != "form" && key != "strength_value" && key != "strength_unit" && key != "per_value" && key != "per_unit") || len(values) != 1 || values[0] == "" {
 			respond.BadRequest(c, stockproduct.ErrInvalidSearch)
 			return
 		}
@@ -39,7 +39,7 @@ func (h *catalogueHandlers) searchDrugCatalogue(c *gin.Context) {
 		}
 		return nil
 	}
-	in := stockproduct.CatalogueSearch{Q: c.Query("q"), Form: optional("form"),
+	in := stockproduct.CatalogueSearch{Q: c.Query("q"), Matching: optional("matching"), Form: optional("form"),
 		StrengthValue: optional("strength_value"), StrengthUnit: optional("strength_unit"),
 		PerValue: optional("per_value"), PerUnit: optional("per_unit")}
 	if h.drugCatalogue == nil {
@@ -51,7 +51,7 @@ func (h *catalogueHandlers) searchDrugCatalogue(c *gin.Context) {
 		drugCatalogueError(c, err)
 		return
 	}
-	respond.OK(c, gin.H{"data": rows})
+	respond.OK(c, rows)
 }
 
 func (h *catalogueHandlers) importDrugProduct(c *gin.Context) {

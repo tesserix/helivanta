@@ -56,8 +56,8 @@ func (h *catalogueHandlers) barcode(c *gin.Context, writing bool) {
 			if err != nil {
 				return stockproduct.ErrUnavailable
 			}
-			versions := make([][]any, 0, len(sources))
-			for _, source := range sources {
+			versions := make([][]any, 0, len(sources.Data))
+			for _, source := range sources.Data {
 				if source.Gtin == nil {
 					continue
 				}

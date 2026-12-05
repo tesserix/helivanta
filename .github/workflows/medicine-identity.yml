@@ -18,6 +18,10 @@ on:
       - "backend/internal/modules/pharmacy/barcodes*"
       - "backend/internal/globalapi/drug_catalogue*"
       - "backend/pkg/stockproduct/**"
+      - "backend/pkg/tenantdb/concurrent_indexes*"
+      - "backend/pkg/tenantdb/types.go"
+      - "backend/internal/testutil/harness_key*"
+      - "backend/internal/testinfra/drug_catalogue.go"
       - ".github/workflows/medicine-identity.yml"
 permissions:
   contents: read
@@ -70,9 +74,47 @@ jobs:
         run: go test -race -v -count=1 -timeout 30m ./internal/globalapi -run '^TestOutletMedicineImportThroughGlobalAPIPinsIdentityAndRejectsStaleOrUnauthorizedCommands$'
       - name: Published catalogue search and composition
         run: go test -race -v -count=1 -timeout 15m ./internal/modules/drugmaster
+      - name: Privileged database pool boundaries
+        run: go test -race -v -count=1 ./internal/archtest -run '^TestWith(Admin|AllTenants)IsOnlyCalledFromTheAllowlist$'
       - name: Source reference wire models
         run: go test -race -v -count=1 ./pkg/stockproduct
+  contract-docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
       - name: Registry contract documentation
         run: |
           go run ./cmd/contractdocs
           go run ./cmd/contractdocs -check
+      - name: Retain generated contracts for hosted-only development
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: medicine-contractdocs-${{ github.sha }}
+          path: docs/api/reference
+          retention-days: 7
+      - name: Require committed generated contracts
+        run: git diff --exit-code -- ../docs/api/reference
+  migration-indexes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Migration metadata cache identity
+        run: go test -race -v -count=1 ./internal/testutil -run '^TestMigrationKey'
+      - name: Concurrent trigram index identity and existing migration safety
+        run: go test -race -v -count=1 -timeout 20m ./pkg/tenantdb -run 'Concurrent|Migration|Migrate'

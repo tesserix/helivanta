@@ -9,7 +9,7 @@ import {
   pharmacyKey,
   newPharmacyId,
   useApiMutation,
-  CatalogueProductContract,
+  CatalogueSearchResultContract,
   CatalogueSearchContract,
   catalogueDoseForms,
   catalogueStrengthUnits,
@@ -36,6 +36,9 @@ function optionalDecimal(schema: z.ZodOptional<z.ZodString>) {
 
 const searchSchema = CatalogueSearchContract.extend({
   q: z.string().trim().pipe(CatalogueSearchContract.shape.q),
+  matching: CatalogueSearchContract.shape.matching.transform((value) =>
+    value === "prefix" ? undefined : value,
+  ),
   form: CatalogueSearchContract.shape.form
     .or(z.literal(""))
     .transform((value) => value || undefined),
@@ -104,6 +107,7 @@ export function DrugCataloguePicker({
 }) {
   const form = useZodForm(searchSchema, {
     q: "",
+    matching: "prefix",
     form: "",
     strength_value: "",
     strength_unit: "",
@@ -128,10 +132,12 @@ export function DrugCataloguePicker({
       for (const [key, value] of Object.entries(input)) {
         if (value !== undefined) params.set(key, value);
       }
-      const response = await apiFetch<{ data: unknown[] }>(
-        `${pharmacyRoot(scope)}/catalogue/drugmaster?${params}`,
+      const response = CatalogueSearchResultContract.parse(
+        await apiFetch<unknown>(`${pharmacyRoot(scope)}/catalogue/drugmaster?${params}`),
       );
-      return response.data.map((row) => CatalogueProductContract.parse(row));
+      if (response.matching !== "gtin" && response.matching !== (input.matching ?? "prefix"))
+        throw new Error("The medicine search mode could not be verified.");
+      return response;
     },
     { suppressErrorToast: true },
   );
@@ -188,6 +194,23 @@ export function DrugCataloguePicker({
             disabled={add.isPending}
           />
         </div>
+        <FormSelectField
+          control={form.control}
+          name="matching"
+          id="master-matching"
+          label="Name matching"
+          options={[
+            { value: "prefix", label: "Starts with the name" },
+            { value: "similar", label: "Include similar spellings" },
+          ]}
+          disabled={add.isPending}
+        />
+        {draft.matching === "similar" && (
+          <p className="text-sm text-muted-foreground">
+            Similar spellings are not equivalent medicines. Use at least three letters, then compare
+            every ingredient, strength, form and pack before choosing. Barcodes stay exact.
+          </p>
+        )}
         <fieldset disabled={add.isPending} className="space-y-3">
           <legend className="text-sm font-medium">Exact ingredient strength (optional)</legend>
           <p className="text-sm text-muted-foreground">
@@ -241,12 +264,18 @@ export function DrugCataloguePicker({
       {search.isError && (
         <p role="alert">Could not search the published medicine master. Try again.</p>
       )}
-      {matchesSearch && search.isSuccess && search.data.length === 0 && (
+      {matchesSearch && search.isSuccess && search.data.data.length === 0 && (
         <p role="status">No published medicines match. You can add a product by hand below.</p>
+      )}
+      {matchesSearch && search.data?.truncated && (
+        <p role="status">
+          More than 20 packs match. Narrow the name, dose form or exact strength to find the right
+          pack.
+        </p>
       )}
       {matchesSearch && search.data && (
         <ul className="space-y-3">
-          {search.data.map((row) => (
+          {search.data.data.map((row) => (
             <li key={row.version_id}>
               <Button
                 type="button"

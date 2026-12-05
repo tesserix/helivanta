@@ -62,6 +62,14 @@ func TestOutletMedicineImportThroughGlobalAPIPinsIdentityAndRejectsStaleOrUnauth
 	require.NoError(t, json.Unmarshal([]byte(call("GET", search, "editor", "", 200)), &found))
 	require.Len(t, found.Data, 1)
 	source := found.Data[0]
+	var similar stockproduct.CatalogueSearchResult
+	misspelled := root + "/catalogue/drugmaster?q=TEST%20Stok"
+	require.NoError(t, json.Unmarshal([]byte(call("GET", misspelled, "editor", "", 200)), &similar))
+	require.Empty(t, similar.Data, "ordinary prefix search must not silently become fuzzy")
+	require.NoError(t, json.Unmarshal([]byte(call("GET", misspelled+"&matching=similar&form=capsule&strength_value=500&strength_unit=mg", "editor", "", 200)), &similar))
+	require.Equal(t, found.Data, similar.Data, "explicit similar-name candidates retain the same published medicine identity")
+	require.Equal(t, "similar", similar.Matching)
+	require.False(t, similar.Truncated)
 	var filtered struct {
 		Data []stockproduct.CatalogueProduct
 	}

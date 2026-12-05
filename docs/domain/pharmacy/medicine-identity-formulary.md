@@ -10,12 +10,13 @@ hosted, deployed, licensed, pharmacy-reviewed or end-to-end acceptance evidence.
 
 [Full diagram](medicine-identity-formulary.svg) ·
 [tldraw page](https://www.tldraw.com/f/KQmhYndo8qv7HvqGWyRsO?d=v0.0.1468.857.Jl4ooTUMg0btLbXNkP2vu) ·
+[editable technical handoff](https://www.tldraw.com/f/KQmhYndo8qv7HvqGWyRsO?d=v-1165.-1108.4253.2483.DdI8GVNcMYX2Yy7R82C1q) ·
 [Technical specification](../../superpowers/specs/2026-12-05-medicine-identity-formulary.md) ·
 [Implementation and acceptance plan](../../superpowers/plans/2026-12-05-medicine-identity-formulary.md)
 
 The tldraw page contains the rendered diagram as an image with an accessible
 description, visually verified on 5 December 2026. The committed SVG above is the
-editable diagram source; the live board does not contain individual editable
+editable diagram source; the overview page does not contain individual editable
 shapes for each card. Update the source and board snapshot together.
 
 ## Where it fits
@@ -210,3 +211,10 @@ Use IN-PH-01, 02, 03, 06 and 07 with the
 [source register](../india/sources.md#medicines-and-supply).
 No diagram, issue state, green fixture or catalogue permission constitutes a
 professional licence, clinical approval or production activation.
+
+The separate **02 Technical handoff — contracts & evidence** page contains native
+editable text for owners, dataset rights, API/receipt boundaries, current PR
+status, the proposed bulk-import journey and remaining acceptance gates. It was
+visually verified after reopening; the original journey overview is preserved.
+This handoff records in-review/proposed behavior explicitly and does not replace
+the canonical contracts or establish a deployed/clinically approved integration.

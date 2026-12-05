@@ -158,6 +158,104 @@ and canonical Go/Zod models before rollout. Preserve existing clients in mixed
 versions. Existing global formulation search and outlet pack search are different
 purposes; do not silently replace one with the other.
 
+## Next search slice: explicit similar spellings
+
+Status: source/API implementation is in draft PR #2062; hosted validation, UI
+opt-in, representative plans and live activation remain pending.
+The #159 slice adds optional `matching=prefix|similar`, with omitted mode
+retaining the current prefix behavior. Valid GTINs remain exact lookups in either
+mode. Similar-name matching requires at least three normalized ASCII letters;
+an invalid numeric barcode must not become a fuzzy medicine-name suggestion.
+All existing form/strength/denominator and current-publication constraints remain
+in force. The result limit stays 20; similar names never auto-select or bind a
+product, substitute a formulation, or authorize supply.
+
+Use source-owned Postgres trigram indexes for the normalized brand and molecule
+keys. Prefix matches precede similar-name candidates; a proposed engineering
+cutoff of 0.4 and a deterministic name/manufacturer/version tie break need
+representative synthetic acceptance and measured plans. This score is a spelling
+measure, not clinical equivalence or treatment confidence. Current composition
+facts and deliberate selection remain visible, including LASA/combination cases.
+Name matching must evaluate the current published brand or ingredient; staged
+and historical-only facts must not manufacture a current candidate. When an
+ingredient supplies the match, its exact strength/denominator must still belong
+to that same ingredient row.
+
+Keep search metadata outside the immutable `CatalogueProduct` facts, with
+canonical compatible response-envelope fields for the actual matching mode and
+whether the bounded result is truncated. Existing consumers keep the same
+`data` items, version identifiers and version-pinned import command. New clients
+must not silently downgrade an explicit similar-name request to prefix results,
+or mistake unavailable matching infrastructure for an empty successful search.
+UI opt-in must explain that similar spellings can appear and still require exact
+composition/pack comparison. Local formulary/stock ranking is a separate owner
+projection and permission dependency; do not fabricate those ranks or labels.
+
+The existing migration runner already provides session-affine advisory locking,
+bounded DDL, concurrent index builds, conflict checks and resumable repair. Extend
+its typed descriptors narrowly for non-unique GIN `public.gin_trgm_ops` indexes;
+preserve default B-tree behavior and reject arbitrary methods/operator classes,
+expressions, predicates, included columns, unique/foreign/wrong-key definitions
+and unexpected schema ownership. Inspect the real index method, operator class,
+key order/collation and valid/ready state before accepting or repairing a build.
+Exercise interruption/resume and session-setting restoration in isolated hosted
+Postgres, including existing B-tree cases. Do not introduce a second migration
+runner or an ad hoc blocking index build on populated source tables.
+
+Register separate source-owned extension and concurrent-index migrations after
+the existing `0003_drugmaster`. `pg_trgm` must live in the expected public schema;
+an installation in another schema needs an explicit decision rather than an
+automatic move. Keep the migration IDs append-only and preserve source rows,
+publication history, classifications and grants. A session-local similarity
+threshold, if used for indexable candidates, must be bounded to the owner's read
+transaction and proven not to leak to subsequent pooled requests. Record a
+forward-recovery/down-path decision; do not automatically remove an extension
+that another owner may consume.
+
+Acceptance adds typo/prefix precedence, same-ingredient filtering, exact GTIN,
+short/malformed query, source outage, current/staged/historical separation,
+stable truncation/order, ambiguous-name deliberate selection, desktop/390px and
+actual API/persistence cases. Capture `EXPLAIN (ANALYZE, BUFFERS)` under the runtime
+reader on a representative large synthetic published dataset before claiming
+latency/index use; a small functional fixture cannot prove that gate.
+
+Production execution of these named future database migrations requires the
+specific live-action approval and target/identity preflight from root `AGENTS.md`.
+Preparing and testing the change in isolated hosted databases grants no live
+GKE/database authority. Licensed source and qualified clinical review remain
+separate prerequisites. This slice cannot close #159/#476/#1683/#2012 or replace
+the remaining import, configuration, clinical knowledge and formulary work.
+
+### Review implementation and recovery
+
+The canonical `CatalogueSearch` accepts optional `matching`; the compatible
+`CatalogueSearchResult` envelope keeps `data` unchanged and adds required
+`matching: prefix|similar|gtin` and `truncated: boolean`. The source fetches 21
+eligible rows, returns at most 20, and sets truncation from that extra row.
+Names are rechecked against the current formulation/product, including default
+prefix search. The selected ingredient retains its own strength/denominator.
+Similar mode uses prefix candidates plus indexable trigram candidates at 0.4,
+then current-fact filtering and prefix-first, spelling-score, brand,
+manufacturer and version ordering. Only explicit similar-name reads set the
+transaction-local `pg_trgm.similarity_threshold`; GTIN reads remain exact.
+
+Append-only migrations `0004_drugmaster` and `0005_drugmaster` install `pg_trgm`
+in public (rejecting an existing installation elsewhere) and build two
+non-unique concurrent GIN indexes on the existing normalized product-version
+and molecule search keys. The migration runner checks the operator class's
+public namespace and membership of the actual `pg_trgm` extension as well as
+its method, keys and usability. Unsupported descriptors fail before batch
+side effects. Existing B-tree defaults and timeout/lock cleanup remain intact.
+These migrations have not been authorized for live production execution.
+
+Recovery is forward-only: restart the same migration runner after resolving an
+infrastructure interruption; it adopts valid matching artifacts or repairs an
+invalid matching build before recording the marker. An unrelated definition
+fails closed for operator review. Application rollback leaves these additive
+indexes/extension in place; do not drop or move shared extension objects.
+Removing them requires a separately approved, dependency-reviewed recovery
+change. No source rows, publication records, grants or clinical policy change.
+
 ## Proposed formulary decision contract
 
 Pharmacy owns policy at an explicit verified tenant and narrower outlet/hospital

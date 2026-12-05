@@ -166,6 +166,7 @@ export const CatalogueSearchContract = z
       .min(2)
       .max(200, "Use at most 200 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    matching: z.enum(["prefix", "similar"]).optional(),
     form: z
       .enum([
         "tablet",
@@ -208,6 +209,15 @@ export const CatalogueSearchContract = z
   })
   .strict();
 export type CatalogueSearch = z.infer<typeof CatalogueSearchContract>;
+
+export const CatalogueSearchResultContract = z
+  .object({
+    data: z.array(CatalogueProductContract).max(20),
+    matching: z.enum(["prefix", "similar", "gtin"]),
+    truncated: z.boolean(),
+  })
+  .strict();
+export type CatalogueSearchResult = z.infer<typeof CatalogueSearchResultContract>;
 
 export const catalogueDoseForms = [
   "tablet",

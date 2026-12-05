@@ -41,3 +41,27 @@ Current deployed-revision acceptance, employment enforcement, professional and
 dispensing authority, licensed-content rights/publication, clinical review and
 supported-model end-to-end evidence remain open. Do not activate or close the
 stories from this source-review ledger.
+
+## Similar-name and migration review
+
+Explicit similar-name mode and response mode/truncation metadata retain the same
+GET registration and current outlet read guard. Default prefix search remains
+explicit; valid GTINs remain exact. The source rechecks current published names,
+keeps matching strength and denominator on the same ingredient, bounds output to
+20 and confines trigram settings to its read transaction. Search metadata does
+not become part of immutable medicine identity.
+
+Adoption still requires one exact current active source version/formulation and
+holds the existing publication lock through the authorized outlet commit. The
+extra fetched search row only detects truncation; it cannot admit multiple
+versions into that callback. Import command, editor grant and immutable replay
+remain unchanged. The stock-reference route/handler and its minimized published
+projection are unchanged; its module source only adds extension/index migrations.
+
+The three affected records retain their classifications, scopes, permissions and
+remaining obligations. The additive public extension and concurrent GIN indexes
+confer no app role, grant or operating authority. A named live migration approval
+and deployment/runtime evidence remain separate gates. Source run
+47528267329/job 145699542388 passed the API/persistence and full source suites at
+`7c5178b2`; later UI, session-failure and migration fixture changes still require
+fresh exact-head validation.

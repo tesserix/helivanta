@@ -1,0 +1,114 @@
+name: Retail native acceptance
+on:
+  push:
+    branches: [ci/retail01-native-hosted-qa]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: retail-native-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  runtime-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+      - name: Verify local and hosted runtime boundaries
+        run: node --test scripts/ci/retail-runtime-policy.test.mjs scripts/ci/retail-native-evidence.test.mjs scripts/ci/retail-bootstrap-diagnostics.test.mjs
+  native:
+    needs: runtime-policy
+    if: github.repository == 'tesserix/helivanta'
+    runs-on: ubuntu-latest
+    timeout-minutes: 95
+    env:
+      DOCKER_HOST: unix:///var/run/docker.sock
+      GOMAXPROCS: "2"
+      COMPOSE_PARALLEL_LIMIT: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: pnpm install --frozen-lockfile
+      - name: Verify candidate TypeScript and install browser
+        run: |
+          pnpm --dir e2e exec tsc --noEmit
+          pnpm --dir e2e lint
+          pnpm --dir e2e exec playwright install --with-deps chromium
+      - name: Discover isolated runtime target
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(id -u)" != 0
+          docker info --format 'Daemon={{.Name}} security={{json .SecurityOptions}}'
+          echo 'Target: ephemeral helivanta-local services in this checkout; synthetic local issuer/data only'
+          df -h .
+          printf '127.0.0.1 helivanta.localhost auth.tesserix.localhost mail.helivanta.localhost\n' | sudo tee -a /etc/hosts > /dev/null
+      - name: Build and start native retail runtime
+        id: runtime
+        timeout-minutes: 45
+        run: |
+          umask 077
+          mkdir -p .local-qa
+          node scripts/local-compose.mjs up > .local-qa/hosted-bootstrap.log 2>&1
+          node scripts/ci/retail-hosted-evidence-bridge.mjs > .local-qa/hosted-bridge.log 2>&1 &
+          echo "$!" > .local-qa/hosted-bridge.pid
+          sleep 1
+          kill -0 "$(cat .local-qa/hosted-bridge.pid)"
+      - name: Regress both existing native reviewer journeys
+        timeout-minutes: 18
+        run: |
+          umask 077
+          set +e
+          HELIVANTA_LOCAL_QA_EVIDENCE_CONFIG=e2e/playwright.local-reviewer.config.ts node scripts/local-retail-evidence.mjs > .local-qa/hosted-reviewer.log 2>&1
+          result=$?
+          printf '%s\n' "$result" > .local-qa/hosted-reviewer-exit-code
+          exit "$result"
+      - name: Race native licence review and recover after API restart
+        timeout-minutes: 18
+        run: |
+          umask 077
+          set +e
+          HELIVANTA_LOCAL_QA_EVIDENCE_CONFIG=e2e/playwright.local-licence-recovery.config.ts node scripts/local-retail-evidence.mjs > .local-qa/hosted-native.log 2>&1
+          result=$?
+          printf '%s\n' "$result" > .local-qa/hosted-native-exit-code
+          exit "$result"
+      - name: Sanitized dependency diagnostics
+        if: failure()
+        run: |
+          if [ -d .local-qa/compose-workspace ]; then
+            node scripts/ci/retail-native-diagnostics.mjs
+          fi
+      - name: Collect only allowlisted public evidence
+        if: always()
+        run: node scripts/ci/retail-native-evidence.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: retail-native-evidence-${{ github.sha }}
+          path: .local-qa/hosted-native-evidence/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Stop only this checkout's ephemeral services
+        if: always()
+        run: |
+          umask 077
+          if [ -d .local-qa/compose-workspace ]; then
+            node scripts/local-compose.mjs down > .local-qa/hosted-cleanup.log 2>&1
+          fi
+          if [ -s .local-qa/hosted-bridge.pid ]; then
+            kill "$(cat .local-qa/hosted-bridge.pid)" 2>/dev/null || true
+          fi

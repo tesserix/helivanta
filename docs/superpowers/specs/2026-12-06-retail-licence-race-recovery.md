@@ -47,7 +47,10 @@ licence verification or dispensing authority.
 
 ## Runtime boundary and validation status
 
-The restart helper refuses a non-Unix or non-rootless daemon. It selects only the
+The restart helper requires the selected Unix daemon. Local use requires rootless;
+the exact ephemeral tesserix/helivanta GitHub-hosted checkout may use its default
+Unix Docker daemon. Ordinary rootful, self-hosted, fork, remote and different
+checkout contexts are refused. It selects only the
 running api/global-api services with the exact helivanta-local project and physical
 shared compose workspace labels. No database, identity service, infrastructure,
 volume, environment value, production context or release flag is mutated.
@@ -96,3 +99,81 @@ helper through the factory return and spec destructure; both callers use the
 same Mailpit lookup. No browser assertion, account/MFA setup step or authority
 check is removed. The shared source and dependent race layer were cleanly
 restacked. Current-head hosted typecheck/native regression remain pending.
+
+## Isolated hosted execution
+
+The dedicated read-only-token workflow runs only its named QA push branch or an
+explicit dispatch. It checks runtime policy/evidence privacy first, then builds
+and starts the existing native Compose profile on a fresh GitHub-hosted runner.
+Run both existing native reviewer cases before the new race/restart case. No
+repository/environment secret or external production context is used. The exact
+Unix daemon and physical checkout are operational context guards; they do not
+replace the native owner's tenant/account/outlet authorization.
+
+Linux containers need an explicit host-gateway entry on the app namespace. A
+hosted-only bridge binds the default private Docker gateway on ports18910–18913
+and forwards only to the synthetic loopback health/storage/workflow/scanner
+providers. Their original loopback guards remain. It does not bind wildcard or
+public interfaces. Connections are bounded and are closed during owned cleanup.
+
+Build/native logs, passwords, MFA, sessions, provider configuration and raw
+Playwright reports stay VM-private. Export only an allowlisted result schema
+and the three named maker/post-restart screenshots; no failure/setup/MFA image
+or arbitrary private file is uploaded. A success exit alone is insufficient:
+require both reviewer regression and race success, original200/409 pair,
+complete cleanup, exact runtime/restart metadata and all three screenshots.
+Missing or mismatched proof is incomplete. Ephemeral bytes are not represented
+as a durable external licence store. Inspect the actual generated screenshots
+and hosted logs before adding final acceptance evidence to #2058 or changing
+any readiness/merge state.
+
+Hosted test-first evidence: run47533622395 on2a75cd7d reproduced the intended
+rootful hosted selection gap (4 passed/1 failed). Run47533871584 ond9844c50
+passed all5 context cases and failed the missing evidence module before its
+implementation. This does not execute or accept the native journey. Shared
+source95410520 separately passed Local QA run47532858176, including TypeScript,
+13 focused UI files and unprivileged QA shell boot; native regression remains
+a separate gate. Formatting also caught a pre-push YAML insertion error in the
+host alias edit; it was corrected to change only the app-network definition.
+
+Hosted web red evidence: run47532857051/job145713695924 on d0e53f6a
+failed no-unsafe-finally because cleanup explicitly threw from finally. Retain
+journey errors and cleanup errors separately, attempt every restoration and
+context close, then throw their aggregate after finally. Cleanup denial checks
+still run when the journey itself failed. Mark a run finished only after an
+accepted journey and successful restoration; do not disable the lint rule.
+Corrected race source90ac1fae and the restacked hosted layer need current-head
+validation. Hosted native preflight now runs E2E lint before an expensive boot.
+
+First hosted native run47535355774/head6cf6670c passed policy/export8/8 and
+TypeScript/lint/browser preflight, then failed its build/start step after5m20s.
+Both native suites were unexecuted. The inspected allowlisted artifact records
+not_run,0 screenshots,no runtime/receipt/restart and incomplete cleanup; retain
+it under docs/qa/retail01/licence-recovery-20261206/failures. Earlier diagnostics
+only selected product/owner services and gave no infrastructure/bootstrap cause.
+No root cause or application fix is inferred. Test-first run47538358042 on
+ec2dc28c passed the existing8 tests and failed the absent bootstrap diagnostic
+module; native execution was skipped by that gate. The new bounded exporter
+classifies only known phases/status/error categories and selected infrastructure
+health/exit facts. It does not export raw build logs, response/health bodies,
+paths, environment, credentials or arbitrary labels. The next native attempt
+must expose enough safe evidence to diagnose the actual bootstrap failure.
+
+Next acceptance story #2071 (native receipt/provisioning interruption) now owns
+RET01-02's6 unexecuted loss/replay/isolation cases. It follows #2058/#2070 and
+does not substitute mocked signup receipt states for native proof.
+
+Second native attempt47538877115/head71a8db6a also failed before either browser
+suite. At diagnostic collection, database/messaging/FGA/login services were
+running/healthy, while application, local owner and provisioner services were
+not_created. The coarse log phase was identity_bootstrap with no known signal.
+Retain its selected state/result artifacts beside the first failure; do not
+infer an API, credential, key, cache or transport root cause from that alone.
+The original bootstrap already prints nested Node errors privately; the public
+classifier omitted their fixed transport/file codes. Focused hosted run
+47543827647 on988aa1a3 reproduced that gap (3 passed/1 failed);47544127669 on
+1a531c8c passed4/4 after a fixed, bounded Node-code allowlist. Those exact two
+source/test files are promoted here, without the temporary focused workflow.
+No authentication, receipt, retry, deadline or key value is changed. This adds
+observability, not a claimed bootstrap repair. Re-run the complete native gate
+and diagnose its actual selected error before accepting the journey.

@@ -1,0 +1,111 @@
+const phases = [
+  ["scripts/preflight.sh", "preflight"],
+  ["up -d --wait postgres nats redis openfga", "infrastructure"],
+  ["scripts/zitadel-bootstrap.mjs", "identity_bootstrap"],
+  ["./cmd/seed", "product_seed"],
+  ["cmd/helivanta-identity-fixture setup", "identity_owner_setup"],
+  ["Dockerfile.local-onboarding-runtime", "identity_runtime_build"],
+  ["Dockerfile.api", "api_build"],
+  ["Dockerfile.shell", "shell_build"],
+];
+const signalPatterns = [
+  ["filesystem_permission", /EACCES|permission denied/i],
+  ["connection_refused", /ECONNREFUSED|connection refused/i],
+  ["unhealthy_container", /container .*unhealthy|service .*unhealthy/i],
+  ["port_in_use", /address already in use|port is already allocated/i],
+  ["timeout", /timed out|i\/o timeout|context deadline exceeded/i],
+  ["module_resolution", /Cannot find module|ERR_MODULE_NOT_FOUND/],
+  ["database_missing", /database .* does not exist/i],
+  ["database_authentication", /password authentication failed/i],
+];
+const nodeErrorCodes = [
+  "ENOENT",
+  "ENOTFOUND",
+  "EACCES",
+  "EPERM",
+  "ECONNREFUSED",
+  "EHOSTUNREACH",
+  "ETIMEDOUT",
+  "EADDRINUSE",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_HEADERS_TIMEOUT",
+  "UND_ERR_BODY_TIMEOUT",
+  "ERR_INVALID_URL",
+];
+const sqlStates = new Set(["28P01", "42501", "42P01", "3D000", "23505", "08006", "53300", "57P03"]);
+export function summarizeBootstrap(log = "") {
+  const text = typeof log === "string" ? log.slice(-2 * 1024 * 1024) : "";
+  let stage = "unknown";
+  let position = -1;
+  for (const [marker, value] of phases) {
+    const found = text.lastIndexOf(marker);
+    if (found > position) {
+      position = found;
+      stage = value;
+    }
+  }
+  const httpStatuses = [
+    ...new Set(
+      [
+        ...text.matchAll(
+          /\b(?:HTTP(?:\/[12](?:\.\d)?)?|status(?:_code|Code| code)?)[ =:]+([45]\d{2})\b/gi,
+        ),
+      ].map((match) => Number(match[1])),
+    ),
+  ].sort();
+  const states = [
+    ...new Set(
+      [...text.matchAll(/SQLSTATE[ =(]*([A-Z0-9]{5})\b/g)]
+        .map((match) => match[1])
+        .filter((state) => sqlStates.has(state)),
+    ),
+  ].sort();
+  const signals = signalPatterns.filter(([, pattern]) => pattern.test(text)).map(([name]) => name);
+  if (httpStatuses.length) signals.push("http_failure");
+  if (/SQLSTATE/.test(text)) signals.push("sql_failure");
+  const errorCodes = nodeErrorCodes.filter((code) => new RegExp(`\\b${code}\\b`).test(text));
+  return { stage, signals, httpStatuses, sqlStates: states, errorCodes };
+}
+export const diagnosticServices = [
+  "postgres",
+  "nats",
+  "redis",
+  "openfga",
+  "zitadel-db",
+  "zitadel",
+  "zitadel-login",
+  "zitadel-proxy",
+  "identity-origin",
+  "app-network",
+  "api",
+  "global-api",
+  "shell",
+  "ingress",
+  "mailpit",
+  "local-kube-api",
+  "identity-owner",
+  "identity-provisioner",
+];
+export function publicContainerState(service, state) {
+  if (!diagnosticServices.includes(service) || !state || typeof state !== "object") return null;
+  const statuses = ["created", "running", "paused", "restarting", "removing", "exited", "dead"];
+  const healthStatuses = ["starting", "healthy", "unhealthy"];
+  const history = Array.isArray(state.Health?.Log) ? state.Health.Log.slice(-4) : [];
+  return {
+    service,
+    status: statuses.includes(state.Status) ? state.Status : "unknown",
+    exitCode:
+      Number.isInteger(state.ExitCode) && state.ExitCode >= 0 && state.ExitCode <= 255
+        ? state.ExitCode
+        : null,
+    health: healthStatuses.includes(state.Health?.Status) ? state.Health.Status : "none",
+    healthExitCodes: history
+      .map((entry) => entry.ExitCode)
+      .filter((code) => Number.isInteger(code) && code >= -1 && code <= 255),
+    healthSignals: summarizeBootstrap(
+      history
+        .map((entry) => (typeof entry.Output === "string" ? entry.Output.slice(-4000) : ""))
+        .join("\n"),
+    ).signals,
+  };
+}

@@ -63,8 +63,9 @@ integration checks remain separate from the isolated exact-method harness.
 Required consumer coverage: `password_action_required` after submission offers
 password delivery without claiming password success, replaying the consumed code
 or parking a sign-in handle. Preserve normal combined success and password-only
-retries. Hosted component/type/build checks and native browser acceptance are
-required before merge; preparation is not acceptance evidence.
+retries. Hosted component/type/build and protected integration checks are required
+before merge. Native browser acceptance and deployed-revision verification remain
+release acceptance gates; synthetic checks do not establish those outcomes.
 
 ## Staff invitations (#1777, onboarding-service#54)
 

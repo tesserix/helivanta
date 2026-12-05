@@ -71,8 +71,21 @@ const catalogDefinitions = (catalog: keyof typeof staffAccessTemplateCatalogs) =
   staffAccessTemplates.filter((template) =>
     staffAccessTemplateCatalogs[catalog].some((key) => key === template.key),
   );
+const workspace = vi.hoisted(() => ({ kind: "hospital" as "hospital" | "pharmacy" | null }));
+vi.mock("@helivanta/api", async (original) => ({
+  ...(await original<typeof import("@helivanta/api")>()),
+  useWorkspaceContext: () => ({
+    kind: workspace.kind,
+    isLoading: false,
+    error: null,
+    refresh: vi.fn(),
+  }),
+}));
 const permissions = ["iam.assignment.manage", "iam.assignment.review"];
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  workspace.kind = "hospital";
+});
 
 it("lets a membership administrator enroll staff without assignment permissions", async () => {
   setup("membership-admin", [], ["iam.member.manage"]);
@@ -1799,4 +1812,28 @@ it("links an operating-only delegate to independent Staff access without legacy 
     "href",
     "/workforce/operating-access",
   );
+});
+
+it("keeps independent pharmacy Staff access free of hospital assignment controls and requests", async () => {
+  workspace.kind = "pharmacy";
+  setup(
+    "owner",
+    [],
+    ["iam.assignment.manage", "iam.assignment.review", "iam.governance.assignment.manage"],
+  );
+  renderWithProviders(
+    <NavigationGuardProvider>
+      <AccessPage />
+    </NavigationGuardProvider>,
+  );
+  expect(
+    await screen.findByText("Manage pharmacy Staff accounts and scoped reviewer appointments."),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "Hospital assignment reviews" }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByRole("combobox", { name: "Hospital" })).not.toBeInTheDocument();
+  expect(
+    vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/workforce/hospitals")),
+  ).toBe(false);
 });

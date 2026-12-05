@@ -117,7 +117,13 @@ test("fresh retail owner retains scanned licence bytes without self-review autho
       "X-Helivanta-Expected-Tenant": other.tenant,
       "X-Helivanta-Expected-Subject": other.subject,
     };
-    const filePath = `${licencePath}/evidence/${evidence[0].id}/content`;
+    const filePath = `${licencePath}/evidence/${evidence[0].id}/download`;
+    const ownerDownload = await page.request.get(filePath, { headers });
+    expect(
+      ownerDownload.status(),
+      "The actual protected download route must exist for its owner",
+    ).toBe(200);
+    expect((await ownerDownload.body()).equals(image)).toBe(true);
     for (const path of [`${licencePath}/evidence`, filePath]) {
       const foreign = await otherPage.request.get(path, { headers: otherHeaders });
       expect(
@@ -127,7 +133,10 @@ test("fresh retail owner retains scanned licence bytes without self-review autho
       expect(await foreign.text()).not.toContain("TEST-native-licence.png");
     }
     const forged = await otherPage.request.get(filePath, { headers });
-    expect(forged.status(), "Forged account assertions cannot authorize a foreign file").toBe(404);
+    expect(
+      forged.status(),
+      "Forged account assertions must fail the current-account precondition",
+    ).toBe(409);
     expect(await forged.text()).not.toContain("TEST-native-licence.png");
     const refusedNavigation = await otherPage.goto(filePath);
     expect(refusedNavigation?.status()).toBe(404);

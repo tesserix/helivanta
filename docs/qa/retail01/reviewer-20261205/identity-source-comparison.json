@@ -1,0 +1,12 @@
+{
+  "old": "78129ace21fe5e92b97303ab0600b8c5cc8bc634",
+  "new": "a9a377b7f7319c9930c3d19abe45a0e5cfedea59",
+  "changed_go_files": [
+    "cmd/helivanta-identity-fixture/customer_local.go",
+    "cmd/helivanta-identity-fixture/customer_local_test.go",
+    "cmd/helivanta-identity-fixture/main.go",
+    "internal/signupmail/local_test.go",
+    "internal/signupmail/staff.go"
+  ],
+  "authority_client_contract_api_onboarding_zitadel_auth_workload_sources": "byte-identical; only tagged fixture wiring/guard and configured Staff mail URL changed"
+}

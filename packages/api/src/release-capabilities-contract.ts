@@ -350,6 +350,7 @@ export const releasePanels = [
   { key: "staff.assignments.pharmacy_ward_indent", capability: "pharmacy_ward_indents" },
   { key: "pharmacy.low_stock.overview", capability: "pharmacy_low_stock" },
   { key: "staff.sign_in.invitations", capability: "staff_login_invitations" },
+  { key: "pharmacy.setup_readiness", capability: "pharmacy_setup" },
 ] as const;
 const identifier = z
   .string()

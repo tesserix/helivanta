@@ -21,6 +21,7 @@ import { TaxRegistrationPanel } from "./tax-registration-panel";
 import { LicenceSetupPanel } from "./licence-setup-panel";
 import { OutletAccess } from "./outlet-access";
 import { StocktakeContinuations } from "./stocktake-continuations";
+import { SetupReadinessPanel } from "./setup-readiness-panel";
 
 type Outlets = ReturnType<typeof useApiPagedQuery<PharmacyOutlet>>;
 
@@ -271,6 +272,7 @@ function OpenOutlet({
         canManage={can("pharmacy.access.manage")}
         onStateChange={pane.formState("access")}
       />
+      {can("pharmacy.catalogue.read") && <SetupReadinessPanel scope={{ ...scope, subject }} />}
       {can("pharmacy.tax.manage") && (
         <TaxRegistrationPanel
           scope={scope}

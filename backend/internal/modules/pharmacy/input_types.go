@@ -863,3 +863,18 @@ type WardIndentIssueSummary struct {
 	InvoiceNumber string    `json:"invoice_number" binding:"required,min=1,max=100"`
 	SaleDate      string    `json:"sale_date"`
 }
+
+type OutletSetupCheck struct {
+	Code   string `json:"code" binding:"required,oneof=business_setup retail_licence professional_authority"`
+	Status string `json:"status" binding:"required,oneof=ready blocked unknown"`
+	Reason string `json:"reason" binding:"required,oneof=business_profile_recorded business_profile_missing retail_licence_in_force retail_licence_missing professional_source_unverified"`
+}
+
+type OutletSetupReadiness struct {
+	TenantID               uuid.UUID          `json:"tenant_id" binding:"required"`
+	OutletID               uuid.UUID          `json:"outlet_id" binding:"required"`
+	EvaluatedAt            string             `json:"evaluated_at" binding:"required,min=20,max=40"`
+	BusinessProfileVersion int64              `json:"business_profile_version" binding:"min=0,max=9007199254740991"`
+	Checks                 []OutletSetupCheck `json:"checks" binding:"required,min=3,max=3,dive"`
+	NextSteps              []string           `json:"next_steps" binding:"required,min=1,max=3,dive,required,oneof=complete_business_profile review_licence_evidence obtain_current_professional_authority contact_setup_manager"`
+}

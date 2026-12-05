@@ -48,7 +48,7 @@ func TestCatalogueTemplateHTTPInput(t *testing.T) {
 			r := gin.New()
 			r.PUT("/intent", func(c *gin.Context) {
 				var in CatalogueTemplateInput
-				if decodeCatalogueWithin(c, &in, 32768) {
+				if decodeCatalogueWithin(c, &in, 64<<10) {
 					respond.OK(c, in)
 				}
 			})

@@ -36,6 +36,27 @@ describe("outlet template command contract", () => {
     expect(pharmacyCatalogueTemplateInputSchema.parse(input())).toEqual(input());
   });
 
+  it.each(["\u0000", "\u001f", "\u007f"])(
+    "rejects a control character in template text %j",
+    (control) => {
+      const value = input();
+      for (const key of ["name", "reason"] as const) {
+        expect(
+          pharmacyCatalogueTemplateInputSchema.safeParse({
+            ...value,
+            [key]: `Synthetic${control}text`,
+          }).success,
+        ).toBe(false);
+      }
+      expect(
+        pharmacyCatalogueTemplateInputSchema.safeParse({
+          ...value,
+          lines: [{ ...value.lines[0], unit_of_issue: `pi${control}ece` }],
+        }).success,
+      ).toBe(false);
+    },
+  );
+
   it("represents a generic intent with a pinned anchor, never a free-text medicine", () => {
     const value = input();
     value.lines[0].kind = "generic";

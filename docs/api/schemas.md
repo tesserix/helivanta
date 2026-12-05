@@ -205,6 +205,15 @@ in `contracts/pharmacy.json`; the SDK composes those inputs with generated recei
 metadata rather than creating another payable model. See the supplier acquisition
 handoff in [PharmaConnect](domains/pharmacy.md).
 
+The additive `CatalogueTemplateInput` and `CatalogueTemplateLineInput` models in
+`contracts/pharmacy.json` describe the proposed outlet-template intent in the
+[medicine implementation specification](../superpowers/specs/2026-12-05-medicine-identity-formulary.md#proposed-outlet-templates-988).
+Their presence does not register a template API or establish approval or current
+product/source authority. The owner's JSON decoder adds strict calendar-date,
+UUIDv7, text normalization and control-character checks before generated binding
+validation. Publication, persistence, replay and UI/consumer acceptance remain
+separate implementation gates.
+
 ## Staff identity owner consumer contracts
 
 Staff initiation and recipient setup consume onboarding-service staffcontract Go

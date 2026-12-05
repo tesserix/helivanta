@@ -4078,8 +4078,7 @@
           "trim": true,
           "min": 1,
           "max": 40,
-          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
-          "length_unit": "unicode_scalar"
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$"
         }
       ]
     },
@@ -4100,8 +4099,7 @@
           "trim": true,
           "min": 1,
           "max": 100,
-          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
-          "length_unit": "unicode_scalar"
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$"
         },
         {
           "name": "state",
@@ -4129,8 +4127,7 @@
           "trim": true,
           "min": 5,
           "max": 300,
-          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
-          "length_unit": "unicode_scalar"
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$"
         },
         {
           "name": "lines",

@@ -296,7 +296,7 @@ The canonical input belongs in `contracts/pharmacy.json`, generated into the
 existing owner Go and browser Zod contracts. An intent contains:
 
 - Required `expected_version` (0 for creation; safe integer thereafter), name
-  (1–100 characters), explicit `state` (`active` or `retired`), explicit boolean
+  (1–100 Unicode scalar values), explicit `state` (`active` or `retired`), explicit boolean
   `surgery_kit`, calendar `effective_from`, reason (5–300 characters), and 1–100
   lines. These are technical request bounds, not clinical quantity limits.
 - Each line has `kind: product | generic`, a UUIDv7 outlet `product_id` anchor,
@@ -316,6 +316,14 @@ pack selection must retain the exact formulation and unit meaning and pass the
 consumer's current source/clinical/stock gates. Source search similarity is never
 evidence of therapeutic equivalence. These consumer checks remain acceptance
 requirements even after the input schema passes.
+
+Trim administrative labels and issue-unit text; reject embedded ASCII control
+characters. Bound the owning JSON command at 64 KiB, which accommodates the
+maximum 100 lines and their explicit Unicode text limits. State is requested
+configuration intent, not proof that a template is approved or usable. The
+organization's configuration publication/review policy and the consumer's
+clinical authority must be verified before activation; the input alone supplies
+neither.
 
 ### Authority, revisions and recovery
 

@@ -59,11 +59,15 @@ func TestConcurrentTrigramIndexRejectsConflictsWithoutChangingThem(t *testing.T)
 		{"expression", `CREATE INDEX widgets_gin_conflict ON widgets USING gin(lower(name) public.gin_trgm_ops)`},
 		{"predicate", `CREATE INDEX widgets_gin_conflict ON widgets USING gin(name public.gin_trgm_ops) WHERE name<>'TEST'`},
 		{"table", `CREATE INDEX widgets_gin_conflict ON schema_migrations USING gin(id public.gin_trgm_ops)`},
-		{"namespace", `ALTER EXTENSION pg_trgm SET SCHEMA shadow; CREATE INDEX widgets_gin_conflict ON widgets USING gin(name shadow.gin_trgm_ops)`},
+		{"namespace", `CREATE INDEX widgets_gin_conflict ON widgets USING gin(name shadow.gin_trgm_ops)`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db := openMigrated(t)
-			require.NoError(t, db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_gin_conflict_setup", SQL: `CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public; CREATE SCHEMA shadow; ` + tc.sql}}))
+			setup := `CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public; CREATE SCHEMA shadow; `
+			if tc.name == "namespace" {
+				setup = `CREATE SCHEMA shadow; CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA shadow; `
+			}
+			require.NoError(t, db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_gin_conflict_setup", SQL: setup + tc.sql}}))
 			snapshot := func() string {
 				var value string
 				require.NoError(t, db.WithAdmin(t.Context(), func(tx *gorm.DB) error {

@@ -1,6 +1,6 @@
 {
   "story": 2059,
-  "source_commit": "a511f948",
+  "source_commit": "e20885666d6390890d77f6bb673b6430a5f86e5b",
   "runtime": {
     "shell": "b0f4fec2cfce9cef7b6ce1c3079468c10a16e8d2",
     "identity": "a9a377b7",
@@ -79,5 +79,11 @@
     "Temporary emulator bytes are ephemeral. Old declaration references/history remain; explicit fresh TEST evidence cycles do not assert old bytes are durable.",
     "Current-head hosted checks and dependent merges remain required. Whole-domain, professional policy, hospital-native matrix and every consequential consumer remain open.",
     "Historical local runtime evidence covers the unchanged product UI; the added hospital fixture and browser prerequisite assertions require hosted validation on source a511f948."
-  ]
+  ],
+  "stack_rebase": {
+    "parent_readiness": "e1389c0ced170e76c9f05502f2716031bc518fee",
+    "registry_source": "4deef599a33ff2dcd9eadf73bc58bb27d896cb51",
+    "registry_evidence": "b26bbc38a8e680047bccb764783de8cc02fcbf9d",
+    "result": "Source apps/shell, packages/api, backend and hospital browser harness equal a511f948 byte-for-byte. Native reviewer harness/screenshots equal bc8de828. Readiness runner and evidence equal e1389c0c; inherited without drops. Hosted current-head checks required."
+  }
 }

@@ -135,3 +135,11 @@ results and historical failures are preserved. Historical local UI acceptance
 still describes the recorded running tuple, not a rebuilt current-head backend.
 Following the latest hosted-validation instruction, this continuation did not
 start a local app, database or container runtime or run a local build.
+
+The dependent registry/Staff layers were then reconstructed on current readiness
+`e1389c0c` to remove stale pre-merge ancestry and the resulting #2055 conflict.
+Current Staff source is `e20885666d6390890d77f6bb673b6430a5f86e5b`. Its shell, API package, backend
+and hospital browser harness match a511f948 byte-for-byte. Reviewer harness and
+screenshots match bc8de828; readiness runner/evidence match e1389c0c exactly.
+Registry source `4deef599a33ff2dcd9eadf73bc58bb27d896cb51` and evidence `b26bbc38a8e680047bccb764783de8cc02fcbf9d`
+retain their accepted files. This is history repair, not a claim of a new test run.

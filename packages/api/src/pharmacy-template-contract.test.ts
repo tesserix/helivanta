@@ -21,6 +21,17 @@ const input = () => ({
 });
 
 describe("outlet template command contract", () => {
+  it("counts Unicode scalar values consistently with the owner", () => {
+    expect(
+      pharmacyCatalogueTemplateInputSchema.safeParse({ ...input(), name: "😀".repeat(100) })
+        .success,
+    ).toBe(true);
+    expect(
+      pharmacyCatalogueTemplateInputSchema.safeParse({ ...input(), name: "😀".repeat(101) })
+        .success,
+    ).toBe(false);
+  });
+
   it("retains explicit issue quantities and a false kit indicator", () => {
     expect(pharmacyCatalogueTemplateInputSchema.parse(input())).toEqual(input());
   });

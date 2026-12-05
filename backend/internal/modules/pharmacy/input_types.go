@@ -898,3 +898,21 @@ type ConsumptionWindow struct {
 	From    string `json:"from"`
 	Through string `json:"through"`
 }
+
+type CatalogueTemplateLineInput struct {
+	Kind           string    `json:"kind" binding:"required,oneof=product generic"`
+	ProductID      uuid.UUID `json:"product_id" binding:"required"`
+	ProductVersion *int64    `json:"product_version" binding:"required,min=1,max=9007199254740991"`
+	QuantityUnits  int64     `json:"quantity_units" binding:"min=1,max=1000000000"`
+	UnitOfIssue    string    `json:"unit_of_issue" binding:"required,min=1,max=40"`
+}
+
+type CatalogueTemplateInput struct {
+	ExpectedVersion *int64                       `json:"expected_version" binding:"required,min=0,max=9007199254740990"`
+	Name            string                       `json:"name" binding:"required,min=1,max=100"`
+	State           string                       `json:"state" binding:"required,oneof=active retired"`
+	SurgeryKit      *bool                        `json:"surgery_kit" binding:"required"`
+	EffectiveFrom   string                       `json:"effective_from" binding:"required,min=10,max=10"`
+	Reason          string                       `json:"reason" binding:"required,min=5,max=300"`
+	Lines           []CatalogueTemplateLineInput `json:"lines" binding:"required,min=1,max=100,dive"`
+}

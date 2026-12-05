@@ -86,23 +86,25 @@ All application business requests use Global API. The backend paths below are
 
 Let `O = /v1/pharmacy/pharmacies/{pharmacy}/outlets/{outlet}`.
 
-| Status   | Operation                                                                               | Current semantics / remaining work                                                                                                                                   |
-| -------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Existing | `GET /v1/drugmaster/search?q=&form=&class=`                                             | Bounded formulation typeahead, brand/ingredient prefix candidates and confusable-result metadata; not full fuzzy or outlet-ranked search                             |
-| Existing | `GET /v1/drugmaster/formulations/{id}?at=`                                              | Published formulation at India calendar date; before first version is 404                                                                                            |
-| Existing | `GET /v1/drugmaster/products/{id}` and `/products/by-gtin/{gtin}`                       | Published pack including non-active status; read does not grant supply                                                                                               |
-| Existing | `GET /v1/drugmaster/products/by-gtin/{gtin}/stock-reference`                            | Purpose-limited current stock reference under its separate permission                                                                                                |
-| Existing | `GET O/catalogue/drugmaster?q=`                                                         | Up to 20 current active packs by brand/ingredient prefix or exact valid GTIN; `pharmacy.catalogue.read` plus current outlet access                                   |
-| Existing | `PUT O/catalogue/products/{id}/from-drugmaster`                                         | Strict `version_id`, `formulation_version_id`, `currency: INR`, `mrp_minor`; write permission/editor; immutable receipt replay; publication lock spans outlet commit |
-| Existing | `PUT/GET O/catalogue/products/{id}`, product lists/revisions and barcode links          | Local catalogue commands retain source identity; no generic replacement of a linked product                                                                          |
-| Proposed | Outlet source-search filters and reviewed matching                                      | Add strength/form and unambiguous comparisons without breaking existing callers; canonical schema and consumer tests required                                        |
-| Proposed | Scoped formulary policy read/change/history                                             | Versioned preferred/restricted/not-stocked semantics, effective date, independent authority where required and write-time consumer enforcement                       |
-| Proposed | Catalogue-import upload/mapping/validate/row-resolution/sign-off/commit/recovery/report | #619 journey; current routes, auth model and canonical Go/Zod schema must be implemented before publishing an API promise                                            |
-| Proposed | Clinical knowledge and in-app stewardship                                               | #476 remaining slices, platform-level steward authority and exact licensed content contract; no existing app write route claimed                                     |
+| Status   | Operation                                                                               | Current semantics / remaining work                                                                                                                                                                        |
+| -------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Existing | `GET /v1/drugmaster/search?q=&form=&class=`                                             | Bounded formulation typeahead, brand/ingredient prefix candidates and confusable-result metadata; not full fuzzy or outlet-ranked search                                                                  |
+| Existing | `GET /v1/drugmaster/formulations/{id}?at=`                                              | Published formulation at India calendar date; before first version is 404                                                                                                                                 |
+| Existing | `GET /v1/drugmaster/products/{id}` and `/products/by-gtin/{gtin}`                       | Published pack including non-active status; read does not grant supply                                                                                                                                    |
+| Existing | `GET /v1/drugmaster/products/by-gtin/{gtin}/stock-reference`                            | Purpose-limited current stock reference under its separate permission                                                                                                                                     |
+| Existing | `GET O/catalogue/drugmaster`                                                            | Up to 20 current active packs; explicit prefix/similar mode or exact GTIN, canonical form/strength/denominator filters, actual mode and truncation metadata; read permission plus current outlet access   |
+| Existing | `PUT O/catalogue/products/{id}/from-drugmaster`                                         | Strict product/formulation versions, INR MRP and optional local SKU; optional expected tenant/subject assertions; write permission/editor; immutable receipt replay; publication lock spans outlet commit |
+| Existing | `PUT/GET O/catalogue/products/{id}`, product lists/revisions and barcode links          | Local catalogue commands retain source identity; no generic replacement of a linked product                                                                                                               |
+| Proposed | Scoped formulary policy read/change/history                                             | Versioned preferred/restricted/not-stocked semantics, effective date, independent authority where required and write-time consumer enforcement                                                            |
+| Proposed | Catalogue-import upload/mapping/validate/row-resolution/sign-off/commit/recovery/report | #619 journey; current routes, auth model and canonical Go/Zod schema must be implemented before publishing an API promise                                                                                 |
+| Proposed | Clinical knowledge and in-app stewardship                                               | #476 remaining slices, platform-level steward authority and exact licensed content contract; no existing app write route claimed                                                                          |
 
 Current import returns 200 for success/replay; bad fields 400; invisible scope 404;
 missing route permission 403; stale/ineligible source or conflicting command 409;
-unavailable catalogue 503 `catalogue_unavailable`. Other catalogue errors keep the
+unavailable catalogue 503 `catalogue_unavailable`. Adoption rejects a provided wrong,
+empty or repeated actor expectation with 409 `session_changed`, before outlet
+authorization or effects; matching expectations do not authorize the caller.
+Headerless legacy callers keep their existing contract. Other catalogue errors keep the
 owning handler's contract. See [operations](../../drugmaster.md),
 [HTTP conventions](../../api/http-contract.md),
 [Global API boundary](../../api/global-connector.md) and
@@ -138,8 +140,36 @@ correcting incomplete filters without sending invalid requests. The desktop and
 390px browser cases now verify the actual filtered API response excludes a
 different-form pack, no product is created by
 search, and exactly one selected pack is retained by the owner after adoption.
-Final-head hosted validation remains pending. This does not complete fuzzy
-matching, account-switch acceptance, full formulary governance or linked stories.
+Exact-filter, similar-spelling, runtime-reader plan and local-code slices merged
+in native stack #2060 into main `64f07008`. Each final PR head passed all five
+required hosted checks. The integrated browser suite passed 137 main scenarios
+and idle/renewal phases, including the four desktop/mobile pack/code cases; one
+opt-in live-issuer security-key scenario was skipped on the isolated origin.
+Synthetic executions do not establish licensed data rights, production latency,
+full account-switch acceptance, formulary governance or linked-story closure.
+
+## Adoption recovery (#2072)
+
+The recovery continuation freezes one validated request path, JSON body and
+verified tenant/subject expectations before sending it through the Global API.
+Pending and uncertain additions lock search, selection, local code and MRP.
+Network failures, invalid success JSON and server/gateway errors do not establish
+failure. Explicit retry resends the original command and recovers its immutable
+first receipt; a later refusal cannot erase a previously uncertain outcome.
+
+A definite first refusal (400/401/403/404/409/413/415/422) permits correction and a
+new command. Actor, tenant, pharmacy or outlet changes remount the picker, hide
+its private draft and suppress old completion navigation. Leaving the form does
+not cancel an in-flight command. This mounted-form slice does not provide durable
+restart or bulk-import recovery and does not close `MI-04` or #619. No credentials,
+private requests or pending commands are added to browser storage.
+
+The owner reuses its existing actor-expectation guard; claims still come from
+verified authentication, not headers. Current outlet-editor access, source
+eligibility, publication locking and immutable first-receipt semantics remain
+required. See the [source review and acceptance evidence](../../qa/2026-12-06-medicine-adoption-recovery.md).
+Current-head acceptance is recorded in PR #2072; no production rollout or
+migration is part of this continuation.
 
 ## Dataset contract and acquisition gate
 

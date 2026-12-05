@@ -122,11 +122,68 @@ for (const matching of ["prefix", "similar"] as const) {
       await expect(localCode).toBeVisible();
       if (customCode) await localCode.fill(` ${customCode.toLowerCase()} `);
 
+      const adoptionRequests: {
+        url: string;
+        body: string | null;
+        tenant: string | null;
+        subject: string | null;
+      }[] = [];
+      let committedReceipt: PharmacyProduct | undefined;
+      let committedStatus: number | undefined;
+      if (customCode) {
+        await page.route("**/catalogue/products/*/from-drugmaster", async (route) => {
+          const request = route.request();
+          adoptionRequests.push({
+            url: request.url(),
+            body: request.postData(),
+            tenant: await request.headerValue("X-Helivanta-Expected-Tenant"),
+            subject: await request.headerValue("X-Helivanta-Expected-Subject"),
+          });
+          if (adoptionRequests.length === 1) {
+            const committed = await route.fetch();
+            committedStatus = committed.status();
+            committedReceipt = (await committed.json()) as PharmacyProduct;
+            await route.abort("failed");
+          } else {
+            await route.continue();
+          }
+        });
+      }
+
       const accepted = page.waitForResponse(
         (response) =>
           response.request().method() === "PUT" && response.url().endsWith("/from-drugmaster"),
       );
       await page.getByRole("button", { name: "Add selected medicine", exact: true }).click();
+      if (customCode) {
+        const retry = page.getByRole("button", { name: "Retry original addition", exact: true });
+        await expect(retry).toBeVisible();
+        await expect(page.getByRole("alert")).toContainText("unconfirmed");
+        await expect(page.getByRole("textbox", { name: "Pack MRP (INR)" })).toBeDisabled();
+        await expect(localCode).toBeDisabled();
+        await expect(
+          page.getByRole("button", { name: "Search medicines", exact: true }),
+        ).toBeDisabled();
+        expect(committedStatus).toBe(200);
+        expect(committedReceipt?.id).toBeTruthy();
+        const original = adoptionRequests[0]!;
+        const originalId = new URL(original.url).pathname.split("/").at(-2);
+        expect(committedReceipt?.id).toBe(originalId);
+        expect(original.tenant).toBeTruthy();
+        expect(original.subject).toBeTruthy();
+        const beforeRetry = (await api(
+          page,
+          "GET",
+          `${outlet}/catalogue/products/${originalId}`,
+        )) as PharmacyProduct;
+        expect(beforeRetry.sku).toBe(customCode);
+        expect(beforeRetry.version).toBe(1);
+        expect(beforeRetry.drug_master).toMatchObject({
+          product_version_id: selected.version_id,
+          formulation_version_id: selected.formulation_version_id,
+        });
+        await retry.click();
+      }
       const response = await accepted;
       expect(response.status(), await response.text()).toBe(200);
       expect(response.request().postDataJSON()).toEqual({
@@ -137,6 +194,11 @@ for (const matching of ["prefix", "similar"] as const) {
         ...(customCode ? { sku: customCode } : {}),
       });
       const result = (await response.json()) as PharmacyProduct;
+      if (customCode) {
+        expect(adoptionRequests).toHaveLength(2);
+        expect(adoptionRequests[1]).toEqual(adoptionRequests[0]);
+        expect(result).toEqual(committedReceipt);
+      }
       await expect(
         page.getByRole("region", { name: "Product TEST Pack comparison", exact: true }),
       ).toBeVisible();

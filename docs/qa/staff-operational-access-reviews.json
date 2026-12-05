@@ -7287,7 +7287,7 @@
       "registration_sha256": "61a4a23a02b18120360e27996f192e651fc53c20b82fc1c891347aa716498f11",
       "authority_kind": "governance_recovery",
       "resource_scope": "Verified current tenant/actor and exact pharmacy/outlet with existing explicit catalogue-read outlet access. No operating or clinical authority is inferred.",
-      "rationale": "#2035 bounded current-account setup read. Existing principal/permission and outlet access guards precede owner-only profile-version and retail-licence fact queries. Three canonical checks and at most three permission-filtered next steps contain no private profile or credential data. Professional authority is explicitly unknown; writes reauthorize separately. Read audit is required, source/audit failure returns 503 without partial facts, and missing scope is 404. Account-bound SDK and release-gated panel hide prior-account or failed-refresh content. This classification is administrative source review, not professional/clinical or employment-cutoff acceptance.",
+      "rationale": "#2035 bounded current-account setup read. Existing principal/permission and outlet access guards precede owner-only profile-version and retail-licence fact queries. Three canonical checks and at most three permission-filtered next steps contain no private profile or credential data. Professional authority is explicitly unknown; writes reauthorize separately. Read audit is required, source/audit failure returns 503 without partial facts, and missing scope is 404. Account-bound SDK and release-gated panel hide prior-account or failed-refresh content. This classification is administrative source review, not professional/clinical or employment-cutoff acceptance. #2035 current-account re-review (2026-12-05): the readiness read now reuses the existing optional expected-account guard before filters, rejecting mismatched/blank/duplicate supplied headers with409. Matching or absent optional v1 headers retain behavior. Existing verified tenant, exact outlet grant, audit and professional-unknown semantics are unchanged. UI facts are withheld during unresolved refresh; no new authority/classification is introduced and existing release obligations remain.",
       "authority_sources": [
         {
           "path": "backend/internal/modules/pharmacy/licences.go",
@@ -7296,7 +7296,7 @@
         },
         {
           "path": "backend/internal/modules/pharmacy/setup_readiness.go",
-          "sha256": "62ba2367a63d60cde98ca23ecc22ca777fc5635adc2c5325e68344e56b62e6de",
+          "sha256": "2a4fc2eaac9992021ced4e9294e6afa405b138644cf8e3e89bd2dde50ee60218",
           "symbol": "func (h *catalogueHandlers) setupReadiness("
         },
         {

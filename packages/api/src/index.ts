@@ -235,12 +235,14 @@ export {
   CatalogueProductContract,
   CatalogueImportContract,
   CatalogueSearchContract,
+  CatalogueSearchResultContract,
   catalogueDoseForms,
   catalogueStrengthUnits,
   cataloguePerUnits,
   type CatalogueProduct,
   type CatalogueImport,
   type CatalogueSearch,
+  type CatalogueSearchResult,
 } from "./stock-product-contract";
 export {
   fetchLowStockPage,

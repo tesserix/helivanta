@@ -7,7 +7,7 @@ type Migration struct {
 	ConcurrentIndexes []ConcurrentIndex
 }
 
-// ConcurrentIndex is a non-unique public-schema B-tree built without blocking writers.
+// ConcurrentIndex is a non-unique public-schema B-tree or trigram GIN built concurrently.
 type ConcurrentIndex struct {
 	Name    string        `json:"name"`
 	Table   string        `json:"table"`

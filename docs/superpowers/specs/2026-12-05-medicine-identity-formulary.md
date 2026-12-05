@@ -160,8 +160,9 @@ purposes; do not silently replace one with the other.
 
 ## Next search slice: explicit similar spellings
 
-Status: proposed, not implemented or registered as an available capability.
-The next #159 slice adds optional `matching=prefix|similar`, with omitted mode
+Status: source/API implementation is in draft PR #2062; hosted validation, UI
+opt-in, representative plans and live activation remain pending.
+The #159 slice adds optional `matching=prefix|similar`, with omitted mode
 retaining the current prefix behavior. Valid GTINs remain exact lookups in either
 mode. Similar-name matching requires at least three normalized ASCII letters;
 an invalid numeric barcode must not become a fuzzy medicine-name suggestion.
@@ -224,6 +225,36 @@ Preparing and testing the change in isolated hosted databases grants no live
 GKE/database authority. Licensed source and qualified clinical review remain
 separate prerequisites. This slice cannot close #159/#476/#1683/#2012 or replace
 the remaining import, configuration, clinical knowledge and formulary work.
+
+### Review implementation and recovery
+
+The canonical `CatalogueSearch` accepts optional `matching`; the compatible
+`CatalogueSearchResult` envelope keeps `data` unchanged and adds required
+`matching: prefix|similar|gtin` and `truncated: boolean`. The source fetches 21
+eligible rows, returns at most 20, and sets truncation from that extra row.
+Names are rechecked against the current formulation/product, including default
+prefix search. The selected ingredient retains its own strength/denominator.
+Similar mode uses prefix candidates plus indexable trigram candidates at 0.4,
+then current-fact filtering and prefix-first, spelling-score, brand,
+manufacturer and version ordering. Only explicit similar-name reads set the
+transaction-local `pg_trgm.similarity_threshold`; GTIN reads remain exact.
+
+Append-only migrations `0004_drugmaster` and `0005_drugmaster` install `pg_trgm`
+in public (rejecting an existing installation elsewhere) and build two
+non-unique concurrent GIN indexes on the existing normalized product-version
+and molecule search keys. The migration runner checks the operator class's
+public namespace and membership of the actual `pg_trgm` extension as well as
+its method, keys and usability. Unsupported descriptors fail before batch
+side effects. Existing B-tree defaults and timeout/lock cleanup remain intact.
+These migrations have not been authorized for live production execution.
+
+Recovery is forward-only: restart the same migration runner after resolving an
+infrastructure interruption; it adopts valid matching artifacts or repairs an
+invalid matching build before recording the marker. An unrelated definition
+fails closed for operator review. Application rollback leaves these additive
+indexes/extension in place; do not drop or move shared extension objects.
+Removing them requires a separately approved, dependency-reviewed recovery
+change. No source rows, publication records, grants or clinical policy change.
 
 ## Proposed formulary decision contract
 

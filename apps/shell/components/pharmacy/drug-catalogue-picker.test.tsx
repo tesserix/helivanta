@@ -217,3 +217,27 @@ it("hides a prior choice when the draft no longer matches the submitted search",
   expect(screen.queryByRole("button", { name: /TEST medicine/ })).not.toBeInTheDocument();
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
+
+it("requires opt-in for similar spellings and keeps ambiguous packs unselected", async () => {
+  const fetcher = vi.fn<(url: string) => Promise<Response>>(
+    async () =>
+      new Response(JSON.stringify({ data: [medicine], matching: "similar", truncated: true })),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  renderWithProviders(<DrugCataloguePicker scope={scope} onSaved={vi.fn()} />);
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Medicine name, composition or barcode"), "TEST medcine");
+  await user.click(screen.getByRole("combobox", { name: "Name matching" }));
+  await user.click(await screen.findByRole("option", { name: "Include similar spellings" }));
+  await user.click(screen.getByRole("button", { name: "Search medicines" }));
+  expect(await screen.findByRole("button", { name: /TEST medicine ·/ })).toBeVisible();
+  expect(
+    new URL(fetcher.mock.calls[0]![0], "https://example.test").searchParams.get("matching"),
+  ).toBe("similar");
+  expect(screen.getByText(/Similar spellings are not equivalent medicines/)).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent("More than 20 packs match");
+  expect(screen.queryByRole("button", { name: "Add selected medicine" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("combobox", { name: "Name matching" }));
+  await user.click(await screen.findByRole("option", { name: "Starts with the name" }));
+  expect(screen.queryByRole("button", { name: /TEST medicine ·/ })).not.toBeInTheDocument();
+});

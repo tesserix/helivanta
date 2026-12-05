@@ -28,6 +28,9 @@ var readPolicies string
 //go:embed molecule_events.sql
 var moleculeEvents string
 
+//go:embed catalogue_trigram.sql
+var catalogueTrigram string
+
 type Module struct{}
 
 func New() *Module { return &Module{} }
@@ -39,7 +42,14 @@ func (m *Module) Permissions() []authz.Grant {
 }
 
 func (m *Module) Migrations() []tenantdb.Migration {
-	return []tenantdb.Migration{{ID: "0001_drugmaster", SQL: schema}, {ID: "0002_drugmaster", SQL: readPolicies}, {ID: "0003_drugmaster", SQL: moleculeEvents}}
+	return []tenantdb.Migration{
+		{ID: "0001_drugmaster", SQL: schema}, {ID: "0002_drugmaster", SQL: readPolicies}, {ID: "0003_drugmaster", SQL: moleculeEvents},
+		{ID: "0004_drugmaster", SQL: catalogueTrigram},
+		{ID: "0005_drugmaster", ConcurrentIndexes: []tenantdb.ConcurrentIndex{
+			{Name: "drugmaster_product_search_trigram", Table: "drugmaster_product_versions", Method: "gin", Columns: []tenantdb.IndexColumn{{Name: "search_key", OperatorClass: "gin_trgm_ops"}}},
+			{Name: "drugmaster_molecule_search_trigram", Table: "drugmaster_molecules", Method: "gin", Columns: []tenantdb.IndexColumn{{Name: "search_key", OperatorClass: "gin_trgm_ops"}}},
+		}},
+	}
 }
 
 func (m *Module) Routes(r *platform.Router, deps platform.Deps) {

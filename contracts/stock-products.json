@@ -244,6 +244,12 @@
         "max": 200
       },
       {
+        "name": "matching",
+        "type": "string",
+        "enum": ["prefix", "similar"],
+        "optional": true
+      },
+      {
         "name": "form",
         "type": "string",
         "enum": [
@@ -296,6 +302,22 @@
         "type": "string",
         "enum": ["mg", "g", "mL", "dose", "unit"],
         "optional": true
+      }
+    ],
+    "CatalogueSearchResult": [
+      {
+        "name": "data",
+        "type": "[]CatalogueProduct",
+        "max": 20
+      },
+      {
+        "name": "matching",
+        "type": "string",
+        "enum": ["prefix", "similar", "gtin"]
+      },
+      {
+        "name": "truncated",
+        "type": "bool"
       }
     ]
   }

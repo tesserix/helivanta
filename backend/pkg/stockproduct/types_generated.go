@@ -61,11 +61,18 @@ type CatalogueImport struct {
 
 type CatalogueSearch struct {
 	Q             string  `json:"q"`
+	Matching      *string `json:"matching,omitempty"`
 	Form          *string `json:"form,omitempty"`
 	StrengthValue *string `json:"strength_value,omitempty"`
 	StrengthUnit  *string `json:"strength_unit,omitempty"`
 	PerValue      *string `json:"per_value,omitempty"`
 	PerUnit       *string `json:"per_unit,omitempty"`
+}
+
+type CatalogueSearchResult struct {
+	Data      []CatalogueProduct `json:"data"`
+	Matching  string             `json:"matching"`
+	Truncated bool               `json:"truncated"`
 }
 
 const CatalogueDecimalPattern = "^[0-9]{1,8}(\\.[0-9]{1,6})?$"

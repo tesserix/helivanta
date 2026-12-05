@@ -19,7 +19,8 @@ func TestOutletCatalogueSearchReturnsPublishedPacksAndExactComposition(t *testin
 	source, ok := drugmaster.New().StockProducts(s.db).(stockproduct.CatalogueSource)
 	require.True(t, ok)
 	for _, query := range []string{"Testmox", "Amoxicillin", "8901234567890"} {
-		rows, err := source.SearchCatalogue(t.Context(), stockproduct.CatalogueSearch{Q: query})
+		page, err := source.SearchCatalogue(t.Context(), stockproduct.CatalogueSearch{Q: query})
+		rows := page.Data
 		require.NoError(t, err)
 		require.Len(t, rows, 1, query)
 		require.Equal(t, "30041010", rows[0].HsnCode)
@@ -75,7 +76,8 @@ func TestOutletCatalogueKeepsConcentrationForEveryPackOfOneFormulation(t *testin
 	file.Products = append(file.Products, second)
 	s.publish(t, file)
 	source := drugmaster.New().StockProducts(s.db).(stockproduct.CatalogueSource)
-	rows, err := source.SearchCatalogue(t.Context(), stockproduct.CatalogueSearch{Q: "Testmox"})
+	page, err := source.SearchCatalogue(t.Context(), stockproduct.CatalogueSearch{Q: "Testmox"})
+	rows := page.Data
 	require.NoError(t, err)
 	require.Len(t, rows, 2)
 	for _, row := range rows {
@@ -119,7 +121,8 @@ func TestOutletCatalogueFiltersCurrentCompositionWithoutMixingIngredients(t *tes
 		{"GTIN exact concentration", stockproduct.CatalogueSearch{Q: "8901234567890", Form: value("solution"), StrengthValue: value("125.5"), StrengthUnit: value("mg"), PerValue: value("5"), PerUnit: value("mL")}, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rows, err := source.SearchCatalogue(t.Context(), tc.in)
+			page, err := source.SearchCatalogue(t.Context(), tc.in)
+			rows := page.Data
 			require.NoError(t, err)
 			require.Len(t, rows, tc.want)
 		})
@@ -129,11 +132,13 @@ func TestOutletCatalogueFiltersCurrentCompositionWithoutMixingIngredients(t *tes
 	file.Formulations[0].Ingredients[0].StrengthValue = "250"
 	s.publish(t, file)
 	in := stockproduct.CatalogueSearch{Q: "Amoxicillin", StrengthValue: value("125.5"), StrengthUnit: value("mg"), PerValue: value("5"), PerUnit: value("mL")}
-	rows, err := source.SearchCatalogue(t.Context(), in)
+	page, err := source.SearchCatalogue(t.Context(), in)
+	rows := page.Data
 	require.NoError(t, err)
 	require.Empty(t, rows, "a historical ingredient strength must not match a current pack")
 	in.StrengthValue = value("250")
-	rows, err = source.SearchCatalogue(t.Context(), in)
+	page, err = source.SearchCatalogue(t.Context(), in)
+	rows = page.Data
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
 	require.Equal(t, "250", rows[0].Ingredients[0].StrengthValue)
@@ -145,6 +150,10 @@ func TestOutletCatalogueRejectsIncompleteOrUnsupportedFilters(t *testing.T) {
 	value := func(s string) *string { return &s }
 	for _, in := range []stockproduct.CatalogueSearch{
 		{Q: "Test", Form: value("unsupported")},
+		{Q: "Test", Matching: value("unsupported")},
+		{Q: "12a", Matching: value("similar")},
+		{Q: "ab", Matching: value("similar")},
+		{Q: "8901234567891", Matching: value("similar")},
 		{Q: "Test", StrengthValue: value("500")},
 		{Q: "Test", StrengthUnit: value("mg")},
 		{Q: "Test", StrengthValue: value("0"), StrengthUnit: value("mg")},
@@ -188,7 +197,8 @@ func TestOutletCatalogueFiltersBeforeTheResultBound(t *testing.T) {
 	}
 	s.publish(t, file)
 	source := drugmaster.New().StockProducts(s.db).(stockproduct.CatalogueSource)
-	rows, err := source.SearchCatalogue(t.Context(), stockproduct.CatalogueSearch{Q: "TEST Filter"})
+	page, err := source.SearchCatalogue(t.Context(), stockproduct.CatalogueSearch{Q: "TEST Filter"})
+	rows := page.Data
 	require.NoError(t, err)
 	require.Len(t, rows, 20)
 	for _, row := range rows {
@@ -199,9 +209,72 @@ func TestOutletCatalogueFiltersBeforeTheResultBound(t *testing.T) {
 		{Q: "TEST Filter", Form: &form},
 		{Q: "TEST Filter", StrengthValue: &strength, StrengthUnit: &strengthUnit, PerValue: &denominator, PerUnit: &unit},
 	} {
-		rows, err = source.SearchCatalogue(t.Context(), in)
+		page, err = source.SearchCatalogue(t.Context(), in)
+		rows = page.Data
 		require.NoError(t, err)
 		require.Len(t, rows, 1, "a matching pack beyond the unfiltered 20 must remain discoverable")
 		require.Equal(t, "TEST Filter 21", rows[0].BrandName)
 	}
+}
+
+func TestOutletCatalogueSimilarSearchKeepsPrefixPrecedenceAndReportsBound(t *testing.T) {
+	s := newStack(t)
+	file := amoxicillin("similar-result-bound", "2020-01-01", "H", "active")
+	base := file.Products[0]
+	file.Products[0].BrandName = "Testmox extended TEST pack"
+	for n := 1; n <= 21; n++ {
+		product := base
+		product.Code = fmt.Sprintf("TEST-SIMILAR-%02d", n)
+		product.BrandName = "Testmx"
+		product.Manufacturer = fmt.Sprintf("TEST maker %02d", n)
+		product.GTIN = nil
+		file.Products = append(file.Products, product)
+	}
+	s.publish(t, file)
+	source := drugmaster.New().StockProducts(s.db).(stockproduct.CatalogueSource)
+	similar := "similar"
+	in := stockproduct.CatalogueSearch{Q: "Testmox", Matching: &similar}
+	page, err := source.SearchCatalogue(t.Context(), in)
+	require.NoError(t, err)
+	require.Equal(t, "similar", page.Matching)
+	require.True(t, page.Truncated)
+	require.Len(t, page.Data, 20)
+	require.Equal(t, "Testmox extended TEST pack", page.Data[0].BrandName, "prefix candidates precede a closer spelling score")
+	require.Equal(t, "Testmx", page.Data[1].BrandName)
+	require.Equal(t, "TEST maker 01", page.Data[1].Manufacturer)
+	repeated, err := source.SearchCatalogue(t.Context(), in)
+	require.NoError(t, err)
+	require.Equal(t, page, repeated, "bounded ambiguous names have a stable order")
+	in.Q = "8901234567890"
+	exact, err := source.SearchCatalogue(t.Context(), in)
+	require.NoError(t, err)
+	require.Equal(t, "gtin", exact.Matching)
+	require.False(t, exact.Truncated)
+	require.Len(t, exact.Data, 1, "GTIN never admits spelling neighbours")
+}
+
+func TestOutletCatalogueSimilarSearchUsesCurrentNamesAndTheSameIngredientStrength(t *testing.T) {
+	s := newStack(t)
+	file := amoxicillin("similar-current", "2020-01-01", "H", "active")
+	file.Molecules = append(file.Molecules, drugmaster.MoleculeIn{INNName: "TEST different molecule"})
+	file.Formulations[0].Ingredients = append(file.Formulations[0].Ingredients, drugmaster.IngredientIn{Molecule: "TEST different molecule", StrengthValue: "250", StrengthUnit: "mg"})
+	s.publish(t, file)
+	source := drugmaster.New().StockProducts(s.db).(stockproduct.CatalogueSource)
+	value := func(s string) *string { return &s }
+	in := stockproduct.CatalogueSearch{Q: "Amoxcillin", Matching: value("similar"), StrengthValue: value("500"), StrengthUnit: value("mg")}
+	page, err := source.SearchCatalogue(t.Context(), in)
+	require.NoError(t, err)
+	require.Len(t, page.Data, 1)
+	in.StrengthValue = value("250")
+	page, err = source.SearchCatalogue(t.Context(), in)
+	require.NoError(t, err)
+	require.Empty(t, page.Data, "another ingredient cannot donate its strength to a similar name")
+	file.Source.Version = "similar-renamed-current"
+	file.Products[0].ValidFrom = todayIST(t)
+	file.Products[0].BrandName = "TEST unrelated current pack"
+	s.publish(t, file)
+	in = stockproduct.CatalogueSearch{Q: "Testmx", Matching: value("similar")}
+	page, err = source.SearchCatalogue(t.Context(), in)
+	require.NoError(t, err)
+	require.Empty(t, page.Data, "a historical brand must not nominate a current pack with an unrelated name")
 }

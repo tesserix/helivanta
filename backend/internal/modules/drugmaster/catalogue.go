@@ -21,7 +21,7 @@ const catalogueQuery = `SELECT p.product_id,p.version_id,p.formulation_id,f.id A
 
 func catalogueProducts(tx *gorm.DB, predicate string, args ...any) ([]stockproduct.CatalogueProduct, error) {
 	rows := []stockproduct.CatalogueProduct{}
-	if err := tx.Raw(catalogueQuery+predicate+` ORDER BY p.brand_name,p.product_id LIMIT 20`, args...).Scan(&rows).Error; err != nil {
+	if err := tx.Raw(catalogueQuery+predicate+` LIMIT 21`, args...).Scan(&rows).Error; err != nil {
 		return nil, err
 	}
 	forms := []Formulation{}
@@ -46,24 +46,44 @@ func catalogueProducts(tx *gorm.DB, predicate string, args ...any) ([]stockprodu
 	return rows, nil
 }
 
-func (g stockProductGuard) SearchCatalogue(ctx context.Context, in stockproduct.CatalogueSearch) ([]stockproduct.CatalogueProduct, error) {
+func (g stockProductGuard) SearchCatalogue(ctx context.Context, in stockproduct.CatalogueSearch) (stockproduct.CatalogueSearchResult, error) {
 	key := searchKey(in.Q)
-	if len(in.Q) > 200 || len(key) < 2 || !validCatalogueFilters(in) {
-		return nil, stockproduct.ErrInvalidSearch
+	mode := "prefix"
+	if in.Matching != nil {
+		mode = *in.Matching
+	}
+	barcode := validGTIN(strings.TrimSpace(in.Q))
+	letters := 0
+	for _, r := range key {
+		if r >= 'a' && r <= 'z' {
+			letters++
+		}
+	}
+	if len(in.Q) > 200 || len(key) < 2 || !validCatalogueFilters(in) || (mode != "prefix" && mode != "similar") || (mode == "similar" && !barcode && letters < 3) {
+		return stockproduct.CatalogueSearchResult{}, stockproduct.ErrInvalidSearch
 	}
 	if g.db == nil {
-		return nil, stockproduct.ErrUnavailable
+		return stockproduct.CatalogueSearchResult{}, stockproduct.ErrUnavailable
 	}
-	var rows []stockproduct.CatalogueProduct
+	result := stockproduct.CatalogueSearchResult{Matching: mode, Data: []stockproduct.CatalogueProduct{}}
+	if barcode {
+		result.Matching = "gtin"
+	}
 	err := g.db.WithSystem(ctx, func(tx *gorm.DB) error {
+		similar := mode == "similar" && !barcode
+		if similar {
+			if err := tx.Exec(`SELECT set_config('pg_trgm.similarity_threshold','0.4',true)`).Error; err != nil {
+				return err
+			}
+		}
+		brandCandidate, brandArgs := catalogueNameMatch("search_key", key, similar)
+		moleculeCandidate, moleculeArgs := catalogueNameMatch("m.search_key", key, similar)
 		predicate := `WHERE pv.status='active' AND p.product_id IN (
- SELECT product_id FROM drugmaster_product_versions WHERE search_key ~>=~ ? AND search_key ~<~ ?
+ SELECT product_id FROM drugmaster_product_versions WHERE ` + brandCandidate + `
  UNION SELECT dp.id FROM drugmaster_products dp WHERE dp.formulation_id IN (
  SELECT v.formulation_id FROM drugmaster_molecules m JOIN drugmaster_formulation_ingredients i ON i.molecule_id=m.id
- JOIN drugmaster_formulation_versions v ON v.id=i.version_id
- WHERE m.search_key ~>=~ ? AND m.search_key ~<~ ?))`
-		args := []any{key, upperBound(key), key, upperBound(key)}
-		barcode := validGTIN(strings.TrimSpace(in.Q))
+ JOIN drugmaster_formulation_versions v ON v.id=i.version_id WHERE ` + moleculeCandidate + `))`
+		args := append(brandArgs, moleculeArgs...)
 		if barcode {
 			predicate = `WHERE pv.status='active' AND p.product_id IN (SELECT product_id FROM drugmaster_product_versions WHERE gtin=?) AND p.gtin=?`
 			args = []any{gtin14(strings.TrimSpace(in.Q)), gtin14(strings.TrimSpace(in.Q))}
@@ -72,31 +92,67 @@ func (g stockProductGuard) SearchCatalogue(ctx context.Context, in stockproduct.
 			predicate += ` AND f.dose_form=?`
 			args = append(args, *in.Form)
 		}
-		if in.StrengthValue != nil {
-			predicate += ` AND EXISTS(SELECT 1 FROM drugmaster_formulation_ingredients i
- JOIN drugmaster_molecules m ON m.id=i.molecule_id
- WHERE i.version_id=f.id AND i.strength_value=?::numeric AND i.strength_unit=?`
-			args = append(args, canonicalDecimal(*in.StrengthValue), *in.StrengthUnit)
-			if !barcode {
-				predicate += ` AND ((pv.search_key ~>=~ ? AND pv.search_key ~<~ ?) OR (m.search_key ~>=~ ? AND m.search_key ~<~ ?))`
-				args = append(args, key, upperBound(key), key, upperBound(key))
-			}
-			if in.PerValue == nil {
-				predicate += ` AND i.per_value IS NULL AND i.per_unit IS NULL`
+		if !barcode || in.StrengthValue != nil {
+			brand, ba := catalogueNameMatch("pv.search_key", key, similar)
+			molecule, ma := catalogueNameMatch("m.search_key", key, similar)
+			ingredient := `SELECT 1 FROM drugmaster_formulation_ingredients i JOIN drugmaster_molecules m ON m.id=i.molecule_id WHERE i.version_id=f.id`
+			if in.StrengthValue == nil {
+				predicate += ` AND (` + brand + ` OR EXISTS (` + ingredient + ` AND ` + molecule + `))`
+				args = append(args, ba...)
+				args = append(args, ma...)
 			} else {
-				predicate += ` AND i.per_value=?::numeric AND i.per_unit=?`
-				args = append(args, canonicalDecimal(*in.PerValue), *in.PerUnit)
+				predicate += ` AND EXISTS (` + ingredient + ` AND i.strength_value=?::numeric AND i.strength_unit=?`
+				args = append(args, canonicalDecimal(*in.StrengthValue), *in.StrengthUnit)
+				if !barcode {
+					predicate += ` AND (` + brand + ` OR ` + molecule + `)`
+					args = append(args, ba...)
+					args = append(args, ma...)
+				}
+				if in.PerValue == nil {
+					predicate += ` AND i.per_value IS NULL AND i.per_unit IS NULL`
+				} else {
+					predicate += ` AND i.per_value=?::numeric AND i.per_unit=?`
+					args = append(args, canonicalDecimal(*in.PerValue), *in.PerUnit)
+				}
+				predicate += `)`
 			}
-			predicate += `)`
 		}
-		var err error
-		rows, err = catalogueProducts(tx, predicate, args...)
-		return err
+		if similar {
+			brandPrefix, ba := catalogueNameMatch("pv.search_key", key, false)
+			moleculePrefix, ma := catalogueNameMatch("m.search_key", key, false)
+			predicate += ` ORDER BY CASE WHEN ` + brandPrefix + ` OR EXISTS (SELECT 1 FROM drugmaster_formulation_ingredients i JOIN drugmaster_molecules m ON m.id=i.molecule_id WHERE i.version_id=f.id AND ` + moleculePrefix + `) THEN 0 ELSE 1 END,
+ GREATEST(public.similarity(pv.search_key,?),COALESCE((SELECT max(public.similarity(m.search_key,?)) FROM drugmaster_formulation_ingredients i JOIN drugmaster_molecules m ON m.id=i.molecule_id WHERE i.version_id=f.id),0)) DESC,p.brand_name,p.manufacturer,p.version_id`
+			args = append(args, ba...)
+			args = append(args, ma...)
+			args = append(args, key, key)
+		} else {
+			predicate += ` ORDER BY p.brand_name,p.manufacturer,p.version_id`
+		}
+		rows, err := catalogueProducts(tx, predicate, args...)
+		if err != nil {
+			return err
+		}
+		result.Truncated = len(rows) > 20
+		if result.Truncated {
+			rows = rows[:20]
+		}
+		result.Data = rows
+		return nil
 	})
 	if err != nil {
-		return nil, stockproduct.ErrUnavailable
+		return stockproduct.CatalogueSearchResult{}, stockproduct.ErrUnavailable
 	}
-	return rows, nil
+	return result, nil
+}
+
+func catalogueNameMatch(column, key string, similar bool) (string, []any) {
+	predicate := `(` + column + ` ~>=~ ? AND ` + column + ` ~<~ ?)`
+	args := []any{key, upperBound(key)}
+	if similar {
+		predicate = `(` + predicate + ` OR ` + column + ` OPERATOR(public.%) ?)`
+		args = append(args, key)
+	}
+	return predicate, args
 }
 
 func validCatalogueFilters(in stockproduct.CatalogueSearch) bool {

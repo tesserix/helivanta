@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import type { PharmacyLicence, PharmacyLicenceEvidence } from "@helivanta/api";
 import { retailReviewerFixture, type NativeRetailReviewerState } from "./support/retail-reviewer";
-import { restartRetailApi } from "./support/retail-api-restart";
+import { readRetailRuntime, restartRetailApi } from "./support/retail-api-restart";
 import { choose, temporaryPharmacyOwner } from "../tests/support/pharmacy-counter";
 
 type Run = {
@@ -13,6 +13,7 @@ type Run = {
   responses: { subject: string; status: number }[];
   droppedWinner?: boolean;
   finished?: boolean;
+  runtimeAttempts?: ReturnType<typeof readRetailRuntime>[];
 };
 const runFile = ".local-qa/retail01-licence-recovery-private.json";
 const first = retailReviewerFixture({
@@ -41,6 +42,10 @@ test("two native pharmacy reviewers preserve one decision through response loss 
   expect(run.finished, "Set HELIVANTA_LOCAL_QA_FRESH_EVIDENCE=1 for an explicit new race").not.toBe(
     true,
   );
+  const runtime = readRetailRuntime();
+  run.runtimeAttempts = [...(run.runtimeAttempts ?? []), runtime];
+  writeFileSync(runFile, JSON.stringify(run), { mode: 0o600 });
+  first.record("verified local runtime before native mutations", JSON.stringify(runtime));
   await first.setupReviewer(browser);
   const state: NativeRetailReviewerState = JSON.parse(readFileSync(first.stateFile, "utf8"));
   const second = retailReviewerFixture({

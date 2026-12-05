@@ -28544,7 +28544,7 @@
           },
           {
             "path": "backend/internal/customeronboarding/handlers.go",
-            "sha256": "06851adf7a5254f90728378345025ebd234322442e7a31c23d5a4d3c7731ca9e",
+            "sha256": "48b504529b6f9ab850015abef277acabb9dd09a701fdc3ac578fe8371ce1bfb2",
             "symbol": "func (h *Handlers) browser("
           }
         ],
@@ -28646,7 +28646,7 @@
           },
           {
             "path": "backend/internal/customeronboarding/handlers.go",
-            "sha256": "06851adf7a5254f90728378345025ebd234322442e7a31c23d5a4d3c7731ca9e",
+            "sha256": "48b504529b6f9ab850015abef277acabb9dd09a701fdc3ac578fe8371ce1bfb2",
             "symbol": "func (h *Handlers) browser("
           }
         ],
@@ -28678,7 +28678,7 @@
           },
           {
             "path": "backend/internal/customeronboarding/handlers.go",
-            "sha256": "06851adf7a5254f90728378345025ebd234322442e7a31c23d5a4d3c7731ca9e",
+            "sha256": "48b504529b6f9ab850015abef277acabb9dd09a701fdc3ac578fe8371ce1bfb2",
             "symbol": "func (h *Handlers) browser("
           }
         ],

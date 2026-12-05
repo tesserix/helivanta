@@ -48,7 +48,9 @@ it("imports a deliberately selected pack using its exact product/formulation ver
   const saved = vi.fn();
   const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.includes("/catalogue/drugmaster?q="))
-      return new Response(JSON.stringify({ data: [medicine] }));
+      return new Response(
+        JSON.stringify({ data: [medicine], matching: "prefix", truncated: false }),
+      );
     expect(url).toContain("/from-drugmaster");
     expect(init?.method).toBe("PUT");
     expect(JSON.parse(init?.body as string)).toEqual({
@@ -74,7 +76,9 @@ it("imports a deliberately selected pack using its exact product/formulation ver
 it("reports an empty published catalogue without fabricating medicine choices", async () => {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => new Response(JSON.stringify({ data: [] }))),
+    vi.fn(
+      async () => new Response(JSON.stringify({ data: [], matching: "prefix", truncated: false })),
+    ),
   );
   renderWithProviders(<DrugCataloguePicker scope={scope} onSaved={vi.fn()} />);
   const user = userEvent.setup();
@@ -112,7 +116,10 @@ it("shows every exact ingredient strength and denominator plus form and route be
   };
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => new Response(JSON.stringify({ data: [combination] }))),
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify({ data: [combination], matching: "prefix", truncated: false })),
+    ),
   );
   renderWithProviders(<DrugCataloguePicker scope={scope} onSaved={vi.fn()} />);
   const user = userEvent.setup();
@@ -128,7 +135,9 @@ it("shows every exact ingredient strength and denominator plus form and route be
 });
 
 it("shows an inline error and sends nothing for a search over 200 characters", async () => {
-  const fetcher = vi.fn(async () => new Response(JSON.stringify({ data: [] })));
+  const fetcher = vi.fn(
+    async () => new Response(JSON.stringify({ data: [], matching: "prefix", truncated: false })),
+  );
   vi.stubGlobal("fetch", fetcher);
   renderWithProviders(<DrugCataloguePicker scope={scope} onSaved={vi.fn()} />);
   const user = userEvent.setup();
@@ -142,7 +151,7 @@ it("shows an inline error and sends nothing for a search over 200 characters", a
 
 it("sends the selected form and exact strength and denominator as source search filters", async () => {
   const fetcher = vi.fn<(url: string) => Promise<Response>>(
-    async () => new Response(JSON.stringify({ data: [] })),
+    async () => new Response(JSON.stringify({ data: [], matching: "prefix", truncated: false })),
   );
   vi.stubGlobal("fetch", fetcher);
   renderWithProviders(<DrugCataloguePicker scope={scope} onSaved={vi.fn()} />);
@@ -171,7 +180,9 @@ it("sends the selected form and exact strength and denominator as source search 
 });
 
 it("keeps incomplete and non-positive filters local and lets the user correct them", async () => {
-  const fetcher = vi.fn(async () => new Response(JSON.stringify({ data: [] })));
+  const fetcher = vi.fn(
+    async () => new Response(JSON.stringify({ data: [], matching: "prefix", truncated: false })),
+  );
   vi.stubGlobal("fetch", fetcher);
   renderWithProviders(<DrugCataloguePicker scope={scope} onSaved={vi.fn()} />);
   const user = userEvent.setup();
@@ -202,7 +213,10 @@ it("keeps incomplete and non-positive filters local and lets the user correct th
 });
 
 it("hides a prior choice when the draft no longer matches the submitted search", async () => {
-  const fetcher = vi.fn(async () => new Response(JSON.stringify({ data: [medicine] })));
+  const fetcher = vi.fn(
+    async () =>
+      new Response(JSON.stringify({ data: [medicine], matching: "prefix", truncated: false })),
+  );
   vi.stubGlobal("fetch", fetcher);
   renderWithProviders(<DrugCataloguePicker scope={scope} onSaved={vi.fn()} />);
   const user = userEvent.setup();
@@ -240,4 +254,28 @@ it("requires opt-in for similar spellings and keeps ambiguous packs unselected",
   await user.click(screen.getByRole("combobox", { name: "Name matching" }));
   await user.click(await screen.findByRole("option", { name: "Starts with the name" }));
   expect(screen.queryByRole("button", { name: /TEST medicine ·/ })).not.toBeInTheDocument();
+});
+
+it.each([
+  { name: "unverified mode", response: { data: [medicine] } },
+  {
+    name: "silently downgraded mode",
+    response: { data: [medicine], matching: "prefix", truncated: false },
+  },
+])("refuses choices from a $name response", async ({ response }) => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify(response))),
+  );
+  renderWithProviders(<DrugCataloguePicker scope={scope} onSaved={vi.fn()} />);
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Medicine name, composition or barcode"), "TEST medcine");
+  await user.click(screen.getByRole("combobox", { name: "Name matching" }));
+  await user.click(await screen.findByRole("option", { name: "Include similar spellings" }));
+  await user.click(screen.getByRole("button", { name: "Search medicines" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not search the published medicine master",
+  );
+  expect(screen.queryByRole("button", { name: /TEST medicine ·/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Add selected medicine" })).not.toBeInTheDocument();
 });

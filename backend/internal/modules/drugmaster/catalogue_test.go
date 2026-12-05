@@ -278,3 +278,47 @@ func TestOutletCatalogueSimilarSearchUsesCurrentNamesAndTheSameIngredientStrengt
 	require.NoError(t, err)
 	require.Empty(t, page.Data, "a historical brand must not nominate a current pack with an unrelated name")
 }
+
+func TestOutletCatalogueSimilarThresholdIsRestoredOnPooledSuccessAndFailure(t *testing.T) {
+	s := newStack(t)
+	s.publish(t, amoxicillin("similar-settings", "2020-01-01", "H", "active"))
+	require.NoError(t, s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
+		pool, err := tx.DB()
+		if err != nil {
+			return err
+		}
+		pool.SetMaxOpenConns(1)
+		pool.SetMaxIdleConns(1)
+		if err := tx.Exec(`SELECT public.similarity('TEST','TEST')`).Error; err != nil {
+			return err
+		}
+		return tx.Exec(`SELECT set_config('pg_trgm.similarity_threshold','0.7',false)`).Error
+	}))
+	settings := func() (int, string) {
+		var pid int
+		var threshold string
+		require.NoError(t, s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
+			return tx.Raw(`SELECT pg_backend_pid(),current_setting('pg_trgm.similarity_threshold')`).Row().Scan(&pid, &threshold)
+		}))
+		return pid, threshold
+	}
+	pid, before := settings()
+	require.Equal(t, "0.7", before)
+	source := drugmaster.New().StockProducts(s.db).(stockproduct.CatalogueSource)
+	mode := "similar"
+	in := stockproduct.CatalogueSearch{Q: "Testmx", Matching: &mode}
+	page, err := source.SearchCatalogue(t.Context(), in)
+	require.NoError(t, err)
+	require.Len(t, page.Data, 1, "the read must use its 0.4 threshold rather than inherit the session's 0.7")
+	afterPID, after := settings()
+	require.Equal(t, pid, afterPID, "inspect the same actual pooled session")
+	require.Equal(t, before, after)
+	require.NoError(t, s.db.WithAdmin(t.Context(), func(tx *gorm.DB) error {
+		return tx.Exec(`REVOKE EXECUTE ON FUNCTION public.similarity(text,text) FROM PUBLIC`).Error
+	}))
+	_, err = source.SearchCatalogue(t.Context(), in)
+	require.ErrorIs(t, err, stockproduct.ErrUnavailable, "a matching infrastructure failure must not be an empty successful search")
+	afterPID, after = settings()
+	require.Equal(t, pid, afterPID)
+	require.Equal(t, before, after, "a failed read also rolls its local setting back")
+}

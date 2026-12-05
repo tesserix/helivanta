@@ -49,10 +49,8 @@ Final command matrix passed (57.387s Go execution), including actual source
 administration/trading-source and credential checks. Core retail cutoff/lock,
 changed-tenant and missing-authority tests passed (15.860s). Scoped vet,
 contractdocs check and 15 inventory-tool tests passed. E2E TypeScript and scoped
-ESLint passed. Full commands and timings are in `validation-results.json`. Native localhost acceptance is
-prepared against the retained distinct owner/reviewer accounts and two isolated
-TEST outlets; its results and screenshots are not yet claimed. Required hosted
-checks and story closure remain pending until actual evidence is attached.
+ESLint passed. Full commands and timings are in `validation-results.json`. Native localhost acceptance results are recorded below. Required hosted checks
+and story closure remain pending until their actual results are attached.
 
 
 The first native attempt completed independent upload/scan/review, then failed
@@ -61,3 +59,77 @@ used an incorrect 204 expectation for the existing 200 outlet-grant DELETE;
 the actual delete and role cleanup were still executed. Both expectations were
 corrected against source without changing server behavior. No passing native
 revocation result is claimed from that attempt.
+
+
+The native runner was accidentally invoked from `e2e/` once; the existing
+root-relative private-state path was absent, so it failed before business work.
+The same config is executed from the repository root as documented. After the
+API-only rebuild, an immediate authenticated probe returned 502 while the
+upstream was restarting. A later direct read using the exact retained owner
+session returned 200; no credential or permission was reset. The first response
+was not an authentication denial and no product success is claimed from it.
+
+Original implementation branch #2036 now includes the same handler and regression
+sources in `380fc70e`; its focused real Global API race tests passed in 83.183s.
+The three changed Go source/test files were byte-compared with the consolidated
+source before normal ancestry-preserving integration merge `f72e7344`.
+API/Global runtime is `d89ddfea`; shell stays `b2aa2d59`; identity owner stays
+`a9a377b7`. No production deployment or migration was performed.
+
+
+## Native acceptance completed on the rebuilt API
+
+Command from repository root:
+`pnpm exec playwright test --config e2e/playwright.local-revocation.config.ts --reporter list,json`.
+
+- First verified command/consumer run: **1 passed (18.6s runner time)**.
+- Extended alternate-licence case: **1 passed (44.4s)**.
+- Fresh isolated fixture repeat: **1 passed (36.5s)**. A completed fixture is
+  archived privately before the next independent run; an incomplete/uncertain
+  fixture retains its original IDs and intent for recovery.
+- Same retained native owner and separately signed-in reviewer; two named
+  isolated outlets under the independent pharmacy. The reviewer temporarily
+  held the existing nonclinical product role and only the target outlet grant;
+  both were removed through the owner APIs after each run.
+- Real local binary upload/scan and second-person licence review preceded
+  revocation. Current licence status was in force before withdrawal. Original
+  PUT returned 201; GET recovery and identical PUT replay returned the exact
+  original receipt; changed content under that ID returned 409.
+- Status/readiness blocked the withdrawn licence, and actual quote/new-sale
+  routes returned the current-licence conflict. Native requests exercise denial
+  before catalogue/payment work; the successful pre-revocation quote/sale and
+  unchanged real stock are separately proved by the PostgreSQL core regression.
+- GET and PUT with a switched expected account returned 409 `session_changed`.
+  Another actor/tenant and wrong exact outlet could not recover the reasoned
+  private receipt. Original records and decisions remained retained.
+- A second, separately uploaded/scanned/independently approved retail licence
+  restored eligibility while the first withdrawal receipt stayed identical.
+  Professional authority stayed explicitly unknown throughout.
+- Additional real PostgreSQL/race wholesale-only, outlet-calendar and licence
+  input/scope checks passed (13.443s). Controlled worker/fault logs do not change
+  their passing assertions or establish production scanner acceptance.
+
+The runtime API/Global image is `d89ddfea29514077690ab9cb321d761d3a976eab`;
+shell `b2aa2d59` and identity owner `a9a377b7` are unchanged. Source PR #2036
+head `380fc70e4df05cf9ed6ae350db3ab4939066ff05` has byte-identical changed
+handler and Go test files; its own focused race run passed (83.183s).
+Integration ancestry merge `f72e7344` contains that implementation commit.
+Test/evidence-only follow-ups do not imply another running application revision.
+
+| Evidence | Screenshot |
+| --- | --- |
+| Independently approved licence before withdrawal | [Before](screenshots/01-reviewed-licence-before-revocation.png) |
+| Current setup blocked after retained withdrawal | [Blocked](screenshots/02-revocation-blocks-current-retail-setup.png) |
+| Separate eligible licence, original withdrawal unchanged | [Alternate](screenshots/03-alternate-licence-qualifies-original-revocation-retained.png) |
+
+Screenshots were visually reviewed; they contain only synthetic app content.
+[Step ledger](steps.json) retains failed attempts and later passing corrections.
+[Validation commands/results](validation-results.json) records actual boundaries.
+All six scoped story criteria have local evidence; exact-head required CI still
+controls merge. Live migration/deployment, every wider consumer, clinical/legal
+suspension/resumption and the full domain-01 matrix remain separate open gates.
+
+Previous completed local identity evidence PR #2045 also passed its rebased
+required checks (including 133 E2E tests and two isolated follow-ups); actual
+logs/cache restoration were inspected. It merged without bypass as
+`0a4a969c8a9f624fb8c461d9ce660fa4d0d5cf31`. Story #2037 remains completed.

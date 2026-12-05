@@ -68,5 +68,66 @@
     ],
     "exit_code": 0,
     "wall_seconds": 2.03
+  },
+  {
+    "name": "wholesale-calendar-scope",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "test",
+      "-race",
+      "-v",
+      "-count=1",
+      "-timeout=10m",
+      "./internal/modules/pharmacy",
+      "-run",
+      "^Test(UnionTerritoryCounterStillRequiresReviewedRetailLicence|ALicenceIsJudgedOnTheOutletsDate|LicenceInputAndScope)$"
+    ],
+    "exit_code": 0,
+    "go_seconds": 13.443
+  },
+  {
+    "name": "implementation-branch-race",
+    "revision": "380fc70e4df05cf9ed6ae350db3ab4939066ff05",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "test",
+      "-race",
+      "-count=1",
+      "-timeout=10m",
+      "./internal/globalapi",
+      "-run",
+      "^TestLicenceRevocation"
+    ],
+    "exit_code": 0,
+    "go_seconds": 83.183
+  },
+  {
+    "name": "native-revocation-verified",
+    "command": [
+      "pnpm",
+      "exec",
+      "playwright",
+      "test",
+      "--config",
+      "e2e/playwright.local-revocation.config.ts",
+      "--reporter",
+      "list,json"
+    ],
+    "exit_code": 0,
+    "runner_seconds": 18.6
+  },
+  {
+    "name": "native-revocation-alternate",
+    "exit_code": 0,
+    "runner_seconds": 44.4
+  },
+  {
+    "name": "native-revocation-fresh-repeat",
+    "exit_code": 0,
+    "runner_seconds": 36.5
   }
 ]

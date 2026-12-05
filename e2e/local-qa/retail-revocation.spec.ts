@@ -15,6 +15,7 @@ function record(step: string, result: string) {
 async function screenshot(page: Page, name: string) {
   mkdirSync(".local-qa/retail01-revocation-screenshots", { recursive: true, mode: 0o700 });
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  await expect(page.getByText(/Loading account names and roles/)).toHaveCount(0);
   await page.screenshot({
     path: `.local-qa/retail01-revocation-screenshots/${name}.png`,
     fullPage: true,
@@ -25,9 +26,21 @@ test("retail revocation retains the original receipt and denies current outlet u
   browser,
 }) => {
   const identity = JSON.parse(readFileSync(".local-qa/retail01-reviewer-private.json", "utf8"));
-  const state = existsSync(stateFile)
-    ? JSON.parse(readFileSync(stateFile, "utf8"))
-    : { outlet: uuidv7(), other: uuidv7(), licence: uuidv7(), command: uuidv7() };
+  const previous = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")) : undefined;
+  const state =
+    previous && !previous.completed
+      ? previous
+      : { outlet: uuidv7(), other: uuidv7(), licence: uuidv7(), command: uuidv7() };
+  if (previous?.completed) {
+    const historyFile = ".local-qa/retail01-revocation-history.json";
+    const history = existsSync(historyFile) ? JSON.parse(readFileSync(historyFile, "utf8")) : [];
+    history.push(previous);
+    writeFileSync(historyFile, JSON.stringify(history), { mode: 0o600 });
+  }
+  state.code ??=
+    previous && !previous.completed ? "TEST-REVOKE" : `TEST-REV-${state.outlet.slice(-8)}`;
+  state.otherCode ??=
+    previous && !previous.completed ? "TEST-PRIVATE" : `TEST-PRIVATE-${state.other.slice(-8)}`;
   writeFileSync(stateFile, JSON.stringify(state), { mode: 0o600 });
   const ownerContext = await browser.newContext({
     storageState: ".local-qa/retail01-reviewer-owner-session.json",
@@ -67,8 +80,8 @@ test("retail revocation retains the original receipt and denies current outlet u
       expect(me.status()).toBe(200);
       expect((await me.json()).tenant_id).toBe(identity.tenant);
       for (const [path, code, name] of [
-        [outlet, "TEST-REVOKE", "TEST Retail Revocation Outlet"],
-        [other, "TEST-PRIVATE", "TEST Other Revocation Premise"],
+        [outlet, state.code, "TEST Retail Revocation Outlet"],
+        [other, state.otherCode, "TEST Other Revocation Premise"],
       ]) {
         const created = await owner.request.put(path!, {
           headers: ownerHeaders,
@@ -230,6 +243,91 @@ test("retail revocation retains the original receipt and denies current outlet u
         "original receipt recovered and exact replay stable; changed intent 409; status and setup blocked; quote/new-sale deny the current licence; history retained",
       );
     });
+    await test.step("A separately approved eligible licence preserves the original withdrawal", async () => {
+      const originalResponse = await owner.request.get(command, { headers: ownerHeaders });
+      expect(originalResponse.status()).toBe(200);
+      const originalReceipt = await originalResponse.json();
+      state.alternate ??= uuidv7();
+      writeFileSync(stateFile, JSON.stringify(state), { mode: 0o600 });
+      const alternate = `${outlet}/licences/${state.alternate}`;
+      const number = `TEST-ALTERNATE-${state.alternate.slice(-8)}`;
+      const listed = await owner.request.get(`${outlet}/licences`, { headers: ownerHeaders });
+      expect(listed.status()).toBe(200);
+      let current = (await listed.json()).data.find(
+        (row: { id: string }) => row.id === state.alternate,
+      );
+      if (!current) {
+        const created = await owner.request.put(alternate, {
+          headers: ownerHeaders,
+          data: {
+            licence_kind: "retail",
+            form_label: "TEST alternate synthetic retail form",
+            licence_number: number,
+            issuing_authority: "TEST local evidence authority",
+            valid_from: "2026-01-01",
+            valid_until: "2027-12-31",
+            pharmacist_name: "TEST Unverified Professional",
+            pharmacist_registration: "TEST-NOT-A-PROFESSIONAL-SOURCE",
+          },
+        });
+        expect(created.status()).toBe(201);
+      }
+      await owner.goto(setup);
+      await owner.locator("summary").filter({ hasText: number }).click();
+      const files = await owner.request.get(`${alternate}/evidence`, { headers: ownerHeaders });
+      expect(files.status()).toBe(200);
+      if (!(await files.json()).data.length) {
+        await owner
+          .getByLabel("Licence image (PNG or JPEG, up to 10 MiB)", { exact: true })
+          .setInputFiles(`${__dirname}/../fixtures/licence-test-page.png`);
+        const upload = owner.waitForResponse(
+          (r) => r.request().method() === "PUT" && new URL(r.url()).pathname.endsWith("/content"),
+        );
+        await owner.getByRole("button", { name: "Upload licence image", exact: true }).click();
+        expect((await upload).status()).toBe(202);
+      }
+      await expect(
+        owner.getByText("Image: licence-test-page.png · Clean scan complete", { exact: true }),
+      ).toBeVisible({ timeout: 60_000 });
+      await reviewer.goto(setup);
+      await reviewer.locator("summary").filter({ hasText: number }).click();
+      const declarations = await owner.request.get(`${outlet}/licences`, { headers: ownerHeaders });
+      expect(declarations.status()).toBe(200);
+      current = (await declarations.json()).data.find(
+        (row: { id: string }) => row.id === state.alternate,
+      );
+      if (!current.decision) {
+        await reviewer
+          .getByLabel("Licence review reason", { exact: true })
+          .fill("TEST independent review of separately retained alternate evidence");
+        const saved = reviewer.waitForResponse(
+          (r) =>
+            r.request().method() === "POST" && new URL(r.url()).pathname === `${alternate}/review`,
+        );
+        await reviewer
+          .getByRole("button", { name: "Record independent licence review", exact: true })
+          .click();
+        expect((await saved).status()).toBe(200);
+      }
+      const status = await owner.request.get(`${outlet}/licence-status`, { headers: ownerHeaders });
+      expect(status.status()).toBe(200);
+      expect((await status.json()).in_force).toBe(true);
+      const retained = await owner.request.get(command, { headers: ownerHeaders });
+      expect(retained.status()).toBe(200);
+      expect(await retained.json()).toEqual(originalReceipt);
+      await owner.goto(setup);
+      const panel = owner.getByRole("region", { name: "Outlet setup evidence" });
+      await expect(
+        panel.getByRole("listitem").filter({ hasText: "Reviewed retail licence in force" }),
+      ).toBeVisible();
+      await panel.scrollIntoViewIfNeeded();
+      await expect(owner.getByText(/Loading account names and roles/)).toHaveCount(0);
+      await screenshot(owner, "03-alternate-licence-qualifies-original-revocation-retained");
+      record(
+        "alternate eligible retail licence",
+        "second-person approval of separate clean evidence restores retail licence eligibility; original withdrawal receipt remains identical",
+      );
+    });
     await test.step("Current actor, premise and foreign tenant refusal", async () => {
       for (const method of ["get", "put"] as const) {
         const input = method === "put" ? { data: { reason } } : {};
@@ -311,4 +409,6 @@ test("retail revocation retains the original receipt and denies current outlet u
   }
   if (failures.length)
     throw new AggregateError(failures, "Native revocation journey or cleanup failed");
+  state.completed = true;
+  writeFileSync(stateFile, JSON.stringify(state), { mode: 0o600 });
 });

@@ -178,7 +178,14 @@ test("fresh independent pharmacy verifies, enrolls MFA, sets up an outlet and si
     .filter({ has: page.getByLabel("Outlet code", { exact: true }) })
     .getByRole("button", { name: "Register outlet", exact: true })
     .click();
-  expect((await outletSave).status()).toBe(200);
+  const createdOutlet = await outletSave;
+  expect(createdOutlet.status()).toBe(200);
+  const readinessPath = new URL(createdOutlet.url()).pathname + "/operating-readiness";
+  const expectedAccount = {
+    "X-Helivanta-Expected-Tenant": ready.tenantId,
+    "X-Helivanta-Expected-Subject": `owner-${ready.tenantId}`,
+  };
+  expect((await page.request.get(readinessPath, { headers: expectedAccount })).status()).toBe(404);
   await expect(page.getByText("TEST-MAIN · India", { exact: true })).toBeVisible();
   await expect(
     page.getByText("You don't have access to this outlet yet.", { exact: true }),
@@ -195,6 +202,33 @@ test("fresh independent pharmacy verifies, enrolls MFA, sets up an outlet and si
   expect((await accessSave).status()).toBe(200);
   await expect(page.getByText("Your access here: editor", { exact: true })).toBeVisible();
   await expect(page.getByText("No licence declaration recorded.", { exact: true })).toBeVisible();
+  const readinessResponse = await page.request.get(readinessPath, { headers: expectedAccount });
+  expect(readinessResponse.status()).toBe(200);
+  const readiness = await readinessResponse.json();
+  expect(readiness.tenant_id).toBe(ready.tenantId);
+  expect(readiness.business_profile_version).toBe(1);
+  expect(readiness.checks).toEqual([
+    { code: "business_setup", status: "ready", reason: "business_profile_recorded" },
+    { code: "retail_licence", status: "blocked", reason: "retail_licence_missing" },
+    { code: "professional_authority", status: "unknown", reason: "professional_source_unverified" },
+  ]);
+  expect(JSON.stringify(readiness)).not.toContain(email);
+  expect(
+    (
+      await page.request.get(readinessPath, {
+        headers: {
+          ...expectedAccount,
+          "X-Helivanta-Expected-Tenant": "11111111-1111-1111-1111-111111111111",
+        },
+      })
+    ).status(),
+  ).toBe(409);
+  await expect(
+    page
+      .getByRole("region", { name: "Outlet setup evidence" })
+      .getByRole("listitem")
+      .filter({ hasText: "Professional authority is not verified by this checklist." }),
+  ).toBeVisible();
 
   await signOut(page);
   await expect(page.getByText("You are signed out.", { exact: true })).toBeVisible();

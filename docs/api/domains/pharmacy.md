@@ -105,8 +105,39 @@ The optional-header compatibility rule is unchanged for clients that omit it;
 verified principal, current source-administration and exact outlet authorization
 remain mandatory. This adds no schema, authority, route or migration.
 
-
 ## Scope and authority
+
+### Current outlet setup evidence — development candidate (#2035)
+
+`GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/operating-readiness`
+requires catalogue-read permission and the same verified tenant and explicit
+outlet grant as licence reads. Administrative pharmacy ownership does not create
+that working-outlet grant. It accepts no filters and records an audited read;
+missing scope is 404 and unavailable required source/audit is 503 without a
+partial checklist. Release classification is `pharmacy_setup`, including the
+`pharmacy.setup_readiness` nested panel. Availability never grants object access.
+
+The bounded canonical `OutletSetupReadiness` response contains tenant/outlet,
+evaluation time, current business-profile version, three typed setup checks and
+at most three next-step codes. It discloses no profile/contact/credential content.
+Business-profile presence and current non-revoked retail-licence eligibility are
+owner facts. `professional_authority` stays `unknown` until the reviewed source,
+policy and consuming integration in #418/#169 exist; this checklist cannot report
+professional clearance or authorize an operation. Manager/reviewer permissions
+filter actionable preparation steps; other readers are directed to a manager.
+
+The SDK binds each result to account, tenant and outlet, rejects duplicate or
+misbound checks and does not fetch during account transition. The UI gates the
+panel before fetching, discards prior-account content and withholds old facts while
+a refresh is pending or failed. Loading and refresh state are announced; keyboard
+refresh retains its control's focus and retry returns focus to the checklist when
+its removed retry button had focus, without moving a user who has already switched
+tasks. A supplied mismatched,
+blank or repeated expected-account header returns `409 session_changed` before
+filter validation; omitting that optional v1 precondition remains compatible.
+Each stock, financial or clinical command independently checks
+current sources at commit. This adds no source-version master, automatic policy,
+professional grant or background `OperatingReady` event.
 
 The hierarchy is tenant → pharmacy organization → outlet, with optional hospital affiliations. Independent pharmacies do not need a fake hospital. Route permission and a current explicit outlet grant are separate. An affiliation, even a verified one, is neither patient consent nor prescription/stock authority. See [ADR-0024](../../adr/0024-pharmacy-ownership-and-outlet-tenancy.md), [country/trading boundaries](../../adr/0026-pharmaconnect-country-and-trading-boundaries.md) and [existing API detail](../../architecture/pharmaconnect-api.md).
 

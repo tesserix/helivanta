@@ -76,6 +76,7 @@ func licenceRoutes(s *platform.Router, h *catalogueHandlers) {
 	platform.ListRoute(s, "/licences", PermCatalogueRead, h.listLicences)
 	platform.ListRoute(s, "/licences/renewals", PermCatalogueRead, h.listLicenceRenewals)
 	s.GET("/licence-status", PermCatalogueRead, h.licenceStatus)
+	s.GET("/operating-readiness", PermCatalogueRead, h.setupReadiness)
 }
 
 func licenceError(c *gin.Context, err error) {

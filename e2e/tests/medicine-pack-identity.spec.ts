@@ -158,7 +158,7 @@ for (const matching of ["prefix", "similar"] as const) {
       if (customCode) {
         const retry = page.getByRole("button", { name: "Retry original addition", exact: true });
         await expect(retry).toBeVisible();
-        await expect(page.getByRole("alert")).toContainText("unconfirmed");
+        await expect(page.getByRole("alert").filter({ hasText: "unconfirmed" })).toBeVisible();
         await expect(page.getByRole("textbox", { name: "Pack MRP (INR)" })).toBeDisabled();
         await expect(localCode).toBeDisabled();
         await expect(

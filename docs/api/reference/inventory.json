@@ -8112,6 +8112,11 @@
             "pharmacy_ward_indent_lines",
             "pharmacy_ward_indent_issues"
           ]
+        },
+        {
+          "id": "0081_pharmacy_retail_licence_revocation",
+          "sql_sha256": "9745e2584595a6d3e649e94d8896a7f72cc8fea3e09a2fbd5e3c6d78e8ab4fba",
+          "creates_tables": []
         }
       ]
     },

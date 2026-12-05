@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import type { PharmacyLicence, PharmacyLicenceEvidence } from "@helivanta/api";
@@ -24,10 +24,21 @@ const first = retailReviewerFixture({
 test("two native pharmacy reviewers preserve one decision through response loss and API restart", async ({
   browser,
 }) => {
-  const run: Run = existsSync(runFile)
+  let run: Run = existsSync(runFile)
     ? JSON.parse(readFileSync(runFile, "utf8"))
     : { responses: [] };
-  expect(run.finished, "Retain this run; use new private fixture paths for a fresh race").not.toBe(
+  if (process.env.HELIVANTA_LOCAL_QA_FRESH_EVIDENCE === "1" && existsSync(runFile)) {
+    expect(run.finished, "Recover and clean up an incomplete race before starting another").toBe(
+      true,
+    );
+    renameSync(runFile, `${runFile}.completed-${randomUUID()}`);
+    run = { responses: [] };
+    first.record(
+      "explicit fresh synthetic race cycle",
+      "completed private result archived; native recipients retained; a new declaration/evidence cycle is required",
+    );
+  }
+  expect(run.finished, "Set HELIVANTA_LOCAL_QA_FRESH_EVIDENCE=1 for an explicit new race").not.toBe(
     true,
   );
   await first.setupReviewer(browser);

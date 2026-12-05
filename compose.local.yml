@@ -20,7 +20,7 @@ services:
     ports: !override ["127.0.0.1:${HELIVANTA_ZITADEL_PORT:-20080}:8080"]
 
   identity-origin:
-    image: caddy:2-alpine
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     command:
       [
         "caddy",
@@ -198,7 +198,7 @@ services:
         condition: service_started
 
   ingress:
-    image: caddy:2-alpine
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     ports: ["127.0.0.1:4301:4301"]
     volumes: ["./dev/local/Caddyfile:/etc/caddy/Caddyfile:ro"]
     healthcheck:

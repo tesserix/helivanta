@@ -23,6 +23,7 @@ import {
   type PharmacyProductInput,
   type PharmacyRevision,
   type PharmacyScope,
+  type PharmacyActorScope,
   taxScheme,
   zonedDateTimeInput,
 } from "@helivanta/api";
@@ -129,7 +130,7 @@ export function CataloguePanel({
   canReviewSchedule = false,
   canCountersignSchedule = false,
 }: {
-  scope: PharmacyScope;
+  scope: PharmacyActorScope;
   writable: boolean;
   defaultCurrency: string;
   timeZone?: string;
@@ -515,7 +516,7 @@ function ProductEntry({
   onSaved,
   onStateChange,
 }: {
-  scope: PharmacyScope;
+  scope: PharmacyActorScope;
   defaultCurrency: string;
   onSaved: (product: PharmacyProduct) => void;
   onStateChange?: FormState;

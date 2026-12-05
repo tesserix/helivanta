@@ -18,6 +18,7 @@ const renderCatalogue = (ui: React.ReactElement) =>
 
 const scope = {
   tenantId: "0199e000-0000-7000-8000-0000000000aa",
+  subject: "TEST-catalogue-pharmacist",
   pharmacyId: "0199e000-0000-7000-8000-000000000010",
   outletId: "0199e000-0000-7000-8000-000000000001",
 };

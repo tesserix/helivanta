@@ -35,6 +35,7 @@ afterEach(() => {
 
 const scope = {
   tenantId: "11111111-1111-1111-1111-111111111111",
+  subject: "TEST-catalogue-pharmacist",
   pharmacyId: "0199e000-0000-7000-8000-000000000010",
   outletId: "0199e000-0000-7000-8000-000000000001",
 };

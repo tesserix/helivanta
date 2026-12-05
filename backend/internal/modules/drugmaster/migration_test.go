@@ -21,6 +21,59 @@ type firstMigrationOnly struct{ *drugmaster.Module }
 
 func (m firstMigrationOnly) Migrations() []tenantdb.Migration { return m.Module.Migrations()[:1] }
 
+type shippedCatalogueMigrations struct{ *drugmaster.Module }
+
+func (m shippedCatalogueMigrations) Migrations() []tenantdb.Migration {
+	return m.Module.Migrations()[:3]
+}
+
+func TestPublishedSearchMigrationBackfillsOnlyPublishedContent(t *testing.T) {
+	_, db, _, _ := testutil.NewHarness(t, testutil.HarnessOptions{
+		Modules: []platform.Module{shippedCatalogueMigrations{drugmaster.New()}},
+	})
+	var name string
+	require.NoError(t, db.WithSystem(t.Context(), func(tx *gorm.DB) error {
+		return tx.Raw(`SELECT current_database()`).Scan(&name).Error
+	}))
+	stager, err := tenantdb.OpenRuntime(t.Context(), testinfra.DrugStagerDSN(t, name))
+	require.NoError(t, err)
+	approver, err := tenantdb.OpenRuntime(t.Context(), testinfra.DrugApproverDSN(t, name))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = stager.Close(); _ = approver.Close() })
+	s := stack{db: db, stager: stager, approver: approver}
+	s.publish(t, amoxicillin("before-search-projection", "2020-01-01", "H", "active"))
+	for _, state := range []string{"staged", "rejected"} {
+		f := amoxicillin("backfill-"+state, "2020-01-01", "H", "active")
+		f.Products[0].BrandName = "TEST private " + state
+		f.Products[0].GTIN = nil
+		id, err := drugmaster.Stage(t.Context(), stager, raw(t, f), "Asha Stager")
+		require.NoError(t, err)
+		if state == "rejected" {
+			require.NoError(t, drugmaster.Decide(t.Context(), approver, id, nil, "Ravi Approver", false, "TEST rejected source"))
+		}
+	}
+	for range 2 {
+		require.NoError(t, db.Migrate(t.Context(), drugmaster.New().Migrations()[3:]))
+		require.NoError(t, db.WithSystem(t.Context(), func(tx *gorm.DB) error {
+			var products, molecules []string
+			if err := tx.Raw(`SELECT search_key FROM drugmaster_published_product_search ORDER BY search_key`).Scan(&products).Error; err != nil {
+				return err
+			}
+			if err := tx.Raw(`SELECT search_key FROM drugmaster_published_molecule_search ORDER BY search_key`).Scan(&molecules).Error; err != nil {
+				return err
+			}
+			require.Equal(t, []string{"testmox"}, products)
+			require.Equal(t, []string{"amoxicillin"}, molecules)
+			var protected int
+			if err := tx.Raw(`SELECT count(*) FROM pg_class WHERE oid IN ('drugmaster_releases'::regclass,'drugmaster_molecules'::regclass,'drugmaster_formulation_versions'::regclass,'drugmaster_formulation_ingredients'::regclass,'drugmaster_product_versions'::regclass) AND relrowsecurity AND relforcerowsecurity`).Scan(&protected).Error; err != nil {
+				return err
+			}
+			require.Equal(t, 5, protected, "the migration preserves forced RLS on all protected source inputs")
+			return nil
+		}))
+	}
+}
+
 // 0002_drugmaster gives ingredients already published their release and
 // keeps them readable: a catalogue published before the change survives it.
 func TestReadPoliciesMigrationKeepsPublishedIngredients(t *testing.T) {

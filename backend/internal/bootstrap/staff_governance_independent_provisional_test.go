@@ -1,12 +1,14 @@
 package bootstrap_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -141,9 +143,53 @@ func TestSoleOwnerIndependentEmployerLinkRetainsProvisionalReview(t *testing.T) 
 				return tx.Exec(`INSERT INTO iam_members(tenant_id,subject,role_key) VALUES(?,'user-owner2','tenant_admin')`, testutil.TenantA).Error
 			}))
 			call("GET", "/v1/iam/login-link-reviews", "owner2", "", 200)
-			rejected := call("PUT", path+"/commands/"+uuid.Must(uuid.NewV7()).String(), "owner2", `{"expected_version":2,"decision":"reject","reason":"TEST independent owner rejects link"}`, 201)
+			commandPath := path + "/commands/" + uuid.Must(uuid.NewV7()).String()
+			reject := `{"expected_version":2,"decision":"reject","reason":"TEST independent owner rejects link"}`
+			rejected := call("PUT", commandPath, "owner2", reject, 201)
 			require.Contains(t, rejected, `"status":"rejected"`)
 			call("GET", path, "admin", "", 200)
+			require.JSONEq(t, rejected, call("GET", commandPath, "owner2", "", 200))
+			require.JSONEq(t, rejected, call("PUT", commandPath, "owner2", reject, 200))
+			activePath := staffPath + "/account-links/" + uuid.Must(uuid.NewV7()).String()
+			call("PUT", activePath, "admin", proposal, 201)
+			call("PUT", activePath+"/commands/"+uuid.Must(uuid.NewV7()).String(), "owner2", `{"expected_version":1,"decision":"approve","reason":"TEST independently restored current identity"}`, 201)
+			guard := workforce.New().IndependentStaffIdentities(db)
+			calls := 0
+			useCurrent := func() error {
+				ctx := tenantdb.WithActor(t.Context(), "user-ordinary")
+				return db.WithGuardedTenantCommand(ctx, testutil.TenantA, time.Now().Add(5*time.Second), func(*gorm.DB) error { return nil }, func(commandCtx context.Context) error {
+					return guard.WithCurrentIndependentStaff(commandCtx, authz.IndependentStaffScope{TenantID: testutil.TenantA, EmployerKind: kind, EmployerID: employer, Subject: "user-ordinary"}, func(_ context.Context, ref authz.IndependentStaffReference) error {
+						require.Equal(t, staff, ref.StaffID)
+						calls++
+						return nil
+					})
+				})
+			}
+			require.NoError(t, useCurrent())
+			edit := func(version int, status string) {
+				body := fmt.Sprintf(`{"employee_code":"TEST-OWNER","display_name":"TEST owner Staff","job_category":"pharmacist","employment_status":%q,"expected_version":%d,"directory_context_version":"v1"}`, status, version)
+				call("PUT", staffPath+"?directory_context=v1", "admin", body, 200)
+			}
+			edit(1, "inactive")
+			require.Contains(t, call("GET", activePath, "admin", "", 200), `"status":"revoked"`)
+			require.ErrorIs(t, useCurrent(), authz.ErrScopedCommandDenied)
+			edit(2, "active")
+			require.ErrorIs(t, useCurrent(), authz.ErrScopedCommandDenied, "reactivation cannot revive an old link")
+			require.Equal(t, 1, calls)
+			require.JSONEq(t, rejected, call("GET", commandPath, "owner2", "", 200))
+			require.JSONEq(t, rejected, call("PUT", commandPath, "owner2", reject, 200))
+			require.NoError(t, db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_independent_receipt_audit_failure", SQL: `CREATE FUNCTION test_independent_receipt_audit_failure() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF NEW.action='workforce.login_link.read' THEN RAISE EXCEPTION 'TEST receipt read audit unavailable';END IF;RETURN NEW;END$$;CREATE TRIGGER test_independent_receipt_audit_failure BEFORE INSERT ON workforce_audit FOR EACH ROW EXECUTE FUNCTION test_independent_receipt_audit_failure();`}}))
+			for _, method := range []string{"GET", "PUT"} {
+				body := ""
+				if method == "PUT" {
+					body = reject
+				}
+				failure := call(method, commandPath, "owner2", body, 500)
+				require.NotContains(t, failure, "TEST independent owner rejects link")
+			}
+			require.NoError(t, db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_independent_receipt_audit_restore", SQL: `DROP TRIGGER test_independent_receipt_audit_failure ON workforce_audit;DROP FUNCTION test_independent_receipt_audit_failure();`}}))
+			require.JSONEq(t, rejected, call("GET", commandPath, "owner2", "", 200))
+			require.JSONEq(t, rejected, call("PUT", commandPath, "owner2", reject, 200))
 		})
 	}
 }

@@ -1,3 +1,19 @@
+## Current acceptance — 5 December 2026
+
+Scoped local cutoff/recovery acceptance is complete. [Final journal, steps,
+commands and three screenshots](staff-cutoff-20261205/README.md) record the
+reproduced receipt-audit defect/fix, pharmacy/supplier/hospital D3 regressions,
+actual native response loss/process restart, membership and Staff/link cutoffs,
+fresh independent review and reviewer-source revocation. Final fresh screenshot
+repeat passed all nine stages (54.0s). #2039 implementation is b9f4d443; required
+current-head hosted checks/merge remain pending. No production migration,
+independently approved reviewer appointment or wider domain closure is claimed.
+
+The earlier evidence and failed attempts below remain historical records; their
+pending descriptions are superseded only for the scoped checks in the final journal.
+
+---
+
 # Story #1965 — independent Staff provisional-link acceptance
 
 Implementation: #2039 (`34af50c2`, fixture correction `cd3b4481`, response

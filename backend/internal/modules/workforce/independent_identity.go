@@ -383,13 +383,15 @@ func (h *handlers) decideIndependentLink(c *gin.Context) {
 	err := h.independentTransaction(c, p, root, staffID, "", func(tx *gorm.DB, _ staff) error {
 		var err error
 		result, err = readIndependentCommand(tx, p, root, staffID, linkID, id)
-		return err
+		if err != nil {
+			return err
+		}
+		if result.Input != in {
+			return errLoginLinkConflict
+		}
+		return loginLinkReadAudit(tx, p, root.id, id, "independent_command_replay")
 	})
 	if err == nil {
-		if result.Input != in {
-			independentError(c, errLoginLinkConflict)
-			return
-		}
 		respond.OK(c, result)
 		return
 	}

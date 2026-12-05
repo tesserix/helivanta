@@ -104,7 +104,7 @@ func TestOutletMedicineImportThroughGlobalAPIPinsIdentityAndRejectsStaleOrUnauth
 	} {
 		t.Run("adoption-expectation-"+tc.name, func(t *testing.T) {
 			caseRoot := "/v1/pharmacy/pharmacies/" + organization.String() + "/outlets/" + uuid.Must(uuid.NewV7()).String()
-			call("PUT", caseRoot, "editor", fmt.Sprintf(`{"code":%q,"name":"TEST Actor Outlet","country_code":"IN","timezone":"Asia/Kolkata"}`, "TEST-"+tc.name), 200)
+			call("PUT", caseRoot, "editor", fmt.Sprintf(`{"code":%q,"name":"TEST Actor Outlet","country_code":"IN","timezone":"Asia/Kolkata"}`, strings.ToUpper("TEST-"+tc.name)), 200)
 			call("PUT", caseRoot+"/access/user-editor", "editor", `{"level":"editor"}`, 200)
 			casePath := caseRoot + "/catalogue/products/" + uuid.Must(uuid.NewV7()).String()
 			r := httptest.NewRequest(http.MethodPut, casePath+"/from-drugmaster", strings.NewReader(command))

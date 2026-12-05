@@ -20,6 +20,7 @@ on:
       - "backend/pkg/stockproduct/**"
       - "backend/pkg/tenantdb/concurrent_indexes*"
       - "backend/pkg/tenantdb/types.go"
+      - "backend/internal/testutil/harness_key*"
       - ".github/workflows/medicine-identity.yml"
 permissions:
   contents: read
@@ -74,9 +75,23 @@ jobs:
         run: go test -race -v -count=1 -timeout 15m ./internal/modules/drugmaster
       - name: Source reference wire models
         run: go test -race -v -count=1 ./pkg/stockproduct
-      - name: Concurrent migration safety and compatibility
-        run: go test -race -v -count=1 -timeout 15m ./pkg/tenantdb -run 'Concurrent|Migration|Migrate'
       - name: Registry contract documentation
         run: |
           go run ./cmd/contractdocs
           go run ./cmd/contractdocs -check
+  migration-indexes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Migration metadata cache identity
+        run: go test -race -v -count=1 ./internal/testutil -run '^TestMigrationKey'
+      - name: Concurrent trigram index identity and existing migration safety
+        run: go test -race -v -count=1 -timeout 20m ./pkg/tenantdb -run 'Concurrent|Migration|Migrate'

@@ -36,6 +36,10 @@ func TestMigrationKeyChangesWithTheMigrations(t *testing.T) {
 	require.Equal(t, base, key(a, b))
 	descending := b
 	descending.ConcurrentIndexes = []tenantdb.ConcurrentIndex{{Name: "i", Table: "t", Columns: []tenantdb.IndexColumn{{Name: "c", Descending: true}}}}
+	method := b
+	method.ConcurrentIndexes = []tenantdb.ConcurrentIndex{{Name: "i", Table: "t", Method: "gin", Columns: []tenantdb.IndexColumn{{Name: "c"}}}}
+	operator := b
+	operator.ConcurrentIndexes = []tenantdb.ConcurrentIndex{{Name: "i", Table: "t", Columns: []tenantdb.IndexColumn{{Name: "c", OperatorClass: "gin_trgm_ops"}}}}
 	edited := a
 	edited.SQL = "SELECT 2"
 	for name, other := range map[string]string{
@@ -43,6 +47,8 @@ func TestMigrationKeyChangesWithTheMigrations(t *testing.T) {
 		"removed":   key(a),
 		"edited":    key(edited, b),
 		"index":     key(a, descending),
+		"method":    key(a, method),
+		"operator":  key(a, operator),
 	} {
 		require.NotEqual(t, base, other, name)
 	}

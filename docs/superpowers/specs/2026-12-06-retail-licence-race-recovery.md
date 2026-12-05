@@ -78,3 +78,12 @@ original declaration/decision and reuses the retained native recipients for a ne
 TEST declaration/image/race. It refuses to replace an incomplete run; recover that
 original outcome and restore authority first. A repeat does not claim new recipient
 creation or durability of bytes from a stopped emulator.
+
+Before native account or authority mutations, capture the candidate harness Git
+revision separately from actual shell/identity-owner/API/Global API container
+IDs, image IDs, start times and optional standard image revision labels. Keep
+each attempt in the private journal. Missing image Git labels remain null; a
+candidate branch revision never substitutes for a running artifact revision.
+The restart must retain each selected API container's original image ID as well
+as its container ID while changing its start time. No environment dump is read
+or recorded. This candidate instrumentation is still awaiting execution.

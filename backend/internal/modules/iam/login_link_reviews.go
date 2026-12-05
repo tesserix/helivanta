@@ -20,25 +20,21 @@ import (
 //go:embed login_link_reviews.sql
 var loginLinkReviewsSchema string
 
+//go:embed independent_link_reviews.sql
+var independentLinkReviewsSchema string
+
 type loginLinkReviewRow struct {
 	LoginLinkReviewNotice `gorm:"embedded"`
 }
 
 func (r loginLinkReviewRow) PageKey() (time.Time, uuid.UUID) { return r.CreatedAt, r.ID }
 
-// WithGovernanceProvisionalLink admits a sole owner's own hospital link
-// proposal as provisional. The decision is fail closed: only an owner source
-// with exactly one current owner reaches action. withGovernanceSource's owner
-// path has already applied the governance-bootstrap topology test (more than
-// one hospital needs two owners) under the shared topology lock, so a
-// one-owner source here also means a tenant with at most one hospital. Every
-// other answer, including an unavailable owner list or topology, is returned
-// as an error and the caller keeps the strict two-person review.
+// WithGovernanceProvisionalLink retains review owed by a sole-owner employer.
 func (g *governanceSourceGuard) WithGovernanceProvisionalLink(ctx context.Context, req authz.GovernanceSourceRequest, action func(context.Context, authz.GovernanceSourceEvidence, authz.ProvisionalLinkRecorder) error) error {
 	if action == nil {
 		return authz.ErrScopedAuthorizationUnavailable
 	}
-	if req.Capability != authz.GovernanceAccountLinkReview || req.Scope.Kind != "hospital" || req.Scope.ID == nil || *req.Scope.ID == uuid.Nil {
+	if req.Capability != authz.GovernanceAccountLinkReview || (req.Scope.Kind != "hospital" && req.Scope.Kind != "pharmacy" && req.Scope.Kind != "supplier") || req.Scope.ID == nil || *req.Scope.ID == uuid.Nil {
 		return authz.ErrScopedCommandDenied
 	}
 	hospital := *req.Scope.ID
@@ -47,7 +43,17 @@ func (g *governanceSourceGuard) WithGovernanceProvisionalLink(ctx context.Contex
 		if source.Kind != authz.GovernanceOwnerSource || source.OwnerCount != 1 {
 			return authz.ErrScopedCommandDenied
 		}
-		recorder := &provisionalLinkRecorder{db: g.handlers.db, principal: req.Principal, hospital: hospital, command: commandCtx}
+		if req.Scope.Kind != "hospital" {
+			if err := g.handlers.topology.WithGovernanceTopology(commandCtx, req.Scope, func(_ context.Context, ref authz.GovernanceTopologyReference) error {
+				if ref.HospitalCount != 0 || ref.IndependentEmployerCount != 1 {
+					return authz.ErrScopedCommandDenied
+				}
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		recorder := &provisionalLinkRecorder{db: g.handlers.db, principal: req.Principal, hospital: hospital, employerKind: req.Scope.Kind, command: commandCtx}
 		defer func() { recorder.command = nil }()
 		return action(commandCtx, source, recorder)
 	})
@@ -56,11 +62,12 @@ func (g *governanceSourceGuard) WithGovernanceProvisionalLink(ctx context.Contex
 var _ authz.GovernanceProvisionalLinkGuard = (*governanceSourceGuard)(nil)
 
 type provisionalLinkRecorder struct {
-	db        *tenantdb.DB
-	principal authn.Principal
-	hospital  uuid.UUID
-	command   context.Context
-	recorded  bool
+	db           *tenantdb.DB
+	principal    authn.Principal
+	hospital     uuid.UUID
+	employerKind string
+	command      context.Context
+	recorded     bool
 }
 
 // RecordProvisionalLink writes the owners' notice and review-queue entry in
@@ -78,7 +85,7 @@ func (r *provisionalLinkRecorder) RecordProvisionalLink(ctx context.Context, lin
 		if err := tx.Exec(`SELECT set_config('app.iam_governance_access','owner',true),set_config('app.iam_governance_command','provisional_link',true)`).Error; err != nil {
 			return err
 		}
-		if err := tx.Exec(`INSERT INTO iam_login_link_reviews(tenant_id,id,employer_kind,employer_id,staff_id,link_id,proposer_subject,account_subject,owner_count)VALUES(?,?,'hospital',?,?,?,?,?,1)`, r.principal.TenantID, id, link.EmployerID, link.StaffID, link.LinkID, r.principal.Subject, link.AccountSubject).Error; err != nil {
+		if err := tx.Exec(`INSERT INTO iam_login_link_reviews(tenant_id,id,employer_kind,employer_id,staff_id,link_id,proposer_subject,account_subject,owner_count)VALUES(?,?,?,?,?,?,?,?,1)`, r.principal.TenantID, id, r.employerKind, link.EmployerID, link.StaffID, link.LinkID, r.principal.Subject, link.AccountSubject).Error; err != nil {
 			return err
 		}
 		if err := tx.Exec(`INSERT INTO audit_events(tenant_id,actor_subject,action,resource_type,resource_id) VALUES(?,?,'iam.login_link_review.recorded','iam_login_link_reviews',?)`, r.principal.TenantID, r.principal.Subject, id).Error; err != nil {
@@ -100,7 +107,7 @@ func (h *governanceHandlers) linkReviews(c *gin.Context, page pagination.Params)
 	}
 	var rows []loginLinkReviewRow
 	read := func(tx *gorm.DB) error {
-		query := tx.Table("iam_login_link_reviews").Select("id,tenant_id,employer_id,staff_id,link_id,proposer_subject,account_subject,created_at").Where("tenant_id=?", p.TenantID)
+		query := tx.Table("iam_login_link_reviews").Select("id,tenant_id,employer_kind,employer_id,staff_id,link_id,proposer_subject,account_subject,created_at").Where("tenant_id=?", p.TenantID)
 		if err := tenantdb.ApplyKeyset(query, page).Find(&rows).Error; err != nil {
 			return err
 		}

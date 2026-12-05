@@ -2,6 +2,34 @@
 
 Unreleased candidate for supplier collaboration. Workforce owns the Staff directory and reviewed account links. SupplyConnect owns an independent supplier's legal organization and premises; PharmaConnect owns a pharmacy and its outlets. These records confer neither hospital employment nor clinical/professional authority.
 
+## Sole-owner provisional account links — development candidate (#1965)
+
+The accepted ADR-0044 D3 account-link path now also covers a single independent
+pharmacy or supplier employer with no hospital and exactly one current owner.
+It admits only the owner's proposal for another person's account, retaining
+`single_owner_provisional` and presenting `provisional_active` at version 2.
+An owner linking their own account remains on the strict pending path. Additional
+employers, any hospital, two owners, or unverifiable topology do not qualify.
+
+The IAM owner/source and Workforce topology gates remain locked through the
+local command. Workforce rechecks exact employer kind/ID, Staff version, current
+owner proof and expiry in its database guard. The link, admission, review-queue
+notice, audit and outbox commit together. Admission does not create an operating
+duty, professional registration, clinical policy or dispensing permission.
+
+Existing proposal PUT/GET and command receipts remain authoritative. A second
+independent person must approve or reject a provisional link; maker, linked
+account and known aliases remain excluded. Rejection ends the active link, with
+source/history retained. The owner/auditor inbox now returns optional
+`employer_kind` (`hospital`, `pharmacy`, `supplier`); omission remains valid when
+reading an older server. This is a compatible response addition from the
+canonical `staff-governance.json`, not a copied wire model.
+
+Candidate migrations are `0126_workforce_independent_provisional_links` and
+`0066_iam_independent_link_reviews`. Existing source, authorization/audit failure,
+RLS and immutable receipt guards remain required. No live migration or clinical
+activation is implied by this source change.
+
 ## Ownership tree
 
 ```text
@@ -56,7 +84,7 @@ Link and command IDs are UUIDv7. Proposal input is `{expected_staff_version, sub
 
 The lifecycle is `pending → active|rejected|withdrawn|revoked`, followed by `active → revoked`. Staff inactivation revokes pending/active links atomically. A new approval must still match the original Staff version. A directory edit invalidates that identity basis for operating consumers even when the historical link still says active. Reactivating Staff or relinking never restores an old assignment basis.
 
-Creation answers 201; identical actor/intent retry answers 200. Changed intent, stale versions and independence violations answer 409. Out-of-scope resources answer 404, missing action permission 403, and unavailable current identity/authorization 503. Reads remain audited and require current authority. Immutable proposal/command recovery survives later target membership removal, link revocation or Staff edits; recovery grants no new authority. Audit/outbox failure rolls back the associated link/history/command changes.
+Creation answers 201; identical actor/intent retry answers 200. Changed intent, stale versions and independence violations answer 409. Out-of-scope resources answer 404, missing action permission 403, and unavailable current identity/authorization 503. Reads remain audited and require current authority. Immutable proposal/command recovery survives later target membership removal, link revocation or Staff edits; recovery grants no new authority. Audit/outbox failure rolls back the associated link/history/command changes. Identical decision PUT replay, like GET recovery, requires a transactional receipt-read audit before disclosure. If that audit fails, the existing database-error response contains no private receipt; after recovery, the original command ID returns its unchanged actor, intent and result. This does not re-authorize a new decision or revive a revoked source.
 
 Independent link changes publish `helivanta.in.workforce.independent_login_link_changed.v1`, carrying employer kind/ID, Staff/link IDs, status and version only. Hospital links preserve their existing event contract. An independent employer ID is never published as a hospital ID.
 

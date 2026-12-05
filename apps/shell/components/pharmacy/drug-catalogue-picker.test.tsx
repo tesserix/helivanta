@@ -141,7 +141,9 @@ it("shows an inline error and sends nothing for a search over 200 characters", a
 });
 
 it("sends the selected form and exact strength and denominator as source search filters", async () => {
-  const fetcher = vi.fn(async (_url: string) => new Response(JSON.stringify({ data: [] })));
+  const fetcher = vi.fn<(url: string) => Promise<Response>>(
+    async () => new Response(JSON.stringify({ data: [] })),
+  );
   vi.stubGlobal("fetch", fetcher);
   renderWithProviders(<DrugCataloguePicker scope={scope} onSaved={vi.fn()} />);
   const user = userEvent.setup();

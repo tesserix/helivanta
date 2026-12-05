@@ -94,6 +94,26 @@ for the fuller commercial scope and actor journeys.
 
 ## Deep-dive sequence for agents
 
+### 01 — Retail organization and operating authority
+
+The first deep dive prioritizes independent retail pharmacy: owner onboarding,
+business and outlet setup, Staff accounts, licence evidence and independent
+review, current operating authority, and renewal/suspension/recovery. It maps the
+user journey, existing and proposed APIs, integration owners and acceptance gaps.
+
+![Retail pharmacy domain 01: organization and operating authority journey, API plan, integrations, recovery and acceptance](retail-pharmacy-01-organization-operating-authority.png)
+
+[Open the full-resolution journey](retail-pharmacy-01-organization-operating-authority.png) ·
+[Editable tldraw page](https://www.tldraw.com/f/KQmhYndo8qv7HvqGWyRsO?d=v-120.-100.3340.5200.UO8GNZs-ilVov0cxUSQgo) ·
+[Planning epic #1989](https://github.com/tesserix/helivanta/issues/1989) ·
+[Acceptance matrix #2011](https://github.com/tesserix/helivanta/issues/2011)
+
+Snapshot: 5 December 2026. This is a planning reference; proposed endpoints,
+current-policy decisions and unfinished acceptance remain explicitly identified.
+The image does not establish implemented, released or professional authority.
+
+### Subsequent exploration
+
 Start with 01–02 (scope and medicine identity), then 03–08 (sourcing and stock),
 09–12 (prescription, review and supply), and 13–16 (money, reversals and assurance).
 Bring in T1–T6 when the journey crosses a trading-party boundary. These are domain

@@ -373,6 +373,8 @@ async function appointReviewer(browser: Browser) {
       owner.getByRole("combobox", { name: "Appointment scope", exact: true }),
     ).toHaveText("Pharmacy");
     await expect(owner.getByRole("combobox", { name: "Hospital", exact: true })).toHaveCount(0);
+    await owner.getByRole("combobox", { name: "Pharmacy", exact: true }).click();
+    await owner.getByRole("option").filter({ hasText: "TEST Local Retail" }).click();
     await owner.getByRole("combobox", { name: "Pharmacy", exact: true }).scrollIntoViewIfNeeded();
     await safeScreenshot(owner, "09-pharmacy-specific-reviewer-form");
     record(

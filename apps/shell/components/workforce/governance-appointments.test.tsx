@@ -54,7 +54,7 @@ function setup(
     emptyPharmacies?: boolean;
     pharmaciesUnavailable?: boolean;
     pharmacyContinuation?: boolean;
-  contextSwitch?: boolean;
+    contextSwitch?: boolean;
   } = {},
 ) {
   const commands: { url: string; body: Record<string, unknown> }[] = [];
@@ -129,7 +129,11 @@ function setup(
   return {
     ...renderWithProviders(
       <NavigationGuardProvider>
-        {options.contextSwitch ? <SwitchingAppointments /> : <GovernanceAppointments scope={scope} />}
+        {options.contextSwitch ? (
+          <SwitchingAppointments />
+        ) : (
+          <GovernanceAppointments scope={scope} />
+        )}
       </NavigationGuardProvider>,
     ),
     commands,
@@ -237,9 +241,7 @@ it("defaults an independent pharmacy appointment to Pharmacy without hospital ch
   expect(await screen.findByRole("combobox", { name: "Appointment scope" })).toHaveTextContent(
     "Pharmacy",
   );
-  expect(
-    await screen.findByRole("combobox", { name: "Pharmacy" }),
-  ).toBeInTheDocument();
+  expect(await screen.findByRole("combobox", { name: "Pharmacy" })).toBeInTheDocument();
   expect(screen.queryByRole("combobox", { name: "Hospital" })).not.toBeInTheDocument();
   await user.click(screen.getByRole("combobox", { name: "Appointment scope" }));
   expect(screen.queryByRole("option", { name: "Hospital" })).not.toBeInTheDocument();
@@ -337,7 +339,19 @@ it("never falls back to Hospital when Pharmacy Staff availability is disabled", 
 
 function SwitchingAppointments() {
   const [, refresh] = useReducer((value: number) => value + 1, 0);
-  return <><button onClick={() => { state.kind = "hospital"; refresh(); }}>Switch verified test workspace</button><GovernanceAppointments scope={scope} /></>;
+  return (
+    <>
+      <button
+        onClick={() => {
+          state.kind = "hospital";
+          refresh();
+        }}
+      >
+        Switch verified test workspace
+      </button>
+      <GovernanceAppointments scope={scope} />
+    </>
+  );
 }
 
 it("clears a pharmacy draft when verified workspace context changes", async () => {

@@ -81,7 +81,7 @@ jobs:
           docker build -f Dockerfile.qa-ui --build-context qa-ui-build=.local-qa/ui-build -t helivanta-qa-ui .
           docker run --rm --entrypoint node helivanta-qa-ui -e 'if (process.getuid() === 0) process.exit(1)'
           docker run -d --name helivanta-qa-ui-check -e HELIVANTA_LOCAL_QA=true -e API_URL=http://bridge:14302 -p 127.0.0.1:14303:4301 helivanta-qa-ui
-          for attempt in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             if curl --fail --silent --output /dev/null 'http://127.0.0.1:14303/login?authRequest=synthetic'; then
               node scripts/check-ui.mjs http://127.0.0.1:14303
               exit 0

@@ -235,6 +235,68 @@
         "pointer": true,
         "binding": "required,min=0,max=1000000000000"
       }
+    ],
+    "CatalogueSearch": [
+      {
+        "name": "q",
+        "type": "string",
+        "min": 2,
+        "max": 200
+      },
+      {
+        "name": "form",
+        "type": "string",
+        "enum": [
+          "tablet",
+          "capsule",
+          "syrup",
+          "suspension",
+          "solution",
+          "drops",
+          "injection",
+          "infusion",
+          "ointment",
+          "cream",
+          "gel",
+          "lotion",
+          "inhaler",
+          "powder",
+          "granules",
+          "suppository",
+          "patch",
+          "spray",
+          "lozenge"
+        ],
+        "optional": true
+      },
+      {
+        "name": "strength_value",
+        "type": "string",
+        "min": 1,
+        "max": 15,
+        "pattern": "^[0-9]{1,8}(\\.[0-9]{1,6})?$",
+        "optional": true
+      },
+      {
+        "name": "strength_unit",
+        "type": "string",
+        "enum": ["mg", "g", "mcg", "IU", "mL", "%"],
+        "optional": true
+      },
+      {
+        "name": "per_value",
+        "type": "string",
+        "min": 1,
+        "max": 15,
+        "pattern": "^[0-9]{1,8}(\\.[0-9]{1,6})?$",
+        "optional": true
+      },
+      {
+        "name": "per_unit",
+        "type": "string",
+        "enum": ["mg", "g", "mL", "dose", "unit"],
+        "optional": true
+      }
     ]
   }
 }

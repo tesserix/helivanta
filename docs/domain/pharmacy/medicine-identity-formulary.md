@@ -122,6 +122,24 @@ units. Its packs are explicitly synthetic additions to the existing owner-staged
 clinical browser fixture, not a licensed medicine dataset. This is test coverage
 in source until the exact hosted revision executes it successfully.
 
+PR #2053 adds a server-side candidate for optional form and exact
+strength/unit/denominator filters on the existing search route. The canonical
+query model and existing source vocabularies derive from
+`contracts/stock-products.json`. Filters apply to the current formulation before
+the result bound, and an ingredient-name query cannot borrow another ingredient's
+strength or denominator. The detailed proposed wire and precision contract is in
+the technical specification. The first real Global API assertion failed with
+400 instead of 200 before implementation (run `47519654164`, job `145672907192`).
+The UI candidate now includes canonical form/unit choices, exact decimal fields,
+value/unit-pair and positivity errors, and hides previous results/selection while
+the edited draft differs from the submitted query. Component coverage includes
+correcting incomplete filters without sending invalid requests. The desktop and
+390px browser cases now verify the actual filtered API response excludes a
+different-form pack, no product is created by
+search, and exactly one selected pack is retained by the owner after adoption.
+Final-head hosted validation remains pending. This does not complete fuzzy
+matching, account-switch acceptance, full formulary governance or linked stories.
+
 ## Dataset contract and acquisition gate
 
 Existing `ReleaseFile` is a strict **delta**, not a vendor response format. It

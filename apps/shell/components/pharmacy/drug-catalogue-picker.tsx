@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { z } from "@/lib/csp-zod";
 import { Button, Input } from "@tesserix/web";
 import {
   apiFetch,
@@ -9,13 +10,88 @@ import {
   newPharmacyId,
   useApiMutation,
   CatalogueProductContract,
+  CatalogueSearchContract,
+  catalogueDoseForms,
+  catalogueStrengthUnits,
+  cataloguePerUnits,
+  type CatalogueSearch,
   type CatalogueProduct,
   type PharmacyProduct,
   type PharmacyScope,
 } from "@helivanta/api";
-import { Field, Panel } from "@helivanta/ui";
+import { Field, FormSelectField, Panel, useZodForm } from "@helivanta/ui";
 import { useReportState, type FormState } from "@/lib/use-list-detail";
 import { CurrencyAmountField } from "./currency-amount-field";
+
+function optionalDecimal(schema: z.ZodOptional<z.ZodString>) {
+  return z
+    .string()
+    .trim()
+    .refine(
+      (value) => value === "" || schema.safeParse(value).success,
+      "Use up to eight integer digits and six decimal places.",
+    )
+    .transform((value) => value || undefined);
+}
+
+const searchSchema = CatalogueSearchContract.extend({
+  q: z.string().trim().pipe(CatalogueSearchContract.shape.q),
+  form: CatalogueSearchContract.shape.form
+    .or(z.literal(""))
+    .transform((value) => value || undefined),
+  strength_value: optionalDecimal(CatalogueSearchContract.shape.strength_value),
+  strength_unit: CatalogueSearchContract.shape.strength_unit
+    .or(z.literal(""))
+    .transform((value) => value || undefined),
+  per_value: optionalDecimal(CatalogueSearchContract.shape.per_value),
+  per_unit: CatalogueSearchContract.shape.per_unit
+    .or(z.literal(""))
+    .transform((value) => value || undefined),
+}).superRefine((value, ctx) => {
+  if (!!value.strength_value !== !!value.strength_unit)
+    ctx.addIssue({
+      code: "custom",
+      path: [value.strength_value ? "strength_unit" : "strength_value"],
+      message: "Enter both a strength value and its unit.",
+    });
+  if (!!value.per_value !== !!value.per_unit)
+    ctx.addIssue({
+      code: "custom",
+      path: [value.per_value ? "per_unit" : "per_value"],
+      message: "Enter both the per quantity and its unit.",
+    });
+  if ((value.per_value || value.per_unit) && !value.strength_value)
+    ctx.addIssue({
+      code: "custom",
+      path: ["strength_value"],
+      message: "Enter the ingredient strength before its per quantity.",
+    });
+  if (value.strength_value && !/[1-9]/.test(value.strength_value))
+    ctx.addIssue({
+      code: "custom",
+      path: ["strength_value"],
+      message: "Enter a positive strength.",
+    });
+  if (value.per_value && !/[1-9]/.test(value.per_value))
+    ctx.addIssue({
+      code: "custom",
+      path: ["per_value"],
+      message: "Enter a positive per quantity.",
+    });
+});
+
+const formOptions = [
+  { value: "", label: "All dose forms" },
+  ...catalogueDoseForms.map((value) => ({ value, label: value })),
+];
+const strengthOptions = [
+  { value: "", label: "Not specified" },
+  ...catalogueStrengthUnits.map((value) => ({ value, label: value })),
+];
+const perOptions = [
+  { value: "", label: "Not specified" },
+  ...cataloguePerUnits.map((value) => ({ value, label: value })),
+];
 
 export function DrugCataloguePicker({
   scope,
@@ -26,21 +102,34 @@ export function DrugCataloguePicker({
   onSaved: (product: PharmacyProduct) => void;
   onStateChange?: FormState;
 }) {
-  const [query, setQuery] = useState("");
+  const form = useZodForm(searchSchema, {
+    q: "",
+    form: "",
+    strength_value: "",
+    strength_unit: "",
+    per_value: "",
+    per_unit: "",
+  });
+  const draft = form.watch();
+  const query = draft.q;
   const identityId = useId();
   // The backend refuses a query over 200 characters (drugmaster/catalogue.go SearchCatalogue).
   const tooLong = query.trim().length > 200;
-  const input = useRef<HTMLInputElement>(null);
+  const { setFocus } = form;
   useEffect(() => {
-    input.current?.focus();
-  }, []);
+    setFocus("q");
+  }, [setFocus]);
   const [selection, setSelection] = useState<CatalogueProduct | null>(null);
   const [price, setPrice] = useState(0);
   const [id] = useState(() => newPharmacyId());
   const search = useApiMutation(
-    async (q: string) => {
+    async (input: CatalogueSearch) => {
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(input)) {
+        if (value !== undefined) params.set(key, value);
+      }
       const response = await apiFetch<{ data: unknown[] }>(
-        `${pharmacyRoot(scope)}/catalogue/drugmaster?q=${encodeURIComponent(q)}`,
+        `${pharmacyRoot(scope)}/catalogue/drugmaster?${params}`,
       );
       return response.data.map((row) => CatalogueProductContract.parse(row));
     },
@@ -64,34 +153,84 @@ export function DrugCataloguePicker({
     },
     { suppressErrorToast: true, invalidate: [pharmacyKey(scope, "catalogue")], onSuccess: onSaved },
   );
-  useReportState(onStateChange, !!selection, search.isPending || add.isPending);
+  const current = searchSchema.safeParse(draft);
+  const matchesSearch =
+    current.success && JSON.stringify(current.data) === JSON.stringify(search.variables);
+  useReportState(onStateChange, !!selection && matchesSearch, search.isPending || add.isPending);
   return (
     <Panel className="mb-6 space-y-4">
       <h3 className="font-semibold">Add from the medicine master</h3>
       <form
         noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
+        onSubmit={form.handleSubmit((input) => {
           if (tooLong) return;
           setSelection(null);
           search.reset();
           add.reset();
-          search.mutate(query.trim());
-        }}
-        className="flex items-end gap-3"
+          search.mutate(input);
+        })}
+        className="space-y-4"
       >
-        <Field
-          id="master-query"
-          label="Medicine name, composition or barcode"
-          error={tooLong ? "At most 200 characters" : undefined}
-        >
-          <Input
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field
             id="master-query"
-            ref={input}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            label="Medicine name, composition or barcode"
+            error={tooLong ? "At most 200 characters" : form.formState.errors.q?.message}
+          >
+            <Input id="master-query" disabled={add.isPending} {...form.register("q")} />
+          </Field>
+          <FormSelectField
+            control={form.control}
+            name="form"
+            id="master-form"
+            label="Dose form"
+            options={formOptions}
+            disabled={add.isPending}
           />
-        </Field>
+        </div>
+        <fieldset disabled={add.isPending} className="space-y-3">
+          <legend className="text-sm font-medium">Exact ingredient strength (optional)</legend>
+          <p className="text-sm text-muted-foreground">
+            Use the declared strength and, for a concentration, its per quantity and unit. Values
+            match exactly; units are not converted.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Field
+              id="master-strength"
+              label="Strength value"
+              error={form.formState.errors.strength_value?.message}
+            >
+              <Input
+                id="master-strength"
+                inputMode="decimal"
+                {...form.register("strength_value")}
+              />
+            </Field>
+            <FormSelectField
+              control={form.control}
+              name="strength_unit"
+              id="master-strength-unit"
+              label="Strength unit"
+              options={strengthOptions}
+              disabled={add.isPending}
+            />
+            <Field
+              id="master-per"
+              label="Per quantity"
+              error={form.formState.errors.per_value?.message}
+            >
+              <Input id="master-per" inputMode="decimal" {...form.register("per_value")} />
+            </Field>
+            <FormSelectField
+              control={form.control}
+              name="per_unit"
+              id="master-per-unit"
+              label="Per unit"
+              options={perOptions}
+              disabled={add.isPending}
+            />
+          </div>
+        </fieldset>
         <Button
           type="submit"
           disabled={query.trim().length < 2 || search.isPending || add.isPending}
@@ -102,10 +241,10 @@ export function DrugCataloguePicker({
       {search.isError && (
         <p role="alert">Could not search the published medicine master. Try again.</p>
       )}
-      {search.isSuccess && search.data.length === 0 && (
+      {matchesSearch && search.isSuccess && search.data.length === 0 && (
         <p role="status">No published medicines match. You can add a product by hand below.</p>
       )}
-      {search.data && (
+      {matchesSearch && search.data && (
         <ul className="space-y-3">
           {search.data.map((row) => (
             <li key={row.version_id}>
@@ -144,7 +283,7 @@ export function DrugCataloguePicker({
           ))}
         </ul>
       )}
-      {selection && (
+      {matchesSearch && selection && (
         <div className="space-y-4">
           <p>
             {selection.source_name} · {selection.source_version} · effective {selection.valid_from}

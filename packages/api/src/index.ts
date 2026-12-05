@@ -234,8 +234,13 @@ export * from "./staff-login-invitations";
 export {
   CatalogueProductContract,
   CatalogueImportContract,
+  CatalogueSearchContract,
+  catalogueDoseForms,
+  catalogueStrengthUnits,
+  cataloguePerUnits,
   type CatalogueProduct,
   type CatalogueImport,
+  type CatalogueSearch,
 } from "./stock-product-contract";
 export {
   fetchLowStockPage,

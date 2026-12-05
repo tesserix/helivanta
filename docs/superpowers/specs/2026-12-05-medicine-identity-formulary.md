@@ -87,6 +87,60 @@ do not claim these data arrive through today's feed.
 
 ## Proposed search contract
 
+The next additive pack-search slice keeps `q` and the 20-result bound, and accepts
+optional `form`, `strength_value`, `strength_unit`, `per_value`, `per_unit` query
+fields on the existing outlet medicine-master search. Filter before the SQL limit
+against the current effective formulation, never a client-side subset of the
+first 20 rows. `form` uses the existing source's closed dose-form vocabulary.
+Strength requires a positive exact decimal value and its supported source unit;
+denominator value/unit must be supplied together and only with strength. A plain
+strength matches an ingredient without a denominator; a concentration query
+matches both numerator and denominator exactly. All filters apply to one
+ingredient row, not a strength from one ingredient and a denominator from another.
+When `q` matches an ingredient rather than the current brand or exact GTIN, its
+strength filter must match that same ingredient. A match for ingredient A cannot
+be combined with ingredient B's strength to suggest a different medicine meaning.
+Decimal spelling such as `500.0` has the same value as `500`; no unit conversion
+or therapeutic-equivalence inference is performed. Form may be used alone.
+`q` still searches brand/ingredient prefix or exact valid GTIN; filters also apply
+to GTIN results. Unknown, repeated, empty, unsupported or incomplete filters are
+400 `invalid_request`, valid no-match is an empty list, and existing scope and
+unavailable-owner errors remain unchanged. Existing `q`-only callers and barcode
+lookup retain their behavior. Search does not grant current supply eligibility.
+
+Use `contracts/stock-products.json` for the generated optional query model and
+accepted form/strength/denominator vocabularies. Move existing source vocabulary
+values into that canonical input rather than maintaining a second UI list.
+Preserve strict owner validation and exact publication/commit admission; search
+results remain a selection snapshot. UI fields must make the numerator and
+optional denominator explicit, expose validation/retry states, and retain all
+structured comparison facts from the pack-identity slice.
+
+Example query, using the existing outlet prefix `O` from the journey document:
+
+```text
+GET O/catalogue/drugmaster?q=TEST&form=capsule&strength_value=500.0&strength_unit=mg
+GET O/catalogue/drugmaster?q=TEST&form=solution&strength_value=125.5&strength_unit=mg&per_value=5&per_unit=mL
+```
+
+Strength and denominator strings use the existing release parser's positive
+`numeric(14,6)` precision: one to eight integer digits, optionally one to six
+fractional digits. Signs, exponent notation, non-finite values, zero and excess
+precision are invalid. Leading/trailing numeric zeros do not change the numeric
+value. Unit identifiers are case-sensitive source identifiers; the UI offers the
+canonical allowed choices. The two numerator/denominator values are matched as
+declared source facts: `125 mg per 5 mL` is not rewritten to `25 mg per 1 mL`.
+Each optional query field is omitted when unused, never sent as an empty value.
+
+Successful search retains the existing `{ "data": [CatalogueProduct] }` shape;
+valid no-match retains `{ "data": [] }`. New filters do not change required
+response fields, issue units, version identifiers or the current-source lock at
+import. Filter validation returns existing `400 invalid_request`, current scope
+is checked before resolving source data, and unavailable source remains
+`503 catalogue_unavailable`. Ordinary missing-permission and invisible-object
+rules remain 403/404. The source query and canonical ingredient evidence can be
+inspected without accepting or committing an outlet product.
+
 Preserve the existing `q` call and 20-result bound. Add only reviewed explicit
 filters for form and strength, with closed supported units and exact decimal
 normalization matching the owner. Combination/concentration queries require

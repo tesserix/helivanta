@@ -3,6 +3,7 @@ package drugmaster_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/google/uuid"
@@ -18,7 +19,7 @@ func TestOutletCatalogueSearchReturnsPublishedPacksAndExactComposition(t *testin
 	source, ok := drugmaster.New().StockProducts(s.db).(stockproduct.CatalogueSource)
 	require.True(t, ok)
 	for _, query := range []string{"Testmox", "Amoxicillin", "8901234567890"} {
-		rows, err := source.SearchCatalogue(t.Context(), query)
+		rows, err := source.SearchCatalogue(t.Context(), stockproduct.CatalogueSearch{Q: query})
 		require.NoError(t, err)
 		require.Len(t, rows, 1, query)
 		require.Equal(t, "30041010", rows[0].HsnCode)
@@ -33,7 +34,7 @@ func TestOutletCatalogueSearchReturnsPublishedPacksAndExactComposition(t *testin
 		}))
 		require.True(t, called)
 	}
-	_, err := source.SearchCatalogue(t.Context(), "a")
+	_, err := source.SearchCatalogue(t.Context(), stockproduct.CatalogueSearch{Q: "a"})
 	require.Error(t, err)
 	require.ErrorIs(t, source.WithCatalogueProduct(t.Context(), uuid.Nil, func(context.Context, stockproduct.CatalogueProduct) error {
 		t.Fatal("invalid product reached consumer")
@@ -74,7 +75,7 @@ func TestOutletCatalogueKeepsConcentrationForEveryPackOfOneFormulation(t *testin
 	file.Products = append(file.Products, second)
 	s.publish(t, file)
 	source := drugmaster.New().StockProducts(s.db).(stockproduct.CatalogueSource)
-	rows, err := source.SearchCatalogue(t.Context(), "Testmox")
+	rows, err := source.SearchCatalogue(t.Context(), stockproduct.CatalogueSearch{Q: "Testmox"})
 	require.NoError(t, err)
 	require.Len(t, rows, 2)
 	for _, row := range rows {
@@ -82,5 +83,125 @@ func TestOutletCatalogueKeepsConcentrationForEveryPackOfOneFormulation(t *testin
 		require.Equal(t, "500", row.Ingredients[0].StrengthValue)
 		require.Equal(t, "5", *row.Ingredients[0].PerValue)
 		require.Equal(t, "mL", *row.Ingredients[0].PerUnit)
+	}
+}
+
+func TestOutletCatalogueFiltersCurrentCompositionWithoutMixingIngredients(t *testing.T) {
+	s := newStack(t)
+	file := amoxicillin("filtered-combination", "2020-01-01", "H", "active")
+	value := func(s string) *string { return &s }
+	number := func(s string) *json.Number { n := json.Number(s); return &n }
+	file.Molecules = append(file.Molecules, drugmaster.MoleculeIn{INNName: "TEST second ingredient"})
+	file.Formulations[0].DoseForm = "solution"
+	file.Formulations[0].Label = "TEST exact combination solution"
+	file.Formulations[0].Ingredients[0].StrengthValue = "125.5"
+	file.Formulations[0].Ingredients[0].PerValue = number("5")
+	file.Formulations[0].Ingredients[0].PerUnit = value("mL")
+	file.Formulations[0].Ingredients = append(file.Formulations[0].Ingredients, drugmaster.IngredientIn{
+		Molecule: "TEST second ingredient", StrengthValue: "0.25", StrengthUnit: "mg", PerValue: number("1"), PerUnit: value("mL"),
+	})
+	file.Products[0].PackSize, file.Products[0].UnitOfIssue = 100, "mL"
+	s.publish(t, file)
+	source := drugmaster.New().StockProducts(s.db).(stockproduct.CatalogueSource)
+	for _, tc := range []struct {
+		name string
+		in   stockproduct.CatalogueSearch
+		want int
+	}{
+		{"exact concentration", stockproduct.CatalogueSearch{Q: "Testmox", Form: value("solution"), StrengthValue: value("125.500000"), StrengthUnit: value("mg"), PerValue: value("5.0"), PerUnit: value("mL")}, 1},
+		{"matching ingredient", stockproduct.CatalogueSearch{Q: "Amoxicillin", StrengthValue: value("125.5"), StrengthUnit: value("mg"), PerValue: value("5"), PerUnit: value("mL")}, 1},
+		{"another ingredient cannot supply the strength", stockproduct.CatalogueSearch{Q: "Amoxicillin", StrengthValue: value("0.25"), StrengthUnit: value("mg"), PerValue: value("1"), PerUnit: value("mL")}, 0},
+		{"denominator stays with its numerator", stockproduct.CatalogueSearch{Q: "Testmox", StrengthValue: value("125.5"), StrengthUnit: value("mg"), PerValue: value("1"), PerUnit: value("mL")}, 0},
+		{"plain strength is not concentration", stockproduct.CatalogueSearch{Q: "Testmox", StrengthValue: value("125.5"), StrengthUnit: value("mg")}, 0},
+		{"second ingredient", stockproduct.CatalogueSearch{Q: "TEST second", StrengthValue: value("0.25"), StrengthUnit: value("mg"), PerValue: value("1"), PerUnit: value("mL")}, 1},
+		{"different form", stockproduct.CatalogueSearch{Q: "Testmox", Form: value("capsule")}, 0},
+		{"GTIN obeys form", stockproduct.CatalogueSearch{Q: "8901234567890", Form: value("capsule")}, 0},
+		{"GTIN exact concentration", stockproduct.CatalogueSearch{Q: "8901234567890", Form: value("solution"), StrengthValue: value("125.5"), StrengthUnit: value("mg"), PerValue: value("5"), PerUnit: value("mL")}, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rows, err := source.SearchCatalogue(t.Context(), tc.in)
+			require.NoError(t, err)
+			require.Len(t, rows, tc.want)
+		})
+	}
+	file.Source.Version = "filtered-current-composition"
+	file.Formulations[0].ValidFrom = todayIST(t)
+	file.Formulations[0].Ingredients[0].StrengthValue = "250"
+	s.publish(t, file)
+	in := stockproduct.CatalogueSearch{Q: "Amoxicillin", StrengthValue: value("125.5"), StrengthUnit: value("mg"), PerValue: value("5"), PerUnit: value("mL")}
+	rows, err := source.SearchCatalogue(t.Context(), in)
+	require.NoError(t, err)
+	require.Empty(t, rows, "a historical ingredient strength must not match a current pack")
+	in.StrengthValue = value("250")
+	rows, err = source.SearchCatalogue(t.Context(), in)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	require.Equal(t, "250", rows[0].Ingredients[0].StrengthValue)
+}
+
+func TestOutletCatalogueRejectsIncompleteOrUnsupportedFilters(t *testing.T) {
+	s := newStack(t)
+	source := drugmaster.New().StockProducts(s.db).(stockproduct.CatalogueSource)
+	value := func(s string) *string { return &s }
+	for _, in := range []stockproduct.CatalogueSearch{
+		{Q: "Test", Form: value("unsupported")},
+		{Q: "Test", StrengthValue: value("500")},
+		{Q: "Test", StrengthUnit: value("mg")},
+		{Q: "Test", StrengthValue: value("0"), StrengthUnit: value("mg")},
+		{Q: "Test", StrengthValue: value("-1"), StrengthUnit: value("mg")},
+		{Q: "Test", StrengthValue: value("1e2"), StrengthUnit: value("mg")},
+		{Q: "Test", StrengthValue: value("100000000"), StrengthUnit: value("mg")},
+		{Q: "Test", StrengthValue: value("1.0000001"), StrengthUnit: value("mg")},
+		{Q: "Test", StrengthValue: value("500"), StrengthUnit: value("MG")},
+		{Q: "Test", PerValue: value("5"), PerUnit: value("mL")},
+		{Q: "Test", StrengthValue: value("500"), StrengthUnit: value("mg"), PerValue: value("5")},
+		{Q: "Test", StrengthValue: value("500"), StrengthUnit: value("mg"), PerUnit: value("mL")},
+		{Q: "Test", StrengthValue: value("500"), StrengthUnit: value("mg"), PerValue: value("0"), PerUnit: value("mL")},
+		{Q: "Test", StrengthValue: value("500"), StrengthUnit: value("mg"), PerValue: value("5"), PerUnit: value("ml")},
+	} {
+		_, err := source.SearchCatalogue(t.Context(), in)
+		require.ErrorIs(t, err, stockproduct.ErrInvalidSearch, "invalid filters must be rejected")
+	}
+}
+
+func TestOutletCatalogueFiltersBeforeTheResultBound(t *testing.T) {
+	s := newStack(t)
+	file := amoxicillin("filtered-result-bound", "2020-01-01", "H", "active")
+	solution := file.Formulations[0]
+	solution.Code, solution.Label, solution.DoseForm = "TEST-FILTER-SOLUTION", "TEST filtered solution", "solution"
+	solution.Ingredients = append([]drugmaster.IngredientIn(nil), solution.Ingredients...)
+	per, unit := json.Number("5"), "mL"
+	solution.Ingredients[0].PerValue, solution.Ingredients[0].PerUnit = &per, &unit
+	file.Formulations = append(file.Formulations, solution)
+	base := file.Products[0]
+	file.Products = nil
+	for i := 1; i <= 21; i++ {
+		product := base
+		product.Code = fmt.Sprintf("TEST-FILTER-%02d", i)
+		product.BrandName = fmt.Sprintf("TEST Filter %02d", i)
+		product.GTIN = nil
+		if i == 21 {
+			product.Formulation = solution.Code
+			product.PackSize, product.UnitOfIssue = 100, "mL"
+		}
+		file.Products = append(file.Products, product)
+	}
+	s.publish(t, file)
+	source := drugmaster.New().StockProducts(s.db).(stockproduct.CatalogueSource)
+	rows, err := source.SearchCatalogue(t.Context(), stockproduct.CatalogueSearch{Q: "TEST Filter"})
+	require.NoError(t, err)
+	require.Len(t, rows, 20)
+	for _, row := range rows {
+		require.NotEqual(t, "TEST Filter 21", row.BrandName)
+	}
+	form, strength, strengthUnit, denominator := "solution", "500", "mg", "5"
+	for _, in := range []stockproduct.CatalogueSearch{
+		{Q: "TEST Filter", Form: &form},
+		{Q: "TEST Filter", StrengthValue: &strength, StrengthUnit: &strengthUnit, PerValue: &denominator, PerUnit: &unit},
+	} {
+		rows, err = source.SearchCatalogue(t.Context(), in)
+		require.NoError(t, err)
+		require.Len(t, rows, 1, "a matching pack beyond the unfiltered 20 must remain discoverable")
+		require.Equal(t, "TEST Filter 21", rows[0].BrandName)
 	}
 }

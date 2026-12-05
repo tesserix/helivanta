@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/tesserix/helivanta/pkg/gtin"
+	"github.com/tesserix/helivanta/pkg/stockproduct"
 )
 
 // ReleaseFile is one dataset from a named source (spec D3). It is a delta:
@@ -178,13 +179,12 @@ func (f ReleaseFile) validate() error {
 var (
 	asciiRe   = regexp.MustCompile(`^[ -~]+$`)
 	hsnRe     = regexp.MustCompile(`^[0-9]{4}([0-9]{2}){0,2}$`)
-	doseForms = set("tablet", "capsule", "syrup", "suspension", "solution", "drops", "injection", "infusion",
-		"ointment", "cream", "gel", "lotion", "inhaler", "powder", "granules", "suppository", "patch", "spray", "lozenge")
-	routes = set("oral", "sublingual", "buccal", "intravenous", "intramuscular", "subcutaneous", "topical",
+	doseForms = set(stockproduct.CatalogueDoseForms()...)
+	routes    = set("oral", "sublingual", "buccal", "intravenous", "intramuscular", "subcutaneous", "topical",
 		"transdermal", "inhalation", "nasal", "ophthalmic", "otic", "rectal", "vaginal")
 	classes         = set("none", "G", "H", "H1", "X")
-	strengthUnits   = set("mg", "g", "mcg", "IU", "mL", "%")
-	perUnits        = set("mg", "g", "mL", "dose", "unit")
+	strengthUnits   = set(stockproduct.CatalogueStrengthUnits()...)
+	perUnits        = set(stockproduct.CataloguePerUnits()...)
 	productStatuses = set("active", "discontinued", "recalled")
 )
 
@@ -197,7 +197,7 @@ func set(v ...string) map[string]bool {
 }
 
 // decimalRe fits numeric(14,6): up to eight integer and six fraction digits.
-var decimalRe = regexp.MustCompile(`^[0-9]{1,8}(\.[0-9]{1,6})?$`)
+var decimalRe = regexp.MustCompile(stockproduct.CatalogueDecimalPattern)
 
 func positiveDecimal(s string) bool {
 	return decimalRe.MatchString(s) && strings.Trim(s, "0.") != ""

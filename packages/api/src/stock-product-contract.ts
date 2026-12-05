@@ -158,3 +158,77 @@ export const CatalogueImportContract = z
   })
   .strict();
 export type CatalogueImport = z.infer<typeof CatalogueImportContract>;
+
+export const CatalogueSearchContract = z
+  .object({
+    q: z
+      .string()
+      .min(2)
+      .max(200, "Use at most 200 characters.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    form: z
+      .enum([
+        "tablet",
+        "capsule",
+        "syrup",
+        "suspension",
+        "solution",
+        "drops",
+        "injection",
+        "infusion",
+        "ointment",
+        "cream",
+        "gel",
+        "lotion",
+        "inhaler",
+        "powder",
+        "granules",
+        "suppository",
+        "patch",
+        "spray",
+        "lozenge",
+      ])
+      .optional(),
+    strength_value: z
+      .string()
+      .min(1)
+      .max(15, "Use at most 15 characters.")
+      .regex(new RegExp("^[0-9]{1,8}(\\.[0-9]{1,6})?$", "u"), "Use a valid identifier.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters.")
+      .optional(),
+    strength_unit: z.enum(["mg", "g", "mcg", "IU", "mL", "%"]).optional(),
+    per_value: z
+      .string()
+      .min(1)
+      .max(15, "Use at most 15 characters.")
+      .regex(new RegExp("^[0-9]{1,8}(\\.[0-9]{1,6})?$", "u"), "Use a valid identifier.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters.")
+      .optional(),
+    per_unit: z.enum(["mg", "g", "mL", "dose", "unit"]).optional(),
+  })
+  .strict();
+export type CatalogueSearch = z.infer<typeof CatalogueSearchContract>;
+
+export const catalogueDoseForms = [
+  "tablet",
+  "capsule",
+  "syrup",
+  "suspension",
+  "solution",
+  "drops",
+  "injection",
+  "infusion",
+  "ointment",
+  "cream",
+  "gel",
+  "lotion",
+  "inhaler",
+  "powder",
+  "granules",
+  "suppository",
+  "patch",
+  "spray",
+  "lozenge",
+] as const;
+export const catalogueStrengthUnits = ["mg", "g", "mcg", "IU", "mL", "%"] as const;
+export const cataloguePerUnits = ["mg", "g", "mL", "dose", "unit"] as const;

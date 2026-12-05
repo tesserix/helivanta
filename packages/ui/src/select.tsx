@@ -69,7 +69,11 @@ export function SelectControl({
   );
 }
 
-export function FormSelectField<T extends FieldValues>({
+export function FormSelectField<
+  T extends FieldValues,
+  TContext = unknown,
+  TTransformed extends FieldValues = T,
+>({
   control,
   name,
   id,
@@ -79,7 +83,7 @@ export function FormSelectField<T extends FieldValues>({
   emptyValue = "",
   onValueChange,
 }: {
-  control: Control<T>;
+  control: Control<T, TContext, TTransformed>;
   name: FieldPath<T>;
   id: string;
   label: string;
@@ -89,7 +93,7 @@ export function FormSelectField<T extends FieldValues>({
   onValueChange?: (value: string) => void;
 }) {
   return (
-    <Controller
+    <Controller<T, FieldPath<T>, TTransformed>
       control={control}
       name={name}
       render={({ field, fieldState }) => (

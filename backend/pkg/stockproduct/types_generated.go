@@ -58,3 +58,20 @@ type CatalogueImport struct {
 	Currency             string    `json:"currency" binding:"required,oneof=INR"`
 	MrpMinor             *int64    `json:"mrp_minor" binding:"required,min=0,max=1000000000000"`
 }
+
+type CatalogueSearch struct {
+	Q             string  `json:"q"`
+	Form          *string `json:"form,omitempty"`
+	StrengthValue *string `json:"strength_value,omitempty"`
+	StrengthUnit  *string `json:"strength_unit,omitempty"`
+	PerValue      *string `json:"per_value,omitempty"`
+	PerUnit       *string `json:"per_unit,omitempty"`
+}
+
+const CatalogueDecimalPattern = "^[0-9]{1,8}(\\.[0-9]{1,6})?$"
+
+func CatalogueDoseForms() []string {
+	return []string{"tablet", "capsule", "syrup", "suspension", "solution", "drops", "injection", "infusion", "ointment", "cream", "gel", "lotion", "inhaler", "powder", "granules", "suppository", "patch", "spray", "lozenge"}
+}
+func CatalogueStrengthUnits() []string { return []string{"mg", "g", "mcg", "IU", "mL", "%"} }
+func CataloguePerUnits() []string      { return []string{"mg", "g", "mL", "dose", "unit"} }

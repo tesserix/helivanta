@@ -52,7 +52,7 @@ func (h *catalogueHandlers) barcode(c *gin.Context, writing bool) {
 			return err
 		}
 		if link.ProductID == uuid.Nil && h.drugCatalogue != nil {
-			sources, err := h.drugCatalogue.SearchCatalogue(c.Request.Context(), code)
+			sources, err := h.drugCatalogue.SearchCatalogue(c.Request.Context(), stockproduct.CatalogueSearch{Q: code})
 			if err != nil {
 				return stockproduct.ErrUnavailable
 			}

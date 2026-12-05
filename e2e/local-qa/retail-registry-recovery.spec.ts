@@ -180,7 +180,10 @@ test("native retail registration recovers its original intent and stale profile 
       profile: next,
       version: 3,
     });
-    record(stage, "PASS; actual distinct tenant denied, current owner version3 unchanged");
+    record(
+      stage,
+      `PASS; actual distinct tenant GET org/profile404, PUT${refused.status()}, current owner version3 unchanged`,
+    );
   } catch (error) {
     record(stage, "FAILED; original QA intent/history retained; no source or credential reset");
     throw error;

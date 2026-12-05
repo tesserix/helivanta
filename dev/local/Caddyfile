@@ -3,6 +3,8 @@
 	admin off
 }
 :4301 {
+	@canonicalRedirect not host helivanta.localhost
+	redir @canonicalRedirect http://helivanta.localhost:4301{uri} 308
 	@auth path /api/auth/*
 	handle @auth {
 		reverse_proxy shell:4301

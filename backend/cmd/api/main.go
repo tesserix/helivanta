@@ -598,6 +598,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if enabled := os.Getenv("HELIVANTA_LOCAL_ONBOARDING"); enabled != "" {
+		signupHandlers, err = customeronboarding.NewLocalCustomerOwner(cfg.Env, cfg.ZitadelIssuerURL, enabled, os.Getenv("HELIVANTA_IDENTITY_FIXTURE"))
+		if err != nil {
+			return err
+		}
+	}
 	recoveryOwner := signupHandlers
 	if enabled := os.Getenv("HELIVANTA_PASSWORD_RECOVERY_FIXTURE"); enabled != "" {
 		fixtureOwner, fixtureErr := customeronboarding.NewLocalPasswordRecoveryOwner(cfg.Env, cfg.ZitadelIssuerURL, enabled, os.Getenv("HELIVANTA_IDENTITY_FIXTURE"))
@@ -680,7 +686,7 @@ func run() error {
 	zitadelLoginClient.SetTenantUserResolver(signupHandlers)
 	zitadelLoginClient.SetTenantTargetResolver(signupHandlers)
 	zitadelLoginClient.SetTenantIdentityResolver(signupHandlers)
-	if enabled := os.Getenv("HELIVANTA_IDENTITY_FIXTURE"); enabled != "" {
+	if enabled := os.Getenv("HELIVANTA_IDENTITY_FIXTURE"); enabled != "" && os.Getenv("HELIVANTA_LOCAL_ONBOARDING") == "" {
 		resolver, fixtureErr := customeronboarding.NewLocalIdentityResolver(cfg.Env, cfg.ZitadelIssuerURL, enabled)
 		if fixtureErr != nil {
 			return fixtureErr

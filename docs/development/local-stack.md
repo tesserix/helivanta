@@ -16,8 +16,10 @@ make local-down           # stop/remove containers; retain database volumes
 Open **http://helivanta.localhost:4301**. Keep `auth.tesserix.localhost` and
 `helivanta.localhost` resolving to loopback so the browser exercises separate
 application and identity sites, as it does in production. The command checks
-actual UI stylesheets/scripts and the public API capability read before reporting
-readiness. Existing `make up` remains the host-process development workflow.
+actual UI stylesheets/scripts, the public API capability read and a second signup
+status request carrying its private receipt before reporting readiness. Bare
+`http://localhost:4301` redirects to the canonical application origin. Existing
+`make up` remains the host-process development workflow.
 
 ## Runtime and data ownership
 
@@ -60,6 +62,28 @@ connections cannot race proxy startup. A fixed SQL bridge reaches local Postgres
 This local network layout does not implement a production service mesh, and
 the identity fixture never becomes a production onboarding service.
 Runtime credentials and test evidence remain private and ignored by Git.
+
+## Fresh local workspace onboarding
+
+The local overlay enables the production customer onboarding state machine and
+project/organization controllers against local Zitadel. A private Kubernetes
+API/etcd container supplies the canonical CRDs, real signed service-account tokens
+and TokenReview; it does not use an ambient kubeconfig or schedule application
+Pods. Workloads mount only their own credentials. The control-plane signing key,
+database and serving CA persist under the ignored local runtime directory.
+
+Open `/signup`, choose **Independent pharmacy**, and use a workspace name starting
+with `TEST ` and an owner address ending in `@helivanta.invalid`. Verification
+messages are delivered through local SMTP to
+**http://mail.helivanta.localhost:4304**. Follow the real verification link and
+password setup, then sign in and complete the business/outlet setup. No production
+email provider is called. These synthetic contact restrictions apply to fresh
+local provisioning; normal seeded QA accounts remain available.
+
+Provisioning archive revisions use retained, create-only local filesystem files
+with content generations and conflicting-replay refusal. This validates local
+workflow persistence; it does not validate GCS retention holds or regulatory
+compliance. The local control plane, inbox and archives survive `local-down`.
 
 ## Full browser acceptance
 
@@ -112,7 +136,8 @@ make local-test HELIVANTA_LOCAL_TEST_PHASES=idle,renewal
 Filtered runs print their selection and prove only that subset. Manual local
 sign-in uses the synthetic development accounts listed in the repository README.
 
-Fresh retail signup is a known failing acceptance gate ([#1982](https://github.com/tesserix/helivanta/issues/1982)).
-The local identity fixture does not implement fresh organization provisioning.
-Passing existing pharmacy screens or mocked signup tests does not establish
-successful retail admission, email verification, owner sign-in or activation.
+The original fresh-retail failure is tracked in
+[#1982](https://github.com/tesserix/helivanta/issues/1982). See the dated QA report
+for executed acceptance and remaining failures. Passing existing pharmacy
+screens or mocked signup tests alone does not establish successful admission,
+email verification, owner sign-in or activation.

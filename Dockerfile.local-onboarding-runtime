@@ -1,0 +1,32 @@
+# Development-only provisioning runtime. Production images never include it.
+ARG GO_BUILDER_IMAGE=ghcr.io/tesserix/base-go-builder@sha256:3383059c332857daa28e2b44db3db1d05c95c58bf8b936fdfaa14bf912e4bdd9
+FROM ${GO_BUILDER_IMAGE} AS builder
+USER 0:0
+ENV GOTOOLCHAIN=go1.27.4
+WORKDIR /src
+COPY backend/go.mod backend/go.sum ./
+RUN go mod download github.com/tesserix/devai-sandbox-operator
+RUN operator_dir=$(go list -m -f '{{.Dir}}' github.com/tesserix/devai-sandbox-operator) \
+ && cd "$operator_dir" \
+ && CGO_ENABLED=0 GOOS=linux go build -mod=readonly -tags identityfixture -trimpath -o /out/local-runtime ./operators/zitadel/cmd/helivanta-local-runtime \
+ && mkdir -p /out/crds \
+ && cp operators/zitadel/config/crd/bases/identity.tesserix.app_zitadelprojects.yaml operators/zitadel/config/crd/bases/identity.tesserix.app_zitadelorganizations.yaml /out/crds/
+ARG TARGETARCH
+RUN runtime_arch=${TARGETARCH:-$(go env GOARCH)} \
+ && case "$runtime_arch" in \
+      arm64) runtime_checksum=e53e2b88398f5b9503e3f074d82a2dcb090c708b34940848607ce658138a5d4a25962e042ab683ccc026a8a6c90c0be7f658e42dde0887369d73c3b68e2fc86c ;; \
+      amd64) runtime_checksum=130369c16f076e724d089189afaede960316f5f5dea6cf57be7a4fc6f09c77342893192509790e4056e116e232dff832ed863f5bd55dcb55d38f3ab834828a11 ;; \
+      *) exit 1 ;; \
+    esac \
+ && wget -q -O /tmp/envtest.tar.gz "https://github.com/kubernetes-sigs/controller-tools/releases/download/envtest-v1.35.0/envtest-v1.35.0-linux-${runtime_arch}.tar.gz" \
+ && printf '%s  %s\n' "$runtime_checksum" /tmp/envtest.tar.gz | sha512sum -c - \
+ && mkdir -p /out/envtest \
+ && tar --extract --gzip --file /tmp/envtest.tar.gz --strip-components=2 --directory /out/envtest \
+ && rm /tmp/envtest.tar.gz
+
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c
+COPY --from=builder /out/local-runtime /local-runtime
+COPY --from=builder /out/crds /crds
+COPY --from=builder /out/envtest /envtest
+USER node
+ENTRYPOINT ["/local-runtime"]

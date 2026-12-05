@@ -149,3 +149,26 @@ test("browser fixture APIs keep short session settings out of the main applicati
     "14399",
   ]);
 });
+
+test("local signup runs its real provisioner and keeps workload credentials separate", () => {
+  const { services } = configuration();
+  assert.equal(services.api.environment.HELIVANTA_LOCAL_ONBOARDING, "true");
+  assert.equal(services.api.environment.HOSPITAL_PROVISIONING_ENABLED, "true");
+  assert.equal(services.api.environment.KUBERNETES_SERVICE_HOST, "local-kube-api");
+  assert.equal(services.api.depends_on["identity-provisioner"].condition, "service_healthy");
+  assert.equal(services["local-kube-api"].ports, undefined);
+  assert.equal(services["local-kube-api"].privileged, undefined);
+  assert.equal(services["identity-provisioner"].ports, undefined);
+  assert.equal(services["identity-provisioner"].network_mode, "service:app-network");
+  assert.equal(services.mailpit.ports[0].host_ip, "127.0.0.1");
+  assert.equal(services.mailpit.ports[0].published, "4304");
+  assert.ok(
+    services.api.volumes.every(
+      (volume) => volume.target !== "/secrets" && volume.target !== "/local",
+    ),
+  );
+  assert.ok(
+    services.api.volumes.some((volume) => volume.target === "/var/run/customer-onboarding"),
+  );
+  assert.ok(services["identity-owner"].volumes.every((volume) => volume.target !== "/local"));
+});

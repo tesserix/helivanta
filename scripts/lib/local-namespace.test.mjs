@@ -18,9 +18,10 @@ appendFileSync(process.env.CAPTURE, JSON.stringify(args)+'\\n');
 if (args[0] === 'ps') {
   if (!args.includes('label=com.docker.compose.project=helivanta-local') || !args.includes('label=com.docker.compose.project.working_dir='+process.env.WORKSPACE)) process.exit(9);
   if (process.env.BAD_ID) console.log('--all');
+  else if (args.includes('label=com.docker.compose.service=identity-provisioner')) console.log('aaaaaaaaaaaa');
   else if (args.includes('label=com.docker.compose.service=identity-owner')) console.log('abcdef012345');
   else if (args.includes('label=com.docker.compose.service=api')) console.log('fedcba543210');
-} else if (args[0] !== 'rm' || args[1] !== '--force' || !['abcdef012345','fedcba543210'].includes(args[2])) process.exit(10);
+} else if (args[0] !== 'rm' || args[1] !== '--force' || !['aaaaaaaaaaaa','abcdef012345','fedcba543210'].includes(args[2])) process.exit(10);
 `,
       { mode: 0o700 },
     );
@@ -35,6 +36,7 @@ if (args[0] === 'ps') {
     assert.deepEqual(
       calls.filter((args) => args[0] === "rm"),
       [
+        ["rm", "--force", "aaaaaaaaaaaa"],
         ["rm", "--force", "abcdef012345"],
         ["rm", "--force", "fedcba543210"],
       ],

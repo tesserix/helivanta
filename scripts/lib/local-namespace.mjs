@@ -9,6 +9,7 @@ export function detachLocalAppContainers(root, env) {
     "global-api",
     "api-idle",
     "api-renewal",
+    "identity-provisioner",
     "identity-owner",
     "api",
   ]) {

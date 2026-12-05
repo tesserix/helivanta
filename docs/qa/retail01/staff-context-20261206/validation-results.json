@@ -1,0 +1,83 @@
+{
+  "story": 2059,
+  "source_commit": "a511f948",
+  "runtime": {
+    "shell": "b0f4fec2cfce9cef7b6ce1c3079468c10a16e8d2",
+    "identity": "a9a377b7",
+    "backend_revision": "03ae183030e5c54c30f7324f1a346daf23d48884"
+  },
+  "source_equivalence": "Entire apps/shell and packages/api match tested integration3551cd34 byte-for-byte. Backend source also matches except go.mod/go.sum; no rebuilt API equivalence is inferred for dependency versions. This is scoped native UI/API acceptance on the recorded runtime tuple.",
+  "commands": [
+    {
+      "command": "pnpm --filter @helivanta/shell test 'app/(workspace)/workforce/access/page.test.tsx' 'app/(workspace)/workforce/access/release.test.tsx' components/workforce/governance-appointments.test.tsx",
+      "before": "10 failed,89 passed on prior product UI",
+      "after": "99 passed,3 files,10.80s"
+    },
+    {
+      "command": "pnpm --filter @helivanta/shell type-check",
+      "result": "PASS exit0"
+    },
+    {
+      "command": "pnpm --filter @helivanta/shell exec eslint 'app/(workspace)/workforce/access/page.tsx' 'app/(workspace)/workforce/access/page.test.tsx' 'app/(workspace)/workforce/access/release.test.tsx' components/workforce/governance-appointments.tsx components/workforce/governance-appointments.test.tsx",
+      "result": "PASS exit0"
+    },
+    {
+      "command": "pnpm --filter @helivanta/e2e type-check",
+      "result": "PASS exit0"
+    },
+    {
+      "command": "pnpm --filter @helivanta/e2e exec eslint local-qa/retail-reviewer.spec.ts playwright.local-reviewer.config.ts",
+      "result": "PASS exit0"
+    },
+    {
+      "command": "node --test scripts/lib/local-master-key.test.mjs scripts/lib/local-namespace.test.mjs",
+      "result": "4 passed,0 failed"
+    },
+    {
+      "command": "node scripts/staff-operational-access-inventory.mjs --check",
+      "result": "PASS;1382 surfaces,1218 unclassified; no classification broadening"
+    },
+    {
+      "command": "LOCAL_RUNTIME_UID=0 LOCAL_RUNTIME_GID=0 HELIVANTA_LOCAL_QA_EVIDENCE_CONFIG=e2e/playwright.local-reviewer.config.ts HELIVANTA_LOCAL_QA_FRESH_EVIDENCE=1 node scripts/local-retail-evidence.mjs",
+      "result": "PASS exit0;2 native tests,34.1s,zero retries; normal runtime restored,fixture stopped",
+      "environment": "Authorized rootless Podman daemon and existing loopback stack; PATH/DOCKER_HOST match recorded private operator context."
+    }
+  ],
+  "failure_history": [
+    {
+      "run": "native-first",
+      "result": "1 failed/1 passed; expired09:38UTC grant receipt was mistaken for current source. Original retained; explicit new one-hour UI appointment."
+    },
+    {
+      "run": "native-second",
+      "result": "1 failed/1 passed; historical approval receipt version3 was mistaken for current version4. Assert immutable receipt separately and preserve current link exactly during replay."
+    },
+    {
+      "run": "native-third",
+      "result": "No tests executed; duplicate current variable in harness edit. Renamed and TypeScript passed."
+    },
+    {
+      "run": "native-fourth",
+      "result": "1 failed/1 passed; real download503 with temporary evidence fixture off. Fail-closed unavailable response; no product fix or fabricated bytes."
+    },
+    {
+      "run": "fixture-first",
+      "result": "Browser did not start. Shared-worktree namespace path/UID/dependency recreation broke helper bind mounts and restoration. Stack recovered with supported rootless context; runner corrected to canonical path, explicit IDs and app-only --no-deps."
+    },
+    {
+      "run": "fixture-second",
+      "result": "1 failed/1 passed,53.0s; upload/scan/exact bytes/approval succeeded, screenshot assertion counted hidden pending state of unrelated collapsed declaration. Assert selected declaration and actual clean evidence."
+    },
+    {
+      "run": "hosted-47524013291",
+      "result": "web failed hospital browser assignment discovery after 2771 shell tests passed. Isolated fixture lacked trusted onboarding registration; workspace context correctly withheld controls. Test-only fix asserts real owner503 before canonical registration and exact200/no-store for both actors; browser asserts actual Global API context before discovery. Hosted rerun pending."
+    }
+  ],
+  "limitations": [
+    "Retained native owner/reviewer/target accounts were reused; this is not a fresh third-person setup claim.",
+    "The new QA governance appointment is one-hour provisional source authority, not independent approval or licence/professional authority.",
+    "Temporary emulator bytes are ephemeral. Old declaration references/history remain; explicit fresh TEST evidence cycles do not assert old bytes are durable.",
+    "Current-head hosted checks and dependent merges remain required. Whole-domain, professional policy, hospital-native matrix and every consequential consumer remain open.",
+    "Historical local runtime evidence covers the unchanged product UI; the added hospital fixture and browser prerequisite assertions require hosted validation on source a511f948."
+  ]
+}

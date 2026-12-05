@@ -30,8 +30,8 @@ var ErrInvalidBarcode = errors.New("invalid stock product barcode")
 // CatalogueSource supplies governed pack identity to an authorized outlet.
 // The source holds its publication boundary until the consumer callback commits.
 type CatalogueSource interface {
-	SearchCatalogue(context.Context, string) ([]CatalogueProduct, error)
+	SearchCatalogue(context.Context, CatalogueSearch) ([]CatalogueProduct, error)
 	WithCatalogueProduct(context.Context, uuid.UUID, func(context.Context, CatalogueProduct) error) error
 }
 
-var ErrInvalidSearch = errors.New("enter 2 to 200 letters or digits, or a valid GTIN")
+var ErrInvalidSearch = errors.New("enter a valid 2 to 200 character query and supported, complete form and strength filters")

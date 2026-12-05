@@ -14,6 +14,7 @@ on:
       - "e2e/tests/medicine-pack-identity.spec.ts"
       - "backend/internal/modules/drugmaster/**"
       - "backend/internal/modules/pharmacy/drug_catalogue*"
+      - "backend/internal/modules/pharmacy/barcodes*"
       - "backend/internal/globalapi/drug_catalogue*"
       - "backend/pkg/stockproduct/**"
       - ".github/workflows/medicine-identity.yml"
@@ -62,7 +63,9 @@ jobs:
       - name: Current pack identity through Global API and owner persistence
         run: go test -race -v -count=1 -timeout 30m ./internal/globalapi -run '^TestOutletMedicineImportThroughGlobalAPIPinsIdentityAndRejectsStaleOrUnauthorizedCommands$'
       - name: Published catalogue search and composition
-        run: go test -race -v -count=1 -timeout 10m ./internal/modules/drugmaster -run '^TestOutletCatalogue'
+        run: go test -race -v -count=1 -timeout 15m ./internal/modules/drugmaster
+      - name: Source reference wire models
+        run: go test -race -v -count=1 ./pkg/stockproduct
       - name: Registry contract documentation
         run: |
           go run ./cmd/contractdocs

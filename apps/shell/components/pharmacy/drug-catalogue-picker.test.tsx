@@ -139,3 +139,31 @@ it("shows an inline error and sends nothing for a search over 200 characters", a
   await user.click(screen.getByRole("button", { name: "Search medicines" }));
   expect(fetcher).not.toHaveBeenCalled();
 });
+
+it("sends the selected form and exact strength and denominator as source search filters", async () => {
+  const fetcher = vi.fn(async (_url: string) => new Response(JSON.stringify({ data: [] })));
+  vi.stubGlobal("fetch", fetcher);
+  renderWithProviders(<DrugCataloguePicker scope={scope} onSaved={vi.fn()} />);
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Medicine name, composition or barcode"), "TEST");
+  await user.click(screen.getByRole("combobox", { name: "Dose form", exact: true }));
+  await user.click(await screen.findByRole("option", { name: "solution", exact: true }));
+  await user.type(screen.getByLabelText("Strength value", { exact: true }), "125.5");
+  await user.click(screen.getByRole("combobox", { name: "Strength unit", exact: true }));
+  await user.click(await screen.findByRole("option", { name: "mg", exact: true }));
+  await user.type(screen.getByLabelText("Per quantity", { exact: true }), "5");
+  await user.click(screen.getByRole("combobox", { name: "Per unit", exact: true }));
+  await user.click(await screen.findByRole("option", { name: "mL", exact: true }));
+  await user.click(screen.getByRole("button", { name: "Search medicines", exact: true }));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+  expect(
+    Object.fromEntries(new URL(fetcher.mock.calls[0]![0], "https://example.test").searchParams),
+  ).toEqual({
+    q: "TEST",
+    form: "solution",
+    strength_value: "125.5",
+    strength_unit: "mg",
+    per_value: "5",
+    per_unit: "mL",
+  });
+});

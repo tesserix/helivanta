@@ -22,15 +22,31 @@ func (h *catalogueHandlers) searchDrugCatalogue(c *gin.Context) {
 		catalogueError(c, err)
 		return
 	}
-	if len(c.Request.URL.Query()) != 1 || len(c.QueryArray("q")) != 1 {
+	query := c.Request.URL.Query()
+	for key, values := range query {
+		if (key != "q" && key != "form" && key != "strength_value" && key != "strength_unit" && key != "per_value" && key != "per_unit") || len(values) != 1 || values[0] == "" {
+			respond.BadRequest(c, stockproduct.ErrInvalidSearch)
+			return
+		}
+	}
+	if len(query["q"]) != 1 {
 		respond.BadRequest(c, stockproduct.ErrInvalidSearch)
 		return
 	}
+	optional := func(key string) *string {
+		if values, present := query[key]; present {
+			return &values[0]
+		}
+		return nil
+	}
+	in := stockproduct.CatalogueSearch{Q: c.Query("q"), Form: optional("form"),
+		StrengthValue: optional("strength_value"), StrengthUnit: optional("strength_unit"),
+		PerValue: optional("per_value"), PerUnit: optional("per_unit")}
 	if h.drugCatalogue == nil {
 		drugCatalogueError(c, stockproduct.ErrUnavailable)
 		return
 	}
-	rows, err := h.drugCatalogue.SearchCatalogue(c.Request.Context(), c.Query("q"))
+	rows, err := h.drugCatalogue.SearchCatalogue(c.Request.Context(), in)
 	if err != nil {
 		drugCatalogueError(c, err)
 		return

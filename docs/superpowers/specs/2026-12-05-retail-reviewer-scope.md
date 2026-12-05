@@ -53,3 +53,16 @@ self-review denial, wrong scope, exact replay and authority cleanup. Stories and
 PR remain open/draft while other epic acceptance gates remain incomplete.
 
 The shared Staff appointment form also prefers Pharmacy when that scope is available, including legacy hospital-kind QA workspaces. Role changes preserve a supported explicit choice, then prefer Pharmacy. This presentation default never changes the verified workspace kind or grants authority; hospital scope remains an explicit option only in hospital workspaces.
+
+## Hospital browser fixture prerequisite
+
+Hosted run 47524013291 on the original source head failed hospital assignment
+browser discovery after the Staff page correctly withheld controls for unverified
+workspace context. The isolated hospital fixture had no retained initial
+onboarding audit anchor. Seed the existing canonical registration in that
+fixture only, after asserting the real owner returns 503 without it. Require
+200, no-store and the exact hospital/tenant/actor context for both browser actors;
+assert the same real Global API response in the browser before discovery. Keep
+proposal/decision response-loss recovery and all scope assertions intact. This
+changes test setup only; production authorization and unknown-context refusal
+remain unchanged. Hosted current-head rerun is required before readiness.

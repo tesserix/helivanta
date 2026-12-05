@@ -162,3 +162,18 @@ must expose enough safe evidence to diagnose the actual bootstrap failure.
 Next acceptance story #2071 (native receipt/provisioning interruption) now owns
 RET01-02's6 unexecuted loss/replay/isolation cases. It follows #2058/#2070 and
 does not substitute mocked signup receipt states for native proof.
+
+Second native attempt47538877115/head71a8db6a also failed before either browser
+suite. At diagnostic collection, database/messaging/FGA/login services were
+running/healthy, while application, local owner and provisioner services were
+not_created. The coarse log phase was identity_bootstrap with no known signal.
+Retain its selected state/result artifacts beside the first failure; do not
+infer an API, credential, key, cache or transport root cause from that alone.
+The original bootstrap already prints nested Node errors privately; the public
+classifier omitted their fixed transport/file codes. Focused hosted run
+47543827647 on988aa1a3 reproduced that gap (3 passed/1 failed);47544127669 on
+1a531c8c passed4/4 after a fixed, bounded Node-code allowlist. Those exact two
+source/test files are promoted here, without the temporary focused workflow.
+No authentication, receipt, retry, deadline or key value is changed. This adds
+observability, not a claimed bootstrap repair. Re-run the complete native gate
+and diagnose its actual selected error before accepting the journey.

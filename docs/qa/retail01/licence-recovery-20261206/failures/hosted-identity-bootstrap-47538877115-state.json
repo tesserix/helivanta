@@ -1,0 +1,144 @@
+{
+  "bootstrap": {
+    "stage": "identity_bootstrap",
+    "signals": [],
+    "httpStatuses": [],
+    "sqlStates": []
+  },
+  "containers": [
+    {
+      "service": "postgres",
+      "status": "running",
+      "exitCode": 0,
+      "health": "healthy",
+      "healthExitCodes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "healthSignals": []
+    },
+    {
+      "service": "nats",
+      "status": "running",
+      "exitCode": 0,
+      "health": "healthy",
+      "healthExitCodes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "healthSignals": []
+    },
+    {
+      "service": "redis",
+      "status": "running",
+      "exitCode": 0,
+      "health": "healthy",
+      "healthExitCodes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "healthSignals": []
+    },
+    {
+      "service": "openfga",
+      "status": "running",
+      "exitCode": 0,
+      "health": "healthy",
+      "healthExitCodes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "healthSignals": []
+    },
+    {
+      "service": "zitadel-db",
+      "status": "running",
+      "exitCode": 0,
+      "health": "healthy",
+      "healthExitCodes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "healthSignals": []
+    },
+    {
+      "service": "zitadel",
+      "status": "running",
+      "exitCode": 0,
+      "health": "none",
+      "healthExitCodes": [],
+      "healthSignals": []
+    },
+    {
+      "service": "zitadel-login",
+      "status": "running",
+      "exitCode": 0,
+      "health": "healthy",
+      "healthExitCodes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "healthSignals": []
+    },
+    {
+      "service": "zitadel-proxy",
+      "status": "running",
+      "exitCode": 0,
+      "health": "none",
+      "healthExitCodes": [],
+      "healthSignals": []
+    },
+    {
+      "service": "identity-origin",
+      "status": "not_created"
+    },
+    {
+      "service": "app-network",
+      "status": "not_created"
+    },
+    {
+      "service": "api",
+      "status": "not_created"
+    },
+    {
+      "service": "global-api",
+      "status": "not_created"
+    },
+    {
+      "service": "shell",
+      "status": "not_created"
+    },
+    {
+      "service": "ingress",
+      "status": "not_created"
+    },
+    {
+      "service": "mailpit",
+      "status": "not_created"
+    },
+    {
+      "service": "local-kube-api",
+      "status": "not_created"
+    },
+    {
+      "service": "identity-owner",
+      "status": "not_created"
+    },
+    {
+      "service": "identity-provisioner",
+      "status": "not_created"
+    }
+  ]
+}

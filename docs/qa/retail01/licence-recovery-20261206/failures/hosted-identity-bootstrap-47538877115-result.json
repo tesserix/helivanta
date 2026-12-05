@@ -1,0 +1,15 @@
+{
+  "result": "not_run",
+  "candidateRevision": "71a8db6a6931859f9d9a297d4a0ccbfa6af87a5f",
+  "reviewerRegression": "not_run",
+  "reviewStatuses": [],
+  "decision": null,
+  "cleanup": "incomplete",
+  "screenshotCount": 0,
+  "runtime": {
+    "candidateRevision": null,
+    "services": []
+  },
+  "restart": [],
+  "attempts": 0
+}

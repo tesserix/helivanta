@@ -57,6 +57,7 @@ type CatalogueImport struct {
 	FormulationVersionID uuid.UUID `json:"formulation_version_id" binding:"required"`
 	Currency             string    `json:"currency" binding:"required,oneof=INR"`
 	MrpMinor             *int64    `json:"mrp_minor" binding:"required,min=0,max=1000000000000"`
+	Sku                  *string   `json:"sku,omitempty"`
 }
 
 type CatalogueSearch struct {
@@ -76,6 +77,7 @@ type CatalogueSearchResult struct {
 }
 
 const CatalogueDecimalPattern = "^[0-9]{1,8}(\\.[0-9]{1,6})?$"
+const CatalogueSKUPattern = "^[A-Z0-9][A-Z0-9._-]{0,39}$"
 
 func CatalogueDoseForms() []string {
 	return []string{"tablet", "capsule", "syrup", "suspension", "solution", "drops", "injection", "infusion", "ointment", "cream", "gel", "lotion", "inhaler", "powder", "granules", "suppository", "patch", "spray", "lozenge"}

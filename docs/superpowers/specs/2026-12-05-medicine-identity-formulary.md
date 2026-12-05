@@ -368,3 +368,35 @@ prove a customer matching ratio.
 
 No production migration, feature activation, credential change, source purchase
 or physical/financial/clinical operation is authorized by this specification.
+
+## Proposed local-code adoption continuation (#159/#619)
+
+The current source-adoption command always generates the outlet SKU. Legacy
+formulary imports need their local item code bound to the same atomic adoption
+and immutable receipt. Add optional `sku` to `CatalogueImport` only; it is a
+pharmacy-owned local code, not a global medicine identifier or source fact.
+Use the existing SKU normalization/constraint: trim, uppercase, 1–40 characters,
+initial ASCII letter/digit, then letters/digits/dot/underscore/hyphen. An omitted
+or explicitly null code requests the existing generated `DM-{product-id}` code.
+An empty or invalid supplied string is refused rather than silently regenerated.
+
+Compute the effective normalized code before effect and receipt recovery. Same
+ID and normalized content returns the original first-revision result, including
+its original local code, even after source/commercial changes. Changing the code
+or omitting a previously supplied custom code conflicts. Preserve existing
+outlet SKU uniqueness and the source's version-pinned identity guard. The current
+editor grant and publication lock remain required through the commit. No new
+route, permission, migration, stock effect or clinical classification is added.
+
+Expose the optional local code after deliberate pack selection; blank requests
+an automatic code and valid explicit codes are visible in the returned product.
+Verify the actual API/readback, duplicate/changed commands, invalid codes and
+foreign scope, alongside desktop/390px and existing automatic-code behavior.
+This continuation supplies an import prerequisite; it does not implement or
+close the full CSV/XLSX, reviewed sign-off, resumable commit or reconciliation
+story. The backend command is implemented in draft after the hosted 400-versus-200
+regression. The optional UI field is implemented after the hosted missing-field
+regression, using canonical validation and inline errors before a request. Blank
+UI input omits the code; invalid input is not truncated or silently regenerated.
+New-head API/component/browser passing evidence remains pending; this is not an
+available or activated release capability.

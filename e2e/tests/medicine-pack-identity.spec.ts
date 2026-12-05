@@ -117,6 +117,11 @@ for (const matching of ["prefix", "similar"] as const) {
       await choice.press("Enter");
       await expect(choice).toHaveAttribute("aria-pressed", "true");
 
+      const customCode = matching === "similar" ? `TEST.PACK-${viewport.width}` : undefined;
+      const localCode = page.getByLabel("Local item code (optional)", { exact: true });
+      await expect(localCode).toBeVisible();
+      if (customCode) await localCode.fill(` ${customCode.toLowerCase()} `);
+
       const accepted = page.waitForResponse(
         (response) =>
           response.request().method() === "PUT" && response.url().endsWith("/from-drugmaster"),
@@ -129,12 +134,22 @@ for (const matching of ["prefix", "similar"] as const) {
         formulation_version_id: selected.formulation_version_id,
         currency: "INR",
         mrp_minor: 0,
+        ...(customCode ? { sku: customCode } : {}),
       });
       const result = (await response.json()) as PharmacyProduct;
       await expect(
         page.getByRole("region", { name: "Product TEST Pack comparison", exact: true }),
       ).toBeVisible();
       const retained = await api(page, "GET", `${outlet}/catalogue/products/${result.id}`);
+      const expectedCode = customCode ?? `DM-${result.id.toUpperCase()}`;
+      expect(result.sku).toBe(expectedCode);
+      expect(retained.sku).toBe(expectedCode);
+      await expect(
+        page
+          .getByRole("region", { name: "Product TEST Pack comparison", exact: true })
+          .getByText(expectedCode, { exact: true })
+          .first(),
+      ).toBeVisible();
       expect(retained.drug_master).toEqual(selected);
       expect(retained.pack_size).toBe(100);
       expect(retained.unit_of_issue).toBe("mL");

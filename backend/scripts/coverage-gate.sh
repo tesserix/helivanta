@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 FLOOR="${COVERAGE_FLOOR:-70}"
-weights="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/coverage-shard-weights.txt"
+weights="${COVERAGE_SHARD_WEIGHTS:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/coverage-shard-weights.txt}"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -17,38 +17,81 @@ usage() {
   exit 2
 }
 
-# Longest package first onto the least-loaded shard. The weights only balance
-# the shards: an unlisted package weighs 1s and still lands in exactly one.
-shard_packages() {
+# A package heavier than SPLIT_TARGET seconds is cut into ceil(weight/target)
+# parts by test name, so one giant package cannot set the floor on CI time.
+SPLIT_TARGET="${COVERAGE_SPLIT_TARGET:-400}"
+
+# One "weight pkg part k" line per unit. Unlisted packages weigh 1s.
+unit_plan() {
   go list ./... |
-    awk -v weights="$weights" '
+    awk -v weights="$weights" -v target="$SPLIT_TARGET" '
       BEGIN { while ((getline line < weights) > 0) if (line !~ /^(#|$)/) { split(line, f, " "); w[f[2]] = f[1] } }
-      { print (($0 in w) ? w[$0] : 1), $0 }' |
-    sort -k1,1nr -k2,2 |
+      {
+        wt = ($0 in w) ? w[$0] : 1
+        k = (wt > target) ? int((wt + target - 1) / target) : 1
+        for (p = 1; p <= k; p++) print int((wt + k - 1) / k), $0, p, k
+      }'
+}
+
+# Longest unit first onto the least-loaded shard; prints "pkg part k".
+shard_units() {
+  unit_plan |
+    LC_ALL=C sort -k1,1nr -k2,2 -k3,3n |
     awk -v shard="$1" -v total="$2" '{
       b = 1
       for (i = 2; i <= total; i++) if (load[i] < load[b]) b = i
       load[b] += $1
-      if (b == shard) print $2
+      if (b == shard) print $2, $3, $4
     }'
 }
+
+# "pkg part k" for every part of every split package, the shards' expected report.
+expected_parts() { unit_plan | awk '$4 > 1 { print $2, $3, $4 }'; }
 
 run_shard() {
   if ! [[ $1 =~ ^[1-9][0-9]*$ && $2 =~ ^[1-9][0-9]*$ ]] || (($1 > $2)); then usage; fi
   mkdir -p "$3"
-  shard_packages "$1" "$2" >"$3/packages"
+  : >"$3/packages"
+  : >"$3/parts"
+  : >"$3/tests"
+  : >"$3/counts"
   : >"$3/profile"
   : >"$3/output"
-  [[ -s "$3/packages" ]] || return 0
-  local pkg pkgs=() out
-  while IFS= read -r pkg; do pkgs+=("$pkg"); done <"$3/packages"
+  local pkg part k pkgs=() out="" run names
+  while read -r pkg part k; do
+    [[ -n $pkg ]] || continue
+    if ((k == 1)); then
+      echo "$pkg" >>"$3/packages"
+      pkgs+=("$pkg")
+    else
+      echo "$pkg $part $k" >>"$3/parts"
+    fi
+  done < <(shard_units "$1" "$2")
   # Owner code is also exercised through gateway and cross-module integration tests.
   # Database-heavy package fixtures share the runner; retain concurrency inside each suite.
-  out=$(go test -p=1 -race -count=1 -coverpkg=./... -coverprofile="$3/profile" -timeout=40m "${pkgs[@]}" 2>&1) || { echo "$out"; exit 1; }
-  echo "$out" | tee "$3/output"
+  if ((${#pkgs[@]})); then
+    run=$(go test -p=1 -race -count=1 -coverpkg=./... -coverprofile="$3/profile" -timeout=40m "${pkgs[@]}" 2>&1) || { echo "$run"; exit 1; }
+    out+="$run"$'\n'
+  fi
+  local list
+  while read -r pkg part k; do
+    [[ -n $pkg ]] || continue
+    # The compiler's own list of top-level tests, partitioned by position.
+    list=$(go test -list '^Test' "$pkg" 2>&1) || { echo "$list"; exit 1; }
+    names=$(echo "$list" | grep -E '^Test' | LC_ALL=C sort) || { echo "FAIL coverage: $pkg lists no tests to split"; exit 1; }
+    echo "$pkg $(echo "$names" | wc -l | tr -d ' ')" >>"$3/counts"
+    names=$(echo "$names" | awk -v part="$part" -v k="$k" '(NR - 1) % k == part - 1')
+    [[ -n $names ]] || continue
+    echo "$names" | awk -v pkg="$pkg" -v part="$part" '{ print pkg, part, $0 }' >>"$3/tests"
+    run=$(go test -p=1 -race -count=1 -coverpkg=./... -coverprofile="$work/part.profile" -timeout=40m \
+      -run "^($(echo "$names" | paste -sd'|' -))\$" "$pkg" 2>&1) || { echo "$run"; exit 1; }
+    cat "$work/part.profile" >>"$3/profile"
+    out+="$run"$'\n'
+  done <"$3/parts"
+  printf '%s' "$out" | tee "$3/output"
 }
 
-# A shard that did not report, or a package tested twice or never, fails
+# A shard that did not report, or a package or test run twice or never, fails
 # here: a missing package would otherwise leave its coverage unjudged.
 merge_shards() {
   local dirs
@@ -56,9 +99,28 @@ merge_shards() {
   dirs=("$1"/*/)
   shopt -u nullglob
   ((${#dirs[@]})) || { echo "FAIL coverage: no shard results in $1"; exit 1; }
-  if ! diff <(go list ./... | sort) <(cat "${dirs[@]/%/packages}" | sort) >"$work/packages.diff"; then
+  if ! diff <(go list ./... | awk -v split_pkgs="$(expected_parts | awk '{print $1}' | sort -u | paste -sd' ' -)" \
+    'BEGIN { n = split(split_pkgs, a, " "); for (i = 1; i <= n; i++) s[a[i]] = 1 } !($0 in s)' | sort) \
+    <(cat "${dirs[@]/%/packages}" | sort) >"$work/packages.diff"; then
     echo 'FAIL coverage: the shards did not test every package exactly once (< untested, > extra)'
     cat "$work/packages.diff"
+    exit 1
+  fi
+  if ! diff <(expected_parts | sort) <(cat "${dirs[@]/%/parts}" | sort) >"$work/parts.diff"; then
+    echo 'FAIL coverage: the shards did not run every part of each split package exactly once (< missing, > extra)'
+    cat "$work/parts.diff"
+    exit 1
+  fi
+  cat "${dirs[@]/%/tests}" >"$work/tests"
+  cat "${dirs[@]/%/counts}" | sort -u >"$work/counts"
+  if ! awk -v testsfile="$work/tests" '
+    BEGIN { while ((getline line < testsfile) > 0) { split(line, f, " "); seen[f[1] " " f[3]]++; got[f[1]]++ } }
+    { if ($1 in want) { print "FAIL coverage: shards disagree on the test count of " $1; bad = 1 } want[$1] = $2 }
+    END {
+      for (key in seen) if (seen[key] > 1) { print "FAIL coverage: test run more than once: " key; bad = 1 }
+      for (pkg in want) if (got[pkg] != want[pkg]) { print "FAIL coverage: " pkg " ran " got[pkg] + 0 " of " want[pkg] " tests"; bad = 1 }
+      exit bad
+    }' "$work/counts"; then
     exit 1
   fi
   cat "${dirs[@]/%/profile}" >"$work/profile"

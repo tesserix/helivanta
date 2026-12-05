@@ -199,3 +199,36 @@ func TestStaffSetupAdmitsTheInvitationBeforeParking(t *testing.T) {
 		})
 	}
 }
+
+func TestOwnerProofWithPendingPasswordDoesNotParkSession(t *testing.T) {
+	parker := &fakeParker{}
+	h := &Handlers{origin: "https://helivanta.app", base: "http://identity.invalid", tokenFile: setupToken(t), parker: parker,
+		client: &http.Client{Transport: staffSetupTransport(func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: 200, Header: http.Header{"X-Signup-Command": []string{uuid.New().String()}}, Body: io.NopCloser(strings.NewReader(`{"state":"password_action_required"}`))}, nil
+		})}}
+	router := gin.New()
+	router.POST("/v1/auth/signup/verify-email", h.VerifyEmail)
+	request := httptest.NewRequest(http.MethodPost, "/v1/auth/signup/verify-email", strings.NewReader(`{"userId":"owner-11111111-1111-4111-8111-111111111111","code":"proof","password":"private-password"}`))
+	request.Header.Set("Origin", h.origin)
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != 200 || !strings.Contains(response.Body.String(), "password_action_required") {
+		t.Fatal("verified recovery receipt not forwarded")
+	}
+	if len(parker.calls) != 0 {
+		t.Fatal("unconfirmed password was submitted for sign-in")
+	}
+	foundReceipt := false
+	for _, cookie := range response.Result().Cookies() {
+		if cookie.Name == cookieName {
+			foundReceipt = true
+		}
+		if cookie.Name == "helivanta_setup_handle" {
+			t.Fatal("pending password created sign-in handle")
+		}
+	}
+	if !foundReceipt {
+		t.Fatal("verified recovery capability was not set")
+	}
+}

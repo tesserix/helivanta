@@ -459,3 +459,47 @@ it("shows secure account through setup and sign-in, with one handoff message", a
   expect(window.sessionStorage.getItem("helivanta.setupResume")).toBe("signup");
   window.sessionStorage.clear();
 });
+
+it("offers password-link recovery when email proof succeeds without password setup", async () => {
+  window.history.replaceState(
+    null,
+    "",
+    "/signup/verify#phase=email&userId=owner-synthetic&code=synthetic-proof",
+  );
+  const requests: string[] = [];
+  let proved = false;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.includes("?userId="))
+        return Response.json({
+          state: proved ? "password_action_required" : "email_action_required",
+        });
+      requests.push(path);
+      if (path.endsWith("/verify-email")) {
+        proved = true;
+        return Response.json({ state: "password_action_required" });
+      }
+      expect(path).toBe("/api/v1/auth/signup/password-link");
+      expect(JSON.parse(String(init?.body))).toEqual({ userId: "owner-synthetic" });
+      return Response.json({ state: "password_action_required" }, { status: 202 });
+    }),
+  );
+  renderWithProviders(<SignupVerification />);
+  const user = userEvent.setup();
+  await setPassword(user);
+  expect(
+    await screen.findByRole("heading", { name: "Your email is already verified" }),
+  ).toBeVisible();
+  expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
+  expect(screen.queryByText("Your password is set", { exact: false })).not.toBeInTheDocument();
+  expect(signinRedirect).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Send password link" }));
+  await waitFor(() =>
+    expect(requests).toEqual([
+      "/api/v1/auth/signup/verify-email",
+      "/api/v1/auth/signup/password-link",
+    ]),
+  );
+  expect(await screen.findByRole("status")).toHaveTextContent("a new link is on its way");
+});

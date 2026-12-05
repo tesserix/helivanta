@@ -246,9 +246,9 @@ func (h *Handlers) prove(c *gin.Context, password bool) {
 	}
 	next.id = id
 	setCapability(c, next)
-	// The identity owner just proved the code for exactly this owner and
-	// accepted the password, so sign-in can continue without retyping it.
-	h.parkSetupSession(c, in.UserID, ownerOrganization(in.UserID), in.Password)
+	if receipt.State != customercontract.PasswordActionRequired {
+		h.parkSetupSession(c, in.UserID, ownerOrganization(in.UserID), in.Password)
+	}
 	respond.OK(c, receipt)
 }
 

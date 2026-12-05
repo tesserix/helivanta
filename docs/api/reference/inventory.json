@@ -2498,6 +2498,42 @@
           "id": "0003_drugmaster",
           "sql_sha256": "aef9911fe57e4217d48f12594b108d34b947cbdb72cb8f6c448454494ff40aa1",
           "creates_tables": []
+        },
+        {
+          "id": "0004_drugmaster",
+          "sql_sha256": "257b911e3d947ae8a2da20e86379b6f54bf0bf9d1ed71e1cc10337b158561cd0",
+          "creates_tables": []
+        },
+        {
+          "id": "0005_drugmaster",
+          "sql_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "creates_tables": [],
+          "concurrent_indexes": [
+            {
+              "name": "drugmaster_product_search_trigram",
+              "table": "drugmaster_product_versions",
+              "method": "gin",
+              "columns": [
+                {
+                  "name": "search_key",
+                  "descending": false,
+                  "operator_class": "gin_trgm_ops"
+                }
+              ]
+            },
+            {
+              "name": "drugmaster_molecule_search_trigram",
+              "table": "drugmaster_molecules",
+              "method": "gin",
+              "columns": [
+                {
+                  "name": "search_key",
+                  "descending": false,
+                  "operator_class": "gin_trgm_ops"
+                }
+              ]
+            }
+          ]
         }
       ]
     },

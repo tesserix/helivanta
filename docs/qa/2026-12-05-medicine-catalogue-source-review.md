@@ -78,3 +78,16 @@ checks restoration on the same pooled backend PID. The successful-read setting
 restoration already passed. This fixture changes no live grants, runtime roles,
 source policy or production behavior; fresh exact-head hosted validation remains
 required.
+
+## Hosted contract generation
+
+Contract-doc job 145710635296 in run 47531866646 ran both canonical Go
+contractdocs commands successfully and retained artifact 15938646253 before
+correctly failing the committed-output drift gate. Its checkout
+`c828747b32bdc38d19e82973b32fad2011628472` has the same backend generator inputs as
+`12943544` after excluding Go test files, verified against the fetched commit.
+The retained README, inventory and event-payload outputs are copied unchanged.
+Only the two append-only drugmaster migration registrations/concurrent GIN
+metadata differ; routes, permissions and event payloads do not. The dependent
+source ledger is regenerated for this registry snapshot. No local Go build or
+live migration was run, and fresh exact-head hosted checks remain required.

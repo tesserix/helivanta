@@ -58,6 +58,17 @@ Commands check the verified tenant and reject a stale expected-tenant header wit
 `409 session_changed` before parsing the request body. No stock, consent or
 licence action runs under a switched workspace.
 
+Licence withdrawal receipt recovery (`GET` and an identical `PUT` replay) is an
+audited sensitive read. If its audit write fails, return the existing 503
+unavailable response and disclose no receipt. A failed original revocation audit
+rolls back the withdrawal; recovery reuses its original command ID and intent.
+Both revocation handlers reject a present mismatched, blank or ambiguous
+`X-Helivanta-Expected-Subject` with `409 session_changed` before processing input.
+The optional-header compatibility rule is unchanged for clients that omit it;
+verified principal, current source-administration and exact outlet authorization
+remain mandatory. This adds no schema, authority, route or migration.
+
+
 Scope lifecycle is pending review → approved/rejected, then approved → revoked.
 Approval requires a distinct account, a current independently reviewed licence
 and available evidence. Input, proposal receipt and command history are retained.

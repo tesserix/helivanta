@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "registry_sha256": "89c0c6ade8612ab68e4cf0a7690e7bdc3a63f55eaf1ac73c0adc99ccdf98931a",
+  "registry_sha256": "d1d75138908429fd23fe3f76ce710fbb3be88578e4fb21d8f0f635453304abf2",
   "scope": "Registered HTTP routes, unauthenticated allowlist entries, async consumers and broadcasts only. This is a source-review ledger, not proof of runtime cutoff or a complete inventory of timers, external integrations and unregistered background work.",
   "summary": {
     "total": 1381,
@@ -9013,11 +9013,11 @@
         "registration_sha256": "1200b3c1dd30e0e01b310d8c9166e547cd2e1abfd3fb74c2e7e3b53beb359a14",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified tenant and exact pharmacy outlet; source evidence for one immutable posted payable. Writes additionally require the existing outlet Editor grant.",
-        "rationale": "Owner financial administration, not an operational staff duty. The existing pharmacy.accounts.export permission remains pharmacy-owner-only in the module defaults; purchaseTaxRoutes declares that permission for both reads and writes. The shared catalogue transaction verifies and holds the exact current outlet grant, and writes require Editor access. Expected-tenant and expected-subject preconditions, forced RLS, scoped foreign keys and append-only evidence preserve the same resource boundary. This classification adds no worker, department, employment or clinical authority; restrictive operating-purpose policies deny non-governance consumption. It records source review, not hosted or production runtime acceptance. Source rechecked for invoice assessable values, explicit calculation-variance evidence and outside-GST jurisdiction minimization: these validate source facts without changing permissions, verified caller scope or Editor admission. The new tables also retain hospital-choice restrictions; all pre-existing authority seals are checked before DDL and refreshed only after the reviewed extension. Rechecked the coordinated authority extension: the migration preflights all three existing seals, adds both operating- and hospital-choice restrictions, and refreshes choice then hospital fingerprints after its own DDL. Invoice-base and source-variance validation does not change actor, tenant, grant or role authority. Line audit references are server-generated UUIDs. Migration preflight authenticates the sealed choice function via the prior hospital seal and evaluates its metadata comparison without the schema-owner TRUNCATE restriction; that runtime application-role support restriction is unchanged. Source rechecked for #169 administrative policy preparation on 2026-11-27: catalogue registration adds four separately guarded draft-only routes; module registration adds their append-only migration. Existing outletAccess, transaction, pharmacyPrincipal and legacy route authorization are unchanged. Preparation confers no clinical approval or activation. Source rechecked for #1688 barcode input on 2026-11-29: catalogue.go only registers two catalogue barcode routes under the existing catalogue read/write permissions with the same outletAccess; module.go only embeds and registers the append-only barcode migration. Existing handlers, transaction, grants and this registration's recorded authority are unchanged. The new barcode routes are not classified or activated by this pin refresh. Source rechecked for #1767 on 2026-11-30: the module appends migration 0078_pharmacy_business_profiles, which re-seals the operating-choice and hospital-stocktake inventories exactly as 0077 does. The reviewed registration, permission and scope checks are unchanged. Source rechecked for PR #1895 integration on 2026-12-04: Pharmacy module changes only add the prescription-sale evidence SQL embed and append migration 0079 after current 0078. Routes, Permissions and all following source are byte-identical to main. Existing authority and remaining runtime acceptance obligations are unchanged; the new sale enforcement remains gated on the independent licence journey. Source rechecked for #1886 against main on 2026-12-04: ward-indent permission declarations, a separate actor-purpose allowlist entry, handler dependency and additive migration registration preserve this surface’s existing grants and scope checks. Existing classifications and runtime obligations remain unchanged.",
+        "rationale": "Owner financial administration, not an operational staff duty. The existing pharmacy.accounts.export permission remains pharmacy-owner-only in the module defaults; purchaseTaxRoutes declares that permission for both reads and writes. The shared catalogue transaction verifies and holds the exact current outlet grant, and writes require Editor access. Expected-tenant and expected-subject preconditions, forced RLS, scoped foreign keys and append-only evidence preserve the same resource boundary. This classification adds no worker, department, employment or clinical authority; restrictive operating-purpose policies deny non-governance consumption. It records source review, not hosted or production runtime acceptance. Source rechecked for invoice assessable values, explicit calculation-variance evidence and outside-GST jurisdiction minimization: these validate source facts without changing permissions, verified caller scope or Editor admission. The new tables also retain hospital-choice restrictions; all pre-existing authority seals are checked before DDL and refreshed only after the reviewed extension. Rechecked the coordinated authority extension: the migration preflights all three existing seals, adds both operating- and hospital-choice restrictions, and refreshes choice then hospital fingerprints after its own DDL. Invoice-base and source-variance validation does not change actor, tenant, grant or role authority. Line audit references are server-generated UUIDs. Migration preflight authenticates the sealed choice function via the prior hospital seal and evaluates its metadata comparison without the schema-owner TRUNCATE restriction; that runtime application-role support restriction is unchanged. Source rechecked for #169 administrative policy preparation on 2026-11-27: catalogue registration adds four separately guarded draft-only routes; module registration adds their append-only migration. Existing outletAccess, transaction, pharmacyPrincipal and legacy route authorization are unchanged. Preparation confers no clinical approval or activation. Source rechecked for #1688 barcode input on 2026-11-29: catalogue.go only registers two catalogue barcode routes under the existing catalogue read/write permissions with the same outletAccess; module.go only embeds and registers the append-only barcode migration. Existing handlers, transaction, grants and this registration's recorded authority are unchanged. The new barcode routes are not classified or activated by this pin refresh. Source rechecked for #1767 on 2026-11-30: the module appends migration 0078_pharmacy_business_profiles, which re-seals the operating-choice and hospital-stocktake inventories exactly as 0077 does. The reviewed registration, permission and scope checks are unchanged. Source rechecked for PR #1895 integration on 2026-12-04: Pharmacy module changes only add the prescription-sale evidence SQL embed and append migration 0079 after current 0078. Routes, Permissions and all following source are byte-identical to main. Existing authority and remaining runtime acceptance obligations are unchanged; the new sale enforcement remains gated on the independent licence journey. Source rechecked for #1886 against main on 2026-12-04: ward-indent permission declarations, a separate actor-purpose allowlist entry, handler dependency and additive migration registration preserve this surface’s existing grants and scope checks. Existing classifications and runtime obligations remain unchanged. #2034 source re-review: registration retains its route/permission and adds only migration 0081; licence-status now excludes retained effective revocations under the existing source lock. Other authority predicates in these files are unchanged. This source review does not assert live cutoff acceptance.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/pharmacy/module.go",
-            "sha256": "fa3ae338a9a9927f3bb96387f3ca6455b09bd3c2aa356a41b9fcdd9dbe976f2c",
+            "sha256": "559b4adf6acafb4ddfd4fec728ccb431a2e25a83757cf45ca9f551319b1c515c",
             "symbol": "PermAccountsExport"
           },
           {
@@ -10310,7 +10310,7 @@
         "registration_sha256": "ddd79e1aa4f05cf784b81c91b0904cf80775f20e9d0c5c8deb78c9bbefe6fcad",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified current tenant/actor, exact private pharmacy organization/outlet, licence and state/category fact record.",
-        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required.",
+        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required. Revocation receipt GET and identical PUT replay require an audit write; both reject a present changed/blank/ambiguous expected-subject precondition. Original audit failure rolls back the command; recovery keeps its ID, actor, intent and original receipt.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/source_administration.go",
@@ -10329,7 +10329,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/licence_revocations.go",
-            "sha256": "a96757ef2776b89574279124231aafaba880504343b424715ff6e3e595c743d5",
+            "sha256": "022dff3b6eeb37bf3c2c212b6b8633111148672acfadd63c389642260ea7e47f",
             "symbol": "func (h *tradingScopeHandlers) revokeLicence("
           }
         ],
@@ -11378,7 +11378,7 @@
         "registration_sha256": "2effef8cb9dec5e63407b1dfb263cebea532282ce74a131ffa060c6fd4f4b5fa",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified current tenant/actor, exact private pharmacy organization/outlet, licence and state/category fact record.",
-        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required.",
+        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required. Revocation receipt GET and identical PUT replay require an audit write; both reject a present changed/blank/ambiguous expected-subject precondition. Original audit failure rolls back the command; recovery keeps its ID, actor, intent and original receipt.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/source_administration.go",
@@ -11397,7 +11397,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/licence_revocations.go",
-            "sha256": "a96757ef2776b89574279124231aafaba880504343b424715ff6e3e595c743d5",
+            "sha256": "022dff3b6eeb37bf3c2c212b6b8633111148672acfadd63c389642260ea7e47f",
             "symbol": "func (h *tradingScopeHandlers) revokeLicence("
           }
         ],
@@ -11426,7 +11426,7 @@
         "registration_sha256": "3888a5e37ccb54e8bf5d73dde502d3aa2f74fe42e38c8c011292f6fd7b0e4f38",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified current tenant/actor, exact private pharmacy organization/outlet, licence and state/category fact record.",
-        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required.",
+        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required. Revocation receipt GET and identical PUT replay require an audit write; both reject a present changed/blank/ambiguous expected-subject precondition. Original audit failure rolls back the command; recovery keeps its ID, actor, intent and original receipt.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/source_administration.go",
@@ -11445,7 +11445,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/licence_revocations.go",
-            "sha256": "a96757ef2776b89574279124231aafaba880504343b424715ff6e3e595c743d5",
+            "sha256": "022dff3b6eeb37bf3c2c212b6b8633111148672acfadd63c389642260ea7e47f",
             "symbol": "func (h *tradingScopeHandlers) revokeLicence("
           }
         ],
@@ -11474,7 +11474,7 @@
         "registration_sha256": "cdb77b676963e196fa0676d1099399c54c95eb669a13e10ce46842caa16e655c",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified current tenant/actor, exact private pharmacy organization/outlet, licence and state/category fact record.",
-        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required.",
+        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required. Revocation receipt GET and identical PUT replay require an audit write; both reject a present changed/blank/ambiguous expected-subject precondition. Original audit failure rolls back the command; recovery keeps its ID, actor, intent and original receipt.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/source_administration.go",
@@ -11493,7 +11493,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/licence_revocations.go",
-            "sha256": "a96757ef2776b89574279124231aafaba880504343b424715ff6e3e595c743d5",
+            "sha256": "022dff3b6eeb37bf3c2c212b6b8633111148672acfadd63c389642260ea7e47f",
             "symbol": "func (h *tradingScopeHandlers) revokeLicence("
           }
         ],
@@ -11522,7 +11522,7 @@
         "registration_sha256": "4382ab165d335f6a27f6104c23150b601b43c180b7acfa452a823a61d0ca0737",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified current tenant/actor, exact private pharmacy organization/outlet, licence and state/category fact record.",
-        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required.",
+        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required. Revocation receipt GET and identical PUT replay require an audit write; both reject a present changed/blank/ambiguous expected-subject precondition. Original audit failure rolls back the command; recovery keeps its ID, actor, intent and original receipt.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/source_administration.go",
@@ -11541,7 +11541,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/licence_revocations.go",
-            "sha256": "a96757ef2776b89574279124231aafaba880504343b424715ff6e3e595c743d5",
+            "sha256": "022dff3b6eeb37bf3c2c212b6b8633111148672acfadd63c389642260ea7e47f",
             "symbol": "func (h *tradingScopeHandlers) revokeLicence("
           }
         ],
@@ -12657,11 +12657,11 @@
         "registration_sha256": "06496ed9f8ec4a46363670298234517a570d2e257b665c22f3e69532c38a9295",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified tenant and exact pharmacy outlet; source evidence for one immutable posted payable. Writes additionally require the existing outlet Editor grant.",
-        "rationale": "Owner financial administration, not an operational staff duty. The existing pharmacy.accounts.export permission remains pharmacy-owner-only in the module defaults; purchaseTaxRoutes declares that permission for both reads and writes. The shared catalogue transaction verifies and holds the exact current outlet grant, and writes require Editor access. Expected-tenant and expected-subject preconditions, forced RLS, scoped foreign keys and append-only evidence preserve the same resource boundary. This classification adds no worker, department, employment or clinical authority; restrictive operating-purpose policies deny non-governance consumption. It records source review, not hosted or production runtime acceptance. Source rechecked for invoice assessable values, explicit calculation-variance evidence and outside-GST jurisdiction minimization: these validate source facts without changing permissions, verified caller scope or Editor admission. The new tables also retain hospital-choice restrictions; all pre-existing authority seals are checked before DDL and refreshed only after the reviewed extension. Rechecked the coordinated authority extension: the migration preflights all three existing seals, adds both operating- and hospital-choice restrictions, and refreshes choice then hospital fingerprints after its own DDL. Invoice-base and source-variance validation does not change actor, tenant, grant or role authority. Line audit references are server-generated UUIDs. Migration preflight authenticates the sealed choice function via the prior hospital seal and evaluates its metadata comparison without the schema-owner TRUNCATE restriction; that runtime application-role support restriction is unchanged. Source rechecked for #169 administrative policy preparation on 2026-11-27: catalogue registration adds four separately guarded draft-only routes; module registration adds their append-only migration. Existing outletAccess, transaction, pharmacyPrincipal and legacy route authorization are unchanged. Preparation confers no clinical approval or activation. Source rechecked for #1688 barcode input on 2026-11-29: catalogue.go only registers two catalogue barcode routes under the existing catalogue read/write permissions with the same outletAccess; module.go only embeds and registers the append-only barcode migration. Existing handlers, transaction, grants and this registration's recorded authority are unchanged. The new barcode routes are not classified or activated by this pin refresh. Source rechecked for #1767 on 2026-11-30: the module appends migration 0078_pharmacy_business_profiles, which re-seals the operating-choice and hospital-stocktake inventories exactly as 0077 does. The reviewed registration, permission and scope checks are unchanged. Source rechecked for PR #1895 integration on 2026-12-04: Pharmacy module changes only add the prescription-sale evidence SQL embed and append migration 0079 after current 0078. Routes, Permissions and all following source are byte-identical to main. Existing authority and remaining runtime acceptance obligations are unchanged; the new sale enforcement remains gated on the independent licence journey. Source rechecked for #1886 against main on 2026-12-04: ward-indent permission declarations, a separate actor-purpose allowlist entry, handler dependency and additive migration registration preserve this surface’s existing grants and scope checks. Existing classifications and runtime obligations remain unchanged.",
+        "rationale": "Owner financial administration, not an operational staff duty. The existing pharmacy.accounts.export permission remains pharmacy-owner-only in the module defaults; purchaseTaxRoutes declares that permission for both reads and writes. The shared catalogue transaction verifies and holds the exact current outlet grant, and writes require Editor access. Expected-tenant and expected-subject preconditions, forced RLS, scoped foreign keys and append-only evidence preserve the same resource boundary. This classification adds no worker, department, employment or clinical authority; restrictive operating-purpose policies deny non-governance consumption. It records source review, not hosted or production runtime acceptance. Source rechecked for invoice assessable values, explicit calculation-variance evidence and outside-GST jurisdiction minimization: these validate source facts without changing permissions, verified caller scope or Editor admission. The new tables also retain hospital-choice restrictions; all pre-existing authority seals are checked before DDL and refreshed only after the reviewed extension. Rechecked the coordinated authority extension: the migration preflights all three existing seals, adds both operating- and hospital-choice restrictions, and refreshes choice then hospital fingerprints after its own DDL. Invoice-base and source-variance validation does not change actor, tenant, grant or role authority. Line audit references are server-generated UUIDs. Migration preflight authenticates the sealed choice function via the prior hospital seal and evaluates its metadata comparison without the schema-owner TRUNCATE restriction; that runtime application-role support restriction is unchanged. Source rechecked for #169 administrative policy preparation on 2026-11-27: catalogue registration adds four separately guarded draft-only routes; module registration adds their append-only migration. Existing outletAccess, transaction, pharmacyPrincipal and legacy route authorization are unchanged. Preparation confers no clinical approval or activation. Source rechecked for #1688 barcode input on 2026-11-29: catalogue.go only registers two catalogue barcode routes under the existing catalogue read/write permissions with the same outletAccess; module.go only embeds and registers the append-only barcode migration. Existing handlers, transaction, grants and this registration's recorded authority are unchanged. The new barcode routes are not classified or activated by this pin refresh. Source rechecked for #1767 on 2026-11-30: the module appends migration 0078_pharmacy_business_profiles, which re-seals the operating-choice and hospital-stocktake inventories exactly as 0077 does. The reviewed registration, permission and scope checks are unchanged. Source rechecked for PR #1895 integration on 2026-12-04: Pharmacy module changes only add the prescription-sale evidence SQL embed and append migration 0079 after current 0078. Routes, Permissions and all following source are byte-identical to main. Existing authority and remaining runtime acceptance obligations are unchanged; the new sale enforcement remains gated on the independent licence journey. Source rechecked for #1886 against main on 2026-12-04: ward-indent permission declarations, a separate actor-purpose allowlist entry, handler dependency and additive migration registration preserve this surface’s existing grants and scope checks. Existing classifications and runtime obligations remain unchanged. #2034 source re-review: registration retains its route/permission and adds only migration 0081; licence-status now excludes retained effective revocations under the existing source lock. Other authority predicates in these files are unchanged. This source review does not assert live cutoff acceptance.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/pharmacy/module.go",
-            "sha256": "fa3ae338a9a9927f3bb96387f3ca6455b09bd3c2aa356a41b9fcdd9dbe976f2c",
+            "sha256": "559b4adf6acafb4ddfd4fec728ccb431a2e25a83757cf45ca9f551319b1c515c",
             "symbol": "PermAccountsExport"
           },
           {
@@ -13226,7 +13226,7 @@
         "registration_sha256": "d158c3a4e2442546e36266ccd8f28f9e95c35b5d457c8413470331708636f19f",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified current tenant/actor, exact private pharmacy organization/outlet, licence and state/category fact record.",
-        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required.",
+        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required. Revocation receipt GET and identical PUT replay require an audit write; both reject a present changed/blank/ambiguous expected-subject precondition. Original audit failure rolls back the command; recovery keeps its ID, actor, intent and original receipt.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/source_administration.go",
@@ -13245,7 +13245,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/licence_revocations.go",
-            "sha256": "a96757ef2776b89574279124231aafaba880504343b424715ff6e3e595c743d5",
+            "sha256": "022dff3b6eeb37bf3c2c212b6b8633111148672acfadd63c389642260ea7e47f",
             "symbol": "func (h *tradingScopeHandlers) revokeLicence("
           }
         ],
@@ -13578,7 +13578,7 @@
         "registration_sha256": "06b8eb09e9fb5b20d95b609acdb173f50165ae1edbbb7515e8640a2b27eff4c4",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified current tenant/actor, exact private pharmacy organization/outlet, licence and state/category fact record.",
-        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required.",
+        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required. Revocation receipt GET and identical PUT replay require an audit write; both reject a present changed/blank/ambiguous expected-subject precondition. Original audit failure rolls back the command; recovery keeps its ID, actor, intent and original receipt.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/source_administration.go",
@@ -13597,7 +13597,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/licence_revocations.go",
-            "sha256": "a96757ef2776b89574279124231aafaba880504343b424715ff6e3e595c743d5",
+            "sha256": "022dff3b6eeb37bf3c2c212b6b8633111148672acfadd63c389642260ea7e47f",
             "symbol": "func (h *tradingScopeHandlers) revokeLicence("
           }
         ],
@@ -13626,7 +13626,7 @@
         "registration_sha256": "7a103953d8ec9d0ab10dd36fdd0522f39870d784efaf02ae1fff2df90d0bda21",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified current tenant/actor, exact private pharmacy organization/outlet, licence and state/category fact record.",
-        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required.",
+        "rationale": "The source-administration owner checks live membership/credentials through commit, followed by exact product outlet authorization. Scope approval requires a distinct account and reviewed available licence evidence. Immutable proposal/decision or revocation receipts bind original actor and intent. These facts do not establish professional, hospital Staff, clinical or trading authority; licence withdrawal denies current uses and preserves history. Trading-scope and withdrawal commands reject a stale verified-tenant precondition before body validation; existing product and current-source authority checks remain required. Revocation receipt GET and identical PUT replay require an audit write; both reject a present changed/blank/ambiguous expected-subject precondition. Original audit failure rolls back the command; recovery keeps its ID, actor, intent and original receipt.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/iam/source_administration.go",
@@ -13645,7 +13645,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/licence_revocations.go",
-            "sha256": "a96757ef2776b89574279124231aafaba880504343b424715ff6e3e595c743d5",
+            "sha256": "022dff3b6eeb37bf3c2c212b6b8633111148672acfadd63c389642260ea7e47f",
             "symbol": "func (h *tradingScopeHandlers) revokeLicence("
           }
         ],

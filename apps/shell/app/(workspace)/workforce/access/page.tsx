@@ -16,6 +16,8 @@ import {
 } from "@helivanta/ui";
 import {
   useApiQuery,
+  useWorkspaceContext,
+  useTenantTransition,
   useReleaseCapabilities,
   capabilityForPage,
   capabilityForPanel,
@@ -62,10 +64,21 @@ export default function StaffAccessPage() {
   );
   const identity = useApiQuery<Identity>(["iam", "me", "permissions"], "/iam/me/permissions");
   const release = useReleaseCapabilities();
+  const workspace = useWorkspaceContext();
+  const switching = useTenantTransition();
+  const pharmacy = workspace.kind === "pharmacy";
   return (
     <>
-      <PageHeading description="Propose and independently review hospital-scoped assignments." />
-      {!hydrated || identity.isPending ? (
+      <PageHeading
+        description={
+          pharmacy
+            ? "Manage pharmacy Staff accounts and scoped reviewer appointments."
+            : workspace.kind === "hospital"
+              ? "Manage pharmacy reviewer access and independently review scoped Staff assignments."
+              : "Manage Staff accounts and reviewer appointments."
+        }
+      />
+      {!hydrated || identity.isPending || switching || (workspace.isLoading && !workspace.kind) ? (
         <p role="status">Checking assignment access…</p>
       ) : identity.isError || !identity.data?.tenant_id || !identity.data.subject ? (
         <RequestFailure
@@ -73,6 +86,12 @@ export default function StaffAccessPage() {
           retry={identity.refetch}
           // A malformed answer has no error, so it keeps the retry.
           error={identity.error}
+        />
+      ) : workspace.error || !workspace.kind ? (
+        <RequestFailure
+          message="Could not verify Staff workspace."
+          retry={workspace.refresh}
+          error={workspace.error}
         />
       ) : !identity.data.data.some(
           (p) =>
@@ -94,13 +113,16 @@ export default function StaffAccessPage() {
                 p === "iam.governance.operating.manage" || p === "iam.governance.operating.review",
             ) && (
               <Panel className="space-y-3">
-                <h2 className="font-semibold">Independent pharmacy and supplier Staff</h2>
+                <h2 className="font-semibold">
+                  {pharmacy ? "Pharmacy Staff access" : "Independent pharmacy and supplier Staff"}
+                </h2>
                 <p className="text-sm text-muted-foreground">
-                  Prepare operating duties with current reviewed Staff accounts and physical source
-                  locations.
+                  {pharmacy
+                    ? "Prepare pharmacy duties with current reviewed Staff accounts and outlet locations."
+                    : "Prepare operating duties with current reviewed Staff accounts and physical source locations."}
                 </p>
                 <GuardedLink href="/workforce/operating-access" className="text-primary underline">
-                  Independent Staff access
+                  {pharmacy ? "Manage pharmacy Staff access" : "Independent Staff access"}
                 </GuardedLink>
               </Panel>
             )}
@@ -128,23 +150,26 @@ export default function StaffAccessPage() {
               />
             </>
           )}
-          {identity.data.data.some(
-            (p) =>
-              p === "iam.governance.assignment.manage" || p === "iam.governance.assignment.review",
-          ) && (
-            <GovernanceAssignments
-              key={`${identity.data.tenant_id}:${identity.data.subject}`}
-              scope={{ tenantId: identity.data.tenant_id, subject: identity.data.subject }}
-              releasedFamilies={[
-                ...new Set(staffAccessTemplates.map((template) => template.family)),
-              ].filter((family) =>
-                release.available(capabilityForPanel(`staff.assignments.${family}`)),
-              )}
-            />
-          )}
-          {identity.data.data.some(
-            (p) => p === "iam.assignment.manage" || p === "iam.assignment.review",
-          ) && <Assignments identity={identity.data} />}
+          {!pharmacy &&
+            identity.data.data.some(
+              (p) =>
+                p === "iam.governance.assignment.manage" ||
+                p === "iam.governance.assignment.review",
+            ) && (
+              <GovernanceAssignments
+                key={`${identity.data.tenant_id}:${identity.data.subject}`}
+                scope={{ tenantId: identity.data.tenant_id, subject: identity.data.subject }}
+                releasedFamilies={[
+                  ...new Set(staffAccessTemplates.map((template) => template.family)),
+                ].filter((family) =>
+                  release.available(capabilityForPanel(`staff.assignments.${family}`)),
+                )}
+              />
+            )}
+          {!pharmacy &&
+            identity.data.data.some(
+              (p) => p === "iam.assignment.manage" || p === "iam.assignment.review",
+            ) && <Assignments identity={identity.data} />}
         </div>
       )}
     </>

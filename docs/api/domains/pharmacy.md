@@ -95,6 +95,17 @@ declaration/review/revocation history and completed sales remain unchanged.
 This is a source candidate, not a live migration, professional verification or
 policy approval. See [the retail delivery design](../../superpowers/specs/2026-12-05-retail-domain-01-delivery.md).
 
+Licence withdrawal receipt recovery (`GET` and an identical `PUT` replay) is an
+audited sensitive read. If its audit write fails, return the existing 503
+unavailable response and disclose no receipt. A failed original revocation audit
+rolls back the withdrawal; recovery reuses its original command ID and intent.
+Both revocation handlers reject a present mismatched, blank or ambiguous
+`X-Helivanta-Expected-Subject` with `409 session_changed` before processing input.
+The optional-header compatibility rule is unchanged for clients that omit it;
+verified principal, current source-administration and exact outlet authorization
+remain mandatory. This adds no schema, authority, route or migration.
+
+
 ## Scope and authority
 
 The hierarchy is tenant → pharmacy organization → outlet, with optional hospital affiliations. Independent pharmacies do not need a fake hospital. Route permission and a current explicit outlet grant are separate. An affiliation, even a verified one, is neither patient consent nor prescription/stock authority. See [ADR-0024](../../adr/0024-pharmacy-ownership-and-outlet-tenancy.md), [country/trading boundaries](../../adr/0026-pharmaconnect-country-and-trading-boundaries.md) and [existing API detail](../../architecture/pharmaconnect-api.md).

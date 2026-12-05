@@ -131,9 +131,9 @@ export async function exerciseNativeStaffMFARecovery(
   )
     throw new Error("private local native setup credential unavailable");
   const pat = readFileSync(file, "utf8").trim();
-  async function native(path: string, data?: unknown, org?: string) {
+  async function native(path: string, data?: unknown, org?: string, method?: string) {
     const response = await fetch(ZITADEL_ORIGIN + path, {
-      method: data === undefined ? "GET" : "POST",
+      method: method ?? (data === undefined ? "GET" : "POST"),
       redirect: "error",
       signal: AbortSignal.timeout(10_000),
       headers: {
@@ -146,6 +146,38 @@ export async function exerciseNativeStaffMFARecovery(
     expect(response.status).toBe(200);
     return await response.json();
   }
+  // A previous run leaves a real factor enrolled. Reset only this exact,
+  // explicitly enabled synthetic subject after live organization proof.
+  const found = await native("/v2/users", {
+    queries: [{ userNameQuery: { userName: target.email, method: "TEXT_QUERY_METHOD_EQUALS" } }],
+  });
+  expect(found.result).toHaveLength(1);
+  const setupUser = found.result[0];
+  expect(setupUser.userId).toMatch(/^[A-Za-z0-9_-]{1,200}$/);
+  const setupProof = await native(`/v2/users/${setupUser.userId}`);
+  expect(setupProof.user.userId).toBe(setupUser.userId);
+  expect(setupProof.user.username).toBe(target.email);
+  expect(setupProof.user.human.email.email).toBe(target.email);
+  expect(setupProof.user.details.resourceOwner).toBe(`helivanta-${tenant}`);
+  const setupFactorsPath = `/management/v1/users/${setupUser.userId}/auth_factors/_search`;
+  const setupFactors = await native(setupFactorsPath, {}, `helivanta-${tenant}`);
+  for (const registered of setupFactors.result ?? []) {
+    if (registered.u2f?.id) {
+      expect(registered.u2f.id).toMatch(/^[A-Za-z0-9_-]{1,200}$/);
+      await native(
+        `/v2/users/${setupUser.userId}/u2f/${registered.u2f.id}`,
+        undefined,
+        undefined,
+        "DELETE",
+      );
+    } else if (registered.otp) {
+      await native(`/v2/users/${setupUser.userId}/totp`, undefined, undefined, "DELETE");
+    } else {
+      throw new Error("Unexpected factor on isolated native Staff fixture");
+    }
+  }
+  const remaining = await native(setupFactorsPath, {}, `helivanta-${tenant}`);
+  expect(remaining.result ?? []).toHaveLength(0);
   const targetContext = await browser.newContext({ baseURL: test.info().project.use.baseURL });
   const reviewerContext = await browser.newContext({ baseURL: test.info().project.use.baseURL });
   const foreignContext =

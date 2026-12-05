@@ -61,6 +61,7 @@ import {
   readMachinePAT,
   verifyPasswordLogin,
 } from "./lib/zitadel.mjs";
+import { verifyRecoveryFixturePassword } from "./lib/local-recovery-password.mjs";
 import { generateTOTP } from "./lib/totp.mjs";
 import {
   ensureLocalIdentityMachine,
@@ -512,7 +513,17 @@ async function main() {
       // actually authenticate, not that the creation call returned 200.
       // Throws (and this script exits non-zero) on any failure — an
       // account that cannot log in is not seeded, whatever the API said.
-      await verifyPasswordLogin(ISSUER, loginClientPAT, email, PASSWORD);
+      await verifyRecoveryFixturePassword({
+        enabled: process.env.HELIVANTA_PASSWORD_RECOVERY_FIXTURE === "true",
+        environment: process.env.HELIVANTA_ENV,
+        issuer: ISSUER,
+        email,
+        subject: userId,
+        tenantId: homeTenant,
+        pat,
+        password: PASSWORD,
+        verify: () => verifyPasswordLogin(ISSUER, loginClientPAT, email, PASSWORD),
+      });
       console.log(`Verified ${email} completes a real password check`);
 
       // #867 Task 6: only MFA_EMAIL gets a second factor — every other

@@ -42,6 +42,11 @@ writes while permitting sign-in/session/audit effects. Production database acces
 remains owned by the product APIs; the browser never receives SQL credentials.
 `make up`, `make qa` and `make qa-compose` remain available.
 
+For the fully containerized local app, use `make local-up`, `make local-test`,
+`make local-status` and `make local-down`. The [local Compose guide](docs/development/local-stack.md)
+describes its isolated database/identity, production app artifacts and full
+browser-test phases. `make up` below remains the host-process development mode.
+
 Requires Docker, Go 1.27.4, Node 24, the version in `.nvmrc` (`corepack enable`). No registry
 credentials: `@tesserix/web` is published to the public npm registry, so
 `pnpm install` on a fresh clone needs nothing but network access.

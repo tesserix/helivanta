@@ -8,7 +8,8 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "dev:local": "make up",
+    "dev:local": "make local-up",
+    "test:local": "make local-test",
     "dev:remote": "node scripts/dev-remote.mjs",
     "dev:check": "node scripts/check-ui.mjs",
     "test:local-retail": "pnpm --filter @helivanta/e2e exec playwright test --config playwright.local-qa.config.ts",

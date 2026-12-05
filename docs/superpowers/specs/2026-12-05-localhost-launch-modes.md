@@ -4,8 +4,9 @@ Issue: [#1980](https://github.com/tesserix/helivanta/issues/1980)
 
 ## Scope and ownership
 
-Reuse the existing Compose stack (`make up`) for local Postgres, identity,
-transport dependencies, API and Global API. Reuse the existing remote QA runner
+Reuse the existing Compose infrastructure and bootstrap commands, adding an
+application overlay (`make local-up`) for production API/Global API and standalone
+UI artifacts. Keep `make up` for host-process development. Reuse the remote QA runner
 for localhost UI against GKE. Product owners retain data ownership, verified
 session/tenant/resource authorization, canonical schemas and audit. No business
 API, migration, release capability or wire contract changes.
@@ -26,8 +27,10 @@ The existing server on 4399 was a standalone build in another worktree. Its
 HTML returned 200 while CSS returned 500 and matching static output was absent.
 Next standalone output requires separately copying static/public assets. Use
 the source-based dev runner instead of modifying or rebuilding that old output.
-A new parallel stack would duplicate working identity, seeding and Global API
-configuration, so retain the established local and remote launchers.
+The fully local overlay reuses those same migrations, identity bootstrap, seeding
+and Global API configuration. Its separate Compose project and private source
+snapshot isolate database volumes and identity credentials from earlier fixtures.
+The user explicitly requested local builds and browser validation in this task.
 
 The local URL remains http://helivanta.localhost:4301; 4399 is an idle-timeout
 fixture port. Remote URL remains https://localhost:14301. Production database

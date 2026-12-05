@@ -46,14 +46,13 @@ after source changes. Use a separate QA browser profile.
 
 ## Fully local database and app
 
-Run `pnpm dev:local` (the existing `make up` stack) for local Postgres, NATS,
-cache, OpenFGA, Zitadel, core API, Global API, identity-owner fixture and Next
-development UI. Compose owns the Zitadel login readiness healthcheck, including
-on upstream images that do not provide one. Use **http://helivanta.localhost:4301**, rather than port 4399
-(the dedicated idle-timeout test port). Local data is synthetic and persisted in
-Compose volumes; this command does not need production port-forwards. Run
-`make verify-local` in another terminal to verify dependencies, authentication
-and UI assets. `make down` stops the stack without deleting volumes.
+Run `pnpm dev:local` or `make local-up` for the complete local Compose stack,
+including the production API/gateway and standalone UI artifacts. Use
+**http://helivanta.localhost:4301**. Data and issuer credentials are isolated from
+the older host-process `make up` workflow. No production port-forward is needed.
+Run `make local-test` for the full browser phases and unmocked retail admission;
+`make local-down` retains database volumes. See the [local stack guide](local-stack.md)
+for topology, fixtures and the known fresh-signup acceptance failure.
 
 Fresh self-service signup is not yet connected to a local provisioning owner.
 The local identity fixture supports existing synthetic accounts; do not interpret

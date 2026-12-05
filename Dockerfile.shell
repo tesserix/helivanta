@@ -104,6 +104,7 @@ ENV API_URL=${API_URL}
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 
+ARG NODE_OPTIONS
 RUN pnpm --filter @helivanta/shell build
 
 # apps/shell has no public/ directory today. Creating it here rather than

@@ -6,6 +6,7 @@
   },
   "include": [
     "playwright.config.ts",
+    "playwright.compose.config.ts",
     "tests/**/*.ts",
     "playwright.local-qa.config.ts",
     "local-qa/**/*.ts",

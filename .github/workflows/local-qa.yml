@@ -9,6 +9,21 @@ on:
       - "scripts/check-ui.mjs"
       - "scripts/zitadel-login-health*.mjs"
       - "docker-compose.dev.yml"
+      - "compose.local*.yml"
+      - "Dockerfile.local-identity"
+      - "Dockerfile.shell"
+      - "dev/local/**"
+      - "scripts/local-*.mjs"
+      - "scripts/lib/local-*.mjs"
+      - "scripts/zitadel-bootstrap.mjs"
+      - "scripts/seed-dev.mjs"
+      - "scripts/e2e-payments-provider.mjs"
+      - "e2e/playwright.compose.config.ts"
+      - "e2e/tests/support/hosts.ts"
+      - "e2e/tests/support/staff-mfa-native.ts"
+      - "e2e/tests/staff-access.spec.ts"
+      - "e2e/tests/pharmacy-stock-pane.spec.ts"
+      - "e2e/tsconfig.json"
       - "scripts/lib/ui-assets*.mjs"
       - "package.json"
       - "Makefile"
@@ -47,8 +62,10 @@ jobs:
         run: |
           make qa-test
           node --test scripts/zitadel-login-health.test.mjs
+          node --test scripts/local-compose.test.mjs scripts/lib/local-*.test.mjs
           pnpm --filter @helivanta/shell exec vitest run app/login/login.test.tsx app/login/login-resume.test.tsx app/login/page.test.tsx lib/webauthn.test.ts middleware.test.ts lib/session-routes.test.ts app/signup/signup-form.test.tsx app/signup/page.test.tsx app/signup/verify/verification.test.tsx components/organization/business-profile.test.tsx components/organization/business-profile-prompt.test.tsx components/pharmacy/pharmacy-registry-setup.test.tsx components/pharmacy/licence-setup-panel.test.tsx
           pnpm --filter @helivanta/scripts lint
+          pnpm --dir e2e exec tsc --noEmit
       - name: Build gateway and isolated QA shell output
         run: |
           (cd backend && go build -o /tmp/helivanta-qa-gateway ./cmd/global-api)

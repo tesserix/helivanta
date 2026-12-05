@@ -117,8 +117,14 @@ test("receiving keeps the chosen lot through a reload", async ({ page }) => {
   await page.goto("/pharmacy/receiving");
   await page.getByRole("combobox", { name: "Quarantine location" }).click();
   await page.getByRole("option", { name: /^TEST-QA ·/ }).click();
+  await expect(page.getByRole("combobox", { name: "Quarantine location" })).toContainText(
+    "TEST-QA",
+  );
   await page.getByRole("combobox", { name: "Product" }).click();
   await page.getByRole("option", { name: `TEST-STK-${stamp} · TEST Stock ${stamp}` }).click();
+  await expect(page.getByRole("combobox", { name: "Product", exact: true })).toContainText(
+    `TEST-STK-${stamp}`,
+  );
   await page.getByRole("combobox", { name: "Manufacturer lot" }).click();
   await page.getByRole("option", { name: new RegExp(`^TEST-LOT-${stamp}-1`) }).click();
   const pane = page.getByRole("region", { name: `Lot TEST-LOT-${stamp}-1 at TEST-QA` });

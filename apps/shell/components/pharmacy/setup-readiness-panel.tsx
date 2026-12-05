@@ -66,14 +66,17 @@ const steps = {
 function CurrentSetup({ scope }: { scope: OutletSetupScope }) {
   const query = useOutletSetupReadiness(scope);
   const heading = useRef<HTMLHeadingElement>(null);
-  const retryFocus = useRef(false);
+  const focusOrigin = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    if (query.isFetching || !retryFocus.current) return;
-    retryFocus.current = false;
-    if (document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
+    if (query.isFetching || !focusOrigin.current) return;
+    const origin = focusOrigin.current;
+    focusOrigin.current = null;
+    if (document.activeElement === document.body)
+      (origin.isConnected ? origin : heading.current)?.focus({ preventScroll: true });
   }, [query.isFetching, query.dataUpdatedAt, query.errorUpdatedAt]);
-  const retry = () => {
-    retryFocus.current = true;
+  const refresh = () => {
+    focusOrigin.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     void query.refetch();
   };
   return (
@@ -95,7 +98,7 @@ function CurrentSetup({ scope }: { scope: OutletSetupScope }) {
         <RequestFailure
           message="Current setup evidence could not be verified."
           error={query.error}
-          retry={retry}
+          retry={refresh}
         />
       ) : (
         <>
@@ -123,11 +126,7 @@ function CurrentSetup({ scope }: { scope: OutletSetupScope }) {
           </ol>
         </>
       )}
-      <RefreshButton
-        error={query.error}
-        busy={query.isFetching}
-        refresh={() => void query.refetch()}
-      >
+      <RefreshButton error={query.error} busy={query.isFetching} refresh={refresh}>
         Refresh setup evidence
       </RefreshButton>
     </Panel>

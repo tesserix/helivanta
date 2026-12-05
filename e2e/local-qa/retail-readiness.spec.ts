@@ -45,7 +45,9 @@ async function world(browser: Browser) {
   const setup = `/pharmacy/setup?pharmacy=${identity.employer}&outlet=${fixture.outlet}&open=${fixture.outlet}`;
   const me = await page.request.get("/api/v1/iam/me/permissions");
   expect(me.status()).toBe(200);
-  expect((await me.json()).subject).toBe(identity.owner);
+  const principal = await me.json();
+  expect(principal.subject).toBe(identity.owner);
+  expect(principal.tenant_id).toBe(identity.tenant);
   for (const [path, code, name] of [
     [outlet, fixture.code, fixture.name],
     [hidden, `${fixture.code}-H`, "TEST Readiness Ungranted Outlet"],
@@ -92,7 +94,14 @@ test("native retail setup reads remain scoped and long outlet names reflow", asy
       },
     ]);
     expect(body.business_profile_version).toBeGreaterThan(0);
-    expect(JSON.stringify(body)).not.toMatch(/contact|password|email|address_line/);
+    expect(Object.keys(body).sort()).toEqual([
+      "business_profile_version",
+      "checks",
+      "evaluated_at",
+      "next_steps",
+      "outlet_id",
+      "tenant_id",
+    ]);
     record(
       stage,
       "PASS; real owner facts, missing licence blocked, professional authority unknown",
@@ -149,6 +158,7 @@ test("native retail setup reads remain scoped and long outlet names reflow", asy
     await w.page.keyboard.press("Enter");
     expect((await refreshed).status()).toBe(200);
     await expect(panel).toHaveAttribute("aria-busy", "false");
+    await expect(refresh).toBeFocused();
     await expect(
       panel.getByText("Professional authority is not verified by this checklist.", {
         exact: false,
@@ -229,6 +239,7 @@ test("browser checklist handles delayed, failed and refused reads without stale 
     await capture(w.page, "03-controlled-pending-refresh");
     finish();
     await expect(panel.getByText("Business details recorded", { exact: false })).toBeVisible();
+    await expect(refresh).toBeFocused();
     record(
       stage,
       "PASS; old facts withheld and duplicate refresh disabled until actual read completes",

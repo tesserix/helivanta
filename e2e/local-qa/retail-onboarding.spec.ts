@@ -49,6 +49,7 @@ test("retail details validate before submission and survive moving back between 
     "qa-retail@helivanta.invalid",
   );
   expect(submissions).toBe(0);
+  await page.screenshot({ path: test.info().outputPath("signup-validation.png"), fullPage: true });
 });
 
 test("fresh independent pharmacy verifies, enrolls MFA, sets up an outlet and signs in again", async ({
@@ -56,4 +57,29 @@ test("fresh independent pharmacy verifies, enrolls MFA, sets up an outlet and si
 }) => {
   test.setTimeout(240_000);
   await nativeRetailOwner(page);
+  await page.getByRole("button", { name: "Open TEST-MAIN", exact: true }).click();
+  const checklist = page.getByRole("region", { name: "Outlet setup evidence" });
+  await expect(checklist.getByText("Business details recorded", { exact: false })).toBeVisible();
+  await page.screenshot({
+    path: test.info().outputPath("retail-setup-desktop.png"),
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checklist.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  const refreshed = page.waitForResponse(
+    (response) =>
+      response.request().method() === "GET" &&
+      new URL(response.url()).pathname.endsWith("/operating-readiness"),
+  );
+  await page.getByRole("button", { name: "Refresh setup evidence", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  expect((await refreshed).status()).toBe(200);
+  await expect(checklist.getByText("Business details recorded", { exact: false })).toBeVisible();
+  await page.screenshot({
+    path: test.info().outputPath("retail-setup-mobile-keyboard.png"),
+    fullPage: true,
+  });
 });

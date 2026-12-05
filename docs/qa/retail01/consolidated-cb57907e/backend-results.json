@@ -1,0 +1,132 @@
+[
+  {
+    "name": "pharmacy-race",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "test",
+      "-race",
+      "-count=1",
+      "-timeout=15m",
+      "./internal/modules/pharmacy",
+      "-run",
+      "^Test(.*[Ll]icence.*|OutletSetupReadiness.*)$"
+    ],
+    "extra_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 34.61
+  },
+  {
+    "name": "staff-race",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "test",
+      "-race",
+      "-count=1",
+      "-timeout=10m",
+      "./internal/bootstrap",
+      "-run",
+      "^(TestSoleOwnerIndependentEmployerLinkRetainsProvisionalReview|TestProvisionalLink)"
+    ],
+    "extra_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 76.91
+  },
+  {
+    "name": "supplier-race",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "test",
+      "-race",
+      "-count=1",
+      "-timeout=10m",
+      "./internal/globalapi",
+      "-run",
+      "^TestSupplierAccountBindingNeedsIndependentReviewAndRetainsCommandRecovery$"
+    ],
+    "extra_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 32.8
+  },
+  {
+    "name": "architecture-race",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "test",
+      "-race",
+      "-count=1",
+      "-timeout=10m",
+      "./internal/archtest"
+    ],
+    "extra_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 85.6
+  },
+  {
+    "name": "capacity-native",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "test",
+      "-v",
+      "-count=1",
+      "-timeout=15m",
+      "./internal/modules/pharmacy",
+      "-run",
+      "^TestStocktakeCapacityAt10000Buckets$"
+    ],
+    "extra_environment": {
+      "HELIVANTA_STOCKTAKE_CAPACITY": "1"
+    },
+    "exit_code": 0,
+    "elapsed_seconds": 183.23
+  },
+  {
+    "name": "capacity-reviewed",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "test",
+      "-v",
+      "-count=1",
+      "-timeout=15m",
+      "./internal/globalapi",
+      "-run",
+      "^TestStocktakeReviewedCapacityAt10000Buckets$"
+    ],
+    "extra_environment": {
+      "HELIVANTA_STOCKTAKE_CAPACITY": "1"
+    },
+    "exit_code": 0,
+    "elapsed_seconds": 92.48
+  },
+  {
+    "name": "compound-race",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "test",
+      "-race",
+      "-v",
+      "-failfast",
+      "-count=1",
+      "-timeout=35m",
+      "./internal/globalapi",
+      "-run",
+      "^TestPreEmploymentPersonReviewPreservesInactiveJoiner$"
+    ],
+    "extra_environment": {},
+    "exit_code": 0,
+    "elapsed_seconds": 1125.24
+  }
+]

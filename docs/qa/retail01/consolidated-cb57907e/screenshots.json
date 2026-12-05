@@ -1,0 +1,32 @@
+[
+  {
+    "file": "foreign-file-denied.png",
+    "sha256": "bd38d582d0fd564b94890bdd1e585333a105f8588ef9718d5be6cb2b406c8acf",
+    "bytes": 6609,
+    "content": "reviewed synthetic app viewport; no credentials or browser chrome"
+  },
+  {
+    "file": "released-licence-self-review-denied.png",
+    "sha256": "7cd51a212346308ff66b68006fb8eaafec0b1d3c7486c8daadbe816f5c777ec5",
+    "bytes": 147384,
+    "content": "reviewed synthetic app viewport; no credentials or browser chrome"
+  },
+  {
+    "file": "retail-setup-desktop.png",
+    "sha256": "4689039cf1b233e1ae65e5881ff4766f2fab21dcf6b1ed4c21828a85dcaa37e9",
+    "bytes": 121814,
+    "content": "reviewed synthetic app viewport; no credentials or browser chrome"
+  },
+  {
+    "file": "retail-setup-mobile-keyboard.png",
+    "sha256": "214f182dd53fbef33f417e953bc73161c7d6829f8d57ceb61db905c68681787b",
+    "bytes": 68668,
+    "content": "reviewed synthetic app viewport; no credentials or browser chrome"
+  },
+  {
+    "file": "signup-validation.png",
+    "sha256": "f332e0e45d125227e7f3fd84a42b95374b5a5d5b9de2ce40595e72f7b6f7cc46",
+    "bytes": 64576,
+    "content": "reviewed synthetic app viewport; no credentials or browser chrome"
+  }
+]

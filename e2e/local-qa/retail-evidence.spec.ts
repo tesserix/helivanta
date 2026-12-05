@@ -103,6 +103,10 @@ test("fresh retail owner retains scanned licence bytes without self-review autho
     status: "unknown",
     reason: "professional_source_unverified",
   });
+  await page.screenshot({
+    path: test.info().outputPath("released-licence-self-review-denied.png"),
+    fullPage: true,
+  });
   const otherContext = await browser.newContext({ baseURL: "http://helivanta.localhost:4301" });
   try {
     const otherPage = await otherContext.newPage();
@@ -125,6 +129,12 @@ test("fresh retail owner retains scanned licence bytes without self-review autho
     const forged = await otherPage.request.get(filePath, { headers });
     expect(forged.status(), "Forged account assertions cannot authorize a foreign file").toBe(404);
     expect(await forged.text()).not.toContain("TEST-native-licence.png");
+    const refusedNavigation = await otherPage.goto(filePath);
+    expect(refusedNavigation?.status()).toBe(404);
+    await otherPage.screenshot({
+      path: test.info().outputPath("foreign-file-denied.png"),
+      fullPage: true,
+    });
   } finally {
     await otherContext.close();
   }

@@ -1,0 +1,54 @@
+[
+  {
+    "attempt": "original rebuilt baseline",
+    "result": "passed",
+    "tests": 2,
+    "seconds": 117.44
+  },
+  {
+    "attempt": "original rebuilt evidence fixture",
+    "result": "passed",
+    "tests": 1,
+    "seconds_including_fixture_lifecycle": 246.25
+  },
+  {
+    "attempt": "initial screenshot baseline",
+    "result": "failed",
+    "tests_passed": 1,
+    "failure": "Post-logout Sign in returned to signed-out card; identity email field never appeared."
+  },
+  {
+    "attempt": "screenshot baseline rerun",
+    "result": "passed",
+    "tests": 2,
+    "seconds": 128.93,
+    "additional_assertions": [
+      "390x844 no horizontal overflow",
+      "keyboard Enter refresh returns HTTP 200"
+    ]
+  },
+  {
+    "attempt": "screenshot evidence",
+    "result": "failed",
+    "failure": "After profile reload the signed-in account saw This feature is not available; expected saved address missing."
+  },
+  {
+    "attempt": "separately started screenshot evidence follow-up",
+    "result": "passed",
+    "tests": 1,
+    "duration_display": "3.5m",
+    "assertions": [
+      "private upload and clean scan",
+      "exact byte download",
+      "maker self-review 409 four_eyes and null retained decision",
+      "separate genuine owner denied foreign list/download and forged headers",
+      "foreign URL navigation 404"
+    ]
+  },
+  {
+    "attempt": "visible Chrome seed account walkthrough",
+    "result": "passed for setup/upload/download; independent review remains pending",
+    "synthetic_only": true,
+    "input_and_download_sha256": "6b7317ab5548c6bb8681bb5d3b8d3619e54dbed9c82564d300a1f0b02355df7f"
+  }
+]

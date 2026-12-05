@@ -1,0 +1,192 @@
+[
+  {
+    "step": "retained native identities and expired source",
+    "result": "PASS",
+    "at": "2026-12-05T11:01:50.109Z"
+  },
+  {
+    "step": "bounded pharmacy reviewer source",
+    "result": "PASS",
+    "at": "2026-12-05T11:01:52.236Z"
+  },
+  {
+    "step": "current independently reviewed Staff link",
+    "result": "PASS",
+    "at": "2026-12-05T11:01:57.779Z"
+  },
+  {
+    "step": "lost response and fresh-context exact recovery",
+    "result": "PASS",
+    "at": "2026-12-05T11:02:31.117Z"
+  },
+  {
+    "step": "membership removal refuses new link but retains command",
+    "result": "PASS",
+    "at": "2026-12-05T11:02:32.974Z"
+  },
+  {
+    "step": "recover ordinary membership without reviving old link",
+    "result": "PASS",
+    "at": "2026-12-05T11:02:33.787Z"
+  },
+  {
+    "step": "Staff inactivation atomically revokes fresh provisional link",
+    "result": "FAILED; original IDs and intent retained for recovery",
+    "at": "2026-12-05T11:02:34.344Z"
+  },
+  {
+    "step": "Staff inactivation atomically revokes fresh provisional link",
+    "result": "PASS",
+    "at": "2026-12-05T11:04:20.948Z"
+  },
+  {
+    "step": "reactivated Staff needs fresh independently reviewed link",
+    "result": "PASS",
+    "at": "2026-12-05T11:04:27.270Z"
+  },
+  {
+    "step": "revoked reviewer source refuses retained receipt",
+    "result": "PASS",
+    "at": "2026-12-05T11:04:28.693Z"
+  },
+  {
+    "step": "retained native identities and expired source",
+    "result": "PASS",
+    "at": "2026-12-05T11:04:47.135Z"
+  },
+  {
+    "step": "bounded pharmacy reviewer source",
+    "result": "FAILED; original IDs and intent retained for recovery",
+    "at": "2026-12-05T11:04:47.426Z"
+  },
+  {
+    "step": "bounded pharmacy reviewer source",
+    "result": "PASS",
+    "at": "2026-12-05T11:05:42.476Z"
+  },
+  {
+    "step": "current independently reviewed Staff link",
+    "result": "PASS",
+    "at": "2026-12-05T11:05:44.940Z"
+  },
+  {
+    "step": "lost response and fresh-context exact recovery",
+    "result": "PASS",
+    "at": "2026-12-05T11:06:11.934Z"
+  },
+  {
+    "step": "membership removal refuses new link but retains command",
+    "result": "PASS",
+    "at": "2026-12-05T11:06:13.388Z"
+  },
+  {
+    "step": "recover ordinary membership without reviving old link",
+    "result": "PASS",
+    "at": "2026-12-05T11:06:13.871Z"
+  },
+  {
+    "step": "Staff inactivation atomically revokes fresh provisional link",
+    "result": "PASS",
+    "at": "2026-12-05T11:06:21.576Z"
+  },
+  {
+    "step": "reactivated Staff needs fresh independently reviewed link",
+    "result": "PASS",
+    "at": "2026-12-05T11:06:27.791Z"
+  },
+  {
+    "step": "revoked reviewer source refuses retained receipt",
+    "result": "PASS",
+    "at": "2026-12-05T11:06:28.982Z"
+  },
+  {
+    "step": "retained native identities and expired source",
+    "result": "PASS",
+    "at": "2026-12-05T11:07:13.653Z"
+  },
+  {
+    "step": "bounded pharmacy reviewer source",
+    "result": "PASS",
+    "at": "2026-12-05T11:07:16.384Z"
+  },
+  {
+    "step": "current independently reviewed Staff link",
+    "result": "PASS",
+    "at": "2026-12-05T11:07:19.722Z"
+  },
+  {
+    "step": "lost response and fresh-context exact recovery",
+    "result": "PASS",
+    "at": "2026-12-05T11:07:45.611Z"
+  },
+  {
+    "step": "membership removal refuses new link but retains command",
+    "result": "PASS",
+    "at": "2026-12-05T11:07:46.740Z"
+  },
+  {
+    "step": "recover ordinary membership without reviving old link",
+    "result": "PASS",
+    "at": "2026-12-05T11:07:47.456Z"
+  },
+  {
+    "step": "Staff inactivation atomically revokes fresh provisional link",
+    "result": "PASS",
+    "at": "2026-12-05T11:07:55.321Z"
+  },
+  {
+    "step": "reactivated Staff needs fresh independently reviewed link",
+    "result": "PASS",
+    "at": "2026-12-05T11:08:00.563Z"
+  },
+  {
+    "step": "revoked reviewer source refuses retained receipt",
+    "result": "PASS",
+    "at": "2026-12-05T11:08:01.529Z"
+  },
+  {
+    "step": "retained native identities and expired source",
+    "result": "PASS",
+    "at": "2026-12-05T11:09:40.808Z"
+  },
+  {
+    "step": "bounded pharmacy reviewer source",
+    "result": "PASS",
+    "at": "2026-12-05T11:09:43.253Z"
+  },
+  {
+    "step": "current independently reviewed Staff link",
+    "result": "PASS",
+    "at": "2026-12-05T11:09:46.966Z"
+  },
+  {
+    "step": "lost response and fresh-context exact recovery",
+    "result": "PASS",
+    "at": "2026-12-05T11:10:15.062Z"
+  },
+  {
+    "step": "membership removal refuses new link but retains command",
+    "result": "PASS",
+    "at": "2026-12-05T11:10:16.831Z"
+  },
+  {
+    "step": "recover ordinary membership without reviving old link",
+    "result": "PASS",
+    "at": "2026-12-05T11:10:17.195Z"
+  },
+  {
+    "step": "Staff inactivation atomically revokes fresh provisional link",
+    "result": "PASS",
+    "at": "2026-12-05T11:10:25.890Z"
+  },
+  {
+    "step": "reactivated Staff needs fresh independently reviewed link",
+    "result": "PASS",
+    "at": "2026-12-05T11:10:32.683Z"
+  },
+  {
+    "step": "revoked reviewer source refuses retained receipt",
+    "result": "PASS",
+    "at": "2026-12-05T11:10:33.362Z"
+  }
+]

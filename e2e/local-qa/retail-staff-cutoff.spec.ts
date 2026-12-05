@@ -99,6 +99,13 @@ test("retail Staff cutoffs preserve original recovery and require fresh identity
       .getByRole("heading", { name: "Reviewed accounts", exact: true })
       .scrollIntoViewIfNeeded();
     await expect(owner.locator('[aria-busy="true"]')).toHaveCount(0);
+    const status = name.startsWith("02-") ? "revoked" : "active";
+    await expect(
+      owner
+        .locator("p")
+        .filter({ hasText: `TEST Review Target · ${status}` })
+        .first(),
+    ).toBeVisible({ timeout: 45_000 });
     mkdirSync(screenshots, { recursive: true, mode: 0o700 });
     await owner.screenshot({ path: `${screenshots}/${name}.png`, fullPage: true });
   };
@@ -138,10 +145,21 @@ test("retail Staff cutoffs preserve original recovery and require fresh identity
       });
       expect(grant.status).toBe("provisional_active");
       expect(grant.input.scope_kind).toBe("pharmacy");
-      const recovered = await reviewer.request.get(
-        `${staff}/account-links/${fixture.target.link}/commands/${fixture.target.decision}`,
-        { headers: reviewerHeaders },
-      );
+      const commandPath = `${staff}/account-links/${fixture.target.link}/commands/${fixture.target.decision}`;
+      await expect
+        .poll(
+          async () => {
+            const response = await reviewer.request.get(commandPath, { headers: reviewerHeaders });
+            expect([200, 403]).toContain(response.status());
+            return response.status();
+          },
+          {
+            timeout: 45_000,
+            message: "Wait for the accepted reviewer source to reach routing admission",
+          },
+        )
+        .toBe(200);
+      const recovered = await reviewer.request.get(commandPath, { headers: reviewerHeaders });
       expect(recovered.status()).toBe(200);
       expect((await recovered.json()).actor_subject).toBe(fixture.subject);
     });
@@ -193,8 +211,31 @@ test("retail Staff cutoffs preserve original recovery and require fresh identity
         { command: original, headers: ownerHeaders },
       );
       expect(outcome).toBe("unknown outcome");
+      const restart = uuidv7();
+      writeFileSync(
+        ".local-qa/retail01-staff-restart-request.json",
+        JSON.stringify({ id: restart }),
+        { mode: 0o600 },
+      );
+      await expect
+        .poll(
+          () => {
+            const path = ".local-qa/retail01-staff-restart-complete.json";
+            return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")).id : null;
+          },
+          {
+            timeout: 120_000,
+            message: "Task-owned API/Global restart must finish before receipt recovery",
+          },
+        )
+        .toBe(restart);
       await owner.context().close();
       owner = await open(ownerSession);
+      await expect
+        .poll(async () => (await owner.request.get("/api/v1/iam/me/permissions")).status(), {
+          timeout: 30_000,
+        })
+        .toBe(200);
       const command = run.commands.revoke!;
       const receipt = await get(command.path);
       expect(receipt.actor_subject).toBe(fixture.owner);
@@ -253,12 +294,36 @@ test("retail Staff cutoffs preserve original recovery and require fresh identity
     });
     await step("Staff inactivation atomically revokes fresh provisional link", async () => {
       const person = await get(`${staff}?directory_context=v1`);
-      const proposal = await put("beforeInactive", `${staff}/account-links/${uuidv7()}`, {
-        expected_staff_version: person.version,
-        subject: fixture.target.subject,
-        reason: "TEST fresh exact Staff basis before lifecycle cutoff",
-      });
-      const path = run.commands.beforeInactive!.path;
+      run.commands.beforeInactive ??= {
+        path: `${staff}/account-links/${uuidv7()}`,
+        input: {
+          expected_staff_version: person.version,
+          subject: fixture.target.subject,
+          reason: "TEST fresh exact Staff basis before lifecycle cutoff",
+        },
+      };
+      save();
+      const command = run.commands.beforeInactive;
+      await expect
+        .poll(
+          async () => {
+            const response = await owner.request.put(command.path, {
+              headers: ownerHeaders,
+              data: command.input,
+            });
+            expect([200, 201, 404]).toContain(response.status());
+            return response.status() !== 404;
+          },
+          {
+            timeout: 45_000,
+            message: "Wait for the accepted membership recovery to reach the current source",
+          },
+        )
+        .toBe(true);
+      const path = command.path;
+      const proposal = await get(`${path}/proposal-receipt`);
+      expect(proposal.input).toEqual(command.input);
+      expect(proposal.prepared_by).toBe(fixture.owner);
       if (!run.commands.inactivate)
         expect((await get(path)).link.status).toBe("provisional_active");
       await put("inactivate", `${staff}?directory_context=v1`, {

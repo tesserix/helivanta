@@ -27,6 +27,9 @@ implies therapeutic equivalence or authorizes dispensing. A performance fix must
 preserve current publication, exact same-ingredient filtering, scoped API
 admission, source-version adoption and the source lock through the outlet commit.
 The [published-key projection design](2026-12-06-medicine-published-search-projection.md)
-is the proposed continuation. It is unimplemented, with new regression-first
-publication/ACL cases awaiting hosted execution. Licensed content and qualified
+is implemented in draft #2062 at `14f99827`. New regression-first
+publication/ACL/upgrade cases and the actual improved reader plan still await
+hosted verification. The unchanged owner bound additionally covers the derived
+product-key table; no passing improvement is inferred from implementation.
+Licensed content and qualified
 clinical/full supported-model acceptance remain open.

@@ -19,7 +19,7 @@ func TestOutletCatalogueQueriesUseBoundedIndexedCandidates(t *testing.T) {
 	file.Products[123].GTIN = &barcode
 	s.publish(t, file)
 	require.NoError(t, s.db.WithAdmin(t.Context(), func(tx *gorm.DB) error {
-		return tx.Exec(`ANALYZE drugmaster_releases; ANALYZE drugmaster_molecules; ANALYZE drugmaster_formulations; ANALYZE drugmaster_formulation_versions; ANALYZE drugmaster_formulation_ingredients; ANALYZE drugmaster_products; ANALYZE drugmaster_product_versions`).Error
+		return tx.Exec(`ANALYZE drugmaster_releases; ANALYZE drugmaster_molecules; ANALYZE drugmaster_formulations; ANALYZE drugmaster_formulation_versions; ANALYZE drugmaster_formulation_ingredients; ANALYZE drugmaster_products; ANALYZE drugmaster_product_versions; ANALYZE drugmaster_published_product_search; ANALYZE drugmaster_published_molecule_search`).Error
 	}))
 	var leakproof, rls, forced bool
 	require.NoError(t, s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
@@ -118,14 +118,16 @@ func TestOutletCatalogueQueriesUseBoundedIndexedCandidates(t *testing.T) {
 			seenLargeOwner, seenTrigram := false, false
 			var inspect func(cataloguePlanNode)
 			inspect = func(n cataloguePlanNode) {
-				if n.Index == "drugmaster_product_search_trigram" || n.Index == "drugmaster_molecule_search_trigram" {
+				if n.Index == "drugmaster_published_product_trigram" || n.Index == "drugmaster_published_molecule_trigram" {
 					seenTrigram = true
 				}
 				if n.Relation == "drugmaster_products" || n.Relation == "drugmaster_product_versions" {
 					seenLargeOwner = true
+				}
+				if n.Relation == "drugmaster_products" || n.Relation == "drugmaster_product_versions" || n.Relation == "drugmaster_published_product_search" {
 					work := (n.Rows + n.Filtered + n.Rechecked) * n.Loops
 					t.Logf("reader=%s node=%s relation=%s index=%s rows=%g loops=%g filtered=%g hits=%g", role, n.Kind, n.Relation, n.Index, n.Rows, n.Loops, n.Filtered, n.Hits)
-					require.LessOrEqual(t, work, float64(1000), "a selective pick must not visit the entire 100,000-pack owner table")
+					require.LessOrEqual(t, work, float64(1000), "a selective pick must not visit the entire 100,000-pack owner or candidate table")
 				}
 				for _, child := range n.Plans {
 					inspect(child)

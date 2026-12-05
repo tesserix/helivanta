@@ -1,6 +1,7 @@
-# Published medicine search keys — proposed continuation
+# Published medicine search keys
 
-Status: regression-first design under #2065/#1990; not implemented or deployed.
+Status: implemented in draft #2062 at `14f99827`, with acceptance tests in
+#2065/#1990. Not verified, accepted or deployed.
 The measured failure and unchanged acceptance bound are recorded in the
 [runtime-reader baseline](2026-12-06-medicine-catalogue-plan-baseline.md).
 
@@ -49,7 +50,8 @@ release rules continue to serialize decisions and protect adoption.
 
 ## Query and migration
 
-Only candidate lookup changes to the derived tables. Prefix and trigram indexes
+Only approximate candidate lookup changes to the derived tables. Default prefix
+and GTIN candidate queries retain their existing paths. Prefix and trigram indexes
 belong to their copied keys; the runtime reader must use these indexes under the
 unchanged actual-query EXPLAIN and owner-tuple bound. Exact GTIN remains exact.
 Threshold 0.4 remains transaction-local and is restored on success and failure.
@@ -61,11 +63,14 @@ Backfill cannot use disabled RLS or an application-accessible privileged helper.
 Verify upgrade from the shipped 0001–0003 state with already published content,
 not just fresh schema creation. Historical shipped migrations remain unchanged.
 
-The existing 0004/0005 additions are unmerged drafts, with no production execution
-authorized or performed. Reconcile their index targets with the final design
-before merge; do not ship duplicate unused GIN indexes. Canonical registry output
-must be regenerated in hosted validation. Any production migration still needs
-the separately required concrete preflight and named approval.
+Fetched main has only shipped migrations 0001–0003; they are unchanged. Draft
+0004 installs the extension, draft 0005 now creates/backfills the published-key
+tables, and draft 0006 builds their GIN indexes concurrently. This replaces the
+ineffective, unmerged raw-table GIN targets before the similarity PR can merge;
+no duplicate unused GIN indexes are introduced. No production migration is
+authorized or performed. Canonical registry output must be regenerated in hosted
+validation. Any production migration still needs the separately required concrete
+preflight and named approval.
 
 ## Evidence required before acceptance
 
@@ -77,8 +82,15 @@ the separately required concrete preflight and named approval.
 - Existing current/stale name, date, recall, GTIN, same-ingredient strength,
   version-pinned adoption, foreign-scope and source-lock tests remain green.
 - The unchanged 100,000-pack reader plan uses the intended derived-key trigram
-  indexes and visits at most 1,000 tuples per large owner node. Approver plans
-  remain diagnostic only. Do not relabel individual timings as p95 acceptance.
+  indexes and visits at most 1,000 tuples per large owner node. The same bound
+  additionally covers the derived product-key table, so moving a full scan cannot
+  satisfy acceptance. Approver plans remain diagnostic only. Do not relabel
+  individual timings as p95 acceptance.
 - Actual Global API/component/browser checks and protected required checks pass
   on the current stack heads. Full clinical, import, licensed dataset and
   supported-model acceptance remains separate and open.
+
+The original hosted 100,000-row scan supplies the observed failing regression
+for this performance implementation. New publication/ACL/backfill tests were
+committed before implementation but have not yet executed; their passing results
+cannot be inferred from the design, SQL inspection or that performance failure.

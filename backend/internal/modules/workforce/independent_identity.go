@@ -29,6 +29,9 @@ const PermIndependentLoginReview authz.Permission = "workforce.independent_login
 //go:embed independent_identity.sql
 var independentIdentitySchema string
 
+//go:embed independent_provisional_links.sql
+var independentProvisionalLinksSchema string
+
 func registerIndependentIdentityRoutes(r *platform.Router, h *handlers) {
 	for _, kind := range []string{pharmacyEstablishmentKind, supplierEstablishmentKind} {
 		family := r.Group("/workforce/" + map[string]string{"pharmacy": "pharmacies", "supplier": "suppliers"}[kind])
@@ -198,7 +201,7 @@ func (h *handlers) proposeIndependentLink(c *gin.Context) {
 		return
 	}
 	created := false
-	err = h.independentTransaction(c, p, root, staffID, "manage", func(tx *gorm.DB, person staff) error {
+	create := func(tx *gorm.DB, person staff, admission *provisionalAdmission) error {
 		view, err := loadIndependentLink(tx, p, root, staffID, id)
 		if err == nil {
 			result = independentProposal(view)
@@ -213,8 +216,30 @@ func (h *handlers) proposeIndependentLink(c *gin.Context) {
 		if person.Version != in.ExpectedStaffVersion || person.EmploymentStatus != "active" {
 			return errLoginLinkConflict
 		}
-		if err := tx.Exec(`INSERT INTO workforce_login_links(tenant_id,hospital_id,staff_id,id,subject,status,version,proposed_by_subject,proposal_reason,actor_subject,reason,independent_staff_version)VALUES(?,?,?,?,?,'pending',1,?,?,?,?,?)`, p.TenantID, root.id, staffID, id, in.Subject, p.Subject, in.Reason, p.Subject, in.Reason, in.ExpectedStaffVersion).Error; err != nil {
+		mode := "independent_review"
+		if admission != nil {
+			mode = "single_owner_provisional"
+			if err := tx.Exec(`SELECT set_config('app.workforce_login_provisional_authority',?,true)`, admission.proof).Error; err != nil {
+				return err
+			}
+		}
+		if err := tx.Exec(`INSERT INTO workforce_login_links(tenant_id,hospital_id,staff_id,id,subject,status,version,proposed_by_subject,proposal_reason,actor_subject,reason,independent_staff_version,authorization_mode)VALUES(?,?,?,?,?,'pending',1,?,?,?,?,?,?)`, p.TenantID, root.id, staffID, id, in.Subject, p.Subject, in.Reason, p.Subject, in.Reason, in.ExpectedStaffVersion, mode).Error; err != nil {
 			return err
+		}
+		if admission != nil {
+			if err := tx.Exec(`SELECT set_config('app.workforce_login_link_command','provisional',true)`).Error; err != nil {
+				return err
+			}
+			updated := tx.Exec(`UPDATE workforce_login_links SET status='active',version=2,actor_subject=?,reason=? WHERE tenant_id=? AND hospital_id=? AND staff_id=? AND id=? AND status='pending' AND version=1`, p.Subject, in.Reason, p.TenantID, root.id, staffID, id)
+			if updated.Error != nil {
+				return updated.Error
+			}
+			if updated.RowsAffected != 1 {
+				return errLoginLinkConflict
+			}
+			if err := admission.record(); err != nil {
+				return err
+			}
 		}
 		view, err = loadIndependentLink(tx, p, root, staffID, id)
 		if err != nil {
@@ -223,7 +248,11 @@ func (h *handlers) proposeIndependentLink(c *gin.Context) {
 		result = independentProposal(view)
 		created = true
 		return h.publishLoginLink(tx, p, root.id, loginLink(view.Link))
-	})
+	}
+	handled, err := h.proposeProvisionalAccountLink(c, p, root, staffID, id, in.Subject, create)
+	if !handled {
+		err = h.independentTransaction(c, p, root, staffID, "manage", func(tx *gorm.DB, person staff) error { return create(tx, person, nil) })
+	}
 	if err != nil {
 		independentError(c, err)
 		return
@@ -354,13 +383,15 @@ func (h *handlers) decideIndependentLink(c *gin.Context) {
 	err := h.independentTransaction(c, p, root, staffID, "", func(tx *gorm.DB, _ staff) error {
 		var err error
 		result, err = readIndependentCommand(tx, p, root, staffID, linkID, id)
-		return err
+		if err != nil {
+			return err
+		}
+		if result.Input != in {
+			return errLoginLinkConflict
+		}
+		return loginLinkReadAudit(tx, p, root.id, id, "independent_command_replay")
 	})
 	if err == nil {
-		if result.Input != in {
-			independentError(c, errLoginLinkConflict)
-			return
-		}
 		respond.OK(c, result)
 		return
 	}
@@ -376,6 +407,10 @@ func (h *handlers) decideIndependentLink(c *gin.Context) {
 	})
 	if err != nil {
 		independentError(c, err)
+		return
+	}
+	if command == "review" && (current.Link.Subject == p.Subject || current.Link.ProposedBySubject == p.Subject) {
+		independentError(c, errLoginLinkConflict)
 		return
 	}
 	if in.Decision == "approve" && !h.independentCandidate(c, p, current.Link.Subject) {
@@ -403,7 +438,7 @@ func (h *handlers) decideIndependentLink(c *gin.Context) {
 		}
 		row := view.Link
 		next := map[string]string{"approve": "active", "reject": "rejected", "withdraw": "withdrawn", "revoke": "revoked"}[in.Decision]
-		if next == "" || row.Version != in.ExpectedVersion || (row.Status != "pending" && (row.Status != "active" || next != "revoked")) {
+		if next == "" || row.Version != in.ExpectedVersion || !loginLinkTransition(row.Status, next) {
 			return errLoginLinkConflict
 		}
 		if command == "review" && (row.Subject == p.Subject || row.ProposedBySubject == p.Subject) {

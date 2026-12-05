@@ -332,6 +332,12 @@
         "binding": "required"
       },
       {
+        "name": "employer_kind",
+        "type": "string",
+        "enum": ["hospital", "pharmacy", "supplier"],
+        "optional": true
+      },
+      {
         "name": "employer_id",
         "type": "uuid",
         "binding": "required"

@@ -6731,6 +6731,11 @@
       "method": "POST",
       "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/cancellation",
       "capability": "staff_login_invitations"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/operating-readiness",
+      "capability": "pharmacy_setup"
     }
   ],
   "pages": [
@@ -7263,6 +7268,10 @@
     {
       "key": "staff.sign_in.invitations",
       "capability": "staff_login_invitations"
+    },
+    {
+      "key": "pharmacy.setup_readiness",
+      "capability": "pharmacy_setup"
     }
   ],
   "models": {

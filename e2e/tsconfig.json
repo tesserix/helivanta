@@ -9,6 +9,7 @@
     "playwright.compose.config.ts",
     "tests/**/*.ts",
     "playwright.local-qa.config.ts",
+    "playwright.local-evidence.config.ts",
     "local-qa/**/*.ts",
     "playwright.emergency.config.ts",
     "emergency-intake/**/*.ts",

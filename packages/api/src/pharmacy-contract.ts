@@ -1304,3 +1304,54 @@ export const pharmacyWardIndentIssueSummarySchema = z
     sale_date: z.string().regex(new RegExp("^\\d{4}-\\d{2}-\\d{2}$"), "Use the required format."),
   })
   .strict();
+
+export const outletSetupCheckSchema = z
+  .object({
+    code: z.enum(["business_setup", "retail_licence", "professional_authority"]),
+    status: z.enum(["ready", "blocked", "unknown"]),
+    reason: z.enum([
+      "business_profile_recorded",
+      "business_profile_missing",
+      "retail_licence_in_force",
+      "retail_licence_missing",
+      "professional_source_unverified",
+    ]),
+  })
+  .strict();
+
+export const outletSetupReadinessSchema = z
+  .object({
+    tenant_id: z
+      .string()
+      .guid()
+      .refine(
+        (value) => value !== "00000000-0000-0000-0000-000000000000",
+        "Choose a valid hospital reference.",
+      ),
+    outlet_id: z
+      .string()
+      .guid()
+      .refine(
+        (value) => value !== "00000000-0000-0000-0000-000000000000",
+        "Choose a valid hospital reference.",
+      ),
+    evaluated_at: z
+      .string()
+      .min(20)
+      .max(40, "Use at most 40 characters.")
+      .datetime({ offset: true, message: "Use a valid date and time with a timezone." }),
+    business_profile_version: z.number().int().min(0).max(9007199254740991),
+    checks: z.array(outletSetupCheckSchema).min(3).max(3),
+    next_steps: z
+      .array(
+        z.enum([
+          "complete_business_profile",
+          "review_licence_evidence",
+          "obtain_current_professional_authority",
+          "contact_setup_manager",
+        ]),
+      )
+      .min(1)
+      .max(3),
+  })
+  .strict();

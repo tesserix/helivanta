@@ -3744,6 +3744,80 @@
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
         }
       ]
+    },
+    {
+      "name": "OutletSetupCheck",
+      "schema": "outletSetupCheckSchema",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "enum": ["business_setup", "retail_licence", "professional_authority"]
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "enum": ["ready", "blocked", "unknown"]
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "enum": [
+            "business_profile_recorded",
+            "business_profile_missing",
+            "retail_licence_in_force",
+            "retail_licence_missing",
+            "professional_source_unverified"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "OutletSetupReadiness",
+      "schema": "outletSetupReadinessSchema",
+      "fields": [
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "uuid_any": true
+        },
+        {
+          "name": "outlet_id",
+          "type": "uuid",
+          "uuid_any": true
+        },
+        {
+          "name": "evaluated_at",
+          "type": "string",
+          "format": "datetime",
+          "min": 20,
+          "max": 40
+        },
+        {
+          "name": "business_profile_version",
+          "type": "int64",
+          "min": 0,
+          "max": 9007199254740991
+        },
+        {
+          "name": "checks",
+          "type": "[]OutletSetupCheck",
+          "min": 3,
+          "max": 3
+        },
+        {
+          "name": "next_steps",
+          "type": "[]string",
+          "min": 1,
+          "max": 3,
+          "enum": [
+            "complete_business_profile",
+            "review_licence_evidence",
+            "obtain_current_professional_authority",
+            "contact_setup_manager"
+          ]
+        }
+      ]
     }
   ]
 }

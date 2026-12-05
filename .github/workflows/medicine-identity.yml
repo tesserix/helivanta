@@ -6,6 +6,9 @@ on:
       - "apps/shell/components/pharmacy/drug-catalogue-picker*"
       - "apps/shell/components/pharmacy/catalogue-panel*"
       - "contracts/stock-products.json"
+      - "contracts/pharmacy.json"
+      - "packages/api/src/pharmacy-template-contract.test.ts"
+      - "backend/internal/modules/pharmacy/catalogue_template*"
       - "packages/api/src/stock-product-contract*"
       - "packages/api/package.json"
       - "packages/ui/src/select*"
@@ -29,6 +32,21 @@ concurrency:
   group: medicine-identity-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  template-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Exact template intent, quantities and strict request boundary
+        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-template-contract.test.ts
+      - name: Canonical contract parity
+        run: node scripts/generate-pharmacy-contract.mjs --check
   pack-selection:
     runs-on: ubuntu-latest
     timeout-minutes: 20

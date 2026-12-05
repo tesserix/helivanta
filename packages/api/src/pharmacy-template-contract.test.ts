@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { pharmacyCatalogueTemplateInputSchema } from "./pharmacy-contract";
+
+const product = "0199e000-0000-7000-8000-000000000001";
+const input = () => ({
+  expected_version: 0,
+  name: "Synthetic dressing preparation",
+  state: "active",
+  surgery_kit: false,
+  effective_from: "2026-12-07",
+  reason: "Synthetic configuration acceptance",
+  lines: [
+    {
+      kind: "product",
+      product_id: product,
+      product_version: 1,
+      quantity_units: 2,
+      unit_of_issue: "piece",
+    },
+  ],
+});
+
+describe("outlet template command contract", () => {
+  it("retains explicit issue quantities and a false kit indicator", () => {
+    expect(pharmacyCatalogueTemplateInputSchema.parse(input())).toEqual(input());
+  });
+
+  it("represents a generic intent with a pinned anchor, never a free-text medicine", () => {
+    const value = input();
+    value.lines[0].kind = "generic";
+    expect(pharmacyCatalogueTemplateInputSchema.parse(value)).toEqual(value);
+    expect(
+      pharmacyCatalogueTemplateInputSchema.safeParse({
+        ...value,
+        lines: [{ kind: "generic", generic_name: "unverified", quantity_units: 1 }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it.each([0, -1, 1.5, 1_000_000_001, Number.MAX_SAFE_INTEGER + 1])(
+    "rejects invalid issue quantity %s",
+    (quantity_units) => {
+      const value = input();
+      value.lines[0].quantity_units = quantity_units;
+      expect(pharmacyCatalogueTemplateInputSchema.safeParse(value).success).toBe(false);
+    },
+  );
+
+  it("bounds the line count and requires explicit version, kit and unit fields", () => {
+    const valid = input();
+    for (const key of ["expected_version", "surgery_kit", "effective_from"] as const) {
+      const { [key]: omitted, ...value } = valid;
+      void omitted;
+      expect(pharmacyCatalogueTemplateInputSchema.safeParse(value).success).toBe(false);
+    }
+    for (const count of [0, 101]) {
+      expect(
+        pharmacyCatalogueTemplateInputSchema.safeParse({
+          ...valid,
+          lines: Array.from({ length: count }, () => valid.lines[0]),
+        }).success,
+      ).toBe(false);
+    }
+    const { unit_of_issue: omitted, ...line } = valid.lines[0];
+    void omitted;
+    expect(
+      pharmacyCatalogueTemplateInputSchema.safeParse({ ...valid, lines: [line] }).success,
+    ).toBe(false);
+  });
+
+  it.each(["2026-02-30", "2026-12-07T00:00:00Z", "yesterday"])(
+    "rejects a non-calendar effective date %s",
+    (effective_from) => {
+      expect(
+        pharmacyCatalogueTemplateInputSchema.safeParse({ ...input(), effective_from }).success,
+      ).toBe(false);
+    },
+  );
+
+  it("rejects injected authority, free-text identity and implicit conversions", () => {
+    for (const extra of [
+      { tenant_id: product },
+      { approved_by: "forged" },
+      { clinical_authority: "approved" },
+    ]) {
+      expect(pharmacyCatalogueTemplateInputSchema.safeParse({ ...input(), ...extra }).success).toBe(
+        false,
+      );
+    }
+    for (const extra of [{ pack_size: 10 }, { dose: "one daily" }, { brand_name: "unverified" }]) {
+      expect(
+        pharmacyCatalogueTemplateInputSchema.safeParse({
+          ...input(),
+          lines: [{ ...input().lines[0], ...extra }],
+        }).success,
+      ).toBe(false);
+    }
+  });
+});

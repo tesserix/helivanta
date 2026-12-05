@@ -47,9 +47,10 @@ commands, including explicitly enabled password/MFA recovery fixtures. Repeated
 bootstrap restores only the dedicated native password-recovery account after that
 test changes its password. Restoration requires the exact local issuer, explicit
 fixture opt-in and live account/organization ownership proof; other login failures
-remain errors. Native Staff MFA tests clear only their two exact synthetic
-subjects after verifying live identity and organization ownership, so a previous
-run cannot leave an unknown authenticator on the next run.
+remain errors. Native Staff MFA tests create a fresh synthetic subject per run through the
+local identity API, verify its organization ownership and enroll it through the
+application membership API. Prior subjects, Staff links and recovery audit history
+remain intact.
 
 The identity adapter, APIs and Global APIs share a small dedicated app-network
 container's network namespace, similar to a pod. This preserves the owner's

@@ -30,7 +30,7 @@ const environment = path.join(root, ".e2e-web/payments.env");
 const qrs = new Map();
 const byIntent = new Map();
 // Keep provider references unique across runs against a persistent local DB.
-let sequence = BigInt(`0x${randomBytes(12).toString("hex")}`) << 32n;
+let sequence = BigInt(`0x${randomBytes(8).toString("hex")}`) << 32n;
 let started = false;
 
 function cleanup() {

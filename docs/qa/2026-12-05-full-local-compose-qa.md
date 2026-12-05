@@ -65,6 +65,29 @@ No retries were enabled. Failures were retained and investigated individually.
 - Launcher readiness now tolerates a bounded API startup delay after container
   readiness. Private per-run/per-phase output preserves earlier failure evidence.
 
+## Focused reruns
+
+`acceptance-1q8eHM`: stock selection and enrollment corrections passed; main
+selection had 11 passed and 2 payment failures. QR creation succeeded, but the
+first random namespace exceeded the 40-character synthetic RRN storage bound.
+The namespace was shortened to stay within that contract.
+
+`acceptance-Z1RVP1`: all 3 payment-return cases passed, including both verified
+UPI/refund paths, against the retained database and freshly restarted provider.
+Native MFA setup was still being corrected in this run; its 2 failures remain
+recorded. `acceptance-lqHjup` subsequently passed hospital native recovery and
+account lockout; pharmacy membership setup returned 503 and was not counted as a
+pass. `acceptance-swZk9O` then passed all 3 native cases, including independent pharmacy
+MFA recovery, hospital security-key recovery and account lockout. The pharmacy
+identity projection needed a bounded setup wait with the same idempotent
+enrollment command; application access was granted only after the real API
+returned 202.
+
+Across the full run and focused reruns, all 5 corrected failed cases now pass.
+This is **136 passing cases, 1 remaining admission failure and 1 intentional
+live-production skip** across the suite. It is not a single clean full-suite rerun
+after all corrections. All original failure evidence remains retained.
+
 ## Remaining admission blocker
 
 Fresh independent retail workspace submission returns **403**, where the real

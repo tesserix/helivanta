@@ -1,8 +1,9 @@
 # Published medicine search keys
 
 Status: implemented in draft #2062, with acceptance tests in #2065/#1990.
-Boundary and backfill cases passed before current-version query correction
-`b2fc99f7`; its complete bounded-plan acceptance remains pending. Not deployed.
+Boundary, backfill and bounded-reader cases passed with current-version query
+correction `b2fc99f7`, including integrated head `c773bbd1`. Required merge checks
+remain pending after the test-fixture correction described below. Not deployed.
 The measured failure and unchanged acceptance bound are recorded in the
 [runtime-reader baseline](2026-12-06-medicine-catalogue-plan-baseline.md).
 
@@ -116,4 +117,20 @@ versions at the redundant outer `pv` join. The current query correction reuses
 release ID, status and search key from the same version already selected by the
 date/sequence owner query, removing that duplicate join. Public models, source
 policies and all existing selection/authorization conditions remain unchanged.
-Both the corrected runtime-reader plans and fresh integrated checks are required.
+Corrected plan job 145753933508/run 47545772625 passed all four unchanged
+100,000-pack runtime-reader assertions; the maximum large-node tuple count was 51. Integrated source job 145754331664/run 47545901001 also passed the full
+Global API/source/wire suite, publication/rollback/ACL, directed-write denial,
+shipped-schema upgrade/backfill, nine-table forced-RLS/read-only and pooled
+threshold-restoration cases. Contract generation/check/no-drift passed in jobs
+145753239139 and 145754331548. Actual logs were inspected. See the linked
+baseline for individual synthetic timings and their limits.
+
+Broad Go job 145759940596/run 47545547642 then correctly failed the existing
+privileged-pool architecture guard: the new threshold failure fixture called
+the application database's administrative method. Commit `27af34a5` moves only
+the fixed table-privilege revocation into isolated container test infrastructure,
+restricted to harness database names. The real application reader still proves
+SELECT is absent, reports unavailable and restores the same pooled session's
+threshold. The guard and its allowlists are unchanged, and both privileged-pool
+guards now also run in focused acceptance. Fresh exact-head checks are required
+before merge; the earlier green suites do not establish the fixture fix.

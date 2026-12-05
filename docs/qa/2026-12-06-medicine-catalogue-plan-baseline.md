@@ -38,8 +38,17 @@ owner versions, failing the unchanged tuple bound. Both full logs were inspected
 Draft `b2fc99f7` carries the selected current version's internal release/search
 keys through the shared owner projection and removes that second version-table
 join. It retains current-date/sequence selection, source policies, active status,
-name/ingredient filters, ranking and public response models. Its passing plan is
-not yet established. The unchanged owner bound additionally covers the derived
+name/ingredient filters, ranking and public response models. Hosted source job
+145753933508/run 47545772625, with merge checkout `f441382` containing head
+`131c44ee`, passed all four unchanged runtime-reader plan assertions. Prefix,
+similar brand, similar ingredient and GTIN executed in 0.692, 15.392, 25.459 and
+0.301 ms respectively. The maximum large-node tuple count, including index
+rechecks and filtered rows, was 51; neither similarity case used a large
+sequential scan, and both used the intended trigram indexes. These are individual
+synthetic executions, not production or p95 acceptance. The integrated source
+job 145754331664/run 47545901001 also passed these assertions and the complete
+Global API/source/wire suite on merge checkout `edceb0c` containing `c773bbd1`.
+The unchanged owner bound additionally covers the derived
 product-key table. No planner flag, arbitrary candidate cap or weaker assertion
 is introduced. Licensed content and qualified
 clinical/full supported-model acceptance remain open.

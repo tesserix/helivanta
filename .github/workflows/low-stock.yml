@@ -10,6 +10,7 @@ on:
       - "backend/internal/release/**"
       - "backend/internal/globalapi/low_stock*"
       - "apps/shell/components/pharmacy/low-stock*"
+      - "apps/shell/components/pharmacy/consumption-evidence*"
       - "apps/shell/components/pharmacy/pharmacy-workspace*"
       - "apps/shell/app/(workspace)/pharmacy/low-stock/**"
       - "packages/api/src/pharmacy-reorder*"

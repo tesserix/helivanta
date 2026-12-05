@@ -18,6 +18,20 @@ const signalPatterns = [
   ["database_missing", /database .* does not exist/i],
   ["database_authentication", /password authentication failed/i],
 ];
+const nodeErrorCodes = [
+  "ENOENT",
+  "ENOTFOUND",
+  "EACCES",
+  "EPERM",
+  "ECONNREFUSED",
+  "EHOSTUNREACH",
+  "ETIMEDOUT",
+  "EADDRINUSE",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_HEADERS_TIMEOUT",
+  "UND_ERR_BODY_TIMEOUT",
+  "ERR_INVALID_URL",
+];
 const sqlStates = new Set(["28P01", "42501", "42P01", "3D000", "23505", "08006", "53300", "57P03"]);
 export function summarizeBootstrap(log = "") {
   const text = typeof log === "string" ? log.slice(-2 * 1024 * 1024) : "";
@@ -49,7 +63,8 @@ export function summarizeBootstrap(log = "") {
   const signals = signalPatterns.filter(([, pattern]) => pattern.test(text)).map(([name]) => name);
   if (httpStatuses.length) signals.push("http_failure");
   if (/SQLSTATE/.test(text)) signals.push("sql_failure");
-  return { stage, signals, httpStatuses, sqlStates: states };
+  const errorCodes = nodeErrorCodes.filter((code) => new RegExp(`\\b${code}\\b`).test(text));
+  return { stage, signals, httpStatuses, sqlStates: states, errorCodes };
 }
 export const diagnosticServices = [
   "postgres",

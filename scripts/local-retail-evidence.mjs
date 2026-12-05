@@ -112,7 +112,7 @@ try {
       cwd: source,
       env: environment,
       stdio: ["ignore", fd, fd],
-      timeout: 360_000,
+      timeout: 480_000,
       killSignal: "SIGTERM",
     },
   );

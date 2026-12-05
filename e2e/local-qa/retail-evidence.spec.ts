@@ -5,8 +5,9 @@ import { freshNativeRetailOwner, startNativeRetailSignup } from "./support/retai
 
 test("fresh retail owner retains scanned licence bytes without self-review authority", async ({
   page,
+  browser,
 }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(420_000);
   await startNativeRetailSignup(page);
   const account = await freshNativeRetailOwner(page);
   await page.getByRole("button", { name: "Open TEST-MAIN", exact: true }).click();
@@ -102,4 +103,29 @@ test("fresh retail owner retains scanned licence bytes without self-review autho
     status: "unknown",
     reason: "professional_source_unverified",
   });
+  const otherContext = await browser.newContext({ baseURL: "http://helivanta.localhost:4301" });
+  try {
+    const otherPage = await otherContext.newPage();
+    await startNativeRetailSignup(otherPage);
+    const other = await freshNativeRetailOwner(otherPage);
+    expect(other.tenant).not.toBe(account.tenant);
+    const otherHeaders = {
+      "X-Helivanta-Expected-Tenant": other.tenant,
+      "X-Helivanta-Expected-Subject": other.subject,
+    };
+    const filePath = `${licencePath}/evidence/${evidence[0].id}/content`;
+    for (const path of [`${licencePath}/evidence`, filePath]) {
+      const foreign = await otherPage.request.get(path, { headers: otherHeaders });
+      expect(
+        foreign.status(),
+        "Another genuine retail owner must not discover retained licence files",
+      ).toBe(404);
+      expect(await foreign.text()).not.toContain("TEST-native-licence.png");
+    }
+    const forged = await otherPage.request.get(filePath, { headers });
+    expect(forged.status(), "Forged account assertions cannot authorize a foreign file").toBe(404);
+    expect(await forged.text()).not.toContain("TEST-native-licence.png");
+  } finally {
+    await otherContext.close();
+  }
 });

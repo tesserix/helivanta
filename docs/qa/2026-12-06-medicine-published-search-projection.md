@@ -1,0 +1,84 @@
+# Published medicine search keys — proposed continuation
+
+Status: regression-first design under #2065/#1990; not implemented or deployed.
+The measured failure and unchanged acceptance bound are recorded in the
+[runtime-reader baseline](2026-12-06-medicine-catalogue-plan-baseline.md).
+
+## Boundary and ownership
+
+Drugmaster remains the sole owner of source identity, publication and facts.
+Pharmacy consumes its current published pack contract through the Global API;
+the outlet editor, source-version check and publication lock remain unchanged.
+Approximate spelling provides candidates, not equivalence or clinical authority.
+No route, permission, event payload or licensed-content right changes.
+
+Two derived owner tables contain only published search keys and identifiers:
+
+| Table                                  | Columns                                              | Meaning                                                    |
+| -------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------- |
+| `drugmaster_published_product_search`  | `version_id` primary key, `product_id`, `search_key` | Key copied from an immutable published product version     |
+| `drugmaster_published_molecule_search` | `molecule_id` primary key, `search_key`              | Key copied from a molecule used by a published formulation |
+
+These tables contain no stock, price, patient data, clinical classification or
+independent master record. They preserve all previously published keys; current
+date, version, active status, formulation, ingredient strength and name matching
+are still rechecked against the protected owners before ordering and the 21-row
+lookahead. A superseded name can nominate an ID but cannot satisfy current-name
+matching. Filters must precede the limit; arbitrary candidate caps are refused.
+
+## Publication and security
+
+The release's existing one-way `staged` to `published` transition populates the
+keys with an invoker-rights trigger in the same transaction. A publication or
+outbox failure rolls back both facts and keys. Rejected/staged content contributes
+no keys. A molecule introduced by a different release becomes searchable only
+when published ingredients reference it, matching the existing read policy.
+
+The application can select published keys but cannot insert, update, delete or
+truncate them. The stager cannot write them. The existing approver needs insert
+for publication; an insert guard verifies each identifier/key against the actual
+published source row or published ingredient use. The guard rejects fabricated
+and unpublished entries before uniqueness checks. Updates, deletes and truncation
+are forbidden. Public privileges are revoked. No definer helper, role elevation,
+new bypass role or leakproof declaration is introduced.
+
+Published-only keys intentionally need no row policy: their entire contents are
+already readable to the application under the owner's existing policies. All
+authoritative tables retain forced RLS. Publication's source lock and immutable
+release rules continue to serialize decisions and protect adoption.
+
+## Query and migration
+
+Only candidate lookup changes to the derived tables. Prefix and trigram indexes
+belong to their copied keys; the runtime reader must use these indexes under the
+unchanged actual-query EXPLAIN and owner-tuple bound. Exact GTIN remains exact.
+Threshold 0.4 remains transaction-local and is restored on success and failure.
+
+Backfill must run transactionally from already published versions and published
+ingredient use. The migration owner is also bound by forced RLS: any temporary
+read policies must be limited to that role and removed in the same transaction.
+Backfill cannot use disabled RLS or an application-accessible privileged helper.
+Verify upgrade from the shipped 0001–0003 state with already published content,
+not just fresh schema creation. Historical shipped migrations remain unchanged.
+
+The existing 0004/0005 additions are unmerged drafts, with no production execution
+authorized or performed. Reconcile their index targets with the final design
+before merge; do not ship duplicate unused GIN indexes. Canonical registry output
+must be regenerated in hosted validation. Any production migration still needs
+the separately required concrete preflight and named approval.
+
+## Evidence required before acceptance
+
+- New regression-first cases: empty projections after staging, rollback after
+  publication update, atomic successful publication, rejected-content exclusion,
+  fabricated/unpublished-key denial and application/stager write restrictions.
+- Upgrade/backfill preserves already published keys without exposing drafts;
+  invalid writes and rollback cannot leave partial or writable projections.
+- Existing current/stale name, date, recall, GTIN, same-ingredient strength,
+  version-pinned adoption, foreign-scope and source-lock tests remain green.
+- The unchanged 100,000-pack reader plan uses the intended derived-key trigram
+  indexes and visits at most 1,000 tuples per large owner node. Approver plans
+  remain diagnostic only. Do not relabel individual timings as p95 acceptance.
+- Actual Global API/component/browser checks and protected required checks pass
+  on the current stack heads. Full clinical, import, licensed dataset and
+  supported-model acceptance remains separate and open.

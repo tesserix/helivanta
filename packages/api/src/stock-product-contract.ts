@@ -155,6 +155,14 @@ export const CatalogueImportContract = z
     formulation_version_id: identifier,
     currency: z.enum(["INR"]),
     mrp_minor: z.number().int().min(0).max(1000000000000),
+    sku: z
+      .string()
+      .min(1)
+      .max(40, "Use at most 40 characters.")
+      .regex(new RegExp("^[A-Z0-9][A-Z0-9._-]{0,39}$", "u"), "Use a valid identifier.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters.")
+      .nullable()
+      .optional(),
   })
   .strict();
 export type CatalogueImport = z.infer<typeof CatalogueImportContract>;

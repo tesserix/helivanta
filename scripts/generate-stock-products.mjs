@@ -19,6 +19,7 @@ const vocabularies = [
 ];
 const goRules =
   `const CatalogueDecimalPattern=${JSON.stringify(decimalPattern)}\n` +
+  `const CatalogueSKUPattern=${JSON.stringify(contract.models.CatalogueImport.find((field) => field.name === "sku").pattern)}\n` +
   vocabularies
     .map(
       ([goName, , entries]) =>

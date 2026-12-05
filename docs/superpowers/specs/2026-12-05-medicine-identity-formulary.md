@@ -394,4 +394,6 @@ Verify the actual API/readback, duplicate/changed commands, invalid codes and
 foreign scope, alongside desktop/390px and existing automatic-code behavior.
 This continuation supplies an import prerequisite; it does not implement or
 close the full CSV/XLSX, reviewed sign-off, resumable commit or reconciliation
-story. At this regression-first stage, the API and UI changes are not implemented.
+story. The backend command is implemented in draft after the hosted 400-versus-200
+regression. New-head passing evidence and the optional UI field remain pending;
+this is not an available or activated release capability.

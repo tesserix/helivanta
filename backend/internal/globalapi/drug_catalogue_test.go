@@ -97,6 +97,17 @@ func TestOutletMedicineImportThroughGlobalAPIPinsIdentityAndRejectsStaleOrUnauth
 	var result map[string]any
 	require.NoError(t, json.Unmarshal([]byte(first), &result))
 	require.Equal(t, "TEST.MOX-500", result["sku"], "adoption preserves the outlet's chosen local item code atomically with the exact medicine identity")
+	require.JSONEq(t, first, call("PUT", path+"/from-drugmaster", "editor", strings.Replace(command, "TEST.MOX-500", " test.mox-500 ", 1), 200), "normalization recovers the same immutable receipt")
+	for _, invalid := range []string{"", " ", "-BAD", "BAD:CODE", strings.Repeat("A", 41), "药"} {
+		bad := strings.Replace(command, `"sku":"TEST.MOX-500"`, fmt.Sprintf(`"sku":%q`, invalid), 1)
+		call("PUT", root+"/catalogue/products/"+uuid.Must(uuid.NewV7()).String()+"/from-drugmaster", "editor", bad, 400)
+	}
+	var afterInvalid struct {
+		Data []json.RawMessage `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(call("GET", root+"/catalogue/products", "editor", "", 200)), &afterInvalid))
+	require.Len(t, afterInvalid.Data, 1, "invalid local codes have no catalogue effect")
+
 	call("PUT", path+"/from-drugmaster", "editor", strings.Replace(command, "TEST.MOX-500", "TEST.OTHER", 1), 409)
 	call("PUT", path+"/from-drugmaster", "editor", strings.Replace(command, `,"sku":"TEST.MOX-500"`, "", 1), 409)
 
@@ -140,8 +151,14 @@ func TestOutletMedicineImportThroughGlobalAPIPinsIdentityAndRejectsStaleOrUnauth
 	require.NoError(t, json.Unmarshal([]byte(call("GET", search, "editor", "", 200)), &found))
 	require.Len(t, found.Data, 1)
 	require.NotEqual(t, source.VersionID, found.Data[0].VersionID)
-	nextCommand := fmt.Sprintf(`{"version_id":%q,"formulation_version_id":%q,"currency":"INR","mrp_minor":25000}`, found.Data[0].VersionID, found.Data[0].FormulationVersionID)
-	revised := call("PUT", root+"/catalogue/products/"+uuid.Must(uuid.NewV7()).String()+"/from-drugmaster", "editor", nextCommand, 200)
+	nextID := uuid.Must(uuid.NewV7())
+	nextPath := root + "/catalogue/products/" + nextID.String() + "/from-drugmaster"
+	nextCommand := fmt.Sprintf(`{"version_id":%q,"formulation_version_id":%q,"currency":"INR","mrp_minor":25000,"sku":null}`, found.Data[0].VersionID, found.Data[0].FormulationVersionID)
+	duplicate := strings.Replace(nextCommand, `"sku":null`, `"sku":"TEST.MOX-500"`, 1)
+	call("PUT", nextPath, "editor", duplicate, 409)
+	revised := call("PUT", nextPath, "editor", nextCommand, 200)
+	require.Contains(t, revised, `"sku":"DM-`+strings.ToUpper(nextID.String())+`"`, "null retains the existing automatic code")
+	require.JSONEq(t, revised, call("PUT", nextPath, "editor", strings.Replace(nextCommand, `,"sku":null`, "", 1), 200), "omitted and null automatic codes are the same command")
 	require.JSONEq(t, revised, call("GET", barcode, "editor", "", 200), "barcode lookup follows the current published pack version")
 	require.Contains(t, revised, `"pack_size":20`)
 	require.Contains(t, call("GET", path, "editor", "", 200), `"pack_size":10`)

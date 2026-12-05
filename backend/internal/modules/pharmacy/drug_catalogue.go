@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gin-gonic/gin/binding"
@@ -81,6 +82,14 @@ func (h *catalogueHandlers) importDrugProduct(c *gin.Context) {
 		respond.BadRequest(c, errors.New("enter a valid INR pack MRP"))
 		return
 	}
+	sku := strings.ToUpper("DM-" + id.String())
+	if in.Sku != nil {
+		sku = strings.ToUpper(strings.TrimSpace(*in.Sku))
+		if !skuPattern.MatchString(sku) {
+			respond.BadRequest(c, errors.New("enter a 1 to 40 character local item code starting with a letter or digit and using only letters, digits, dots, underscores or hyphens"))
+			return
+		}
+	}
 	var replay *catalogueProduct
 	err := h.transaction(c.Request.Context(), p, outlet, true, func(tx *gorm.DB) error {
 		var rows []catalogueProduct
@@ -98,7 +107,7 @@ func (h *catalogueHandlers) importDrugProduct(c *gin.Context) {
 		if err := json.Unmarshal(revision.Snapshot, &original); err != nil {
 			return err
 		}
-		if original.DrugMaster == nil || original.DrugMaster.VersionID != in.VersionID || original.DrugMaster.FormulationVersionID != in.FormulationVersionID || original.Currency != in.Currency || original.MRPMinor != *in.MrpMinor {
+		if original.DrugMaster == nil || original.DrugMaster.VersionID != in.VersionID || original.DrugMaster.FormulationVersionID != in.FormulationVersionID || original.Currency != in.Currency || original.MRPMinor != *in.MrpMinor || original.SKU != sku {
 			return errCatalogueVersion
 		}
 		replay = &original
@@ -122,7 +131,7 @@ func (h *catalogueHandlers) importDrugProduct(c *gin.Context) {
 			return stockproduct.ErrIneligible
 		}
 		fields := importedProductFields(source, in)
-		fields.SKU = "DM-" + id.String()
+		fields.SKU = sku
 		if !fields.normalize() || binding.Validator.ValidateStruct(&fields) != nil {
 			return stockproduct.ErrIneligible
 		}

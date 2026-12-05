@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { Button, Input } from "@tesserix/web";
@@ -21,6 +21,7 @@ import {
   type PharmacyReorderLevelReceipt,
   type PharmacyScope,
   type PharmacyReorderProduct,
+  type PharmacyLowStockProduct,
 } from "@helivanta/api";
 import {
   Field,
@@ -33,14 +34,22 @@ import {
   useLeaveGuard,
   useZodForm,
 } from "@helivanta/ui";
+import { ConsumptionEvidence } from "./consumption-evidence";
 
 export function LowStockPanel({
   scope,
   canConfigure,
+  canReviewConsumption = false,
+  subject,
 }: {
   scope: PharmacyScope;
   canConfigure: boolean;
+  canReviewConsumption?: boolean;
+  subject?: string;
 }) {
+  const reviewable = canReviewConsumption && !!subject;
+  const [selected, setSelected] = useState<PharmacyLowStockProduct | null>(null);
+  const reviewTrigger = useRef<HTMLButtonElement | null>(null);
   const stock = usePagedQuery(pharmacyKey(scope, "low-stock"), (cursor, signal) =>
     fetchLowStockPage(scope, cursor, signal),
   );
@@ -81,6 +90,7 @@ export function LowStockPanel({
                   <th className="p-2">Available</th>
                   <th className="p-2">Minimum</th>
                   <th className="p-2">Observed</th>
+                  {reviewable && <th className="p-2">Recorded evidence</th>}
                 </tr>
               </thead>
               <tbody>
@@ -102,6 +112,21 @@ export function LowStockPanel({
                         Outlet date: {row.local_date} · {row.time_zone}
                       </span>
                     </td>
+                    {reviewable && (
+                      <td className="p-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          aria-label={`Review sales and returns for ${row.brand_name}`}
+                          onClick={(event) => {
+                            reviewTrigger.current = event.currentTarget;
+                            setSelected(row);
+                          }}
+                        >
+                          Review sales and returns
+                        </Button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -115,6 +140,24 @@ export function LowStockPanel({
           label="Load more warnings"
         />
       </Panel>
+      {reviewable &&
+        subject &&
+        selected &&
+        !stock.error &&
+        !stock.isPending &&
+        stock.items.some((row) => row.id === selected.id) && (
+          <ConsumptionEvidence
+            key={`${scope.tenantId}:${subject}:${scope.pharmacyId}:${scope.outletId}:${selected.id}`}
+            scope={scope}
+            product={selected.id}
+            subject={subject}
+            initialDate={selected.local_date}
+            onClose={() => {
+              setSelected(null);
+              reviewTrigger.current?.focus();
+            }}
+          />
+        )}
       {canConfigure && (
         <LevelChooser
           key={`${scope.tenantId}:${scope.pharmacyId}:${scope.outletId}`}

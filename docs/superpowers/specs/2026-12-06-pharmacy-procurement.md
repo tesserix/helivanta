@@ -95,6 +95,44 @@ the specified outlet/premise timezone and retain the policy/effective version.
 
 ## Replenishment and duplicate demand
 
+### First consumption-evidence slice (#1144)
+
+Add a read-only product observation at
+`GET O/catalogue/reorder-products/{id}/consumption?from=YYYY-MM-DD&through=YYYY-MM-DD`.
+Both dates are required, occur once and delimit 1–90 inclusive outlet-local
+calendar days; unknown query keys and future end dates are rejected. The 90-day
+limit bounds interactive work, not a forecasting or retention policy. The owner
+converts local midnight boundaries using the current outlet timezone, caps the
+open current day at its observation instant, and returns those exact UTC bounds.
+
+The canonical response in `contracts/pharmacy.json` reuses `ReorderProduct` as
+`product` (outlet/product IDs, version, name/SKU/status and issue unit), plus requested dates,
+timezone, observation instant, effective `[window_start_at,window_end_at)` and
+exact nonnegative integer-string `sale_units`, `customer_return_units` and
+`supplier_dispatch_units`. `movement_count` counts only these source kinds.
+Totals derive from immutable outlet movement rows joined to the selected
+product's own batches. They do not copy stock, expose patients or create an order.
+Returns remain separate because returned units enter quarantine. Recorded sales
+are not clinical consumption, and absent unrecorded integrations cannot be
+represented as measured zero consumption.
+
+Keep the API and nested low-stock-page panel under `pharmacy_reports`; reporting
+depends on Stock/Low stock through the existing capability graph. No release
+value or policy changes. Current stock-read and exact outlet authority are
+required; disclosure audit commits before returning any result. The panel
+unmounts on unavailable/transitioning account-bound capability, clears results
+on product/window changes, and shows explicit empty/error/retry states. SDK
+validation binds product, scope, dates, timezone and effective bounds, and keeps
+quantities exact. This is evidence for a purchaser, not an executable suggestion.
+
+No new table or index is planned without query evidence: existing movement
+outlet/time and batch indexes plus the product-batch index bound the read. The
+query has a 10-second request and 8-second SQL budget. Test real PostgreSQL
+aggregation, inclusive local dates/exclusive UTC end, exact quantities, foreign
+scope, malformed windows, audit failure and product/unit provenance; exercise
+the real Global API and rendered release/error/recovery behavior. The proposed
+policy, supplier/on-order and approval slices above remain required.
+
 An approved policy defines consumption window, lead time, safety stock, min/max,
 preferred suppliers and the freshness allowed per input. No numerical defaults
 or model are activated by this document. Reproducible deterministic demand is

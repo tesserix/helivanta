@@ -1288,6 +1288,47 @@ can fetch/stage licensed releases; live vendor activation remains dependent on
 procurement and independent stewardship. #1683 is not complete until an approved
 Indian branded release is evidenced in production.
 
+## Recorded sales and return evidence (candidate #1144 slice)
+
+`GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/reorder-products/:id/consumption?from=YYYY-MM-DD&through=YYYY-MM-DD`
+reads an exact product's recorded stock postings. Both dates occur once, unknown
+or malformed query keys are rejected, and the inclusive window covers 1–90 outlet
+calendar days from 1970 onward, ending no later than the outlet's current date.
+Calendar boundaries use the outlet timezone, including 23/25-hour DST days; the
+current day's exclusive upper bound is the owner observation instant.
+
+Canonical `ConsumptionWindow` / `ConsumptionEvidence` models in
+`contracts/pharmacy.json` generate Go and strict SDK Zod outputs. The response
+reuses the owner `ReorderProduct` as `product`, with its current version, issue
+unit and outlet. It returns exact integer-string `sale_units`,
+`customer_return_units`, `supplier_dispatch_units`, movement count, requested
+dates, local observation date/timezone and effective UTC interval. Only those
+three immutable stock movement kinds are counted. Sales are not clinical
+consumption; returned units are not subtracted because returns enter quarantine.
+Other/unrecorded integrations are not represented as measured zero consumption.
+
+Current stock-read permission and exact outlet access remain required. Protected
+read audit commits before returning the observation; unavailable source, timezone
+or audit yields 503 without partial totals. Missing/invisible product or scope
+returns 404; malformed/future/oversized windows return 400. There is no command,
+order or stock effect. The read has a ten-second request / eight-second SQL
+budget and uses existing product/batch/movement storage, with no migration or
+duplicate stock master. The measured small-fixture EXPLAIN is not capacity proof.
+
+The route and the low-stock page's optional `pharmacy.low_stock.consumption`
+panel are classified under `pharmacy_reports`, preserving its Stock/Low stock
+dependencies. No desired flag value or release eligibility changes. The SDK
+binds response to product/outlet/window and verifies timezone/date/bounds without
+rounding cumulative units. The UI shows named product and separate quantities,
+explicit observation/period, empty/error/retry and current-day states. Editing
+dates clears results; the query is bound to verified account subject and exact
+scope, and unavailable reporting hides/unmounts the panel.
+
+This candidate adds a real demand input. It does not complete #1144 forecasting,
+policy/freshness, on-order/quote/credit inputs, draft realization or automatic
+ordering. Hosted built-browser and native/runtime acceptance remain separately
+required before claiming those outcomes or a release.
+
 ## Outlet reorder levels and low-stock warnings (#1685)
 
 The dedicated `pharmacy_low_stock` capability depends on `pharmacy_setup`.

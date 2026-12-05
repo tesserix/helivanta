@@ -3818,6 +3818,89 @@
           ]
         }
       ]
+    },
+    {
+      "name": "ConsumptionEvidence",
+      "schema": "pharmacyConsumptionEvidenceSchema",
+      "fields": [
+        {
+          "name": "product",
+          "type": "ReorderProduct"
+        },
+        {
+          "name": "from_date",
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "name": "through_date",
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "name": "local_date",
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "name": "time_zone",
+          "type": "string",
+          "min": 1,
+          "max": 100
+        },
+        {
+          "name": "observed_at",
+          "type": "string",
+          "format": "datetime"
+        },
+        {
+          "name": "window_start_at",
+          "type": "string",
+          "format": "datetime"
+        },
+        {
+          "name": "window_end_at",
+          "type": "string",
+          "format": "datetime"
+        },
+        {
+          "name": "sale_units",
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        {
+          "name": "customer_return_units",
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        {
+          "name": "supplier_dispatch_units",
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        {
+          "name": "movement_count",
+          "type": "int64",
+          "min": 0,
+          "max": 9007199254740991
+        }
+      ]
+    },
+    {
+      "name": "ConsumptionWindow",
+      "schema": "pharmacyConsumptionWindowSchema",
+      "fields": [
+        {
+          "name": "from",
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "name": "through",
+          "type": "string",
+          "format": "date"
+        }
+      ]
     }
   ]
 }

@@ -4,6 +4,8 @@ import { NavigationGuardProvider } from "@helivanta/ui";
 import { renderWithProviders } from "@helivanta/api/testing";
 import { focusManager } from "@tanstack/react-query";
 import { LowStockPanel } from "./low-stock-panel";
+import { ConsumptionEvidence } from "./consumption-evidence";
+import { useState } from "react";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 const scope = {
@@ -26,10 +28,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
   focusManager.setFocused(undefined);
 });
-function renderPanel(configure = false) {
+function renderPanel(configure = false, consumption = false) {
   return renderWithProviders(
     <NavigationGuardProvider>
-      <LowStockPanel scope={scope} canConfigure={configure} />
+      <LowStockPanel
+        scope={scope}
+        subject="TEST-reader"
+        canConfigure={configure}
+        canReviewConsumption={consumption}
+      />
     </NavigationGuardProvider>,
   );
 }
@@ -272,4 +279,106 @@ it("refreshes availability explicitly when stock changes outside this page", asy
   const list = within(screen.getByRole("region", { name: "Low stock" }));
   expect(await list.findByText("TEST Medicine")).toBeVisible();
   expect(list.getByText("4 capsule")).toBeVisible();
+});
+
+it("reviews recorded sales and returns separately and recovers a failed evidence read", async () => {
+  let available = false;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("/consumption?"))
+        return available
+          ? json({
+              product,
+              from_date: "2026-11-20",
+              through_date: "2026-11-20",
+              local_date: "2026-11-21",
+              time_zone: "Asia/Kolkata",
+              observed_at: "2026-11-21T00:00:00Z",
+              window_start_at: "2026-11-19T18:30:00Z",
+              window_end_at: "2026-11-20T18:30:00Z",
+              sale_units: "7",
+              customer_return_units: "2",
+              supplier_dispatch_units: "1",
+              movement_count: 3,
+            })
+          : json({ error: "consumption_evidence_unavailable" }, 503);
+      return json(
+        page([
+          {
+            id: product.id,
+            outlet_id: scope.outletId,
+            sku: product.sku,
+            brand_name: product.brand_name,
+            unit_of_issue: product.unit_of_issue,
+            minimum_units: 10,
+            available_units: "4",
+            observed_at: "2026-11-20T00:00:00Z",
+            local_date: "2026-11-20",
+            time_zone: "Asia/Kolkata",
+          },
+        ]),
+      );
+    }),
+  );
+  const { user } = renderPanel(false, true);
+  await user.click(
+    await screen.findByRole("button", { name: "Review sales and returns for TEST Medicine" }),
+  );
+  const evidence = within(
+    await screen.findByRole("region", { name: "Recorded sales and returns" }),
+  );
+  expect(
+    await evidence.findByText("Recorded sales and returns could not be loaded."),
+  ).toBeVisible();
+  available = true;
+  await user.click(evidence.getByRole("button", { name: "Try again" }));
+  expect(await evidence.findByText("7 capsule")).toBeVisible();
+  expect(evidence.getByText("2 capsule")).toBeVisible();
+  expect(
+    evidence.getByText(/not clinical consumption or a purchase recommendation/i),
+  ).toBeVisible();
+  await user.clear(evidence.getByLabelText("From date"));
+  expect(evidence.queryByText("7 capsule")).not.toBeInTheDocument();
+});
+
+it("clears recorded evidence when the verified account subject changes", async () => {
+  const fetch = vi.fn().mockResolvedValue(
+    json({
+      product,
+      from_date: "2026-11-20",
+      through_date: "2026-11-20",
+      local_date: "2026-11-21",
+      time_zone: "Asia/Kolkata",
+      observed_at: "2026-11-21T00:00:00Z",
+      window_start_at: "2026-11-19T18:30:00Z",
+      window_end_at: "2026-11-20T18:30:00Z",
+      sale_units: "7",
+      customer_return_units: "2",
+      supplier_dispatch_units: "1",
+      movement_count: 3,
+    }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  function Accounts() {
+    const [subject, setSubject] = useState("TEST-first");
+    return (
+      <>
+        <button onClick={() => setSubject("TEST-second")}>Switch test account</button>
+        <ConsumptionEvidence
+          scope={scope}
+          product={product.id}
+          subject={subject}
+          initialDate="2026-11-20"
+          onClose={() => {}}
+        />
+      </>
+    );
+  }
+  const { user } = renderWithProviders(<Accounts />);
+  expect(await screen.findByText("7 capsule")).toBeVisible();
+  fetch.mockImplementation(() => new Promise(() => {}));
+  await user.click(screen.getByRole("button", { name: "Switch test account" }));
+  expect(screen.queryByText("7 capsule")).not.toBeInTheDocument();
+  expect(await screen.findByText("Loading recorded sales and returns…")).toBeVisible();
 });

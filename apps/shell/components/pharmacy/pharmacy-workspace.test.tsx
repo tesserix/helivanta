@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { renderWithProviders } from "@helivanta/api/testing";
+import { renderWithProviders, releaseSnapshotForTest } from "@helivanta/api/testing";
 import { NavigationGuardProvider, useConfirmLeave, useLeaveGuard } from "@helivanta/ui";
 import { chooseOption } from "../../test/select";
 import { PharmacyWorkspace } from "./pharmacy-workspace";
@@ -217,6 +217,65 @@ it("shows a scoped low-stock overview and warnings to a reader without opening t
   expect(screen.queryByRole("region", { name: "Configure reorder level" })).not.toBeInTheDocument();
   expect(fetch.mock.calls.some(([url]) => url.includes("/catalogue/products"))).toBe(false);
 });
+
+it.each([true, false])(
+  "keeps recorded consumption under the reporting capability: %s",
+  async (available) => {
+    const base = mockPharmacy("reader").getMockImplementation()!;
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/workspace/release-capabilities"))
+        return new Response(
+          JSON.stringify(
+            releaseSnapshotForTest(
+              { tenantId: "11111111-1111-1111-1111-111111111111", subject: "TEST-editor" },
+              [
+                "team_accounts",
+                "pharmacy_setup",
+                "pharmacy_catalogue",
+                "pharmacy_low_stock",
+                "pharmacy_stock",
+                ...(available ? ["pharmacy_reports"] : []),
+              ],
+            ),
+          ),
+        );
+      if (new URL(url, "http://test.localhost").pathname.endsWith("/stock/low-products"))
+        return new Response(
+          JSON.stringify(
+            page([
+              {
+                id: product.id,
+                outlet_id: outlet,
+                sku: product.sku,
+                brand_name: product.brand_name,
+                unit_of_issue: product.unit_of_issue,
+                minimum_units: 10,
+                available_units: "4",
+                observed_at: "2026-11-20T00:00:00Z",
+                local_date: "2026-11-20",
+                time_zone: "Asia/Kolkata",
+              },
+            ]),
+          ),
+        );
+      return base(url, init);
+    });
+    vi.stubGlobal("fetch", fetch);
+    renderWorkspace("low-stock");
+    expect(await screen.findByText(product.brand_name)).toBeVisible();
+    if (available)
+      expect(
+        await screen.findByRole("button", {
+          name: `Review sales and returns for ${product.brand_name}`,
+        }),
+      ).toBeVisible();
+    else
+      expect(
+        screen.queryByRole("button", { name: /Review sales and returns for/ }),
+      ).not.toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url]) => url.includes("/consumption?"))).toBe(false);
+  },
+);
 
 it("lets outlet readers recover stocktake outcomes without access-management permission", async () => {
   const scope = {

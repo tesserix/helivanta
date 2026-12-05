@@ -30,6 +30,16 @@ fixtures, feature-lock bypass or fabricated supplier responses establish accepta
 
 ## First development step
 
+Candidate consumption-evidence vertical slice under #1144 adds the scoped read,
+canonical Go/Zod models, exact historical aggregation and reporting-gated UI
+described in the technical specification. Source contains real owner/Global API
+tests, account/period/error recovery tests and a hosted built-browser scenario.
+No release value or migration changes. This is recorded sales/returns/dispatch
+evidence; complete policy, on-order/supplier inputs, suggestions and purchasing
+remain in the dependency sequence. All full-domain matrix cases below stay
+pending until their complete criterion, current revision and actual runtime
+evidence are recorded; this slice cannot close them by itself.
+
 Audit the current minimum-warning journey against #1144 before adding another
 policy or suggestion resource. Preserve the observed stock time, exact issue units,
 original-command recovery and account/outlet reset. Identify a complete bounded

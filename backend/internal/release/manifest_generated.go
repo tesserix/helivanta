@@ -1340,7 +1340,8 @@ var routeCapabilities = map[string]string{"POST /v1/workforce/hospitals/:hospita
 	"PUT /v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/deliveries/:delivery":                                             "staff_login_invitations",
 	"POST /v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/admission":                                                       "staff_login_invitations",
 	"POST /v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/cancellation":                                                    "staff_login_invitations",
-	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/operating-readiness":                                                                      "pharmacy_setup"}
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/operating-readiness":                                                                      "pharmacy_setup",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/reorder-products/:id/consumption":                                               "pharmacy_reports"}
 var internalRouteCapabilities = map[string]string{"POST /v1/supply/internal/trading-source/check": "baseline",
 	"POST /v1/supply/internal/relationship/check": "baseline",
 	"POST /internal/v1/mediconnect/current-claim": "baseline",

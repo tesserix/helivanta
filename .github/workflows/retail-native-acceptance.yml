@@ -47,6 +47,7 @@ jobs:
       - name: Verify candidate TypeScript and install browser
         run: |
           pnpm --dir e2e exec tsc --noEmit
+          pnpm --dir e2e lint
           pnpm --dir e2e exec playwright install --with-deps chromium
       - name: Discover isolated runtime target
         run: |

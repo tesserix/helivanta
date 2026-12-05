@@ -135,3 +135,12 @@ source95410520 separately passed Local QA run47532858176, including TypeScript,
 13 focused UI files and unprivileged QA shell boot; native regression remains
 a separate gate. Formatting also caught a pre-push YAML insertion error in the
 host alias edit; it was corrected to change only the app-network definition.
+
+Hosted web red evidence: run47532857051/job145713695924 on d0e53f6a
+failed no-unsafe-finally because cleanup explicitly threw from finally. Retain
+journey errors and cleanup errors separately, attempt every restoration and
+context close, then throw their aggregate after finally. Cleanup denial checks
+still run when the journey itself failed. Mark a run finished only after an
+accepted journey and successful restoration; do not disable the lint rule.
+Corrected race source90ac1fae and the restacked hosted layer need current-head
+validation. Hosted native preflight now runs E2E lint before an expensive boot.

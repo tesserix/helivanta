@@ -31,7 +31,7 @@ export async function startNativeRetailSignup(page: Page) {
   ).toBe(200);
 }
 
-async function signupRetailOutlet(page: Page) {
+export async function signupRetailOutlet(page: Page) {
   const email = `qa-retail-${randomUUID()}@helivanta.invalid`;
   const password = `${randomBytes(24).toString("base64url")}!Aa42`;
   await expect(page.getByRole("heading", { name: "Your organisation", exact: true })).toBeVisible();

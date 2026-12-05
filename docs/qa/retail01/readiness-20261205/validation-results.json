@@ -1,0 +1,138 @@
+{
+  "story": 2035,
+  "implementation": "8f30c6b90151f39d117eaeb914c814a6f2c8b155",
+  "commands": [
+    {
+      "command": "pnpm --filter @helivanta/shell test components/pharmacy/setup-readiness-panel.test.tsx components/pharmacy/pharmacy-registry-setup.test.tsx",
+      "result": "27 passed in implementation worktree; 2 files; 5.63s",
+      "log": "/tmp/retail01-readiness-branch-ui-final.log",
+      "private_log_sha256": "3e931161f87c78b42222c6fa6da6bc9d3c823ffdd8bfde8273555426020771b0"
+    },
+    {
+      "command": "pnpm --filter @helivanta/api test pharmacy-setup-readiness.test.ts",
+      "result": "7 passed; 1 file",
+      "log": "/tmp/retail01-readiness-sdk-final.log",
+      "private_log_sha256": "fcbef0dce33dd1c2429640441e348a1ab60fd35e1ce4327ca842f61b95ca1950"
+    },
+    {
+      "command": "go -C backend test -race -v -count=1 -timeout=10m ./internal/modules/pharmacy -run '^TestOutletSetupReadiness'",
+      "result": "PASS real PostgreSQL; 3 tests; integration 12.959s; implementation branch 19.653s",
+      "log": "/tmp/retail01-readiness-branch-race.log",
+      "private_log_sha256": "d7a3972ce18d00b219fb93b453af8ce9e20227dc86d88feb464fdd260ea67173"
+    },
+    {
+      "command": "pnpm --filter @helivanta/e2e type-check",
+      "result": "PASS exit 0; includes readiness configuration",
+      "log": "/tmp/retail01-readiness-e2e-final-types.log",
+      "private_log_sha256": "dad6aeef5beda3df439afd1bd4f898c3315cddff39fb8c8849aaee32e7c2ce7d"
+    },
+    {
+      "command": "pnpm --filter @helivanta/e2e exec eslint local-qa/retail-readiness.spec.ts local-qa/support/retail-owner.ts playwright.local-readiness.config.ts",
+      "result": "PASS exit 0",
+      "log": "/tmp/retail01-readiness-e2e-final-lint.log",
+      "private_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": "pnpm --filter @helivanta/e2e exec prettier --check local-qa/retail-readiness.spec.ts local-qa/support/retail-owner.ts playwright.local-readiness.config.ts",
+      "result": "PASS all matched files"
+    },
+    {
+      "command": "go -C backend run ./cmd/contractdocs -check",
+      "result": "PASS exit 0",
+      "log": "/tmp/retail01-readiness-branch-contractdocs.log",
+      "private_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": "pnpm exec playwright test --config e2e/playwright.local-readiness.config.ts --reporter list,json",
+      "run": "combined",
+      "result": "PASS exit 0",
+      "stats": {
+        "startTime": "2026-12-05T12:42:31.849Z",
+        "duration": 122362.359,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "tests": [
+        {
+          "title": "native retail setup reads remain scoped and long outlet names reflow",
+          "status": "expected",
+          "attempts": 1,
+          "duration_ms": 6507
+        },
+        {
+          "title": "browser checklist handles delayed, failed and refused reads without stale facts",
+          "status": "expected",
+          "attempts": 1,
+          "duration_ms": 5864
+        },
+        {
+          "title": "native account switching discards a late checklist and reauthorizes the next person",
+          "status": "expected",
+          "attempts": 1,
+          "duration_ms": 106329
+        },
+        {
+          "title": "native outlet switching discards the previous outlet's late setup response",
+          "status": "expected",
+          "attempts": 1,
+          "duration_ms": 2788
+        }
+      ],
+      "private_log_sha256": "df8820b4e8a4a75a94f2f13110c199db3907abe1eef5f9b696adeca0c5a5cb31"
+    },
+    {
+      "command": "pnpm exec playwright test --config e2e/playwright.local-readiness.config.ts --reporter list,json",
+      "run": "reviewed",
+      "result": "PASS exit 0",
+      "stats": {
+        "startTime": "2026-12-05T12:44:47.435Z",
+        "duration": 123606.09599999999,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "tests": [
+        {
+          "title": "native retail setup reads remain scoped and long outlet names reflow",
+          "status": "expected",
+          "attempts": 1,
+          "duration_ms": 5741
+        },
+        {
+          "title": "browser checklist handles delayed, failed and refused reads without stale facts",
+          "status": "expected",
+          "attempts": 1,
+          "duration_ms": 6898
+        },
+        {
+          "title": "native account switching discards a late checklist and reauthorizes the next person",
+          "status": "expected",
+          "attempts": 1,
+          "duration_ms": 107266
+        },
+        {
+          "title": "native outlet switching discards the previous outlet's late setup response",
+          "status": "expected",
+          "attempts": 1,
+          "duration_ms": 2935
+        }
+      ],
+      "private_log_sha256": "bc960e6980efef822faa30fad9e719bdce9bceeb162c3c4f78fd0c30e737829e"
+    }
+  ],
+  "limitations": [
+    "Controlled 503/409/403/404 are browser readonly fault injection, not actual backend outages.",
+    "Scoped checklist acceptance does not complete domain 01 or its 22-case matrix.",
+    "Current-head hosted checks and merge remain pending."
+  ],
+  "source_sha256": {
+    "e2e/local-qa/retail-readiness.spec.ts": "2d5ec3107c4ca2ce37f1482d6fd9dfa19975ba44e693e2cb55aac9c5a58569cb",
+    "e2e/local-qa/support/retail-owner.ts": "5da0daf3d8591cd3b0e5e97a028d5256d7f394dee45f70d55043f88be83d33fe",
+    "e2e/playwright.local-readiness.config.ts": "14b77de4b8f0818458d22bff14b56dd3a7c15ea2535ca3cd25430762d12bbfb6",
+    "apps/shell/components/pharmacy/setup-readiness-panel.tsx": "5260421cf1e679bee083b65ab7dca459060eefc9a1cee56a0a6a0de238e0759c",
+    "backend/internal/modules/pharmacy/setup_readiness.go": "2a4fc2eaac9992021ced4e9294e6afa405b138644cf8e3e89bd2dde50ee60218"
+  }
+}

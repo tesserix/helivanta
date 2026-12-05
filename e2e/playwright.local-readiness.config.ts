@@ -7,4 +7,5 @@ export default defineConfig({
   timeout: 180_000,
   outputDir: "../.local-qa/retail01-readiness-results",
   expect: { timeout: 15_000 },
+  use: { ...base.use, actionTimeout: 30_000 },
 });

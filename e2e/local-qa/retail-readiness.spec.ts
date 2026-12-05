@@ -1,6 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { uuidv7 } from "../tests/support/pharmacy";
+import { login, SEEDED_PASSWORD } from "../tests/support/login";
+import { generateTOTP } from "../tests/support/totp";
+import { signupRetailOutlet, startNativeRetailSignup } from "./support/retail-owner";
 
 const privateRoot = ".local-qa";
 const fixturePath = `${privateRoot}/retail01-readiness-private.json`;
@@ -16,6 +19,8 @@ function record(step: string, result: string) {
 }
 async function capture(page: Page, name: string) {
   mkdirSync(screenshots, { recursive: true, mode: 0o700 });
+  const panel = page.getByRole("region", { name: "Outlet setup evidence" });
+  if (await panel.count()) await panel.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${screenshots}/${name}.png`, fullPage: true });
 }
 async function world(browser: Browser) {
@@ -75,6 +80,8 @@ test("native retail setup reads remain scoped and long outlet names reflow", asy
     storageState: `${privateRoot}/retail01-reviewer-session.json`,
   });
   const reviewer = await reviewerContext.newPage();
+  const foreignContext = await browser.newContext({ baseURL: "http://helivanta.localhost:4301" });
+  const foreign = await foreignContext.newPage();
   let stage = "native current facts and unknown professional authority";
   try {
     const response = await w.page.request.get(`${w.outlet}/operating-readiness`, {
@@ -122,6 +129,19 @@ test("native retail setup reads remain scoped and long outlet names reflow", asy
     });
     expect([403, 404]).toContain(denied.status());
     expect(await denied.text()).not.toContain("business_profile_version");
+    await login(foreign, { email: "test@helivanta.dev", password: SEEDED_PASSWORD });
+    const foreignMe = await foreign.request.get("/api/v1/iam/me/permissions");
+    expect(foreignMe.status()).toBe(200);
+    const foreignActor = await foreignMe.json();
+    expect(foreignActor.tenant_id).not.toBe(w.identity.tenant);
+    const foreignRead = await foreign.request.get(`${w.outlet}/operating-readiness`, {
+      headers: {
+        "X-Helivanta-Expected-Tenant": foreignActor.tenant_id,
+        "X-Helivanta-Expected-Subject": foreignActor.subject,
+      },
+    });
+    expect(foreignRead.status()).toBe(404);
+    expect(await foreignRead.text()).not.toContain("business_profile_version");
     for (const change of [
       { "X-Helivanta-Expected-Subject": w.identity.subject },
       { "X-Helivanta-Expected-Tenant": uuidv7() },
@@ -134,7 +154,7 @@ test("native retail setup reads remain scoped and long outlet names reflow", asy
     }
     record(
       stage,
-      "PASS; ungranted outlet404, distinct actual reviewer denied, stale tenant/account409",
+      "PASS; ungranted outlet404, distinct actual reviewer denied, real foreign tenant404, stale tenant/account409",
     );
     stage = "native keyboard and long-name narrow layout";
     await w.page.goto(w.setup);
@@ -174,6 +194,7 @@ test("native retail setup reads remain scoped and long outlet names reflow", asy
     throw error;
   } finally {
     await reviewerContext.close();
+    await foreignContext.close();
     await w.context.close();
   }
 });
@@ -284,6 +305,208 @@ test("browser checklist handles delayed, failed and refused reads without stale 
     throw error;
   } finally {
     finish();
+    await w.context.close();
+  }
+});
+
+test("native account switching discards a late checklist and reauthorizes the next person", async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const retained = JSON.parse(
+    readFileSync(`${privateRoot}/retail01-reviewer-private.json`, "utf8"),
+  );
+  const context = await browser.newContext({ baseURL: "http://helivanta.localhost:4301" });
+  const page = await context.newPage();
+  let releaseRead = () => {};
+  let releaseLogout = () => {};
+  let stage = "fresh isolated native owner for global sign-out";
+  try {
+    await startNativeRetailSignup(page);
+    const first = await signupRetailOutlet(page);
+    expect(first.scope.subject).not.toBe(retained.owner);
+    expect(first.scope.tenant).not.toBe(retained.tenant);
+    writeFileSync(
+      `${privateRoot}/retail01-readiness-switch-owner-private.json`,
+      JSON.stringify(first),
+      { mode: 0o600 },
+    );
+    const panel = page.getByRole("region", { name: "Outlet setup evidence" });
+    await expect(panel.getByText("Business details recorded", { exact: false })).toBeVisible();
+    record(
+      stage,
+      "PASS; new real signup/email/MFA/profile/outlet; separate person and pharmacy tenant",
+    );
+    stage = "native switch while an actual owner read is delayed";
+    const readGate = new Promise<void>((resolve) => {
+      releaseRead = resolve;
+    });
+    const logoutGate = new Promise<void>((resolve) => {
+      releaseLogout = resolve;
+    });
+    let captured = false;
+    await page.route(`**${first.scope.outletPath}/operating-readiness`, async (route) => {
+      const response = await route.fetch();
+      expect(response.status()).toBe(200);
+      captured = true;
+      await readGate;
+      try {
+        await route.fulfill({ response });
+      } catch (error) {
+        if (!route.request().failure()) throw error;
+      }
+    });
+    await page.route("**/logout", async (route) => {
+      await logoutGate;
+      await route.continue();
+    });
+    await panel.getByRole("button", { name: "Refresh setup evidence", exact: true }).click();
+    await expect.poll(() => captured).toBe(true);
+    await page.getByRole("button", { name: "Switch account", exact: true }).click();
+    const confirmation = page.getByRole("dialog", { name: "Switch account?" });
+    await expect(confirmation).toBeVisible();
+    await confirmation.getByRole("button", { name: "Sign out and switch", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: "Outlet setup evidence", exact: true }),
+    ).toHaveCount(0);
+    await expect(page.getByText("Business details recorded", { exact: false })).toHaveCount(0);
+    releaseRead();
+    await expect(page.getByText("Business details recorded", { exact: false })).toHaveCount(0);
+    await capture(page, "06-native-account-transition");
+    releaseLogout();
+    await expect(page.getByLabel("Email or username", { exact: true })).toBeVisible({
+      timeout: 60_000,
+    });
+    expect((await page.request.get("/api/v1/iam/me/permissions")).status()).toBe(401);
+    record(
+      stage,
+      "PASS; actual switch withheld old facts before logout completed; late owner response could not repopulate; original session401",
+    );
+    stage = "separate reviewer's native password/MFA and new current context";
+    if (!retained.mfa) throw new Error("Retained native reviewer MFA prerequisite is missing");
+    await page.goto(`/login?workspace=${retained.tenant}&start=1`);
+    await page.getByLabel("Email or username", { exact: true }).fill(retained.email);
+    await page.getByLabel("Password", { exact: true }).fill(retained.password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect
+      .poll(() => Math.floor(Date.now() / 30_000), { timeout: 35_000 })
+      .toBeGreaterThan(retained.mfaCounter ?? 0);
+    await page
+      .getByRole("group", { name: "Verification code", exact: true })
+      .getByRole("textbox", { name: "Digit 1", exact: true })
+      .pressSequentially(generateTOTP(retained.mfa));
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 60_000 });
+    const current = await page.request.get("/api/v1/iam/me/permissions");
+    expect(current.status()).toBe(200);
+    const actor = await current.json();
+    expect(actor.tenant_id).toBe(retained.tenant);
+    expect(actor.subject).toBe(retained.subject);
+    expect(actor.subject).not.toBe(first.scope.subject);
+    expect(actor.data).not.toContain("iam.member.manage");
+    const denied = await page.request.get(`${first.scope.outletPath}/operating-readiness`, {
+      headers: {
+        "X-Helivanta-Expected-Tenant": actor.tenant_id,
+        "X-Helivanta-Expected-Subject": actor.subject,
+      },
+    });
+    expect([403, 404]).toContain(denied.status());
+    expect(await denied.text()).not.toContain("business_profile_version");
+    await expect(page.getByText("Business details recorded", { exact: false })).toHaveCount(0);
+    retained.mfaCounter = Math.floor(Date.now() / 30_000);
+    writeFileSync(`${privateRoot}/retail01-reviewer-private.json`, JSON.stringify(retained), {
+      mode: 0o600,
+    });
+    await expect(page.getByText("Loading account...", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Loading account…", { exact: true })).toHaveCount(0);
+    await capture(page, "07-native-next-account");
+    record(
+      stage,
+      "PASS; distinct native reviewer authenticated in its own pharmacy; no inherited owner administration or old outlet facts",
+    );
+  } catch (error) {
+    record(stage, "FAILED; isolated QA records retained; no credential reset");
+    throw error;
+  } finally {
+    releaseRead();
+    releaseLogout();
+    await context.close();
+  }
+});
+
+test("native outlet switching discards the previous outlet's late setup response", async ({
+  browser,
+}) => {
+  const w = await world(browser);
+  const approved = JSON.parse(
+    readFileSync(`${privateRoot}/retail01-revocation-private.json`, "utf8"),
+  );
+  expect(
+    approved.completed,
+    "Existing independently reviewed retail-licence fixture is required",
+  ).toBe(true);
+  let release = () => {};
+  let stage = "actual current facts for two separately scoped outlets";
+  try {
+    const nextPath = w.outlet.replace(w.fixture.outlet, approved.outlet);
+    const nextOutlet = await w.page.request.get(nextPath, { headers: w.headers });
+    expect(nextOutlet.status()).toBe(200);
+    const nextRecord = await nextOutlet.json();
+    const nextName = nextRecord.name;
+    const current = await w.page.request.get(`${nextPath}/operating-readiness`, {
+      headers: w.headers,
+    });
+    expect(current.status()).toBe(200);
+    expect(
+      (await current.json()).checks.find((c: { code: string }) => c.code === "retail_licence")
+        .status,
+    ).toBe("ready");
+    await w.page.goto(w.setup);
+    const panel = w.page.getByRole("region", { name: "Outlet setup evidence" });
+    await expect(
+      panel.getByText("No reviewed retail licence is in force", { exact: false }),
+    ).toBeVisible();
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let captured = false;
+    await w.page.route(`**${w.outlet}/operating-readiness`, async (route) => {
+      const response = await route.fetch();
+      expect(response.status()).toBe(200);
+      captured = true;
+      await gate;
+      try {
+        await route.fulfill({ response });
+      } catch (error) {
+        if (!route.request().failure()) throw error;
+      }
+    });
+    stage = "native outlet selection while the old actual source response is delayed";
+    await panel.getByRole("button", { name: "Refresh setup evidence", exact: true }).click();
+    await expect.poll(() => captured).toBe(true);
+    await w.page.getByRole("button", { name: "Close outlet", exact: true }).click();
+    await w.page.getByRole("button", { name: `Open ${nextRecord.code}`, exact: true }).click();
+    await expect(w.page.getByRole("heading", { name: nextName, exact: true })).toBeVisible();
+    await expect(
+      panel.getByText("Reviewed retail licence in force", { exact: false }),
+    ).toBeVisible();
+    release();
+    await expect(
+      panel.getByText("No reviewed retail licence is in force", { exact: false }),
+    ).toHaveCount(0);
+    await expect(
+      panel.getByText("Reviewed retail licence in force", { exact: false }),
+    ).toBeVisible();
+    await panel.scrollIntoViewIfNeeded();
+    await capture(w.page, "08-native-current-outlet-after-late-response");
+    record(
+      stage,
+      "PASS; actual unlicensed→independently reviewed outlet selection; late old read cancelled/ignored, new named scope and eligible fact retained",
+    );
+  } catch (error) {
+    record(stage, "FAILED; original source data and fixture retained");
+    throw error;
+  } finally {
+    release();
     await w.context.close();
   }
 });

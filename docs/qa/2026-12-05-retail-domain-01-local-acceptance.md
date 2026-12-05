@@ -37,6 +37,10 @@ test-evidence layer. Historical merged PRs stay linked on their original issues.
 The story issue and both PRs link the native stack. #2041 also supplies the
 cross-story #2011 acceptance report and #1391 private-file evidence; it does not
 replace those existing acceptance owners. No PR was merged to register stacks.
+Cross-story prerequisites remain licence → Staff → setup; the runtime story is
+independent. After an upstream story lands, verify/retarget the next stack's base
+to main before merging it. Current feature-branch bases preserve incremental
+review; native stack membership does not remove these prerequisites.
 
 ## Environment and source
 
@@ -110,9 +114,20 @@ The e02e2ec6 Staff revision's `capacity-regressions` job failed
 its existing 10-second database deadline. The actual logs show active
 stocktake-difference/lock statements; no cache defect is inferred. Pharmacy
 source files in that revision are identical to #2036, whose capacity checks
-passed. The failure is retained. GitHub refused both workflow/job retry while
-the sibling capacity job is still running. No timeout/assertion/dependency/cache
-was changed. Current hosted checks are not declared all green.
+passed. The failure is retained. GitHub initially refused workflow/job retry while
+the sibling capacity job was running. Once it completed, the failed job retry was
+accepted and is running. No timeout/assertion/dependency/cache was changed.
+Current hosted checks are not declared all green.
+
+The exact isolated local replay on Staff source `e02e2ec6` **passed (180.286s)**:
+`HELIVANTA_STOCKTAKE_CAPACITY=1 go test -v -count=1 -timeout=15m
+./internal/modules/pharmacy -run '^TestStocktakeCapacityAt10000Buckets$'`.
+The task Podman provider and disposable PostgreSQL/NATS were used. It created
+10,000 stocked batches through normal APIs (141.95s), started the snapshot in
+1.16s, paged 100 pages at p99 15.19ms, submitted in 48.39ms and posted 500
+adjustments in 1.125s with HTTP 200. Existing receipt/replay and conservation
+assertions remained intact. The original hosted failure is retained; one local
+pass is not a hosted retry result.
 
 ## Final two-owner native file result
 

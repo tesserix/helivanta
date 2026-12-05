@@ -1,7 +1,10 @@
 {
   "extends": "@helivanta/config/tsconfig.base.json",
   "compilerOptions": {
-    "types": ["@playwright/test", "node"],
+    "types": [
+      "@playwright/test",
+      "node"
+    ],
     "allowImportingTsExtensions": true
   },
   "include": [
@@ -13,6 +16,7 @@
     "playwright.local-readiness.config.ts",
     "playwright.local-registry.config.ts",
     "playwright.local-reviewer.config.ts",
+    "playwright.local-licence-recovery.config.ts",
     "local-qa/**/*.ts",
     "playwright.emergency.config.ts",
     "emergency-intake/**/*.ts",
@@ -20,5 +24,7 @@
     "oidc-spike/**/*.ts",
     "unit/**/*.ts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": [
+    "node_modules"
+  ]
 }

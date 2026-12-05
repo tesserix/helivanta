@@ -1,4 +1,4 @@
-// Synthetic development fixture for #1389. All catalogue writes go through
+// Synthetic OPD and medicine-pack browser fixtures. All catalogue writes go through
 // drugmaster's owner CLI and its distinct stager/approver database identities.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";

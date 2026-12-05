@@ -8,6 +8,9 @@ on:
       - "contracts/stock-products.json"
       - "packages/api/src/stock-product-contract*"
       - "scripts/generate-stock-products.mjs"
+      - "scripts/seed-clinical-e2e.mjs"
+      - "e2e/fixtures/opd-drugs.json"
+      - "e2e/tests/medicine-pack-identity.spec.ts"
       - ".github/workflows/medicine-identity.yml"
 permissions:
   contents: read
@@ -35,3 +38,5 @@ jobs:
           pnpm --filter @helivanta/api type-check
           pnpm --filter @helivanta/shell type-check
           pnpm --filter @helivanta/shell lint
+          pnpm --dir e2e type-check
+          pnpm --dir e2e lint

@@ -514,7 +514,7 @@ e2e-evidence-provider:
 	HELIVANTA_ENV=dev HELIVANTA_E2E=1 node scripts/e2e-evidence-provider.mjs
 
 .PHONY: seed-e2e-clinical
-# Synthetic owner-controlled drug catalogue for the #1389 browser journey only.
+# Synthetic owner-controlled catalogue for OPD and medicine-pack browser journeys.
 seed-e2e-clinical:
 	HELIVANTA_ENV=dev node scripts/seed-clinical-e2e.mjs
 

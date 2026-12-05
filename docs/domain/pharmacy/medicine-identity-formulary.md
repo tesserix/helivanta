@@ -114,6 +114,14 @@ to the corresponding choice, and long choice labels can wrap. It uses the curren
 source payload without calculating dose, converting units or changing import
 identity. Hosted final-head and browser acceptance remain separate evidence.
 
+`e2e/tests/medicine-pack-identity.spec.ts` exercises desktop and 390px layouts,
+same-brand pack/manufacturer distinction, exact combination/concentration facts,
+accessible choice descriptions, keyboard selection, the version-pinned import
+request, and a separate owner API read of the retained source snapshot and issue
+units. Its packs are explicitly synthetic additions to the existing owner-staged
+clinical browser fixture, not a licensed medicine dataset. This is test coverage
+in source until the exact hosted revision executes it successfully.
+
 ## Dataset contract and acquisition gate
 
 Existing `ReleaseFile` is a strict **delta**, not a vendor response format. It

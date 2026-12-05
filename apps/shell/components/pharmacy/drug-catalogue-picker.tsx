@@ -226,25 +226,26 @@ function ScopedDrugCataloguePicker({ scope, onSaved, onStateChange }: DrugCatalo
     command.inFlight = true;
     add.mutate();
   };
-  const start = codeForm.handleSubmit((input) => {
-    if (frozen || attempt.current || !selection) return;
-    attempt.current = {
-      path: `${pharmacyRoot(scope)}/catalogue/products/${newPharmacyId()}/from-drugmaster`,
-      body: JSON.stringify(
-        CatalogueImportContract.parse({
-          version_id: selection.version_id,
-          formulation_version_id: selection.formulation_version_id,
-          currency: "INR",
-          mrp_minor: price,
-          ...(input.sku ? { sku: input.sku } : {}),
-        }),
-      ),
-      headers: Object.freeze(pharmacyActorHeaders(scope)),
-      uncertain: false,
-      inFlight: false,
-    };
-    run();
-  });
+  const start = () =>
+    codeForm.handleSubmit((input) => {
+      if (frozen || attempt.current || !selection) return;
+      attempt.current = {
+        path: `${pharmacyRoot(scope)}/catalogue/products/${newPharmacyId()}/from-drugmaster`,
+        body: JSON.stringify(
+          CatalogueImportContract.parse({
+            version_id: selection.version_id,
+            formulation_version_id: selection.formulation_version_id,
+            currency: "INR",
+            mrp_minor: price,
+            ...(input.sku ? { sku: input.sku } : {}),
+          }),
+        ),
+        headers: Object.freeze(pharmacyActorHeaders(scope)),
+        uncertain: false,
+        inFlight: false,
+      };
+      run();
+    })();
   const current = searchSchema.safeParse(draft);
   const matchesSearch =
     current.success && JSON.stringify(current.data) === JSON.stringify(search.variables);

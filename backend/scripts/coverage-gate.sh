@@ -57,7 +57,7 @@ run_shard() {
   : >"$3/counts"
   : >"$3/profile"
   : >"$3/output"
-  local pkg part k pkgs=() out="" run names n
+  local pkg part k pkgs=() out="" run names
   while read -r pkg part k; do
     [[ -n $pkg ]] || continue
     if ((k == 1)); then

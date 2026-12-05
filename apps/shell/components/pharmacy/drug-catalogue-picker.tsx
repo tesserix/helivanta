@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button, Input } from "@tesserix/web";
 import {
   apiFetch,
@@ -27,6 +27,7 @@ export function DrugCataloguePicker({
   onStateChange?: FormState;
 }) {
   const [query, setQuery] = useState("");
+  const identityId = useId();
   // The backend refuses a query over 200 characters (drugmaster/catalogue.go SearchCatalogue).
   const tooLong = query.trim().length > 200;
   const input = useRef<HTMLInputElement>(null);
@@ -112,6 +113,8 @@ export function DrugCataloguePicker({
                 type="button"
                 variant="outline"
                 disabled={add.isPending || search.isPending}
+                className="h-auto max-w-full whitespace-normal text-left"
+                aria-describedby={`${identityId}-${row.version_id}`}
                 onClick={() => {
                   setSelection(row);
                   add.reset();
@@ -121,6 +124,22 @@ export function DrugCataloguePicker({
                 {row.brand_name} · {row.formulation_label} · {row.pack_size} {row.unit_of_issue} ·{" "}
                 {row.manufacturer}
               </Button>
+              <div id={`${identityId}-${row.version_id}`} className="mt-2 text-sm">
+                <p>
+                  Form: {row.dose_form} · Route: {row.route}
+                </p>
+                <ul className="mt-1 space-y-1">
+                  {row.ingredients.map((ingredient) => (
+                    <li key={ingredient.molecule_id}>
+                      {`${ingredient.inn_name}: ${ingredient.strength_value} ${ingredient.strength_unit}${
+                        ingredient.per_value !== null && ingredient.per_unit !== null
+                          ? ` per ${ingredient.per_value} ${ingredient.per_unit}`
+                          : ""
+                      }`}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </li>
           ))}
         </ul>

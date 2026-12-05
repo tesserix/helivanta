@@ -84,6 +84,49 @@ it("reports an empty published catalogue without fabricating medicine choices", 
   expect(screen.queryByRole("button", { name: "Add selected medicine" })).not.toBeInTheDocument();
 });
 
+it("shows every exact ingredient strength and denominator plus form and route before a pack is selected", async () => {
+  const combination = {
+    ...medicine,
+    formulation_label: "TEST combination liquid",
+    dose_form: "solution",
+    route: "oral",
+    pack_size: 100,
+    unit_of_issue: "ml",
+    ingredients: [
+      {
+        ...medicine.ingredients[0],
+        inn_name: "TEST ingredient alpha",
+        strength_value: "125.5",
+        per_value: "5",
+        per_unit: "ml",
+      },
+      {
+        ...medicine.ingredients[0],
+        molecule_id: "0199e000-0000-7000-8000-000000000031",
+        inn_name: "TEST ingredient beta",
+        strength_value: "0.25",
+        per_value: "5",
+        per_unit: "ml",
+      },
+    ],
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify({ data: [combination] }))),
+  );
+  renderWithProviders(<DrugCataloguePicker scope={scope} onSaved={vi.fn()} />);
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Medicine name, composition or barcode"), "TEST");
+  await user.click(screen.getByRole("button", { name: "Search medicines" }));
+  expect(await screen.findByText("TEST ingredient alpha: 125.5 mg per 5 ml")).toBeVisible();
+  expect(screen.getByText("TEST ingredient beta: 0.25 mg per 5 ml")).toBeVisible();
+  expect(screen.getByText("Form: solution · Route: oral")).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: /TEST medicine · TEST combination liquid · 100 ml/ }),
+  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Add selected medicine" })).not.toBeInTheDocument();
+});
+
 it("shows an inline error and sends nothing for a search over 200 characters", async () => {
   const fetcher = vi.fn(async () => new Response(JSON.stringify({ data: [] })));
   vi.stubGlobal("fetch", fetcher);

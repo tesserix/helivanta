@@ -1,0 +1,90 @@
+import { expect, test } from "@playwright/test";
+import type { PharmacyProduct } from "@helivanta/api";
+import { CatalogueProductContract } from "@helivanta/api/stock-product-contract";
+import { api, freshOutlet } from "./support/pharmacy";
+
+for (const viewport of [
+  { width: 1440, height: 1000 },
+  { width: 390, height: 844 },
+]) {
+  test(`compares exact medicine packs and retains the selected versions at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const { outlet } = await freshOutlet(page);
+    const search = await api(
+      page,
+      "GET",
+      `${outlet}/catalogue/drugmaster?q=${encodeURIComponent("TEST Pack comparison")}`,
+    );
+    const choices = CatalogueProductContract.array().parse(search.data);
+    expect(choices).toHaveLength(2);
+    const selected = choices.find((choice) => choice.pack_size === 100)!;
+    expect(selected.manufacturer).toBe("TEST Pack Maker A");
+    expect(selected.unit_of_issue).toBe("mL");
+
+    await page.goto("/pharmacy/catalogue");
+    await page.getByRole("button", { name: "Add product", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Search the medicine master instead", exact: true })
+      .click();
+    await page
+      .getByLabel("Medicine name, composition or barcode", { exact: true })
+      .fill("TEST Pack comparison");
+    await page.getByRole("button", { name: "Search medicines", exact: true }).click();
+
+    const choice = page.getByRole("button", {
+      name: "TEST Pack comparison · TEST Pack comparison solution · 100 mL · TEST Pack Maker A",
+      exact: true,
+    });
+    await expect(choice).toBeVisible();
+    await expect(
+      page.getByRole("button", {
+        name: "TEST Pack comparison · TEST Pack comparison solution · 200 mL · TEST Pack Maker B",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(choice).toHaveAccessibleDescription(
+      /Form: solution · Route: oral.*TEST Pack comparison alpha: 125\.5 mg per 5 mL.*TEST Pack comparison beta: 0\.25 mg per 5 mL/s,
+    );
+    const card = choice.locator("xpath=ancestor::li");
+    await expect(
+      card.getByText("TEST Pack comparison alpha: 125.5 mg per 5 mL", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      card.getByText("TEST Pack comparison beta: 0.25 mg per 5 mL", { exact: true }),
+    ).toBeVisible();
+    expect(await choice.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+      true,
+    );
+    await expect(
+      page.getByRole("button", { name: "Add selected medicine", exact: true }),
+    ).toHaveCount(0);
+    await choice.focus();
+    await expect(choice).toBeFocused();
+    await choice.press("Enter");
+    await expect(choice).toHaveAttribute("aria-pressed", "true");
+
+    const accepted = page.waitForResponse(
+      (response) =>
+        response.request().method() === "PUT" && response.url().endsWith("/from-drugmaster"),
+    );
+    await page.getByRole("button", { name: "Add selected medicine", exact: true }).click();
+    const response = await accepted;
+    expect(response.status(), await response.text()).toBe(200);
+    expect(response.request().postDataJSON()).toEqual({
+      version_id: selected.version_id,
+      formulation_version_id: selected.formulation_version_id,
+      currency: "INR",
+      mrp_minor: 0,
+    });
+    const result = (await response.json()) as PharmacyProduct;
+    await expect(
+      page.getByRole("region", { name: "Product TEST Pack comparison", exact: true }),
+    ).toBeVisible();
+    const retained = await api(page, "GET", `${outlet}/catalogue/products/${result.id}`);
+    expect(retained.drug_master).toEqual(selected);
+    expect(retained.pack_size).toBe(100);
+    expect(retained.unit_of_issue).toBe("mL");
+  });
+}

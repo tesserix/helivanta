@@ -21,6 +21,19 @@ const input = () => ({
 });
 
 describe("outlet template command contract", () => {
+  it("rejects a BOM-only label as blank", () => {
+    expect(
+      pharmacyCatalogueTemplateInputSchema.safeParse({ ...input(), name: "\ufeff" }).success,
+    ).toBe(false);
+  });
+
+  it.each([
+    ["\ufeffSynthetic preparation\ufeff", "Synthetic preparation"],
+    ["\u0085Synthetic preparation\u0085", "\u0085Synthetic preparation\u0085"],
+  ])("normalizes Unicode label whitespace %j", (name, expected) => {
+    expect(pharmacyCatalogueTemplateInputSchema.parse({ ...input(), name }).name).toBe(expected);
+  });
+
   it("counts Unicode scalar values consistently with the owner", () => {
     expect(
       pharmacyCatalogueTemplateInputSchema.safeParse({ ...input(), name: "😀".repeat(100) })

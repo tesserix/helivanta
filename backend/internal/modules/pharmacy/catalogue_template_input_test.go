@@ -35,6 +35,9 @@ func TestCatalogueTemplateHTTPInput(t *testing.T) {
 		{"control in name", "Synthetic preparation", `Synthetic\u0000preparation`, 400},
 		{"control in reason", "Synthetic acceptance", `Synthetic\u0000acceptance`, 400},
 		{"blank name", "Synthetic preparation", "   ", 400},
+		{"BOM-only name", "Synthetic preparation", "\ufeff", 400},
+		{"BOM-padded name", "Synthetic preparation", "\ufeffSynthetic preparation\ufeff", 200},
+		{"NEL is retained", "Synthetic preparation", "\u0085Synthetic preparation\u0085", 200},
 		{"Unicode name boundary", "Synthetic preparation", strings.Repeat("😀", 100), 200},
 		{"Unicode name too long", "Synthetic preparation", strings.Repeat("😀", 101), 400},
 		{"forged authority", `"expected_version":0`, `"approved_by":"forged","expected_version":0`, 400},
@@ -64,6 +67,12 @@ func TestCatalogueTemplateHTTPInput(t *testing.T) {
 				require.False(t, *result.SurgeryKit)
 				require.Equal(t, int64(2), result.Lines[0].QuantityUnits)
 				require.Equal(t, "piece", result.Lines[0].UnitOfIssue)
+				if tt.name == "BOM-padded name" {
+					require.Equal(t, "Synthetic preparation", result.Name)
+				}
+				if tt.name == "NEL is retained" {
+					require.Equal(t, "\u0085Synthetic preparation\u0085", result.Name)
+				}
 			}
 		})
 	}

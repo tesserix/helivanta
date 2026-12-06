@@ -4345,7 +4345,7 @@
         {
           "name": "sheet_name",
           "type": "string",
-          "min": 1,
+          "min": 0,
           "max": 256
         },
         {
@@ -4417,7 +4417,7 @@
         {
           "name": "sheet_name",
           "type": "string",
-          "min": 1,
+          "min": 0,
           "max": 256
         },
         {

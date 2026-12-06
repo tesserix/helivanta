@@ -997,7 +997,7 @@ type CatalogueImportColumnBinding struct {
 type CatalogueImportPreviewInput struct {
 	SourceVersion          int64                          `json:"source_version" binding:"min=1,max=9007199254740991"`
 	ExpectedPreviewVersion int64                          `json:"expected_preview_version" binding:"min=0,max=9007199254740990"`
-	SheetName              string                         `json:"sheet_name" binding:"required,min=1,max=256"`
+	SheetName              string                         `json:"sheet_name" binding:"min=0,max=256"`
 	Columns                []CatalogueImportColumnBinding `json:"columns" binding:"required,min=1,max=64,dive"`
 }
 
@@ -1013,7 +1013,7 @@ type CatalogueImportPreview struct {
 	StagingVersion   string                         `json:"staging_version" binding:"required,oneof=catalogue-staging-v1"`
 	MappingSha256    string                         `json:"mapping_sha256"`
 	PreviewVersion   int64                          `json:"preview_version" binding:"min=1,max=9007199254740991"`
-	SheetName        string                         `json:"sheet_name" binding:"required,min=1,max=256"`
+	SheetName        string                         `json:"sheet_name" binding:"min=0,max=256"`
 	Columns          []CatalogueImportColumnBinding `json:"columns" binding:"required,min=1,max=64,dive"`
 	RowCount         int                            `json:"row_count" binding:"min=0,max=10000"`
 	IgnoredBlankRows int                            `json:"ignored_blank_rows" binding:"min=0,max=10000"`

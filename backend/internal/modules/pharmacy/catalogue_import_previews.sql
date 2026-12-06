@@ -46,7 +46,7 @@ CREATE TABLE pharmacy_catalogue_import_previews (
   AND snapshot->>'actor_subject'=actor_subject AND snapshot->>'status'='staged'
   AND snapshot->>'parser_version'='catalogue-source-v1' AND snapshot->>'staging_version'='catalogue-staging-v1'
   AND snapshot->>'source_sha256' ~ '^[a-f0-9]{64}$' AND snapshot->>'mapping_sha256' ~ '^[a-f0-9]{64}$'
-  AND length(snapshot->>'sheet_name') BETWEEN 1 AND 256 AND (snapshot->>'sheet_name') !~ '[[:cntrl:]]'
+  AND length(snapshot->>'sheet_name') BETWEEN 0 AND 256 AND (snapshot->>'sheet_name') !~ '[[:cntrl:]]'
   AND jsonb_typeof(snapshot->'columns')='array' AND jsonb_array_length(snapshot->'columns') BETWEEN 1 AND 64
   AND (snapshot->>'row_count')::integer BETWEEN 0 AND 10000 AND (snapshot->>'ignored_blank_rows')::integer BETWEEN 0 AND 10000
   AND (snapshot->>'blocking_row_count')::integer BETWEEN 0 AND (snapshot->>'row_count')::integer
@@ -82,7 +82,7 @@ BEGIN
  IF source.source_status<>'available' OR source.source_version<>NEW.source_version OR source.file_id<>NEW.file_id
   OR source.source_generation IS DISTINCT FROM NEW.source_generation OR source.released_generation IS DISTINCT FROM NEW.released_generation
   OR source.source_inspector_version IS DISTINCT FROM 'catalogue-source-v1' OR source.released_sha256 IS DISTINCT FROM origin.sha256
-  OR NEW.snapshot->>'source_sha256' IS DISTINCT FROM origin.sha256 OR NOT(source.sheet_names ? (NEW.snapshot->>'sheet_name'))
+  OR NEW.snapshot->>'source_sha256' IS DISTINCT FROM origin.sha256 OR NOT(origin.content_type='text/csv' AND NEW.snapshot->>'sheet_name'='' OR source.sheet_names ? (NEW.snapshot->>'sheet_name'))
   OR latest<>NEW.expected_preview_version OR NEW.actor_subject IS DISTINCT FROM NULLIF(current_setting('app.pharmacy_subject',true),'')
   OR NEW.admission_xid<>pg_current_xact_id() THEN
   RAISE EXCEPTION 'invalid catalogue preview admission' USING ERRCODE='23514';

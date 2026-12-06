@@ -83,7 +83,7 @@ func (in *CatalogueImportPreviewInput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return errCatalogueImportPreviewInput
 	}
-	if decoded.SourceVersion < 1 || decoded.SourceVersion > 9007199254740991 || decoded.ExpectedPreviewVersion < 0 || decoded.ExpectedPreviewVersion > 9007199254740990 || strings.TrimSpace(decoded.SheetName) == "" || len(decoded.SheetName) > 256 || strings.ContainsFunc(decoded.SheetName, unicode.IsControl) || len(decoded.Columns) < 1 || len(decoded.Columns) > 64 {
+	if decoded.SourceVersion < 1 || decoded.SourceVersion > 9007199254740991 || decoded.ExpectedPreviewVersion < 0 || decoded.ExpectedPreviewVersion > 9007199254740990 || decoded.SheetName != "" && strings.TrimSpace(decoded.SheetName) == "" || len(decoded.SheetName) > 256 || strings.ContainsFunc(decoded.SheetName, unicode.IsControl) || len(decoded.Columns) < 1 || len(decoded.Columns) > 64 {
 		return errCatalogueImportPreviewInput
 	}
 	headers := make(map[string]bool, len(decoded.Columns))

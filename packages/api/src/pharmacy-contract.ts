@@ -1606,7 +1606,7 @@ export const pharmacyCatalogueImportPreviewInputSchema = z
   .object({
     source_version: z.number().int().min(1).max(9007199254740991),
     expected_preview_version: z.number().int().min(0).max(9007199254740990),
-    sheet_name: z.string().min(1).max(256, "Use at most 256 characters."),
+    sheet_name: z.string().min(0).max(256, "Use at most 256 characters."),
     columns: z.array(pharmacyCatalogueImportColumnBindingSchema).min(1).max(64),
   })
   .strict();
@@ -1624,7 +1624,7 @@ export const pharmacyCatalogueImportPreviewSchema = z
     staging_version: z.enum(["catalogue-staging-v1"]),
     mapping_sha256: z.string().regex(new RegExp("^[a-f0-9]{64}$"), "Use the required format."),
     preview_version: z.number().int().min(1).max(9007199254740991),
-    sheet_name: z.string().min(1).max(256, "Use at most 256 characters."),
+    sheet_name: z.string().min(0).max(256, "Use at most 256 characters."),
     columns: z.array(pharmacyCatalogueImportColumnBindingSchema).min(1).max(64),
     row_count: z.number().int().min(0).max(10000),
     ignored_blank_rows: z.number().int().min(0).max(10000),

@@ -110,7 +110,7 @@ func cataloguePreviewSource(tx *gorm.DB, p authn.Principal, outlet, batch uuid.U
 	if err := json.Unmarshal(state.SheetNames, &names); err != nil {
 		return origin, state, err
 	}
-	found := false
+	found := origin.ContentType == "text/csv" && input.SheetName == ""
 	for _, name := range names {
 		if name == input.SheetName {
 			found = true
@@ -190,7 +190,6 @@ func (h *catalogueImportHandlers) putPreview(c *gin.Context) {
 	var source catalogueimport.Source
 	if origin.ContentType == "text/csv" {
 		source, err = catalogueimport.ParseCSV(content.Bytes)
-		source.SheetName = "CSV"
 	} else {
 		source, err = catalogueimport.ParseXLSX(content.Bytes, input.SheetName)
 	}

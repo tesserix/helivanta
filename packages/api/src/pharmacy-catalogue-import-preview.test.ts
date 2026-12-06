@@ -24,6 +24,10 @@ describe("retained catalogue preview contracts", () => {
   });
   it("retains exact selected sheet and column names under an explicit source version", () => {
     expect(pharmacyCatalogueImportPreviewInputSchema.parse(input)).toEqual(input);
+    expect(pharmacyCatalogueImportPreviewInputSchema.parse({ ...input, sheet_name: "" })).toEqual({
+      ...input,
+      sheet_name: "",
+    });
     for (const invalid of [
       { ...input, source_version: 0 },
       { ...input, source_version: Number.MAX_SAFE_INTEGER + 1 },

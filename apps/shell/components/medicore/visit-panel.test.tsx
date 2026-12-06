@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@helivanta/api/testing";
 import { VisitPanel } from "./visit-panel";
@@ -17,6 +17,48 @@ function page(data: unknown[], opts: { hasMore?: boolean; nextCursor?: string | 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("VisitPanel", () => {
+  it("refreshes after creation while the initial list response is still in flight", async () => {
+    let completeInitial!: (response: Response) => void;
+    const initial = new Promise<Response>((resolve) => {
+      completeInitial = resolve;
+    });
+    let created = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url.includes("/iam/me/permissions"))
+          return Promise.resolve(jsonResponse(200, { data: ["medicore.visit.create"] }));
+        if (init?.method === "POST") {
+          created = true;
+          return Promise.resolve(jsonResponse(202, { id: "TEST-created-visit" }));
+        }
+        if (!created) return initial;
+        return Promise.resolve(
+          jsonResponse(
+            200,
+            page([
+              {
+                id: "TEST-created-visit",
+                patient_name: "TEST delayed-list patient",
+                department: "OPD",
+                status: "open",
+                created_at: "2026-12-06T00:00:00Z",
+              },
+            ]),
+          ),
+        );
+      }),
+    );
+    const { user } = renderWithProviders(<VisitPanel department="OPD" />);
+    const name = await screen.findByLabelText("Patient name");
+    await user.type(name, "TEST delayed-list patient");
+    await user.click(screen.getByRole("button", { name: "Create visit" }));
+    await waitFor(() => expect(name).toHaveValue(""));
+    await act(async () => completeInitial(jsonResponse(200, page([]))));
+    expect(await screen.findByText("TEST delayed-list patient")).toBeInTheDocument();
+    expect(screen.queryByText("No visits yet")).not.toBeInTheDocument();
+  });
+
   it("lists visits and creates one with the form", async () => {
     let created = false;
     const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {

@@ -72,14 +72,14 @@ func TestCatalogueImportSourceIntentRecoversTheOriginalWithoutAnotherSource(t *t
 		require.Equal(t, http.StatusOK, recovered.Code, recovered.Body.String())
 		require.JSONEq(t, created.Body.String(), recovered.Body.String())
 	}
-	testutil.WithAdmin(t, db, func(tx *gorm.DB) error {
+	require.NoError(t, catalogueTx(t, db, func(tx *gorm.DB) error {
 		var count int64
 		if err := tx.Table("pharmacy_catalogue_import_batches").Where("tenant_id=? AND outlet_id=? AND id=?", testutil.TenantA, pharmaOutlet, batch).Count(&count).Error; err != nil {
 			return err
 		}
 		require.EqualValues(t, 1, count)
 		return nil
-	})
+	}))
 }
 
 func TestCatalogueImportSourceIntentScopesReadsAndActorBoundRetries(t *testing.T) {
@@ -140,14 +140,14 @@ func TestCatalogueImportConcurrentSourceIntentHasOneOriginalReceipt(t *testing.T
 		}
 		require.JSONEq(t, original, response)
 	}
-	testutil.WithAdmin(t, db, func(tx *gorm.DB) error {
+	require.NoError(t, catalogueTx(t, db, func(tx *gorm.DB) error {
 		var count int64
 		if err := tx.Table("pharmacy_catalogue_import_batches").Where("tenant_id=? AND outlet_id=? AND id=?", testutil.TenantA, pharmaOutlet, batch).Count(&count).Error; err != nil {
 			return err
 		}
 		require.EqualValues(t, 1, count)
 		return nil
-	})
+	}))
 }
 
 func TestCatalogueImportSourceIntentRefusesAnAbsentProcessor(t *testing.T) {

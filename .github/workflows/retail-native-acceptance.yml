@@ -25,7 +25,7 @@ jobs:
     needs: runtime-policy
     if: github.repository == 'tesserix/helivanta'
     runs-on: ubuntu-latest
-    timeout-minutes: 95
+    timeout-minutes: 125
     env:
       DOCKER_HOST: unix:///var/run/docker.sock
       GOMAXPROCS: "2"
@@ -90,9 +90,9 @@ jobs:
           result=$?
           printf '%s\n' "$result" > .local-qa/hosted-native-exit-code
           exit "$result"
-      - name: Recover original signup after a committed response is lost
+      - name: Recover native signup and preserve owner isolation
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-        timeout-minutes: 18
+        timeout-minutes: 30
         run: |
           umask 077
           set +e

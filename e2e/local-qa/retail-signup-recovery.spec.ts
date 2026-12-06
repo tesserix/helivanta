@@ -308,3 +308,104 @@ test("RET01-02F: private signup receipts cannot cross native pharmacy owners", a
     await Promise.all([secondContext.close(), unproved.close()]);
   }
 });
+
+test("RET01-02D: a used email link recovers only its original owner", async ({
+  page,
+  browser,
+}, testInfo) => {
+  await startNativeRetailSignup(page);
+  const original = await signupRetailOutlet(page);
+  const usedLink = await localVerificationLink(page, original.email);
+  const owner = new URLSearchParams(new URL(usedLink).hash.slice(1)).get("userId");
+  expect(owner).toBe(original.scope.subject);
+  let newReceipts = 0;
+  let signupPosts = 0;
+  let ownProofPosts = 0;
+  page.on("request", (request) => {
+    if (request.method() !== "POST") return;
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/auth/signup/new") newReceipts++;
+    if (path === "/api/v1/auth/signup") signupPosts++;
+    if (path === "/api/v1/auth/signup/verify-email") ownProofPosts++;
+  });
+  await page.goto(usedLink).catch(() => {
+    throw new Error("Used local email-link navigation failed");
+  });
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 60_000 });
+  expect(new URL(page.url()).hash).toBe("");
+  expect(ownProofPosts).toBe(0);
+  expect(signupPosts).toBe(0);
+  expect(newReceipts).toBe(0);
+
+  const unproved = await browser.newContext({ baseURL: origin });
+  try {
+    const unprovedPage = await unproved.newPage();
+    await startNativeRetailSignup(unprovedPage);
+    const binding = await receiptBinding(unprovedPage);
+    expect(binding).not.toBeNull();
+    let attempts = 0;
+    unprovedPage.on("request", (request) => {
+      if (request.method() !== "POST") return;
+      const path = new URL(request.url()).pathname;
+      if (path === "/api/v1/auth/signup/new") newReceipts++;
+      if (path === "/api/v1/auth/signup") signupPosts++;
+      if (path === "/api/v1/auth/signup/verify-email") attempts++;
+    });
+    await unprovedPage.goto(usedLink).catch(() => {
+      throw new Error("Unproved local email-link navigation failed");
+    });
+    await expect(
+      unprovedPage.getByRole("heading", { name: "Set your password", exact: true }),
+    ).toBeVisible();
+    expect(new URL(unprovedPage.url()).hash).toBe("");
+    await unprovedPage.getByLabel("New password", { exact: true }).fill(original.password);
+    await unprovedPage.getByLabel("Confirm password", { exact: true }).fill(original.password);
+    const refused = unprovedPage.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        new URL(response.url()).pathname === "/api/v1/auth/signup/verify-email",
+    );
+    await unprovedPage.getByRole("button", { name: "Set password", exact: true }).click();
+    const response = await refused;
+    expect(response.status()).toBe(400);
+    expect((await response.json()).error).toBe("signup_refused");
+    await expect(unprovedPage.getByRole("alert")).toHaveText(
+      "This link has expired or was already used.",
+    );
+    expect(await receiptBinding(unprovedPage)).toBe(binding);
+    expect(attempts).toBe(1);
+    expect((await unproved.request.get("/api/v1/iam/me/permissions")).status()).toBe(401);
+    const hidden = await unproved.request.get(
+      `/api/v1/auth/signup?userId=${encodeURIComponent(original.scope.subject)}`,
+    );
+    expect(hidden.status()).toBe(200);
+    expect(await hidden.json()).toEqual({ state: "not_started" });
+    await unprovedPage.screenshot({ path: testInfo.outputPath("spent-email-proof-refused.png") });
+  } finally {
+    await unproved.close();
+  }
+  const permissions = await page.request.get("/api/v1/iam/me/permissions");
+  expect(permissions.status()).toBe(200);
+  const identity = await permissions.json();
+  expect(identity.tenant_id).toBe(original.scope.tenant);
+  expect(identity.subject).toBe(original.scope.subject);
+  const retained = await page.request.get(
+    `/api/v1/auth/signup?userId=${encodeURIComponent(original.scope.subject)}`,
+  );
+  expect(retained.status()).toBe(200);
+  const receipt = await retained.json();
+  expect(receipt.state).toBe("ready");
+  expect(receipt.kind).toBe("pharmacy");
+  expect(receipt.tenantId).toBe(original.scope.tenant);
+  const readiness = await page.request.get(original.scope.outletPath + "/operating-readiness", {
+    headers: {
+      "X-Helivanta-Expected-Tenant": original.scope.tenant,
+      "X-Helivanta-Expected-Subject": original.scope.subject,
+    },
+  });
+  expect(readiness.status()).toBe(200);
+  expect((await readiness.json()).tenant_id).toBe(original.scope.tenant);
+  expect(ownProofPosts).toBe(0);
+  expect(signupPosts).toBe(0);
+  expect(newReceipts).toBe(0);
+});

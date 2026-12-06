@@ -338,6 +338,10 @@ test("actual native signup story titles select their own diagnostic case", async
     nativeSignupCase("RET01-02F: private signup receipts cannot cross native pharmacy owners"),
     "receipt_isolation",
   );
+  assert.equal(
+    nativeSignupCase("RET01-02D: a used email link recovers only its original owner"),
+    "used_email_link",
+  );
   assert.equal(nativeSignupCase("PRIVATE unrelated journey"), null);
 });
 
@@ -352,6 +356,26 @@ test("receipt isolation diagnostics accept only the existing bounded event shape
   assert.deepEqual(report.signupRecovery, [
     {
       case: "receipt_isolation",
+      sourceMatch: null,
+      phases: ["started"],
+      responses: [],
+      views: [],
+    },
+  ]);
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+});
+
+test("used-link diagnostics withhold private proof fields", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const report = summarizeEvidence(
+    [
+      'HELIVANTA_SIGNUP_RECOVERY {"case":"used_email_link","kind":"phase","phase":"started"}',
+      'HELIVANTA_SIGNUP_RECOVERY {"case":"used_email_link","kind":"phase","phase":"completed","code":"PRIVATE"}',
+    ].join("\n"),
+  );
+  assert.deepEqual(report.signupRecovery, [
+    {
+      case: "used_email_link",
       sourceMatch: null,
       phases: ["started"],
       responses: [],

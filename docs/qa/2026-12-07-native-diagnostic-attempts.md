@@ -372,3 +372,33 @@ and API/Global API/Shell reached two updated/ready/available replicas. Stage
 health returned Healthy. The brief startup/readiness failures during rollout
 resolved without imperative changes or restarts. Repository remains public.
 No candidate Domain 02 migration is included in this release.
+
+## Used email-link candidate (#2071 D, email half)
+
+A separate fresh native owner completes ordinary email/password/MFA and outlet
+setup, then reopens that actual consumed delivery. The UI must recover the same
+workspace without a new signup, replacement receipt command or repeated email
+proof. A fresh unproved browser opens the same spent delivery and submits its
+proof only to establish the supported refusal: HTTP400 `signup_refused`, expired/used
+UI state, unchanged unproved receipt, no authenticated session and no private owner
+status. The original owner's current identity, ready pharmacy and granted outlet
+remain intact. Link fragments must be cleared from both pages. No successful
+response, cookie or credential is installed by interception.
+
+The diagnostic selector and strict event-projection regressions first failed on
+missing `used_email_link` metadata. After implementation 29 diagnostic/evidence
+tests pass on Node24.11.1; E2E no-emit TypeScript, E2E/scoped scripts ESLint,
+formatting/diff checks and four-case discovery pass. An overly broad editing
+replacement briefly made the existing F selector return a bitwise expression;
+its regression and typecheck caught that error and pass after correction. Source
+review also aligned the native refusal assertion with respond.Error's existing
+`error` field. No product behavior or existing assertion was weakened. Native D
+has not executed. No local runtime/browser/build/database/container was started.
+
+Four independent cases retain their existing seven-minute per-case bounds and
+zero retries. The hosted signup step now allows30 minutes for all four rather
+than18 minutes for the earlier pair; the job ceiling is125 minutes so configured
+runtime/reviewer/licence/signup and cleanup budgets fit. This is additional case
+coverage, not an extension of any existing case/assertion timeout. Existing live
+run47713834820 and queued F candidate47714949239 remain their own source tuples.
+The password-link half of D, C/E and the wider domain matrices remain open.

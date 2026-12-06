@@ -1,8 +1,9 @@
-type CaseName = "signup_loss" | "email_proof_loss" | "receipt_isolation";
+type CaseName = "signup_loss" | "email_proof_loss" | "receipt_isolation" | "used_email_link";
 
 export function nativeSignupCase(title: string): CaseName | null {
   if (title.startsWith("RET01-02A:")) return "signup_loss";
   if (title.startsWith("RET01-02B:")) return "email_proof_loss";
+  if (title.startsWith("RET01-02D:")) return "used_email_link";
   if (title.startsWith("RET01-02F:")) return "receipt_isolation";
   return null;
 }

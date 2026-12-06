@@ -267,7 +267,9 @@ function signupRecoveryDiagnostics(text) {
     if (
       !event ||
       Array.isArray(event) ||
-      !["signup_loss", "email_proof_loss", "receipt_isolation"].includes(event.case)
+      !["signup_loss", "email_proof_loss", "receipt_isolation", "used_email_link"].includes(
+        event.case,
+      )
     )
       continue;
     const keys = Object.keys(event);

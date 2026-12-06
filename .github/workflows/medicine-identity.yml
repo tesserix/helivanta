@@ -6,6 +6,9 @@ on:
       - "apps/shell/components/pharmacy/drug-catalogue-picker*"
       - "apps/shell/components/pharmacy/catalogue-panel*"
       - "contracts/stock-products.json"
+      - "contracts/pharmacy.json"
+      - "packages/api/src/pharmacy-template-contract.test.ts"
+      - "backend/internal/modules/pharmacy/catalogue_template*"
       - "packages/api/src/stock-product-contract*"
       - "packages/api/package.json"
       - "packages/ui/src/select*"
@@ -29,6 +32,53 @@ concurrency:
   group: medicine-identity-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  template-revisions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Actual owner HTTP persistence, replay, scope and concurrency
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueTemplate(Revision|Concurrent|GenericSource|Calendar)'
+      - name: Preserve existing pharmacy purpose and hospital authority seals
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^Test(StocktakeHospitalAuthorityIntegrityRejectsDrift|ReorderScopeReplayConcurrencyAndHistory)$'
+  template-owner-input:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Strict owner template HTTP input without a database
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueTemplateHTTPInput$'
+  template-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Exact template intent, quantities and strict request boundary
+        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-template-contract.test.ts
+      - name: Canonical contract parity
+        run: node scripts/generate-pharmacy-contract.mjs --check
+      - name: Owner SDK static checks
+        run: |
+          pnpm --filter @helivanta/api lint
+          pnpm --filter @helivanta/api format:check
+          pnpm --filter @helivanta/api type-check
   pack-selection:
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -34,4 +34,23 @@ type CatalogueSource interface {
 	WithCatalogueProduct(context.Context, uuid.UUID, func(context.Context, CatalogueProduct) error) error
 }
 
+// CatalogueBatchSource resolves 1–100 distinct version IDs under one publication
+// boundary. The callback receives every current active pack in input order, or
+// is not called. It must commit before returning; nested per-pack holds are not
+// a substitute for this bounded source operation.
+// Use the callback context for further reference checks and the consuming commit.
+type CatalogueBatchSource interface {
+	CatalogueSource
+	WithCatalogueProducts(context.Context, []uuid.UUID, func(context.Context, []CatalogueProduct) error) error
+}
+
+const CatalogueBatchLimit = 100
+
+// FormulationSource verifies canonical generic identities without requiring a
+// branded pack. Publication remains held on the active owner command through
+// its commit; this port does not establish clinical or outlet authority.
+type FormulationSource interface {
+	WithCurrentFormulationsInCommand(context.Context, string, []uuid.UUID, func(context.Context, []CatalogueFormulation) error) error
+}
+
 var ErrInvalidSearch = errors.New("enter a 2 to 200 character query, supported matching mode and complete filters; similar names require at least three letters")

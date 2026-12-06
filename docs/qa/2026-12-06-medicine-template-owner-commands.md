@@ -1,0 +1,108 @@
+# Medicine template owner commands — draft acceptance
+
+Epic #1990, story #988, native stack #2081, PR #2085. The source owner is
+PharmaConnect at verified tenant/pharmacy/outlet scope. Inputs and receipts are
+canonical `contracts/pharmacy.json`, generated to Go and browser Zod. Business
+clients use the Global API; no direct client-to-product integration is added.
+
+## Observed red
+
+Run 47594671831, job 145908766129, head 516ceac1: all four owner cases
+failed at the actual HTTP boundary with 404 (expected 200 for creation/recovery
+or 503 for unavailable canonical generic source). Logs inspected; this was
+missing implementation, not a cache or compiler failure.
+
+## Implemented command boundary, acceptance pending
+
+- PUT `O/catalogue/templates/{template}/revisions/{command}` normalizes and
+  validates the existing strict 64 KiB input; both path IDs must be UUIDv7.
+- Route catalogue permission plus the current exact-outlet editor grant is
+  rechecked/locked in the guarded owner transaction. Readers recover receipts;
+  sibling/foreign outlets and tenants do not gain access. Existing grants are
+  administrative configuration authority, not professional/clinical approval.
+- A scoped template lock serializes versions. The command identity, original
+  actor and normalized request digest are immutable. Identical delivery recovers
+  the original receipt before current item/source validation; changed content,
+  actor or expected version conflicts.
+- New commands lock exact active local item/version/unit references. Adopted
+  items retain their current published source guard. Generic lines resolve exact
+  canonical formulation/version facts without adopting or selecting a brand.
+  Publication exclusion belongs to the owner command through commit.
+- Migration 0082 stores immutable receipts, source snapshots and actor evidence,
+  with tenant/outlet forced RLS, uniqueness, bounds, identity checks and audit
+  insertion in the same transaction. No live migration was executed.
+- New routes remain unclassified in the Staff source ledger. The 18 existing
+  reviewed surfaces with catalogue/module source pins were checked against the
+  additive two-route/migration diff; their authority and remaining obligations
+  are unchanged. No new operating or clinical acceptance is inferred.
+
+## Verification
+
+Locally ran gofmt, canonical pharmacy generation/check, contractdocs generation
+and check, Staff inventory generation/check, and git diff --check. No local
+behavioral tests, builds, apps, databases or containers. Hosted owner, source,
+contract and protected tests for the implementation commit are required next.
+
+The four current owner tests cover recovery after withdrawal, current scope and
+actor/content/version conflicts, concurrent identical commands, and fail-closed
+unavailable generic sources. Further source-backed owner composition, audit
+rollback/immutability checks, effective history/list UX, source-authority review
+and browser/Global API journeys remain required; these tests alone do not prove
+complete template delivery. Administrative requested state `active` confers no
+review/publication, clinical, stock reservation, supply or substitution authority.
+No orders/indents are changed and no patient/stay data is copied into templates.
+The full stories/epic remain open, including licensed data/qualified review and
+the unresolved discount-precedence decision.
+
+## Hosted regression diagnosis and correction
+
+At `df806fd0`, focused run 47616804151 / job 145978680694 passed
+three owner cases and failed the concurrent-command persisted count (expected
+1, observed 0). All four actual requests returned 200. The count used only a
+tenant frame; forced outlet RLS correctly hid it. Use the existing `catalogueTx`
+fixture with the original editor and exact pharmacy/outlet for persistence proof.
+
+The same migration omitted the restricted operating-choice and hospital-choice
+policies required on every pharmacy tenant table. Full hosted tests rejected
+`pharmacy_operating_choice_support()` and the hospital integrity checks. Add
+the four existing restrictive policies and extend the reviewed seals only after
+checking their predecessor definitions, including the source-recovery seal.
+Retain the pre-existing tamper/restoration and reorder tests in focused CI.
+
+Hosted web job 145978682168 failed canonical release validation because the two
+new template routes were unclassified. Both are now explicitly `unreleased` in
+the canonical input and regenerated manifest; no availability is activated.
+Actual logs confirm successful Node and Go cache restoration. No cache changes,
+assertion weakening or production changes were used. Local validation is limited
+to generation/check, gofmt and diff checking; corrected hosted results are pending.
+
+## Corrected owner and integrity evidence
+
+At rebased head `2db585f3`, run 47634034094 / job 146032954464 passed
+all four owner cases plus the existing reorder concurrency/history test and
+hospital integrity tamper/restoration matrix. Actual logs and successful Go
+cache restoration were inspected. Pack-selection, contract and full catalogue
+source jobs also passed; broader protected checks were still pending.
+
+Contractdocs generation and `-check` succeeded in job 146032954544, then the
+committed-output comparison found only migration 0082's changed SQL checksum.
+The generated `inventory.json` was copied from that run's artifact
+15980584833 (medicine-contractdocs-e37e5247d330cea38d02e11d3cdbff63a95630a0),
+then the dependent Staff inventory regenerated and checked. No generated hash
+was manually calculated or substituted. This metadata correction needs its
+own current-head checks; earlier green does not prove later revisions.
+
+## Calendar guard regression — test-first, not yet accepted
+
+The specification requires an actual outlet calendar date and refusal of new
+backdated revisions. The current command validates calendar syntax only. The
+new HTTP regression pins the existing module clock to 2026-12-06 20:00 UTC,
+when the seeded Asia/Kolkata outlet is already on December 7. It requires a
+December 6 command to return 400 with no revision or insertion audit, permits
+December 7, and recovers that exact committed result after advancing the clock
+while refusing a new backdated command. This administrative history protection
+confers no publication, dispensing or professional authority. The owner requested immediate merge/deployment and CI monitoring afterward.
+The fix now compares new revisions against outletLocalDate inside the guarded
+command, after original-command recovery and before any new insert. The pending
+red run was not awaited; no local test/runtime was run and hosted acceptance
+remains required.

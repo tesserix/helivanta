@@ -277,6 +277,111 @@ changed content conflicts. Reauthorize recovery reads; no deleted history.
 Reject stale source/policy or ambiguous precedence before effect. Retain
 original historical decisions while current commands use current authority.
 
+## Proposed outlet templates (#988)
+
+This continuation defines the owner contract. PR #2085 now registers the two
+immutable revision-command routes in source and adds append-only persistence;
+its hosted acceptance and authority classification remain pending. History/list
+routes below remain proposed. Source registration is not an available capability,
+clinical approval or completed #988 journey. Current operating authority, UI,
+stock visibility and consumer acceptance remain required before exposure.
+
+PharmaConnect owns a reusable template at verified tenant, pharmacy and outlet
+scope. It is an administrative collection of explicit inventory requirements.
+A surgery-kit indicator labels its intended organization; it does not recommend
+treatment, prescribe, reserve stock, approve substitution or release supply.
+Clinical orders, indents and issued transactions retain their own owner records.
+
+### Intent and identity
+
+The canonical input belongs in `contracts/pharmacy.json`, generated into the
+existing owner Go and browser Zod contracts. An intent contains:
+
+- Required `expected_version` (0 for creation; safe integer thereafter), name
+  (1–100 Unicode scalar values), explicit `state` (`active` or `retired`), explicit boolean
+  `surgery_kit`, calendar `effective_from`, reason (5–300 characters), and 1–100
+  lines. These are technical request bounds, not clinical quantity limits.
+- Each line has `kind: product | generic`, explicit `unit_of_issue` and positive
+  integer `quantity_units` up to 1,000,000,000. Quantities are issue units, never
+  implicit packs, doses or concentrations. Exactly one identity variant is
+  required; references belonging to the other variant are absent or null.
+- A product line pins the UUIDv7 outlet `product_id` and its positive expected
+  `product_version`. Its unit must match that locked owner revision.
+- A generic line pins canonical UUIDv7 `formulation_id` and
+  `formulation_version_id` directly. It does not require a branded local SKU or
+  prior pack adoption. A free-text name or uncurated local item cannot establish
+  this identity. Preserve exact combination strengths, denominators, form and
+  route from the canonical version. Its unit is an explicit requirement that
+  must match the deliberately selected pack before application; never infer a
+  pack or dose conversion from the formulation's name.
+
+Generic expansion must produce an explicitly unresolved formulation requirement.
+It cannot silently select a brand or another product. A later deliberate
+pack selection must retain the exact formulation and unit meaning and pass the
+consumer's current source/clinical/stock gates. Source search similarity is never
+evidence of therapeutic equivalence. These consumer checks remain acceptance
+requirements even after the input schema passes.
+
+Trim administrative labels and issue-unit text; reject embedded ASCII control
+characters. Bound the owning JSON command at 64 KiB, which accommodates the
+maximum 100 lines and their explicit Unicode text limits. State is requested
+configuration intent, not proof that a template is approved or usable. The
+organization's configuration publication/review policy and the consumer's
+clinical authority must be verified before activation; the input alone supplies
+neither.
+Go and browser normalization use the same JavaScript whitespace semantics,
+including trimming BOM and retaining NEL. The canonical identity-variant rules
+generate both the strict Zod discriminated union and Go presence checks; the
+owner additionally validates UUID versions, dates, current references and scope.
+
+### Authority, revisions and recovery
+
+Existing catalogue permissions and current exact-outlet reader/editor access are
+the proposed administrative boundary. Current source grants for
+`pharmacy.catalogue.write` include pharmacist, pharmacy owner and purchasing;
+none establishes professional competence or clinical approval. Verify the actual
+Staff/operational source classification before registering a route. Do not add
+a private role vocabulary, broad administrator fallback or invented Chief role.
+
+The routes below use the Global API and existing outlet prefix `O`. The PUT
+and exact-command GET are registered in draft source; history/list are proposed.
+None is a claim of deployed or available functionality:
+
+| Proposed route                                             | Owner behavior                                                                                                                                                  |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUT O/catalogue/templates/{template}/revisions/{command}` | UUIDv7 identities, strict intent and optional actor expectations; current editor plus catalogue-write permission; atomic immutable revision and audited receipt |
+| `GET O/catalogue/templates/{template}/revisions/{command}` | Reauthorize current scope and recover the original receipt after uncertain delivery                                                                             |
+| `GET O/catalogue/templates/{template}/revisions`           | Bounded authorized revision history with actor, reason, effective date and exact item/source snapshots                                                          |
+| `GET O/catalogue/templates`                                | Bounded outlet list with configured versus currently effective revision explicit                                                                                |
+
+Lock current outlet authority and template version in the same transaction.
+Resolve every anchor inside the same owner scope, reject foreign/missing items
+without disclosing them, and reject changed product/source versions before effect.
+For current Drugmaster anchors use its published contract and publication guard,
+never a cross-module table read. Audit failure rolls back the command.
+
+Require an actual outlet calendar date, reject backdating, and preserve planned
+versus effective state. Same command/actor/intent returns its immutable first
+receipt; changed content or expected version conflicts. Recovery does not rerun
+today's business validation against a previously committed historical receipt,
+but still requires current authority. Retirement appends a revision; no history
+is deleted. Applying a template must snapshot its exact revision into the owning
+draft/indent; later template edits never rewrite issued orders.
+
+### Acceptance and delivery boundary
+
+First establish strict Go/Zod input parity with synthetic fixtures: explicit
+false/zero version, positive integer issue quantities, bounded lines, valid
+calendar dates, missing fields and rejected authority/clinical/free-text fields.
+Then prove actual owner transactions: tenant/outlet/role denials, current Staff
+and source checks, duplicate/conflicting commands, concurrent changes, original
+receipt recovery, effective dates and rollback on unavailable audit/authority.
+The UI must show medicine/generic meaning, exact units, stock unavailable versus
+zero, permission/loading/error/conflict/recovery states and actor changes.
+Complete real Global API → owner persistence → UI/consumer acceptance, including
+desktop/mobile, before claiming template delivery. Private licensing evidence,
+discount precedence and bulk-import sign-off remain separate open dependencies.
+
 ## Proposed bulk-import contract (#619)
 
 Keep all original #619 CSV/XLSX, mapping reuse, matching, review, non-drug/private

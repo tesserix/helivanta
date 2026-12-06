@@ -1401,7 +1401,7 @@ export const pharmacyCatalogueTemplateLineInputSchema = z
       .trim()
       .min(1)
       .max(40, "Use at most 40 characters.")
-      .regex(new RegExp("^[^\\x00-\\x1f\\x7f]+$"), "Use the required format."),
+      .regex(new RegExp("^[ -~\\u0080-\\uffff]+$"), "Use the required format."),
   })
   .strict();
 
@@ -1413,7 +1413,7 @@ export const pharmacyCatalogueTemplateInputSchema = z
       .trim()
       .min(1)
       .max(100, "Use at most 100 characters.")
-      .regex(new RegExp("^[^\\x00-\\x1f\\x7f]+$"), "Use the required format."),
+      .regex(new RegExp("^[ -~\\u0080-\\uffff]+$"), "Use the required format."),
     state: z.enum(["active", "retired"]),
     surgery_kit: z.boolean(),
     effective_from: z
@@ -1426,7 +1426,7 @@ export const pharmacyCatalogueTemplateInputSchema = z
       .trim()
       .min(5)
       .max(300, "Use at most 300 characters.")
-      .regex(new RegExp("^[^\\x00-\\x1f\\x7f]+$"), "Use the required format."),
+      .regex(new RegExp("^[ -~\\u0080-\\uffff]+$"), "Use the required format."),
     lines: z.array(pharmacyCatalogueTemplateLineInputSchema).min(1).max(100),
   })
   .strict();

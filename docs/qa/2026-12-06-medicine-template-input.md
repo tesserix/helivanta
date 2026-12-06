@@ -38,6 +38,13 @@ it leaves generated numeric/enum/required/array validation in place. Explicit
 Zod control-character cases supplement the original boundary tests. Current-head
 green evidence is tracked on PR #2078; earlier results are not final acceptance.
 
+On `11c8520e`, hosted jobs `145874781536` and `145874781614` passed all 16
+Zod cases and all 18 Go input cases. The broader web job then rejected the
+generated negative control-character regex under `no-control-regex`. Its
+equivalent positive allowed-character range now lives in the canonical input;
+control rejection and Unicode tests are retained, and focused API lint is added.
+No linter rule is suppressed. Fresh-head checks remain required.
+
 ## Unexecuted delivery gates
 
 Template routes, current Staff/access source review, exact outlet/source locks,

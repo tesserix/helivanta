@@ -59,6 +59,11 @@ jobs:
         run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-template-contract.test.ts
       - name: Canonical contract parity
         run: node scripts/generate-pharmacy-contract.mjs --check
+      - name: Owner SDK static checks
+        run: |
+          pnpm --filter @helivanta/api lint
+          pnpm --filter @helivanta/api format:check
+          pnpm --filter @helivanta/api type-check
   pack-selection:
     runs-on: ubuntu-latest
     timeout-minutes: 20

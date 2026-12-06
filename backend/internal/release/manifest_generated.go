@@ -1361,15 +1361,21 @@ var assignmentFamilyCapabilities = map[string]string{"leave": "workforce_schedul
 	"pharmacy_stocktake":   "pharmacy_stocktake",
 	"pharmacy_ward_indent": "pharmacy_ward_indents"}
 var operatingTemplateCapabilities = map[string]string{"supply.inventory_receiver.v1": "baseline",
-	"pharmacy.inventory_receiver.v1":   "baseline",
-	"supply.stock_quality_reviewer.v1": "baseline",
-	"supply.order_acceptor.v1":         "baseline",
-	"pharmacy.order_acceptor.v1":       "baseline",
-	"supply.stock_fulfiller.v1":        "baseline",
-	"pharmacy.stock_fulfiller.v1":      "baseline",
-	"pharmacy.stocktake_reader.v1":     "pharmacy_stocktake",
-	"pharmacy.stocktake_counter.v1":    "pharmacy_stocktake",
-	"pharmacy.stocktake_reviewer.v1":   "pharmacy_stocktake"}
+	"pharmacy.inventory_receiver.v1":              "baseline",
+	"supply.stock_quality_reviewer.v1":            "baseline",
+	"supply.order_acceptor.v1":                    "baseline",
+	"pharmacy.order_acceptor.v1":                  "baseline",
+	"supply.stock_fulfiller.v1":                   "baseline",
+	"pharmacy.stock_fulfiller.v1":                 "baseline",
+	"pharmacy.stocktake_reader.v1":                "pharmacy_stocktake",
+	"pharmacy.stocktake_counter.v1":               "pharmacy_stocktake",
+	"pharmacy.stocktake_reviewer.v1":              "pharmacy_stocktake",
+	"supply.supplier_reference_reader.v1":         "supplier_collaboration",
+	"supply.supplier_reference_sender.v1":         "supplier_collaboration",
+	"supply.supplier_reference_configurator.v1":   "supplier_collaboration",
+	"pharmacy.supplier_reference_reader.v1":       "supplier_collaboration",
+	"pharmacy.supplier_reference_sender.v1":       "supplier_collaboration",
+	"pharmacy.supplier_reference_configurator.v1": "supplier_collaboration"}
 
 type ReleaseCapability struct {
 	Key       string `json:"key"`

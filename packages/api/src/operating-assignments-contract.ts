@@ -296,4 +296,72 @@ export const operatingDutyTemplates: readonly OperatingDutyTemplate[] = [
     permissions: ["pharmacy.stocktake.read", "pharmacy.stocktake.review"],
     max_validity_hours: 8784,
   },
+  {
+    key: "supply.supplier_reference_reader.v1",
+    employer_kind: "supplier",
+    label: "Warehouse synthetic supplier reader",
+    permissions: [
+      "supply.supplier_connection.select",
+      "supply.supplier_transmission.read",
+      "supply.supplier_order.read",
+    ],
+    max_validity_hours: 8784,
+  },
+  {
+    key: "supply.supplier_reference_sender.v1",
+    employer_kind: "supplier",
+    label: "Warehouse synthetic supplier sender",
+    permissions: [
+      "supply.supplier_connection.select",
+      "supply.supplier_transmission.read",
+      "supply.supplier_transmission.prepare",
+      "supply.supplier_order.read",
+    ],
+    max_validity_hours: 8784,
+  },
+  {
+    key: "supply.supplier_reference_configurator.v1",
+    employer_kind: "supplier",
+    label: "Warehouse synthetic supplier configurator",
+    permissions: [
+      "supply.supplier_connection.select",
+      "supply.supplier_connection.read",
+      "supply.supplier_connection.configure",
+    ],
+    max_validity_hours: 8784,
+  },
+  {
+    key: "pharmacy.supplier_reference_reader.v1",
+    employer_kind: "pharmacy",
+    label: "Outlet synthetic supplier reader",
+    permissions: [
+      "supply.supplier_connection.select",
+      "supply.supplier_transmission.read",
+      "supply.supplier_order.read",
+    ],
+    max_validity_hours: 8784,
+  },
+  {
+    key: "pharmacy.supplier_reference_sender.v1",
+    employer_kind: "pharmacy",
+    label: "Outlet synthetic supplier sender",
+    permissions: [
+      "supply.supplier_connection.select",
+      "supply.supplier_transmission.read",
+      "supply.supplier_transmission.prepare",
+      "supply.supplier_order.read",
+    ],
+    max_validity_hours: 8784,
+  },
+  {
+    key: "pharmacy.supplier_reference_configurator.v1",
+    employer_kind: "pharmacy",
+    label: "Outlet synthetic supplier configurator",
+    permissions: [
+      "supply.supplier_connection.select",
+      "supply.supplier_connection.read",
+      "supply.supplier_connection.configure",
+    ],
+    max_validity_hours: 8784,
+  },
 ];

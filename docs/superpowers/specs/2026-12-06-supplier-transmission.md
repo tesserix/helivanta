@@ -156,6 +156,41 @@ effect, configuration/transmission duties, private credential resolution and
 durable attempt continuation remain required. The existing transport reference remains loopback-only; this
 configuration is not a production distributor adapter or a usable API.
 
+## Candidate independent-source duties
+
+`contracts/operating-assignments.json` now defines separate synthetic supplier
+reference reader, sender and configurator duties for supplier premises and
+independent pharmacy outlets. Each uses the existing current Staff/employer,
+exact operating-location, independent review and acknowledged assignment model.
+No existing duty gains these permissions and no assignment is created by the
+template migration. Hospital-owned pharmacy department templates and the actual
+reference operation admission handlers remain unfinished.
+
+| Duty         | Permitted purpose                                                          | Explicitly excluded                                                     |
+| ------------ | -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Reader       | Safe connection choices, retained transmission evidence, source order read | Preparation, private configuration and order acceptance                 |
+| Sender       | Reader purposes plus preparing the immutable transmission intent           | Private configuration and order acceptance                              |
+| Configurator | Safe connection choices and private configuration read/edit                | Transmission preparation/evidence and commercial order reads/acceptance |
+
+The owning Supply module declares `supply.supplier_connection.select`, `.read`
+and `.configure`, and `supply.supplier_transmission.read` and `.prepare`.
+The existing platform reconciler also declares coarse tenant-admin permission
+tuples; those tuples must never replace current exact-source duty admission.
+No reference route is registered by this checkpoint.
+
+All six new duty templates are classified under the existing release-locked
+`supplier_collaboration` capability. Its value and release eligibility are
+unchanged. Template availability does not authorize a source operation, approve
+an order, dispatch stock or establish financial authority.
+
+Append-only IAM migration `0067_iam_supplier_reference_templates` expands only
+the operating-template function and its captured integrity fingerprint. Migration
+0055 retains its previous SQL bytes through `operating_templates_v5.sql`.
+Prior authority tampering must refuse the new migration without retaining its
+definitions. Catalogue tests verify duty separation and no inherited acceptance;
+real migration/integrity tests are required in hosted validation. These checks
+do not establish native Staff assignment, revocation or usable UI/API acceptance.
+
 ## Owner persistence and commands still to implement
 
 Supply remains the transmission/document owner. Proposed owner-local records:

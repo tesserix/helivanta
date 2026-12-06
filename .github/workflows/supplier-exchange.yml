@@ -4,6 +4,16 @@ on:
     paths:
       - .github/workflows/supplier-exchange.yml
       - contracts/supplier-exchange.json
+      - contracts/operating-assignments.json
+      - contracts/release-capabilities.json
+      - scripts/supplier-reference-authority.test.mjs
+      - scripts/generate-operating-assignments.mjs
+      - backend/internal/modules/iam/supplier_reference_templates_*.sql
+      - backend/internal/modules/iam/supplier_reference_templates_migration_test.go
+      - backend/internal/modules/iam/operating_templates_*.sql
+      - backend/internal/modules/iam/operating_types_generated.go
+      - backend/internal/modules/iam/module.go
+      - backend/internal/modules/supply/supplier_reference_permissions.go
       - backend/internal/modules/supply/supplier_exchange_*.go
       - backend/internal/modules/supply/supplier_transmission*.go
       - backend/internal/modules/supply/supplier_connection*.go
@@ -53,6 +63,9 @@ jobs:
       - name: Canonical reference models and script lint
         run: |
           node scripts/generate-supplier-exchange.mjs --check
+          node scripts/generate-operating-assignments.mjs --check
+          node scripts/generate-release-capabilities.mjs --check
+          node --test scripts/supplier-reference-authority.test.mjs
           pnpm --filter @helivanta/scripts exec eslint generate-supplier-exchange.mjs lib/supplier-simulator.mjs fixtures/run-supplier-simulator.mjs
       - name: Both remote test profiles and failure controls
         run: node --test --test-timeout=10000 scripts/lib/supplier-simulator.test.mjs
@@ -63,3 +76,6 @@ jobs:
       - name: Architecture, schema ownership and payload privacy
         working-directory: backend
         run: go test -count=1 -timeout=5m ./internal/archtest
+      - name: Append-only supplier duty migration and release classification
+        working-directory: backend
+        run: go test -count=1 -timeout=3m -run '^(TestSupplierReferenceTemplateMigration|TestOperatingTemplateRelease)' ./internal/modules/iam

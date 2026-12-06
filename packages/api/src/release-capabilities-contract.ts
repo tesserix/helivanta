@@ -352,6 +352,30 @@ export const releasePanels = [
   { key: "staff.sign_in.invitations", capability: "staff_login_invitations" },
   { key: "pharmacy.setup_readiness", capability: "pharmacy_setup" },
   { key: "pharmacy.low_stock.consumption", capability: "pharmacy_reports" },
+  {
+    key: "staff.operating.supply.supplier_reference_reader.v1",
+    capability: "supplier_collaboration",
+  },
+  {
+    key: "staff.operating.supply.supplier_reference_sender.v1",
+    capability: "supplier_collaboration",
+  },
+  {
+    key: "staff.operating.supply.supplier_reference_configurator.v1",
+    capability: "supplier_collaboration",
+  },
+  {
+    key: "staff.operating.pharmacy.supplier_reference_reader.v1",
+    capability: "supplier_collaboration",
+  },
+  {
+    key: "staff.operating.pharmacy.supplier_reference_sender.v1",
+    capability: "supplier_collaboration",
+  },
+  {
+    key: "staff.operating.pharmacy.supplier_reference_configurator.v1",
+    capability: "supplier_collaboration",
+  },
 ] as const;
 const identifier = z
   .string()

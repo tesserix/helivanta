@@ -110,6 +110,7 @@ var supplierFulfilmentSchema string
 func (*Module) Name() string { return "supply" }
 func (*Module) Permissions() []authz.Grant {
 	grants := []authz.Grant{
+		{Permission: PermSupplierConnectionSelect}, {Permission: PermSupplierConnectionRead}, {Permission: PermSupplierConnectionConfigure}, {Permission: PermSupplierTransmissionRead}, {Permission: PermSupplierTransmissionPrepare},
 		{Permission: PermPurchaseOrderRead}, {Permission: PermPurchaseOrderPrepare}, {Permission: PermPurchaseOrderReview}, {Permission: PermPurchaseOrderCancel}, {Permission: PermSupplierOrderRead}, {Permission: PermSupplierOrderAccept},
 		{Permission: PermStockFulfil}, {Permission: PermReceivingResponse}, {Permission: PermGoodsReceiptRead}, {Permission: PermGoodsReceiptRecord}, {Permission: PermGoodsReceiptReview},
 		{Permission: PermStockReview, Roles: []authz.Role{authz.RoleSupplyAdmin, authz.RoleSupplyInventory}},

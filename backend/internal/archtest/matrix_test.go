@@ -192,6 +192,11 @@ func TestEveryGuardedRouteIsCoveredByTheMatrix(t *testing.T) {
 // bug class — a role mapping change must be a deliberate, reviewable edit
 // here.
 var approvedPermissionMatrix = map[authz.Permission][]authz.Role{
+	supply.PermSupplierConnectionSelect:             {authz.RoleTenantAdmin},
+	supply.PermSupplierConnectionRead:               {authz.RoleTenantAdmin},
+	supply.PermSupplierConnectionConfigure:          {authz.RoleTenantAdmin},
+	supply.PermSupplierTransmissionRead:             {authz.RoleTenantAdmin},
+	supply.PermSupplierTransmissionPrepare:          {authz.RoleTenantAdmin},
 	practitioner.PermRegistrationVerify:             {authz.RoleTenantAdmin},
 	practitioner.PermRegistrationVerificationRevoke: {authz.RoleTenantAdmin},
 	practitioner.PermRegistrationPolicyManage:       {authz.RoleTenantAdmin},

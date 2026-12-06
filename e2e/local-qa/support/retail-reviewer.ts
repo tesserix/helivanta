@@ -1,3 +1,4 @@
+import { observeNativeStaffSetup } from "./native-staff-setup-diagnostic";
 import { nativeStaffRecipientLink } from "./native-staff-recipient-link";
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -239,8 +240,15 @@ export function retailReviewerFixture(options: ReviewerOptions) {
         await owner.getByRole("button", { name: "Send private setup email", exact: true }).click();
         expect((await delivery).status()).toBe(200);
         const link = await recipientLink(owner, state.email);
-        await recipient.goto(link);
-        await expect(recipient.getByLabel("New password", { exact: true })).toBeVisible();
+        const diagnostic = observeNativeStaffSetup(recipient, link);
+        try {
+          await recipient.goto(link);
+          await expect(recipient.getByLabel("New password", { exact: true })).toBeVisible();
+          diagnostic(false);
+        } catch (error) {
+          diagnostic(true);
+          throw error;
+        }
         await recipient.getByLabel("New password", { exact: true }).fill(state.password);
         await recipient.getByLabel("Confirm password", { exact: true }).fill(state.password);
         const proof = recipient.waitForResponse(

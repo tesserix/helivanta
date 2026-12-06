@@ -1,3 +1,4 @@
+import { sanitizeNativeStaffDiagnostic } from "../../e2e/local-qa/support/native-staff-setup-diagnostic.ts";
 import { stripVTControlCharacters } from "node:util";
 import {
   bootstrapErrorCodes as nodeErrorCodes,
@@ -235,5 +236,19 @@ export function summarizeEvidence(log = "") {
       seen.add(key);
     }
   }
-  return { ...summarizeBootstrap(text), phase, browserExitCode, browserLocations };
+  let staffSetup;
+  for (const match of text.matchAll(/HELIVANTA_STAFF_SETUP_DIAGNOSTIC (\{[^\n]{1,1024}\})/g)) {
+    try {
+      staffSetup = sanitizeNativeStaffDiagnostic(JSON.parse(match[1]));
+    } catch {
+      /* Unknown metadata stays absent. */
+    }
+  }
+  return {
+    ...summarizeBootstrap(text),
+    phase,
+    browserExitCode,
+    browserLocations,
+    ...(staffSetup ? { staffSetup } : {}),
+  };
 }

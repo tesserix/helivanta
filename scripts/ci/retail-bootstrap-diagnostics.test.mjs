@@ -232,3 +232,15 @@ test("browser source coordinates survive terminal colour without exporting termi
   ]);
   assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
 });
+
+test("staff setup metadata publishes no supplied private fields", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const report = summarizeEvidence(
+    'HELIVANTA_STAFF_SETUP_DIAGNOSTIC {"link":{"phase":"email","fields":true,"invitation":true,"ticket":true,"code":false,"secret":"PRIVATE"},"response":{"status":503,"state":"unavailable","secret":"PRIVATE"},"ticket":"PRIVATE"}',
+  );
+  assert.deepEqual(report.staffSetup, {
+    link: { phase: "email", fields: true, invitation: true, ticket: true, code: false },
+    response: { status: 503, state: "unavailable" },
+  });
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+});

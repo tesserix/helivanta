@@ -70,3 +70,25 @@ reference `8c7fe101`, each with desired/updated/ready/available 2. Kargo reports
 Healthy/Ready/Verified and the migration job succeeded. This release contains no
 candidate `0084_pharmacy_catalogue_import_batches` migration, which stays only on
 the separate durable import development branch.
+
+## Form unavailable after consuming the correct mail origin
+
+Run 47677188789 advanced past the Mailpit poll. Both reviewer and licence setup
+now stop at the existing New password visibility assertion (retail-reviewer.ts:243).
+Signup recovery passed again. The invitation-origin correction is useful evidence,
+not proof of completed Staff setup or reviewer/licence acceptance.
+
+The actual candidate Staff page already combines email verification and password
+setup. Its form depends on both parsed fragment shape and the owner status receipt.
+Add observation-only diagnostics before opening that page: known receipt state and
+HTTP status, plus booleans for the exact four-field fragment, UUIDv7 invitation,
+43-character ticket and bounded provider code. The failed form assertion still
+throws normally. The observer changes no requests, proofs, cookies or permissions.
+Sanitize again when collecting the marker; unknown values become unknown and no
+recipient, ID, ticket, code, body or private error is exported.
+
+Two new diagnostic tests first failed on the missing helper. All 28 focused Node
+tests then passed on Node 24, including private-field rejection through the final
+collector. Ran Prettier and git diff --check. Hosted candidate TypeScript/lint and
+the next native run remain required; no local application, database, container or
+Go build/test was started.

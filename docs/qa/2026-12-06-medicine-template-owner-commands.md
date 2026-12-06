@@ -106,3 +106,24 @@ The fix now compares new revisions against outletLocalDate inside the guarded
 command, after original-command recovery and before any new insert. The pending
 red run was not awaited; no local test/runtime was run and hosted acceptance
 remains required.
+
+
+## Bounded retained revision history
+
+The owner now has an unreleased history route returning original canonical
+receipts, with a 10-row maximum and indexed persisted-time/ID continuation.
+Current outlet authorization is held for the read; the existing shared
+ResourceListRoute binds every cursor to actor and all path/query scope.
+Tests cover exact two-page receipts after withdrawal, separate templates,
+wrong scope/actor cursors, foreign/sibling/permission denials, unknown templates,
+limit overflow and grant revocation before continuation.
+
+Following the owner's immediate-merge instruction, no hosted red or green was
+awaited and no local behavioral test/build/runtime was run. Gofmt, release
+manifest generation, Staff source re-review/inventory generation/check and diff
+checks ran. Release `--check` correctly rejected the still-stale registered
+contract inventory for the new route; hosted contractdocs generation/check and
+artifact reconciliation remain pending, along with actual owner/static checks.
+Twenty-one existing catalogue.go pins were rechecked against the single
+additive route; the new surface remains unclassified. No runtime authority or
+complete template/domain acceptance is asserted.

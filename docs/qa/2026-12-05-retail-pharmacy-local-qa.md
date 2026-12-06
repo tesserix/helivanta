@@ -126,3 +126,17 @@ uses `identity-owner-fixture.sh setup`, which was also missing from the old
 heuristic. Explicit allowlisted phase markers now cover these orchestration gaps
 through application/asset/API/signup readiness. Phase markers contain no command
 arguments or private values; they do not change runtime behavior or authority.
+
+Run [47655754156](https://github.com/tesserix/helivanta/actions/runs/47655754156)
+at `7197863b` explicitly reached `onboarding_state` and failed before application
+creation. Its helper read the provider-generated `helivanta-seed.pat`, required
+that file to share the runner UID and attempted to chmod it. Docker-generated
+files can have a different UID on Linux; the existing native seed already retains
+an owner-private `native-staff-setup.pat` copy for this purpose. Preparation now
+consumes that retained copy and never changes the provider file. Exact-file UID,
+regular-file, non-symlink, private-mode and bounded-content checks remain; missing
+or unsafe copies do not fall back to the original. Native owner proof still
+precedes the manifest update. The regression proves the old selection was wrong,
+leaves the provider bytes/mode unchanged and covers rejected copies without a
+provider request. Hosted execution must confirm whether this clears the observed
+startup failure; it does not establish completed browser/domain acceptance.

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { chmodSync, lstatSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { readPrivateFixtureSecret } from "./identity-machine-fixture.mjs";
 
@@ -7,11 +7,10 @@ export async function prepareLocalOnboardingState(root, fetcher = fetch) {
   const directory = path.join(root, "dev/zitadel/secrets");
   const file = path.join(directory, "identity-fixture.json");
   const raw = readPrivateFixtureSecret(file);
-  const patFile = path.join(directory, "helivanta-seed.pat");
+  const patFile = path.join(directory, "native-staff-setup.pat");
   const patInfo = lstatSync(patFile);
   if (!patInfo.isFile() || patInfo.isSymbolicLink() || patInfo.uid !== process.getuid())
     throw new Error("local native credential ownership mismatch");
-  chmodSync(patFile, 0o600);
   const pat = readPrivateFixtureSecret(patFile);
   if (!raw || !pat) throw new Error("local onboarding identity state unavailable");
   const manifest = JSON.parse(raw);

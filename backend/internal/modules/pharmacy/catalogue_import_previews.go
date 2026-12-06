@@ -15,6 +15,7 @@ import (
 	"github.com/tesserix/helivanta/internal/modules/pharmacy/catalogueimport" //nolint:depguard // own source staging rules
 	"github.com/tesserix/helivanta/internal/platform/respond"
 	"github.com/tesserix/helivanta/pkg/authn"
+	"github.com/tesserix/helivanta/pkg/authz"
 	"github.com/tesserix/helivanta/pkg/pagination"
 	"github.com/tesserix/helivanta/pkg/tenantdb"
 )
@@ -208,6 +209,9 @@ func (h *catalogueImportHandlers) putPreview(c *gin.Context) {
 	}
 	if staged.SourceSHA256 != origin.SHA256 || staged.SheetName != input.SheetName {
 		catalogueImportError(c, errCatalogueImportUnavailable)
+		return
+	}
+	if !authn.Refresh(c) || !authz.Refresh(c, PermCatalogueWrite) {
 		return
 	}
 	created := false

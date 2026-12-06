@@ -8326,7 +8326,7 @@
         },
         {
           "id": "0085_pharmacy_catalogue_import_previews",
-          "sql_sha256": "ddcd73ad1961055d28c89e8b06ce7f02de8081919f9383f222d7616208642fdf",
+          "sql_sha256": "8356a2233469c6b50fb90e8aa740679e526f7e5c82593047aed19a44ae212c3a",
           "creates_tables": [
             "pharmacy_catalogue_import_previews",
             "pharmacy_catalogue_import_preview_rows"

@@ -25,7 +25,7 @@ jobs:
     needs: runtime-policy
     if: github.repository == 'tesserix/helivanta'
     runs-on: ubuntu-latest
-    timeout-minutes: 130
+    timeout-minutes: 140
     env:
       DOCKER_HOST: unix:///var/run/docker.sock
       GOMAXPROCS: "2"
@@ -92,7 +92,7 @@ jobs:
           exit "$result"
       - name: Recover native signup and preserve owner isolation
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-        timeout-minutes: 37
+        timeout-minutes: 44
         run: |
           umask 077
           set +e

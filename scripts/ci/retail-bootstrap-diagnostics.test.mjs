@@ -378,6 +378,10 @@ test("actual native signup story titles select their own diagnostic case", async
     nativeSignupCase("RET01-02C: a lost committed password proof recovers its original workspace"),
     "password_proof_loss",
   );
+  assert.equal(
+    nativeSignupCase("RET01-02D-password: a used password link recovers only its original owner"),
+    "used_password_link",
+  );
   assert.equal(nativeSignupCase("PRIVATE unrelated journey"), null);
 });
 
@@ -434,6 +438,26 @@ test("password loss retains bounded phase metadata without its proof", async () 
       case: "password_proof_loss",
       sourceMatch: null,
       phases: ["password_proof_lost"],
+      responses: [],
+      views: [],
+    },
+  ]);
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+});
+
+test("used password-link projection rejects proof-bearing event shapes", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const report = summarizeEvidence(
+    [
+      'HELIVANTA_SIGNUP_RECOVERY {"case":"used_password_link","kind":"phase","phase":"started"}',
+      'HELIVANTA_SIGNUP_RECOVERY {"case":"used_password_link","kind":"phase","phase":"completed","code":"PRIVATE"}',
+    ].join("\n"),
+  );
+  assert.deepEqual(report.signupRecovery, [
+    {
+      case: "used_password_link",
+      sourceMatch: null,
+      phases: ["started"],
       responses: [],
       views: [],
     },

@@ -5,6 +5,7 @@ import {
   finishNativeRetailOutlet,
   localVerificationLink,
   prepareNativeRetailSignup,
+  prepareNativeRetailPassword,
   startNativeRetailSignup,
   signupRetailOutlet,
 } from "./support/retail-owner";
@@ -414,7 +415,6 @@ test("RET01-02C: a lost committed password proof recovers its original workspace
   page,
 }, testInfo) => {
   await startNativeRetailSignup(page);
-  const applicant = await prepareNativeRetailSignup(page);
   let signupPosts = 0;
   let newReceipts = 0;
   let passwordPosts = 0;
@@ -425,44 +425,7 @@ test("RET01-02C: a lost committed password proof recovers its original workspace
     if (path === "/api/v1/auth/signup/new") newReceipts++;
     if (path === "/api/v1/auth/signup/password") passwordPosts++;
   });
-  const started = page.waitForResponse(
-    (response) =>
-      response.request().method() === "POST" &&
-      new URL(response.url()).pathname === "/api/v1/auth/signup",
-  );
-  await page.getByRole("button", { name: "Create workspace", exact: true }).click();
-  expect((await started).status()).toBe(202);
-  const emailLink = await localVerificationLink(page, applicant.email);
-  const fields = new URLSearchParams(new URL(emailLink).hash.slice(1));
-  const owner = fields.get("userId");
-  if (!owner || !/^owner-[a-f0-9-]{36}$/.test(owner))
-    throw new Error("Synthetic signup delivery did not identify its original native owner");
-  const originalTenant = owner.slice("owner-".length);
-  // The published proof API allows email verification separately from password setup.
-  const verified = await page.request.post("/api/v1/auth/signup/verify-email", {
-    headers: { Origin: origin },
-    data: { userId: owner, code: fields.get("code") },
-  });
-  expect(verified.status()).toBe(200);
-  expect((await verified.json()).state).toBe("password_action_required");
-  await page.goto(emailLink).catch(() => {
-    throw new Error("Verified local email-link navigation failed");
-  });
-  await expect(
-    page.getByRole("heading", { name: "Email already verified", exact: true }),
-  ).toBeVisible();
-  const requested = page.waitForResponse(
-    (response) =>
-      response.request().method() === "POST" &&
-      new URL(response.url()).pathname === "/api/v1/auth/signup/password-link",
-  );
-  await page.getByRole("button", { name: "Send password link", exact: true }).click();
-  expect((await requested).status()).toBe(202);
-  const passwordLink = await localVerificationLink(page, applicant.email, "password", owner);
-  await page.goto(passwordLink).catch(() => {
-    throw new Error("Local password-link navigation failed");
-  });
-  await expect(page.getByRole("heading", { name: "Set your password", exact: true })).toBeVisible();
+  const { applicant, owner, originalTenant } = await prepareNativeRetailPassword(page);
   expect(new URL(page.url()).hash).toBe("");
   await page.getByLabel("New password", { exact: true }).fill(applicant.password);
   await page.getByLabel("Confirm password", { exact: true }).fill(applicant.password);
@@ -534,4 +497,115 @@ test("RET01-02C: a lost committed password proof recovers its original workspace
   await page.screenshot({
     path: testInfo.outputPath("original-workspace-after-lost-password-proof.png"),
   });
+});
+
+test("RET01-02D-password: a used password link recovers only its original owner", async ({
+  page,
+  browser,
+}, testInfo) => {
+  await startNativeRetailSignup(page);
+  let signupPosts = 0;
+  let newReceipts = 0;
+  let passwordPosts = 0;
+  page.on("request", (request) => {
+    if (request.method() !== "POST") return;
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/auth/signup") signupPosts++;
+    if (path === "/api/v1/auth/signup/new") newReceipts++;
+    if (path === "/api/v1/auth/signup/password") passwordPosts++;
+  });
+  const { applicant, owner, originalTenant, passwordLink } =
+    await prepareNativeRetailPassword(page);
+  expect(new URL(page.url()).hash).toBe("");
+  await page.getByLabel("New password", { exact: true }).fill(applicant.password);
+  await page.getByLabel("Confirm password", { exact: true }).fill(applicant.password);
+  const accepted = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/api/v1/auth/signup/password",
+  );
+  await page.getByRole("button", { name: "Set password", exact: true }).click();
+  expect((await accepted).status()).toBe(200);
+  const { scope } = await finishNativeRetailOutlet(page, applicant, originalTenant);
+  expect(scope.subject).toBe(owner);
+  await page.goto(passwordLink).catch(() => {
+    throw new Error("Used local password-link navigation failed");
+  });
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 60_000 });
+  expect(new URL(page.url()).hash).toBe("");
+  expect(passwordPosts).toBe(1);
+
+  const unproved = await browser.newContext({ baseURL: origin });
+  try {
+    const unprovedPage = await unproved.newPage();
+    await startNativeRetailSignup(unprovedPage);
+    const binding = await receiptBinding(unprovedPage);
+    expect(binding).not.toBeNull();
+    let attempts = 0;
+    unprovedPage.on("request", (request) => {
+      if (request.method() !== "POST") return;
+      const path = new URL(request.url()).pathname;
+      if (path === "/api/v1/auth/signup") signupPosts++;
+      if (path === "/api/v1/auth/signup/new") newReceipts++;
+      if (path === "/api/v1/auth/signup/password") attempts++;
+    });
+    await unprovedPage.goto(passwordLink).catch(() => {
+      throw new Error("Unproved local password-link navigation failed");
+    });
+    await expect(
+      unprovedPage.getByRole("heading", { name: "Set your password", exact: true }),
+    ).toBeVisible();
+    expect(new URL(unprovedPage.url()).hash).toBe("");
+    await unprovedPage.getByLabel("New password", { exact: true }).fill(applicant.password);
+    await unprovedPage.getByLabel("Confirm password", { exact: true }).fill(applicant.password);
+    const refused = unprovedPage.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        new URL(response.url()).pathname === "/api/v1/auth/signup/password",
+    );
+    await unprovedPage.getByRole("button", { name: "Set password", exact: true }).click();
+    const response = await refused;
+    expect(response.status()).toBe(400);
+    expect((await response.json()).error).toBe("signup_refused");
+    await expect(unprovedPage.getByRole("alert")).toHaveText(
+      "This link has expired or was already used.",
+    );
+    expect(await receiptBinding(unprovedPage)).toBe(binding);
+    expect(attempts).toBe(1);
+    expect((await unproved.request.get("/api/v1/iam/me/permissions")).status()).toBe(401);
+    const hidden = await unproved.request.get(
+      `/api/v1/auth/signup?userId=${encodeURIComponent(owner)}`,
+    );
+    expect(hidden.status()).toBe(200);
+    expect(await hidden.json()).toEqual({ state: "not_started" });
+    await unprovedPage.screenshot({
+      path: testInfo.outputPath("spent-password-proof-refused.png"),
+    });
+  } finally {
+    await unproved.close();
+  }
+  const permissions = await page.request.get("/api/v1/iam/me/permissions");
+  expect(permissions.status()).toBe(200);
+  const identity = await permissions.json();
+  expect(identity.tenant_id).toBe(originalTenant);
+  expect(identity.subject).toBe(owner);
+  const retained = await page.request.get(
+    `/api/v1/auth/signup?userId=${encodeURIComponent(owner)}`,
+  );
+  expect(retained.status()).toBe(200);
+  const receipt = await retained.json();
+  expect(receipt.state).toBe("ready");
+  expect(receipt.kind).toBe("pharmacy");
+  expect(receipt.tenantId).toBe(originalTenant);
+  const readiness = await page.request.get(scope.outletPath + "/operating-readiness", {
+    headers: {
+      "X-Helivanta-Expected-Tenant": originalTenant,
+      "X-Helivanta-Expected-Subject": owner,
+    },
+  });
+  expect(readiness.status()).toBe(200);
+  expect((await readiness.json()).tenant_id).toBe(originalTenant);
+  expect(signupPosts).toBe(1);
+  expect(newReceipts).toBe(0);
+  expect(passwordPosts).toBe(1);
 });

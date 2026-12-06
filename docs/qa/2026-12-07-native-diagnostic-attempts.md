@@ -460,3 +460,29 @@ only matching methods and exact event shapes; an otherwise valid event with
 private error text remains rejected. The application and signup assertions are
 unchanged. Next native execution must reveal whether ordinary sign-in refused,
 failed a dependency, or returned an accepted200 the UI could not advance from.
+
+## Used password-link candidate (#2071 D, password half)
+
+Added a separate fresh native owner for the consumed password-delivery case.
+It uses the same real split email-proof/password-link preparation as C, extracted
+into prepareNativeRetailPassword without changing C's request/receipt-loss or
+assertions. The ordinary UI accepts the fresh password proof and completes native
+MFA/outlet setup. Reopening that spent password link in the original browser must
+recover the same dashboard without another proof; a fresh unproved browser must
+receive400 signup_refused for its one deliberate spent-proof refusal attempt,
+retain no authenticated session/private outcome and preserve its own receipt.
+The original current IAM identity, ready tenant and exact outlet remain intact.
+No reset, replacement signup, intercepted success or copied session is used.
+
+Diagnostic selector/event-shape regressions first failed on missing
+used_password_link metadata. All34 parser/diagnostic/evidence tests, E2E no-emit
+TypeScript, E2E/scoped script ESLint, formatting/diff checks and six-case static
+discovery pass. Native D-password and the extracted preparation have not executed.
+No local runtime/browser/build/database/container was started. Six existing
+seven-minute case ceilings now fit a44-minute signup step and140-minute job
+ceiling; no assertion/case deadline or zero-retry policy was changed. E remains
+open, and pending native acceptance must still resolve B's ordinary sign-in.
+
+Production release47717387248 for354f74ea completed; live API, Global API and
+Shell all report the354f74ea image with two updated/ready replicas. Stage is
+Healthy. The source/preview candidate branches remain separate from production.

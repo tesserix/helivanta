@@ -276,6 +276,7 @@ function signupRecoveryDiagnostics(text) {
         "receipt_isolation",
         "used_email_link",
         "password_proof_loss",
+        "used_password_link",
       ].includes(event.case)
     )
       continue;

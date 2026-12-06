@@ -51,6 +51,49 @@ export async function prepareNativeRetailSignup(page: Page) {
   return { email, password };
 }
 
+export async function prepareNativeRetailPassword(page: Page) {
+  const applicant = await prepareNativeRetailSignup(page);
+  const started = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/api/v1/auth/signup",
+  );
+  await page.getByRole("button", { name: "Create workspace", exact: true }).click();
+  expect((await started).status()).toBe(202);
+  const emailLink = await localVerificationLink(page, applicant.email);
+  const fields = new URLSearchParams(new URL(emailLink).hash.slice(1));
+  const owner = fields.get("userId");
+  if (!owner || !/^owner-[a-f0-9-]{36}$/.test(owner))
+    throw new Error("Synthetic signup delivery did not identify its original native owner");
+  const originalTenant = owner.slice("owner-".length);
+  // The published proof API allows email verification separately from password setup.
+  const verified = await page.request.post("/api/v1/auth/signup/verify-email", {
+    headers: { Origin: "http://helivanta.localhost:4301" },
+    data: { userId: owner, code: fields.get("code") },
+  });
+  expect(verified.status()).toBe(200);
+  expect((await verified.json()).state).toBe("password_action_required");
+  await page.goto(emailLink).catch(() => {
+    throw new Error("Verified local email-link navigation failed");
+  });
+  await expect(
+    page.getByRole("heading", { name: "Email already verified", exact: true }),
+  ).toBeVisible();
+  const requested = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/api/v1/auth/signup/password-link",
+  );
+  await page.getByRole("button", { name: "Send password link", exact: true }).click();
+  expect((await requested).status()).toBe(202);
+  const passwordLink = await localVerificationLink(page, applicant.email, "password", owner);
+  await page.goto(passwordLink).catch(() => {
+    throw new Error("Local password-link navigation failed");
+  });
+  await expect(page.getByRole("heading", { name: "Set your password", exact: true })).toBeVisible();
+  return { applicant, owner, originalTenant, passwordLink };
+}
+
 export async function signupRetailOutlet(page: Page) {
   const applicant = await prepareNativeRetailSignup(page);
   const submitted = page.waitForResponse(

@@ -91,7 +91,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Source intent and progress wire boundaries
-        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-catalogue-import-contract.test.ts
+        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-catalogue-import-contract.test.ts src/pharmacy-catalogue-import-preview.test.ts
       - name: Canonical contract parity and SDK static checks
         run: |
           node scripts/generate-pharmacy-contract.mjs --check
@@ -131,6 +131,9 @@ jobs:
       - name: Real owner source intent through the Global API
         working-directory: backend
         run: go test -race -v -count=1 ./internal/globalapi -run '^TestCatalogueImportSourceIntentThroughGlobalAPI$'
+      - name: Catalogue source event privacy and bounded route registration
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/archtest -run '^Test(EventPayloadPHI(FieldsAreAllowlisted|AllowlistIsPinnedExactly)|EveryCollectionGETIsPaginated)$'
       - name: Preserve existing pharmacy purpose and hospital authority seals
         working-directory: backend
         run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^Test(StocktakeHospitalAuthorityIntegrityRejectsDrift|ReorderScopeReplayConcurrencyAndHistory)$'

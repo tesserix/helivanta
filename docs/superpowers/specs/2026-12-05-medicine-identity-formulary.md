@@ -810,3 +810,114 @@ checksum. The scanner retains the original storage bytes, including when an
 inspector retains its argument. The hosted mutation regression first observed a
 nil error for a mutating validator at run 47663931483; keep that failure evidence.
 This correction must ship before enabling a caller of the new source-scan method.
+
+### Proposed durable import batch contract for #619 — next implementation
+
+The following is a design for the still-missing complete workflow, not registered
+or deployed routes. Keep all #619 and MI-10–15 requirements, including non-drug
+items, tenant-private missing medicines, review, sign-off and reconciliation.
+The existing parser/storage/scan foundations are not a replacement for this work.
+
+**Owner and authority.** PharmaConnect owns batches, immutable source intents,
+mapping profiles/revisions, row staging, review decisions, sign-offs and row-effect
+receipts. Drug master remains the sole canonical medicine/version owner; Workforce,
+IAM and the professional owner supply current scoped authority. The route prefix
+is `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports`, entering
+through Global API. Verify the account preconditions, tenant, exact parent/outlet
+and action on every command/read and again after storage/scanner IO. Out-of-scope
+is 404, absent route permission 403, unavailable required authority/audit 503.
+A supplied ID/header, management role, release value or source-scan receipt grants
+no import, clinical or financial authority. Do not create a module-private access
+grant vocabulary or settle open ORG decisions. Reviewed import preparation/read
+and qualified review/commit bindings must use IAM's owning assignment contracts;
+unavailable professional/policy authority leaves consequential work blocked.
+
+**Proposed operations and recovery.**
+
+- `PUT /:batch` creates an immutable source intent: client UUIDv7 batch/file IDs,
+  bounded passive filename, exact CSV/XLSX MIME, original size and SHA-256. Server
+  derives tenant/outlet/actor/time. Same actor and intent recover the original
+  create result; changed content/actor under the identity conflicts. `GET /:batch`
+  and the paginated collection return authorized current progress, without bytes.
+- `PUT /:batch/source/content` verifies exact intent bytes, ensures create-only
+  quarantine outside locks, then reauthorizes and commits the matching immutable
+  generation plus ID-only scan request in one owner/outbox transaction. An unknown
+  storage result recovers the same object; it never creates another source.
+- The existing dedicated evidence-worker model drains scan requests using the
+  new source-only validator/scan admission. It rereads current batch/source/attempt
+  before committing a release. A superseded generation cannot inherit a verdict.
+  Scanner, storage or audit failure stays pending/unavailable; no accepted scan is
+  fabricated. A released source permits authorized source access, not row commit.
+- `PUT /:batch/mappings/:command` binds explicit worksheet choice, exact source
+  generation/hash, reusable profile revision, bindings and expected batch version.
+  Profiles contain headers/formats, never copied file values or medicine facts.
+  Same-pharmacy reuse across outlets still needs current source-profile and target
+  outlet authority. Another tenant is never an implicit customer/facility scope.
+- `PUT /:batch/validations/:command` durably accepts bounded row staging/matching
+  through the outbox. Return 202 only after the job intent commits. Expose progress
+  and paginated rows; do not present queued work as a finished dry run. Keep one
+  active validation/commit generation per batch, bounded worker concurrency/chunks
+  and the existing retry/dead-letter/recovery owner. No external IO inside locks.
+- `PUT /:batch/rows/:row/decisions/:command` appends attributable corrections and
+  qualified classification decisions tied to the exact raw/mapped/source versions.
+  Consultants cannot resolve professional classification merely by preparing data.
+  Do not invent new statutory schedules, tax rates, credentials or review powers.
+- `PUT /:batch/signoffs/:command` binds a full reviewed preview fingerprint:
+  file/sheet/mapping, normalized values and exact units/currency, row dispositions,
+  master release/version and policy/decision evidence. Changed material invalidates
+  affected sign-off. Unresolved mandatory classification concerns block the whole
+  batch; invalid rows may be explicitly rejected, never silently omitted.
+- `PUT /:batch/commits/:command` rechecks the complete batch gate, then applies
+  accepted rows through the same owner commands used for manual catalogue changes.
+  Each row, attributable audit, event and original effect receipt commit atomically.
+  Persist each row's command identity before execution. Lost response/restart first
+  recovers the same receipt; retries never invent replacement command IDs.
+- `GET /:batch/reconciliation` reads one authorized snapshot. Paginated row reports
+  and private CSV downloads reauthorize and audit disclosure; CSV escaping never
+  changes retained original evidence. Client cancellation does not undo work.
+
+**Rows, data meaning and history.** Retain a row for every original data position,
+including every repeated local code. Use uniqueness on `(tenant,outlet,batch,row)`;
+`UNIQUE(batch,local_code)` would discard one of the duplicate rows that #619 requires
+both to be reported/held. Group duplicates under the owner's canonical code
+normalization while retaining the original cell text/kind. Numeric spreadsheet
+identifiers must not regain guessed leading zeros. Missing values remain unknown.
+Mapping a price column never guesses major/minor units, currency, tax or pack
+conversion. Require explicit reviewed source formats and exact decimal/integer
+conversion; invalid precision/overflow is held. Never parse money as binary floats.
+
+GTIN matching checks current exact pack/formulation and declared pack/unit agreement;
+structured matching retains all distinguishing identity fields. Fuzzy similarity
+is a human-review candidate, not equivalence or approval. Absent master content
+stays unresolved or follows a reviewed tenant-private product/curation command.
+Non-drug items need their own supported item-class/HSN/GST behavior, never fabricated
+molecules/ingredients to fit a drug shape. No import publishes a global master.
+No opening batches/stock, prescription, dispense, invoice, payment or ledger effect
+is authorized by creating catalogue items. Preserve exact original source versions.
+
+Before every remaining row effect, recheck current source/policy and the owner's
+current actor/outlet authority. A source change, revocation or dependency outage
+stops unsafe remaining work and exposes a recoverable state; it does not erase
+previous committed rows, receipts or their historical versions. Revalidation and
+fresh qualified sign-off are required for changed intent. File/mapping/review and
+commit histories are append-only; cancellation never deletes accepted evidence.
+Original-source/report retention needs the owner's approved policy, not an invented
+legal default. Keep raw filenames, cells, commercial values, private reasons and
+credentials out of events, logs and general progress/metric labels.
+
+**UI and acceptance.** Deliver source selection/upload/scan status, worksheet and
+mapping/profile reuse, paginated match/concern review, professional review/sign-off,
+unknown-result recovery, commit progress and complete reconciliation as one usable
+journey. Account/outlet/permission/release changes withdraw private queries, drafts,
+File/blob references and late responses. Include clear held/unavailable/conflict
+states, exact named products/packs/units, keyboard/focus and narrow-screen behavior.
+Do not enable incomplete panels through a broad release flag.
+
+Use real owner persistence/RLS/audit and actual UI → Global API → owner/worker
+acknowledgement in hosted synthetic acceptance. Include the 40 accepted/3 invalid
+preview, duplicate codes, GTIN-pack conflict, absent/mismatched classification,
+non-drug/private products, changed/replayed commands, source/authority changes,
+failed audit, response loss and process restart. Measure actual 5,000-row validation
+and commit against #619's five/ten-minute budgets; a parser benchmark does not prove
+them. The first-five-customer 90% automatch metric, licensed/current Indian source
+and supported-model/qualified review evidence remain separate required gates.

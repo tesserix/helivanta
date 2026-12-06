@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -26,15 +27,20 @@ func (in *CatalogueTemplateInput) UnmarshalJSON(data []byte) error {
 	if err != nil || date.Format(time.DateOnly) != decoded.EffectiveFrom {
 		return errors.New("template effective_from must be a valid calendar date")
 	}
-	decoded.Name = strings.TrimSpace(decoded.Name)
-	decoded.Reason = strings.TrimSpace(decoded.Reason)
+	decoded.Name = trimCatalogueTemplateText(decoded.Name)
+	decoded.Reason = trimCatalogueTemplateText(decoded.Reason)
 	texts := []string{decoded.Name, decoded.Reason}
 	for i := range decoded.Lines {
 		line := &decoded.Lines[i]
-		if line.ProductID.Version() != 7 || line.ProductID.Variant() != uuid.RFC4122 {
-			return errors.New("template product must be a UUIDv7 record")
+		if !validCatalogueTemplateLineInputVariant(*line) {
+			return errors.New("choose exactly one template identity variant")
 		}
-		line.UnitOfIssue = strings.TrimSpace(line.UnitOfIssue)
+		for _, id := range []*uuid.UUID{line.ProductID, line.FormulationID, line.FormulationVersionID} {
+			if id != nil && (id.Version() != 7 || id.Variant() != uuid.RFC4122) {
+				return errors.New("template identities must be UUIDv7 records")
+			}
+		}
+		line.UnitOfIssue = trimCatalogueTemplateText(line.UnitOfIssue)
 		texts = append(texts, line.UnitOfIssue)
 	}
 	for _, value := range texts {
@@ -46,4 +52,11 @@ func (in *CatalogueTemplateInput) UnmarshalJSON(data []byte) error {
 	}
 	*in = CatalogueTemplateInput(decoded)
 	return nil
+}
+
+func trimCatalogueTemplateText(value string) string {
+	// Match the generated JavaScript trim contract: BOM is whitespace, NEL is not.
+	return strings.TrimFunc(value, func(r rune) bool {
+		return r == '\ufeff' || (r != '\u0085' && unicode.IsSpace(r))
+	})
 }

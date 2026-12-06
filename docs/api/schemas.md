@@ -213,6 +213,10 @@ product/source authority. The owner's JSON decoder adds strict calendar-date,
 UUIDv7, text normalization and control-character checks before generated binding
 validation. Publication, persistence, replay and UI/consumer acceptance remain
 separate implementation gates.
+Canonical `variants` metadata generates the product-versus-formulation Zod
+discriminated union and the corresponding Go presence checks. Generic identity
+does not require a local branded product; non-applicable references are null or
+absent, and conflicting identity values are rejected.
 
 ## Staff identity owner consumer contracts
 

@@ -12,9 +12,11 @@ journey and API/data contract are in
 models are additive and have no registered consumer route. No role assignment,
 clinical approval or release availability changes in this slice.
 
-Every line pins an outlet item/version, kind and explicit issue quantity/unit.
-An exact product and a generic formulation requirement are different intents.
-Resolving an anchor, preserving exact source versions and requiring deliberate
+Product lines pin an outlet item/version; generic lines pin the canonical
+formulation/version without requiring a branded local SKU. Both declare explicit
+issue quantities/units. These are separate strict identity variants, generated
+from canonical variant rules into Zod and Go presence validation. Resolving their
+references, preserving exact source versions and requiring deliberate
 pack selection for a generic intent remain owner/consumer transaction gates;
 parsing this body does not satisfy them. All test data is synthetic.
 
@@ -44,6 +46,14 @@ generated negative control-character regex under `no-control-regex`. Its
 equivalent positive allowed-character range now lives in the canonical input;
 control rejection and Unicode tests are retained, and focused API lint is added.
 No linter rule is suppressed. Fresh-head checks remain required.
+
+On `f2872825`, hosted Go job `145892772557` observed five further failures:
+the generic local-item shortcut was accepted, a standalone canonical formulation
+was rejected, a BOM-only label was accepted, and BOM/NEL output normalization
+differed from the browser. Those failures drive the identity-variant and trim
+corrections; they do not establish runtime template persistence or authority.
+Additional HTTP cases retain rejection of mixed identities and missing generic
+version references. Current-head evidence remains on the PR.
 
 ## Unexecuted delivery gates
 

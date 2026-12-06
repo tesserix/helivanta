@@ -900,11 +900,24 @@ type ConsumptionWindow struct {
 }
 
 type CatalogueTemplateLineInput struct {
-	Kind           string    `json:"kind" binding:"required,oneof=product generic"`
-	ProductID      uuid.UUID `json:"product_id" binding:"required"`
-	ProductVersion *int64    `json:"product_version" binding:"required,min=1,max=9007199254740991"`
-	QuantityUnits  int64     `json:"quantity_units" binding:"min=1,max=1000000000"`
-	UnitOfIssue    string    `json:"unit_of_issue" binding:"required,min=1,max=40"`
+	Kind                 string     `json:"kind" binding:"required,oneof=product generic"`
+	ProductID            *uuid.UUID `json:"product_id" binding:"omitempty"`
+	ProductVersion       *int64     `json:"product_version" binding:"omitempty,min=1,max=9007199254740991"`
+	FormulationID        *uuid.UUID `json:"formulation_id" binding:"omitempty"`
+	FormulationVersionID *uuid.UUID `json:"formulation_version_id" binding:"omitempty"`
+	QuantityUnits        int64      `json:"quantity_units" binding:"min=1,max=1000000000"`
+	UnitOfIssue          string     `json:"unit_of_issue" binding:"required,min=1,max=40"`
+}
+
+func validCatalogueTemplateLineInputVariant(v CatalogueTemplateLineInput) bool {
+	switch v.Kind {
+	case "product":
+		return v.ProductID != nil && v.ProductVersion != nil && v.FormulationID == nil && v.FormulationVersionID == nil
+	case "generic":
+		return v.FormulationID != nil && v.FormulationVersionID != nil && v.ProductID == nil && v.ProductVersion == nil
+	default:
+		return false
+	}
 }
 
 type CatalogueTemplateInput struct {

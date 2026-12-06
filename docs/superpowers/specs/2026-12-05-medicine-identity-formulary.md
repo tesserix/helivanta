@@ -299,19 +299,22 @@ existing owner Go and browser Zod contracts. An intent contains:
   (1–100 Unicode scalar values), explicit `state` (`active` or `retired`), explicit boolean
   `surgery_kit`, calendar `effective_from`, reason (5–300 characters), and 1–100
   lines. These are technical request bounds, not clinical quantity limits.
-- Each line has `kind: product | generic`, a UUIDv7 outlet `product_id` anchor,
-  its positive expected `product_version`, explicit `unit_of_issue` and positive
+- Each line has `kind: product | generic`, explicit `unit_of_issue` and positive
   integer `quantity_units` up to 1,000,000,000. Quantities are issue units, never
-  implicit packs, doses or concentrations. The owner checks the submitted unit
-  against the locked catalogue revision; it never guesses a conversion.
-- A product line identifies that exact local item/version. A generic line uses
-  the anchor solely to establish its canonical formulation/version and issue
-  unit. It requires a valid Drugmaster reference; a free-text generic or local
-  uncurated item cannot establish a canonical generic template. Keep exact
-  combination strengths, denominators, form and route from the source.
+  implicit packs, doses or concentrations. Exactly one identity variant is
+  required; references belonging to the other variant are absent or null.
+- A product line pins the UUIDv7 outlet `product_id` and its positive expected
+  `product_version`. Its unit must match that locked owner revision.
+- A generic line pins canonical UUIDv7 `formulation_id` and
+  `formulation_version_id` directly. It does not require a branded local SKU or
+  prior pack adoption. A free-text name or uncurated local item cannot establish
+  this identity. Preserve exact combination strengths, denominators, form and
+  route from the canonical version. Its unit is an explicit requirement that
+  must match the deliberately selected pack before application; never infer a
+  pack or dose conversion from the formulation's name.
 
 Generic expansion must produce an explicitly unresolved formulation requirement.
-It cannot silently select the anchor brand or another product. A later deliberate
+It cannot silently select a brand or another product. A later deliberate
 pack selection must retain the exact formulation and unit meaning and pass the
 consumer's current source/clinical/stock gates. Source search similarity is never
 evidence of therapeutic equivalence. These consumer checks remain acceptance
@@ -324,6 +327,10 @@ configuration intent, not proof that a template is approved or usable. The
 organization's configuration publication/review policy and the consumer's
 clinical authority must be verified before activation; the input alone supplies
 neither.
+Go and browser normalization use the same JavaScript whitespace semantics,
+including trimming BOM and retaining NEL. The canonical identity-variant rules
+generate both the strict Zod discriminated union and Go presence checks; the
+owner additionally validates UUID versions, dates, current references and scope.
 
 ### Authority, revisions and recovery
 

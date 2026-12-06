@@ -1390,20 +1390,40 @@ export const pharmacyConsumptionWindowSchema = z
   })
   .strict();
 
-export const pharmacyCatalogueTemplateLineInputSchema = z
-  .object({
-    kind: z.enum(["product", "generic"]),
-    product_id: identifier,
-    product_version: z.number().int().min(1).max(9007199254740991),
-    quantity_units: z.number().int().min(1).max(1000000000),
-    unit_of_issue: z
-      .string()
-      .trim()
-      .min(1)
-      .max(40, "Use at most 40 characters.")
-      .regex(new RegExp("^[ -~\\u0080-\\uffff]+$"), "Use the required format."),
-  })
-  .strict();
+export const pharmacyCatalogueTemplateLineInputSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("product"),
+      product_id: identifier,
+      product_version: z.number().int().min(1).max(9007199254740991),
+      formulation_id: z.null().optional(),
+      formulation_version_id: z.null().optional(),
+      quantity_units: z.number().int().min(1).max(1000000000),
+      unit_of_issue: z
+        .string()
+        .trim()
+        .min(1)
+        .max(40, "Use at most 40 characters.")
+        .regex(new RegExp("^[ -~\\u0080-\\uffff]+$"), "Use the required format."),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("generic"),
+      product_id: z.null().optional(),
+      product_version: z.null().optional(),
+      formulation_id: identifier,
+      formulation_version_id: identifier,
+      quantity_units: z.number().int().min(1).max(1000000000),
+      unit_of_issue: z
+        .string()
+        .trim()
+        .min(1)
+        .max(40, "Use at most 40 characters.")
+        .regex(new RegExp("^[ -~\\u0080-\\uffff]+$"), "Use the required format."),
+    })
+    .strict(),
+]);
 
 export const pharmacyCatalogueTemplateInputSchema = z
   .object({

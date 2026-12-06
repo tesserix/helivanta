@@ -225,3 +225,27 @@ Read-only production inspection after release 47667691915 still observed applica
 image revision `a9332c8d` on API/Global API/Shell, each 2/2 ready and available. Kargo
 was Healthy/Ready/Verified. Do not describe the workflow-only revision `73d41cfe`
 as a newly running application image.
+
+## Catalogue local-code staging
+
+Added internal source staging using `stockproduct.CatalogueSKUPattern` and the same
+trim/uppercase rule as `normalizeCatalogueInput`. Original mapped text, cell kinds,
+source concerns, worksheet, source-row numbers, blank-row counts and file/mapping
+hashes remain available. Missing, invalid and non-text local codes get explicit
+holds. Every member of a normalized duplicate-code group is retained and flagged;
+no row is overwritten or silently deduplicated. Processing uses two bounded linear
+passes. A 5,000-row duplicate fixture checks retention, not end-to-end performance.
+
+Hosted red baseline [47668483561](https://github.com/tesserix/helivanta/actions/runs/47668483561)
+failed on the missing `StageSource`/`RowConcern` implementation. The first submitted
+fixture revision was superseded/cancelled after correcting it to the existing
+source types; it is not the red-baseline evidence. Implementation validation is
+[47668668684](https://github.com/tesserix/helivanta/actions/runs/47668668684), pending
+when pushed to main under the user's explicit authorization. No local Go build/test
+or container runtime was invoked. Ran `gofmt` and `git diff --check`.
+
+The MI-12–MI-15 batch contract is explicitly proposed. Staging does not perform
+catalogue matching, medicine/classification approval, qualified sign-off, durable
+batch/row persistence, resumable owner commands or UI/API import. Those and #619's
+licensed data/reviewer/customer/real performance gates remain outstanding. No
+route, migration, registered payload, permission or published schema was changed.

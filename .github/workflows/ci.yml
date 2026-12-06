@@ -351,6 +351,8 @@ jobs:
           node scripts/staff-operational-access-inventory.mjs --check
       # Ignores live in package.json pnpm.auditConfig; reasons in docs/runbooks/vulnerability-management.md.
       - run: node --test scripts/zod-tooling.test.mjs scripts/lib/tenant-identity-fixture.test.mjs scripts/ci/identity-owner-fixture.test.mjs scripts/ci/ubuntu-archive-mirror.test.mjs scripts/ci/runner-dns.test.mjs scripts/ci/recovery-owner-diagnostics.test.mjs
+      - name: Synthetic supplier REST and file-profile regressions
+        run: node --test --test-timeout=10000 scripts/lib/supplier-simulator.test.mjs
       - run: |
           node --test scripts/temporary-advisories.test.mjs
           node scripts/temporary-advisories.mjs

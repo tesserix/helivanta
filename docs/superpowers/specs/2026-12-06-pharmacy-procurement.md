@@ -257,8 +257,15 @@ pending acknowledgement and reconcile through the owner; HTTP 202/event publicat
 does not establish a supplier commitment, GRN, stock posting or financial match.
 
 Supplier transport work under #490 retains both REST/JSON and defined file-based
-profiles. Select actual vendors and schemas before adapter implementation; do not
-invent endpoints. Durable transmission/wait/escalation uses the existing Temporal
+profiles. On 6 December the user authorized a synthetic supplier contract and tests
+so development can proceed before a distributor is selected. The
+[test simulator](../../qa/pharmacy03-supplier-simulator.md) supplies explicitly
+synthetic REST/JSON and CSV upload profiles; these are reference test protocols,
+not invented specifications for a real vendor. Build the integration against these
+profiles while retaining real owner authorization, persistence and downstream
+effects. A real adapter still needs the selected vendor's reviewed specification,
+credentials and contract-conformance acceptance before connection or activation.
+Durable transmission/wait/escalation uses the existing Temporal
 infrastructure with stable document identity, bounded retry and visible stuck/DLQ
 states. Authorized replay retains original business identity. Connections use
 secret references, signed callbacks and explicit source-to-tenant mapping; remote

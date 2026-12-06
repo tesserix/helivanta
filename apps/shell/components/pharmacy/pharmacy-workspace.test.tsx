@@ -97,6 +97,15 @@ function mockPharmacy(
   const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method && init.method !== "GET")
       return new Response(JSON.stringify({ message: "Unexpected test mutation" }), { status: 405 });
+    if (url.endsWith("/workspace/release-capabilities"))
+      return new Response(
+        JSON.stringify(
+          releaseSnapshotForTest(
+            { tenantId: "11111111-1111-1111-1111-111111111111", subject: "TEST-editor" },
+            ["team_accounts", "pharmacy_setup", "pharmacy_catalogue"],
+          ),
+        ),
+      );
     if (url.endsWith("permissions"))
       return new Response(
         JSON.stringify({

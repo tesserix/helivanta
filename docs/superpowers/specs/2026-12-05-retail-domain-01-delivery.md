@@ -48,3 +48,37 @@ unchanged stock on refusal; another valid retail licence and wholesale-only
 cases; lock/race and actual localhost acceptance. Privacy/authority dependency
 failures stay fail closed. Responsible Pharmacy/pharmacist reviewers own the
 IN-PH-06/10 interpretation; this correction introduces no new legal rule.
+
+## Retail workspace presentation (#2011)
+
+The independent pharmacy overview must not present a hospital-wide patient queue,
+even when its actor has broad dispense permissions. The existing Workforce-owned
+workspace context verifies the current tenant and subject. Require its hospital
+kind before mounting the hospital waiting tile or issuing its query. Missing,
+loading, failed or mismatched context must not mount the tile. Preserve the
+hospital view with no registered outlet. Restrict both ward navigation links to
+hospital workspaces using the existing navigation metadata.
+
+This is presentation filtering; existing Global API, product permissions and
+object authorization remain authoritative. No clinical, licence or professional
+policy changes. The hazard is misleading retail staff into a hospital workflow
+or fetching unrelated hospital projections. Regression evidence covers retail,
+unavailable/loading/mismatched identity, retained hospital behavior and ward
+navigation with otherwise sufficient permissions. Direct-route/server acceptance
+remains part of #2011; navigation tests alone do not establish it.
+
+## Production availability requirement (2026-12-06)
+
+The product owner requests completed deployed retail features to be enabled by
+default in production. A release must prove actual UI and Global API availability,
+including dependencies, using the production eligibility policy. The local
+all-capabilities fixture does not establish this acceptance.
+
+Implement default activation in the owning release catalogue and audited operator
+workflow. Preserve explicit operator overrides and the existing independent staff,
+tenant, outlet, professional and operating-authority checks. Previously created
+false defaults cannot safely be interpreted as intentional operator disables or
+silently overwritten. Their transition needs attributable reconciliation through
+the existing owner. Incomplete pilot-only or unreleased capabilities remain work
+to complete and accept before release. This requirement is pending implementation
+and does not claim a production flag mutation or general retail readiness.

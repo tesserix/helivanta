@@ -23,6 +23,23 @@ The release script refuses, and leaves `release/prod` unchanged, when:
 An image built or signed anywhere else is never releasable. The script resolves
 each digest once and checks the signature, then moves the tag, on that same digest.
 
+## Prototype delivery on main
+
+The product owner authorizes the `helivanta-main-fast-track` team, containing only
+`Sam123ben` and `mahesh-sangawar`, to bypass pull-request and required-status gates
+on `main`. Both may push normally or merge while checks are pending. Other actors
+retain those gates. `main-history-integrity` separately blocks deletion and
+non-fast-forward updates without a bypass. CI still executes; a bypass does not
+establish passing tests.
+
+Each module must use its canonical API/UI feature gate, followed by the existing
+signed-image production release and actual production UI/Global API acceptance
+with labelled synthetic records. Record the deployed revision, screenshots,
+results and unresolved failures. Completed feature availability follows the
+owning audited release workflow; unfinished code remains gated. The `main`
+exception does not alter the `release/prod` deploy-key restriction or production
+environment approval described below.
+
 ## What Kargo subscribes to
 
 Warehouse `services` has four subscriptions:

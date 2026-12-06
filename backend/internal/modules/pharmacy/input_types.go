@@ -898,3 +898,34 @@ type ConsumptionWindow struct {
 	From    string `json:"from"`
 	Through string `json:"through"`
 }
+
+type CatalogueTemplateLineInput struct {
+	Kind                 string     `json:"kind" binding:"required,oneof=product generic"`
+	ProductID            *uuid.UUID `json:"product_id" binding:"omitempty"`
+	ProductVersion       *int64     `json:"product_version" binding:"omitempty,min=1,max=9007199254740991"`
+	FormulationID        *uuid.UUID `json:"formulation_id" binding:"omitempty"`
+	FormulationVersionID *uuid.UUID `json:"formulation_version_id" binding:"omitempty"`
+	QuantityUnits        int64      `json:"quantity_units" binding:"min=1,max=1000000000"`
+	UnitOfIssue          string     `json:"unit_of_issue" binding:"required,min=1,max=40"`
+}
+
+func validCatalogueTemplateLineInputVariant(v CatalogueTemplateLineInput) bool {
+	switch v.Kind {
+	case "product":
+		return v.ProductID != nil && v.ProductVersion != nil && v.FormulationID == nil && v.FormulationVersionID == nil
+	case "generic":
+		return v.FormulationID != nil && v.FormulationVersionID != nil && v.ProductID == nil && v.ProductVersion == nil
+	default:
+		return false
+	}
+}
+
+type CatalogueTemplateInput struct {
+	ExpectedVersion *int64                       `json:"expected_version" binding:"required,min=0,max=9007199254740990"`
+	Name            string                       `json:"name" binding:"required,min=1,max=100"`
+	State           string                       `json:"state" binding:"required,oneof=active retired"`
+	SurgeryKit      *bool                        `json:"surgery_kit" binding:"required"`
+	EffectiveFrom   string                       `json:"effective_from" binding:"required,min=10,max=10"`
+	Reason          string                       `json:"reason" binding:"required,min=5,max=300"`
+	Lines           []CatalogueTemplateLineInput `json:"lines" binding:"required,min=1,max=100,dive"`
+}

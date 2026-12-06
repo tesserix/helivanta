@@ -1,11 +1,13 @@
 package drugmaster_test
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"github.com/tesserix/helivanta/internal/modules/drugmaster" //nolint:depguard // own module under test
 	"github.com/tesserix/helivanta/internal/testinfra"
@@ -143,6 +145,65 @@ func TestOutletCatalogueQueriesUseBoundedIndexedCandidates(t *testing.T) {
 			}
 		})
 	}
+	t.Run("100 exact template anchors", func(t *testing.T) {
+		batch, ok := source.(stockproduct.CatalogueBatchSource)
+		require.True(t, ok)
+		codes := make([]string, 100)
+		for i := range codes {
+			codes[i] = file.Products[i*len(file.Products)/len(codes)].Code
+		}
+		var versions []struct{ ID uuid.UUID }
+		require.NoError(t, s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
+			return tx.Raw(`SELECT v.id FROM drugmaster_product_versions v JOIN drugmaster_products p ON p.id=v.product_id WHERE p.code IN ? ORDER BY p.code`, codes).Scan(&versions).Error
+		}))
+		require.Len(t, versions, 100)
+		ids := make([]uuid.UUID, len(versions))
+		for i, version := range versions {
+			ids[i] = version.ID
+		}
+		mu.Lock()
+		query, args = "", nil
+		mu.Unlock()
+		require.NoError(t, batch.WithCatalogueProducts(t.Context(), ids, func(_ context.Context, rows []stockproduct.CatalogueProduct) error {
+			require.Len(t, rows, 100)
+			return nil
+		}))
+		mu.Lock()
+		statement, parameters := query, append([]any(nil), args...)
+		mu.Unlock()
+		require.NotEmpty(t, statement, "inspect the actual batch owner query")
+		var raw []byte
+		var role string
+		var superuser, bypass bool
+		require.NoError(t, s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
+			if err := tx.Raw(`SELECT current_user,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user`).Row().Scan(&role, &superuser, &bypass); err != nil {
+				return err
+			}
+			return tx.Statement.ConnPool.QueryRowContext(tx.Statement.Context, "EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) "+statement, parameters...).Scan(&raw)
+		}))
+		require.Equal(t, "hms_app", role)
+		require.False(t, superuser)
+		require.False(t, bypass)
+		var plans []catalogueQueryPlan
+		require.NoError(t, json.Unmarshal(raw, &plans))
+		require.Len(t, plans, 1)
+		require.Equal(t, float64(100), plans[0].Plan.Rows)
+		t.Logf("100 exact anchors among 100,000 published packs: execution_ms=%g plan=%s", plans[0].ExecutionMS, raw)
+		seenOwner := false
+		var inspect func(cataloguePlanNode)
+		inspect = func(n cataloguePlanNode) {
+			if n.Relation == "drugmaster_products" || n.Relation == "drugmaster_product_versions" || n.Relation == "drugmaster_published_product_search" {
+				seenOwner = true
+				work := (n.Rows + n.Filtered + n.Rechecked) * n.Loops
+				require.LessOrEqual(t, work, float64(1000), "a bounded template batch must not scan the 100,000-pack catalogue")
+			}
+			for _, child := range n.Plans {
+				inspect(child)
+			}
+		}
+		inspect(plans[0].Plan)
+		require.True(t, seenOwner)
+	})
 }
 
 type catalogueQueryPlan struct {

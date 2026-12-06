@@ -33,7 +33,7 @@ export async function generateContract(moduleName) {
     if (model.scope_policy)
       ts += `export const ${model.scope_export}=${JSON.stringify(model.scope_policy)} as const;\n`;
     go += `type ${model.name} struct{\n`;
-    ts += `export const ${model.schema}=${model.embed ? names[model.embed] + ".extend" : "z.object"}({\n`;
+    const shapes = new Map();
     for (const originalField of model.fields) {
       const field = originalField.country_profile
         ? { ...originalField, enum: countryMetadata.countries.map((p) => p.code) }
@@ -112,13 +112,73 @@ export async function generateContract(moduleName) {
       if (field.unique)
         schema += '.refine(value=>new Set(value).size===value.length,"Choose each value once.")';
       if (field.nonzero) schema += '.refine(value=>value!==0,"Quantity cannot be zero.")';
+      const requiredSchema = schema;
       if (field.optional) schema += ".nullable().optional()";
       else if (field.nullable) schema += ".nullable()";
-      ts += `${field.name}:${schema},\n`;
+      shapes.set(field.name, { field, schema, requiredSchema });
     }
     if (model.embed) go += `${model.embed}\n`;
     go += "}\n\n";
-    ts += "}).strict()";
+    if (model.variants) {
+      const { discriminator, cases } = model.variants;
+      const tag = shapes.get(discriminator)?.field;
+      if (
+        model.embed ||
+        tag?.type !== "string" ||
+        tag.optional ||
+        tag.nullable ||
+        tag.pointer ||
+        !tag.enum ||
+        !Array.isArray(cases)
+      )
+        throw new Error(`Invalid variants for ${model.name}`);
+      const values = cases.map((variant) => variant.value);
+      if (
+        new Set(values).size !== values.length ||
+        JSON.stringify([...values].sort()) !== JSON.stringify([...tag.enum].sort())
+      )
+        throw new Error(`Incomplete variants for ${model.name}`);
+      const options = [];
+      let presence = `func valid${model.name}Variant(v ${model.name})bool{switch v.${pascal(discriminator)}{`;
+      for (const variant of cases) {
+        const required = variant.required ?? [];
+        const forbidden = variant.forbidden ?? [];
+        const references = [...required, ...forbidden];
+        if (
+          new Set(references).size !== references.length ||
+          references.some((name) => {
+            const field = shapes.get(name)?.field;
+            return !field || name === discriminator || !(field.optional || field.nullable);
+          })
+        )
+          throw new Error(`Invalid variant references for ${model.name}`);
+        const fields = [...shapes]
+          .map(([name, shape]) => {
+            const schema =
+              name === discriminator
+                ? `z.literal(${JSON.stringify(variant.value)})`
+                : required.includes(name)
+                  ? shape.requiredSchema
+                  : forbidden.includes(name)
+                    ? "z.null().optional()"
+                    : shape.schema;
+            return `${name}:${schema},\n`;
+          })
+          .join("");
+        options.push(`z.object({\n${fields}}).strict()`);
+        const checks = [
+          ...required.map((name) => `v.${pascal(name)}!=nil`),
+          ...forbidden.map((name) => `v.${pascal(name)}==nil`),
+        ];
+        presence += `case ${JSON.stringify(variant.value)}:return ${checks.join(" && ") || "true"};`;
+      }
+      go += presence + "default:return false}}\n";
+      ts += `export const ${model.schema}=z.discriminatedUnion(${JSON.stringify(discriminator)},[${options.join(",")}])`;
+    } else {
+      ts += `export const ${model.schema}=${model.embed ? names[model.embed] + ".extend" : "z.object"}({\n`;
+      ts += [...shapes].map(([name, shape]) => `${name}:${shape.schema},\n`).join("");
+      ts += "}).strict()";
+    }
     if (model.date_order)
       ts += `.refine(value=>Date.parse(value.${model.date_order.end})>Date.parse(value.${model.date_order.start}),{path:[${JSON.stringify(model.date_order.end)}],message:"Expiry must be after the start time."})`;
     if (model.scope_policy) {

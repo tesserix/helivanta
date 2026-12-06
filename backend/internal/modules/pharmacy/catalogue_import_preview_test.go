@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http/httptest"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -100,4 +103,60 @@ func TestCatalogueImportPreviewRechecksIAMAfterReadingPrivateSource(t *testing.T
 	authority.withdrawn.Store(false)
 	retried := do(s.r, "PUT", path, "editor", body)
 	require.Equal(t, 201, retried.Code, retried.Body.String())
+}
+
+func TestCatalogueImportPreviewConcurrentReplayRetainsOriginalAfterNewRevision(t *testing.T) {
+	s := newCatalogueSourceScenario(t)
+	status, err := s.processor(t, "stream: OK\x00").Process(t.Context(), s.input)
+	require.NoError(t, err)
+	require.Equal(t, "available", status)
+	id := uuid.Must(uuid.NewV7())
+	path := s.path + "/previews/" + id.String()
+	body := fmt.Sprintf(`{"source_version":%.0f,"expected_preview_version":0,"sheet_name":"","columns":[{"header":"Code","field":"local_code"},{"header":"Label","field":"brand_name"}]}`, s.progress(t)["source_version"])
+	start := make(chan struct{})
+	results := make(chan *httptest.ResponseRecorder, 4)
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			results <- do(s.r, "PUT", path, "editor", body)
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(results)
+	var original string
+	created := 0
+	for result := range results {
+		require.Contains(t, []int{200, 201}, result.Code, result.Body.String())
+		if result.Code == 201 {
+			created++
+		}
+		if original == "" {
+			original = result.Body.String()
+		}
+		require.JSONEq(t, original, result.Body.String())
+	}
+	require.Equal(t, 1, created)
+	nextPath := s.path + "/previews/" + uuid.Must(uuid.NewV7()).String()
+	nextBody := strings.Replace(body, `"expected_preview_version":0`, `"expected_preview_version":1`, 1)
+	next := do(s.r, "PUT", nextPath, "editor", nextBody)
+	require.Equal(t, 201, next.Code, next.Body.String())
+	recovered := do(s.r, "PUT", path, "editor", body)
+	require.Equal(t, 200, recovered.Code, recovered.Body.String())
+	require.JSONEq(t, original, recovered.Body.String())
+	changed := do(s.r, "PUT", path, "editor", nextBody)
+	require.Equal(t, 409, changed.Code, changed.Body.String())
+	stale := do(s.r, "PUT", s.path+"/previews/"+uuid.Must(uuid.NewV7()).String(), "editor", body)
+	require.Equal(t, 409, stale.Code, stale.Body.String())
+	require.NoError(t, catalogueTx(t, s.db, func(tx *gorm.DB) error {
+		var count int64
+		if err := tx.Table("pharmacy_catalogue_import_previews").Count(&count).Error; err != nil {
+			return err
+		}
+		require.Equal(t, int64(2), count)
+		return nil
+	}))
 }

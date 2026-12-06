@@ -5,6 +5,7 @@ on:
     paths:
       - "apps/shell/components/pharmacy/drug-catalogue-picker*"
       - "apps/shell/components/pharmacy/catalogue-panel*"
+      - "apps/shell/components/pharmacy/template-catalogue-panel*"
       - "contracts/stock-products.json"
       - "contracts/pharmacy.json"
       - "packages/api/src/pharmacy-template-contract.test.ts"
@@ -96,7 +97,7 @@ jobs:
       - name: Verify reviewed authority sources
         run: node scripts/staff-operational-access-inventory.mjs --check
       - name: Deliberate pack identity and existing catalogue behavior
-        run: pnpm --filter @helivanta/shell exec vitest run components/pharmacy/drug-catalogue-picker.test.tsx components/pharmacy/catalogue-panel.test.tsx
+        run: pnpm --filter @helivanta/shell exec vitest run components/pharmacy/drug-catalogue-picker.test.tsx components/pharmacy/catalogue-panel.test.tsx components/pharmacy/template-catalogue-panel.test.tsx
       - name: Shared select compatibility
         run: pnpm --filter @helivanta/ui exec vitest run src/select.test.tsx
       - name: Discover the real browser journey without loading unrelated SDK services

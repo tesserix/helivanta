@@ -50,6 +50,7 @@ import { CurrencyAmountField, supportedCurrencies } from "./currency-amount-fiel
 import { ProductTaxSection, TaxBadge } from "./tax-classification";
 import { ProductPriceControlSection } from "./price-control";
 import { ItemCategories, ProductCategorySection } from "./item-categories";
+import { TemplateCataloguePanel } from "./template-catalogue-panel";
 import { DrugCataloguePicker } from "./drug-catalogue-picker";
 import { ProductScheduleSection } from "./schedule-class";
 
@@ -368,6 +369,7 @@ export function CataloguePanel({
           </Panel>
         }
       />
+      <TemplateCataloguePanel scope={scope} timeZone={timeZone} />
       <ItemCategories scope={scope} canEdit={canDeclareCategory} />
     </div>
   );

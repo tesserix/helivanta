@@ -7306,6 +7306,10 @@
     {
       "key": "pharmacy.low_stock.consumption",
       "capability": "pharmacy_reports"
+    },
+    {
+      "key": "pharmacy.templates",
+      "capability": "unreleased"
     }
   ],
   "models": {

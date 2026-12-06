@@ -1,10 +1,10 @@
 {
   "format_version": 1,
-  "registry_sha256": "b11c2657ed39f07ab72f35c8824a18f0ebff1b9372db5656bdc7001079b7cf85",
+  "registry_sha256": "822bc28d6dcd924a02951d70ee1a8be87e119644a6fdb57c3b41d657b5763edc",
   "scope": "Registered HTTP routes, unauthenticated allowlist entries, async consumers and broadcasts only. This is a source-review ledger, not proof of runtime cutoff or a complete inventory of timers, external integrations and unregistered background work.",
   "summary": {
-    "total": 1387,
-    "unclassified": 1223
+    "total": 1388,
+    "unclassified": 1224
   },
   "entries": [
     {
@@ -10109,6 +10109,22 @@
         "source": "backend/internal/modules/pharmacy/module.go",
         "method": "GET",
         "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command",
+        "permission": "pharmacy.catalogue.read",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": null
+    },
+    {
+      "id": "http pharmacy GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command/sources",
+      "kind": "http",
+      "module": "pharmacy",
+      "registration": {
+        "source": "backend/internal/modules/pharmacy/module.go",
+        "method": "GET",
+        "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command/sources",
         "permission": "pharmacy.catalogue.read",
         "authentication_required": true,
         "membership_required": true,

@@ -14,6 +14,7 @@
     "playwright.local-registry.config.ts",
     "playwright.local-reviewer.config.ts",
     "playwright.local-licence-recovery.config.ts",
+    "playwright.local-signup-recovery.config.ts",
     "local-qa/**/*.ts",
     "playwright.emergency.config.ts",
     "emergency-intake/**/*.ts",

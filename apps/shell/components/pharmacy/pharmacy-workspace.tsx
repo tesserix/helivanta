@@ -453,6 +453,7 @@ function OutletPharmacy({
             key={subject}
             scope={{ ...scope, subject }}
             timeZone={outlet.timezone}
+            showEmpty
             canCancel={access.data?.level === "editor" && can("pharmacy.stock.correct")}
           />
         ) : (

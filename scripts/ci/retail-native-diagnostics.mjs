@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import { readEvidenceDiagnostics } from "./retail-evidence-diagnostics.mjs";
 import { isHostedRetailCheckout } from "../lib/local-hosted-runtime.mjs";
 import {
   diagnosticServices,
@@ -21,7 +22,11 @@ import {
 
 if (!isHostedRetailCheckout())
   throw new Error("Native diagnostics require the isolated hosted checkout");
-const report = { bootstrap: summarizeBootstrap(), containers: [] };
+const report = {
+  bootstrap: summarizeBootstrap(),
+  evidence: readEvidenceDiagnostics(process.cwd()),
+  containers: [],
+};
 if (existsSync(".local-qa/hosted-bootstrap.log")) {
   const descriptor = openSync(".local-qa/hosted-bootstrap.log", "r");
   try {

@@ -157,3 +157,29 @@ Hosted policy run 47661823554 rejected the first scratch-space change before
 starting containers: the mount had landed on `identity-owner`, while the test
 required it on `identity-provisioner`. Correct the service placement and preserve
 the assertion. This policy failure is distinct from native startup acceptance.
+
+## Reviewer runner failure and bounded evidence diagnostics
+
+Native run [47662558749](https://github.com/tesserix/helivanta/actions/runs/47662558749)
+passed runtime startup at `e1a0543c`. The reviewer-suite step then failed between
+15:01:40Z and 15:05:35Z. Retained state showed healthy identity-owner/provisioner
+containers and API running; provisioner logs contained a 503 category. These facts
+do not identify the failed operation or prove that Playwright launched. The licence
+race/restart step did not execute. Preserve the failure and do not label it a
+browser assertion failure or successful native acceptance.
+
+The runner now records fixed phases for provider startup/readiness, configuration,
+application recreation/readiness and browser launch. Failure diagnostics select
+only bounded summaries of the latest owned attempt's provider, Compose and browser
+logs. No raw messages, paths, credentials, responses, browser state or selectors
+are published. Symlinked, foreign-owned and publicly readable log files are refused.
+A browser exit code is retained only from the runner's fixed result marker; it is
+separate from successful cleanup and overall native acceptance. New local tests
+first failed on the missing summarizer/collector, then all fifteen diagnostic tests
+passed. Hosted policy, actual runtime and reviewer execution still need the retry.
+
+Production `a9332c8d` was subsequently observed on API, Global API and Shell with
+2/2 available replicas each. Kargo reported Healthy/Ready/Verified and the migration
+job succeeded. The repo remains public. Focused import acceptance at run
+47664164919 passed, including immutable-validator-byte refusal, private storage and
+scan policy checks. Broad CI and complete Domain01/02 acceptance are separate gates.

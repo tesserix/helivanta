@@ -182,3 +182,25 @@ test("categorize read-only scratch failures without paths or panic text", () => 
   assert.deepEqual(result.panicFrames, ["main.init"]);
   assert.equal(JSON.stringify(result).includes("PRIVATE"), false);
 });
+
+test("evidence stages distinguish provider, application and browser failures without private output", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const provider = summarizeEvidence(
+    "HELIVANTA_EVIDENCE_PHASE provider_start\nHELIVANTA_EVIDENCE_PHASE provider_readiness\nHELIVANTA_EVIDENCE_PHASE PRIVATE-PHASE\nError: Readiness deadline exceeded PRIVATE-TOKEN\n",
+  );
+  assert.equal(provider.phase, "provider_readiness");
+  assert.equal(provider.browserExitCode, null);
+  assert.ok(provider.signals.includes("evidence_readiness_deadline"));
+  assert.equal(JSON.stringify(provider).includes("PRIVATE"), false);
+  const browser = summarizeEvidence(
+    "HELIVANTA_EVIDENCE_PHASE browser\nNative evidence browser exit: 1; private logs: /PRIVATE-PATH\nTimeoutError: PRIVATE-SELECTOR\n",
+  );
+  assert.equal(browser.phase, "browser");
+  assert.equal(browser.browserExitCode, 1);
+  assert.ok(browser.signals.includes("browser_timeout"));
+  assert.equal(JSON.stringify(browser).includes("PRIVATE"), false);
+  assert.equal(
+    summarizeEvidence("Native evidence browser exit: 999; private logs: PRIVATE\n").browserExitCode,
+    null,
+  );
+});

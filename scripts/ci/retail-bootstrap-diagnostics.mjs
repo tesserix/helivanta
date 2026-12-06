@@ -28,6 +28,10 @@ const runtimePhases = new Set([
   "signup_readiness",
 ]);
 const signalPatterns = [
+  ["evidence_readiness_deadline", /Readiness deadline exceeded/],
+  ["evidence_provider_exited", /Fixture exited; inspect private provider logs/],
+  ["evidence_compose_failed", /Compose failed: (?:enable|restore)\.log/],
+  ["browser_timeout", /\bTimeoutError:|\bTimeout \d+ms exceeded/],
   ["go_panic", /^panic: /m],
   ["nil_pointer", /panic: runtime error: invalid memory address or nil pointer dereference/],
   ["runtime_thread_limit", /runtime: failed to create new OS thread/],
@@ -185,4 +189,27 @@ export function publicProcessDiagnostics(log = "") {
     }
   }
   return { ...summarizeBootstrap(text), panicFrames: frames };
+}
+
+const evidencePhases = new Set([
+  "provider_start",
+  "provider_readiness",
+  "fixture_configuration",
+  "application_enable",
+  "application_readiness",
+  "browser",
+]);
+export function summarizeEvidence(log = "") {
+  const text = typeof log === "string" ? log.slice(-2 * 1024 * 1024) : "";
+  let phase = "unknown";
+  for (const match of text.matchAll(/^HELIVANTA_EVIDENCE_PHASE ([a-z_]+)\r?$/gm)) {
+    if (evidencePhases.has(match[1])) phase = match[1];
+  }
+  let browserExitCode = null;
+  for (const match of text.matchAll(
+    /^Native evidence browser exit: ([0-9]{1,3}); private logs: /gm,
+  )) {
+    if (Number(match[1]) <= 255) browserExitCode = Number(match[1]);
+  }
+  return { ...summarizeBootstrap(text), phase, browserExitCode };
 }

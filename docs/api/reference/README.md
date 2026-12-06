@@ -731,6 +731,7 @@ Source: [backend/internal/modules/pharmacy/module.go](../../../backend/internal/
 | PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/categories/:id` | `pharmacy.category.declare` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/categories` | `pharmacy.catalogue.read` | true | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/drugmaster` | `pharmacy.catalogue.read` | false | false |
+| POST | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source/retry/:attempt` | `pharmacy.catalogue.write` | false | false |
 | PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source` | `pharmacy.catalogue.write` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch` | `pharmacy.catalogue.read` | false | false |
 | PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch` | `pharmacy.catalogue.write` | false | false |
@@ -902,6 +903,7 @@ Source: [backend/internal/modules/pharmacy/module.go](../../../backend/internal/
 Published subjects:
 
 - `helivanta.in.pharmacy.catalogue_source_scan_requested.v1`
+- `helivanta.in.pharmacy.catalogue_source_changed.v1`
 - `helivanta.in.pharmacy.ward_indent_raised.v1`
 - `helivanta.in.pharmacy.ward_indent_closed.v1`
 - `helivanta.in.pharmacy.supplier_credit_changed.v1`
@@ -933,6 +935,7 @@ Subscriptions:
 
 - `pharmacy-prescription-image-scan` ← `helivanta.in.pharmacy.prescription_image_scan_requested.v1`; after-commit hook: true.
 - `pharmacy-licence-evidence-scan` ← `helivanta.in.pharmacy.licence_evidence_scan_requested.v1`; after-commit hook: true.
+- `pharmacy-catalogue-source-scan` ← `helivanta.in.pharmacy.catalogue_source_scan_requested.v1`; after-commit hook: true.
 - `pharmacy-payment-opened` ← `helivanta.in.payments.intent_opened.v1`; after-commit hook: false.
 - `pharmacy-payment-failed` ← `helivanta.in.payments.intent_failed.v1`; after-commit hook: false.
 - `pharmacy-payment-paid` ← `helivanta.in.payments.intent_paid.v1`; after-commit hook: false.

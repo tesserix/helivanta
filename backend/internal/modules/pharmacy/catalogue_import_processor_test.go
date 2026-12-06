@@ -178,3 +178,23 @@ func TestCatalogueImportRetryAdmitsOneActorBoundAttemptAndFencesOldWork(t *testi
 	require.Equal(t, 409, do(s.r, "POST", s.path+"/source/retry/3", "editor", "").Code)
 	require.Len(t, catalogueSourceEvents(t, s.db), 2)
 }
+
+func TestCatalogueImportExpiredPendingAttemptCannotReleaseAndCanBeRetried(t *testing.T) {
+	s := newCatalogueSourceScenario(t)
+	require.Equal(t, 409, do(s.r, "POST", s.path+"/source/retry/2", "editor", "").Code)
+	// Advance only this isolated fixture's admission age without sleeping 45 minutes.
+	require.NoError(t, s.db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_catalogue_source_expiry", SQL: `ALTER TABLE pharmacy_catalogue_import_scan_admissions DISABLE TRIGGER pharmacy_catalogue_source_admission_immutable; UPDATE pharmacy_catalogue_import_scan_admissions SET created_at=created_at-interval '46 minutes'; ALTER TABLE pharmacy_catalogue_import_scan_admissions ENABLE TRIGGER pharmacy_catalogue_source_admission_immutable;`}}))
+	processor := s.processor(t, "stream: OK\x00")
+	status, err := processor.Process(t.Context(), s.input)
+	require.NoError(t, err)
+	require.Equal(t, "expired", status)
+	require.Zero(t, s.cloud.CopyCount())
+	retried := do(s.r, "POST", s.path+"/source/retry/2", "editor", "")
+	require.Equal(t, 202, retried.Code, retried.Body.String())
+	next := s.input
+	next.ScanAttempt = 2
+	status, err = processor.Process(t.Context(), next)
+	require.NoError(t, err)
+	require.Equal(t, "available", status)
+	require.Equal(t, 1, s.cloud.CopyCount())
+}

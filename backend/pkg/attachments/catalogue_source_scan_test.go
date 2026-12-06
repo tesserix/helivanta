@@ -79,6 +79,7 @@ func TestCatalogueSourcePromotionRequiresOwnerPolicyAndCleanPinnedScan(t *testin
 				}
 				require.Equal(t, http.MethodGet, r.Method)
 				if r.URL.Query().Get("alt") == "media" {
+					w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 					w.Header().Set("X-Goog-Generation", generation)
 					w.Header().Set("X-Goog-Hash", crcHeader(string(data)))
 					_, _ = w.Write(data)
@@ -112,7 +113,14 @@ func TestCatalogueSourcePromotionRequiresOwnerPolicyAndCleanPinnedScan(t *testin
 				scan, err = store.ScanCatalogueSourceQuarantine(t.Context(), scope, 12345, tc.mime, scanner, policy)
 			}
 			if tc.name != "clean CSV" {
-				require.Error(t, err)
+				want := attachments.ErrUnsupportedContent
+				if tc.name == "malware" {
+					want = attachments.ErrInfected
+				}
+				if tc.name == "incomplete verdict" {
+					want = attachments.ErrScannerUnavailable
+				}
+				require.ErrorIs(t, err, want)
 				require.NotContains(t, err.Error(), "PRIVATE")
 				require.Nil(t, scan)
 				require.Zero(t, copies.Load())

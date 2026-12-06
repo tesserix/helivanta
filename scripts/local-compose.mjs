@@ -93,9 +93,17 @@ if (launches) {
     path.join(root, "dev/zitadel/secrets/zitadel.env"),
     "utf8",
   ).match(/^ZITADEL_CLIENT_ID=(.+)$/m)?.[1];
-  if (command === "up") run("make", ["seed", ...pins]);
+  if (command === "up") {
+    console.log("HELIVANTA_RUNTIME_PHASE product_seed");
+    run("make", ["seed", ...pins]);
+  }
+  console.log("HELIVANTA_RUNTIME_PHASE native_identity_environment");
   Object.assign(environment, nativeMFAIdentityEnvironment(root, environment));
-  if (command === "up") run("make", ["dev-identity-owner-setup", ...pins]);
+  if (command === "up") {
+    console.log("HELIVANTA_RUNTIME_PHASE identity_owner_setup");
+    run("make", ["dev-identity-owner-setup", ...pins]);
+  }
+  console.log("HELIVANTA_RUNTIME_PHASE compose_environment");
   mkdirSync(path.join(root, "dev/zitadel/secrets/password-recovery-mailbox"), {
     recursive: true,
     mode: 0o700,
@@ -120,6 +128,7 @@ if (launches) {
     { mode: 0o600 },
   );
   chmodSync(file, 0o600);
+  console.log("HELIVANTA_RUNTIME_PHASE onboarding_state");
   await prepareLocalOnboardingState(root);
   for (const child of [
     "archive",
@@ -129,6 +138,7 @@ if (launches) {
     "identity-operator",
   ])
     mkdirSync(path.join(environment.LOCAL_ONBOARDING_DIR, child), { recursive: true, mode: 0o700 });
+  console.log("HELIVANTA_RUNTIME_PHASE application_build");
   run("docker", [
     ...compose,
     "up",
@@ -142,6 +152,7 @@ if (launches) {
   ]);
 
   run("docker", [...compose, "build", "--with-dependencies", "ingress"]);
+  console.log("HELIVANTA_RUNTIME_PHASE application_start");
   detachLocalAppContainers(root, environment);
   run("docker", [
     ...compose,
@@ -153,8 +164,11 @@ if (launches) {
     "240",
     "ingress",
   ]);
+  console.log("HELIVANTA_RUNTIME_PHASE asset_readiness");
   const result = await verifyUiAssets("http://helivanta.localhost:4301");
+  console.log("HELIVANTA_RUNTIME_PHASE api_readiness");
   await waitLocalAPI();
+  console.log("HELIVANTA_RUNTIME_PHASE signup_readiness");
   await waitLocalSignup();
   console.log(
     `Local app ready at http://helivanta.localhost:4301 (${result.stylesheets} stylesheets, ${result.scripts} scripts).`,

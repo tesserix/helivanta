@@ -10,10 +10,23 @@ const phases = [
   ["node scripts/seed-dev.mjs", "product_seed"],
   ["./cmd/seed", "product_seed"],
   ["cmd/helivanta-identity-fixture setup", "identity_owner_setup"],
+  ["scripts/ci/identity-owner-fixture.sh setup", "identity_owner_setup"],
   ["Dockerfile.local-onboarding-runtime", "identity_runtime_build"],
   ["Dockerfile.api", "api_build"],
   ["Dockerfile.shell", "shell_build"],
 ];
+const runtimePhases = new Set([
+  "product_seed",
+  "native_identity_environment",
+  "identity_owner_setup",
+  "compose_environment",
+  "onboarding_state",
+  "application_build",
+  "application_start",
+  "asset_readiness",
+  "api_readiness",
+  "signup_readiness",
+]);
 const signalPatterns = [
   ["filesystem_permission", /EACCES|permission denied/i],
   ["connection_refused", /ECONNREFUSED|connection refused/i],
@@ -54,6 +67,12 @@ export function summarizeBootstrap(log = "") {
     if (found > position) {
       position = found;
       stage = value;
+    }
+  }
+  for (const match of text.matchAll(/^HELIVANTA_RUNTIME_PHASE ([a-z_]+)\r?$/gm)) {
+    if (runtimePhases.has(match[1]) && match.index > position) {
+      stage = match[1];
+      position = match.index;
     }
   }
   const httpStatuses = [

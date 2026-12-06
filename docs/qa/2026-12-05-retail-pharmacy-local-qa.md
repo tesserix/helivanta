@@ -115,3 +115,14 @@ passwords, tokens and database details remain private on the ephemeral runner.
 This changes diagnostics only: no credential, permission, seed role, retry,
 deadline or live availability is changed. Existing native identity ownership,
 nonlocal-issuer refusal and private-credential tests remain required.
+
+The follow-up run
+[47654188043](https://github.com/tesserix/helivanta/actions/runs/47654188043)
+again retained only `product_seed`, with no structured seed error frame. This is
+the last recognized command, not proof that the seed handler itself failed:
+`local-compose.mjs` performs native identity-file validation and environment
+preparation between the seed and application creation. The actual owner setup
+uses `identity-owner-fixture.sh setup`, which was also missing from the old
+heuristic. Explicit allowlisted phase markers now cover these orchestration gaps
+through application/asset/API/signup readiness. Phase markers contain no command
+arguments or private values; they do not change runtime behavior or authority.

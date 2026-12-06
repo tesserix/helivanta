@@ -118,3 +118,33 @@ test("seed database failures retain only allowlisted operation and SQL state", (
   assert.equal(result.operation, "seed_membership");
   assert.deepEqual(result.sqlStates, ["23514"]);
 });
+
+test("explicit orchestration markers identify the gap after seeding without private error text", () => {
+  for (const phase of [
+    "native_identity_environment",
+    "identity_owner_setup",
+    "compose_environment",
+    "onboarding_state",
+    "application_build",
+    "api_readiness",
+    "signup_readiness",
+  ]) {
+    const report = summarizeBootstrap(
+      `node scripts/seed-dev.mjs\nHELIVANTA_RUNTIME_PHASE ${phase}\nError: PRIVATE-DETAIL`,
+    );
+    assert.equal(report.stage, phase);
+    assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+  }
+  assert.equal(
+    summarizeBootstrap("node scripts/seed-dev.mjs\nHELIVANTA_RUNTIME_PHASE PRIVATE-NAME\n").stage,
+    "product_seed",
+  );
+});
+test("the actual owner-fixture shell setup command is an identity-owner stage", () => {
+  assert.equal(
+    summarizeBootstrap(
+      "node scripts/seed-dev.mjs\nbash scripts/ci/identity-owner-fixture.sh setup\n",
+    ).stage,
+    "identity_owner_setup",
+  );
+});

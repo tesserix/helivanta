@@ -7,9 +7,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+	"github.com/tesserix/helivanta/internal/modules/pharmacy" //nolint:depguard // external test importing its own module
 	"github.com/tesserix/helivanta/internal/testutil"
 	"gorm.io/gorm"
 )
@@ -120,4 +122,37 @@ func TestCatalogueTemplateGenericSourceUnavailableDoesNotBecomeLocalSuccess(t *t
 	body := fmt.Sprintf(`{"expected_version":0,"name":"TEST generic requirements","state":"active","surgery_kit":false,"effective_from":"2099-01-01","reason":"TEST unavailable canonical source","lines":[{"kind":"generic","formulation_id":%q,"formulation_version_id":%q,"quantity_units":2,"unit_of_issue":"capsule"}]}`, uuid.Must(uuid.NewV7()).String(), uuid.Must(uuid.NewV7()).String())
 	w := do(r, "PUT", catalogueTemplatePath(id)+"/revisions/"+command, "editor", body)
 	require.Equal(t, 503, w.Code, w.Body.String())
+}
+
+func TestCatalogueTemplateCalendarRejectsBackdatingButRecoversOriginalCommand(t *testing.T) {
+	r, db := catalogueHarness(t)
+	grantCatalogue(t, r, "user-editor", "editor")
+	now := time.Date(2026, 12, 6, 20, 0, 0, 0, time.UTC)
+	pharmacy.SetClock(t, func() time.Time { return now })
+	product := uuid.Must(uuid.NewV7()).String()
+	require.Equal(t, 200, do(r, "PUT", productPath(product), "editor", productBody(0, "TEST calendar item")).Code)
+	id, command := uuid.Must(uuid.NewV7()).String(), uuid.Must(uuid.NewV7()).String()
+	path := catalogueTemplatePath(id) + "/revisions/" + command
+	body := strings.Replace(catalogueTemplateBody(product, 0), "2099-01-01", "2026-12-06", 1)
+	refused := do(r, "PUT", path, "editor", body)
+	require.Equal(t, 400, refused.Code, "UTC is still December 6 but this Asia/Kolkata outlet is on December 7: "+refused.Body.String())
+	var revisions, audits int64
+	require.NoError(t, catalogueTx(t, db, func(tx *gorm.DB) error {
+		if err := tx.Table("pharmacy_catalogue_template_revisions").Where("template_id=?", id).Count(&revisions).Error; err != nil {
+			return err
+		}
+		return tx.Table("audit_events").Where("resource_type=? AND resource_id=?", "pharmacy_catalogue_template_revisions", command).Count(&audits).Error
+	}))
+	require.Zero(t, revisions, "a refused date cannot retain a template revision")
+	require.Zero(t, audits, "a refused date cannot retain an insert audit")
+	body = strings.Replace(body, "2026-12-06", "2026-12-07", 1)
+	created := do(r, "PUT", path, "editor", body)
+	require.Equal(t, 200, created.Code, created.Body.String())
+	now = now.Add(48 * time.Hour)
+	recovered := do(r, "PUT", path, "editor", body)
+	require.Equal(t, 200, recovered.Code, recovered.Body.String())
+	require.JSONEq(t, created.Body.String(), recovered.Body.String(), "calendar changes do not erase original committed outcomes")
+	newCommand := catalogueTemplatePath(id) + "/revisions/" + uuid.Must(uuid.NewV7()).String()
+	stale := strings.Replace(body, `"expected_version":0`, `"expected_version":1`, 1)
+	require.Equal(t, 400, do(r, "PUT", newCommand, "editor", stale).Code, "new commands cannot backdate a later revision")
 }

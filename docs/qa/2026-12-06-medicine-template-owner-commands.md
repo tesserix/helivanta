@@ -91,3 +91,18 @@ The generated `inventory.json` was copied from that run's artifact
 then the dependent Staff inventory regenerated and checked. No generated hash
 was manually calculated or substituted. This metadata correction needs its
 own current-head checks; earlier green does not prove later revisions.
+
+## Calendar guard regression — test-first, not yet accepted
+
+The specification requires an actual outlet calendar date and refusal of new
+backdated revisions. The current command validates calendar syntax only. The
+new HTTP regression pins the existing module clock to 2026-12-06 20:00 UTC,
+when the seeded Asia/Kolkata outlet is already on December 7. It requires a
+December 6 command to return 400 with no revision or insertion audit, permits
+December 7, and recovers that exact committed result after advancing the clock
+while refusing a new backdated command. This administrative history protection
+confers no publication, dispensing or professional authority. The owner requested immediate merge/deployment and CI monitoring afterward.
+The fix now compares new revisions against outletLocalDate inside the guarded
+command, after original-command recovery and before any new insert. The pending
+red run was not awaited; no local test/runtime was run and hosted acceptance
+remains required.

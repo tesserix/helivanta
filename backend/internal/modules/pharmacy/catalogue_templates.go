@@ -33,6 +33,7 @@ type catalogueTemplateRecord struct {
 func (catalogueTemplateRecord) TableName() string { return "pharmacy_catalogue_template_revisions" }
 
 var errCatalogueTemplateConflict = errors.New("catalogue template revision conflict")
+var errCatalogueTemplateBackdated = errors.New("template effective date must not precede the outlet current date")
 
 func catalogueTemplateIDs(c *gin.Context) (uuid.UUID, uuid.UUID, bool) {
 	parse := func(key string) (uuid.UUID, error) {
@@ -53,6 +54,10 @@ func catalogueTemplateIDs(c *gin.Context) (uuid.UUID, uuid.UUID, bool) {
 }
 
 func catalogueTemplateError(c *gin.Context, err error) {
+	if errors.Is(err, errCatalogueTemplateBackdated) {
+		respond.BadRequest(c, err)
+		return
+	}
 	var pg *pgconn.PgError
 	if errors.Is(err, errCatalogueTemplateConflict) || errors.As(err, &pg) && pg.Code == "23505" {
 		respond.Error(c, 409, "catalogue_template_conflict", "Recover the original command or refresh the template before saving.")
@@ -144,6 +149,13 @@ func (h *catalogueHandlers) putCatalogueTemplateRevision(c *gin.Context) {
 			}
 			if latest != *in.ExpectedVersion {
 				return errCatalogueTemplateConflict
+			}
+			today, err := outletLocalDate(tx, p.TenantID, outlet)
+			if err != nil {
+				return err
+			}
+			if in.EffectiveFrom < today {
+				return errCatalogueTemplateBackdated
 			}
 			return h.withCatalogueTemplateSources(commandCtx, tx, p, outlet, in.Lines, func(sources []json.RawMessage) error {
 				receipt = CatalogueTemplateRevision{ID: command, OutletID: outlet, TemplateID: id, Version: latest + 1,

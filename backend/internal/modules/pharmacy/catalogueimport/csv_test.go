@@ -159,3 +159,26 @@ func TestCSVAcceptsSupportedBoundariesWithoutTruncatingData(t *testing.T) {
 		})
 	}
 }
+
+func TestCSVRetainsEscapedQuoteAndEmbeddedCRLFAtCellBoundary(t *testing.T) {
+	for _, value := range []string{strings.Repeat("\"", 4096), strings.Repeat("\n", 4096)} {
+		encoded := strings.ReplaceAll(strings.ReplaceAll(value, "\"", "\"\""), "\n", "\r\n")
+		parsed, err := catalogueimport.ParseCSV([]byte("Name\r\n\"" + encoded + "\"\r\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(parsed.Rows) != 1 || parsed.Rows[0].Cells[0].Text != value {
+			t.Fatal("quoted source text was lost or truncated")
+		}
+	}
+}
+
+func BenchmarkCSVRejectsWideRecord(b *testing.B) {
+	input := []byte(strings.Repeat(",", 5*1024*1024-1) + "\n")
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := catalogueimport.ParseCSV(input); err == nil {
+			b.Fatal("wide record accepted")
+		}
+	}
+}

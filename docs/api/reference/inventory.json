@@ -10284,6 +10284,15 @@
         },
         {
           "method": "GET",
+          "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-workplace",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
           "path": "/v1/supply/supplier-orders/:order/commands/:command",
           "permission": "public",
           "authentication_required": true,

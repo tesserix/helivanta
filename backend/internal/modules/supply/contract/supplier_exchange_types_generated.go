@@ -114,6 +114,19 @@ type SupplierReferenceConnectionInput struct {
 	ExpiresAt       time.Time `json:"expires_at"`
 }
 
+type SupplierReferenceWorkplace struct {
+	SourceProduct        string    `json:"source_product"`
+	SourceOrganizationID uuid.UUID `json:"source_organization_id"`
+	SourceLocationID     uuid.UUID `json:"source_location_id"`
+	OrganizationName     string    `json:"organization_name"`
+	LocationName         string    `json:"location_name"`
+	LocationCode         string    `json:"location_code"`
+	TimeZone             string    `json:"time_zone"`
+	OrganizationVersion  int64     `json:"organization_version"`
+	LocationVersion      int64     `json:"location_version"`
+	ObservedAt           time.Time `json:"observed_at"`
+}
+
 const ReferenceSupplierProfile = "helivanta-synthetic-supplier.v1"
 const ReferenceSupplierMaximumBytes = 65536
 const ReferenceSupplierMaximumLines = 100

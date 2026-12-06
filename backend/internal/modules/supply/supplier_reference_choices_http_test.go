@@ -55,3 +55,14 @@ func TestSupplierReferenceConfigurationIndexAuthenticatesBeforeQueryOrStorage(t 
 		require.Equal(t, 401, response.Code, response.Body.String())
 	}
 }
+
+func TestSupplierReferenceWorkplaceAuthenticatesBeforeQueryOrSourceRead(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	router := platform.NewRouter(engine.Group("/v1"), &authz.Client{}).WithCursorSealer(testutil.CursorSealer(t))
+	supply.New().Routes(router, platform.Deps{})
+	path := "/v1/supply/stock-owners/supply/organizations/019a55c0-1111-7111-8111-111111111112/locations/019a55c0-1111-7111-8111-111111111113/supplier-reference-workplace"
+	response := httptest.NewRecorder()
+	engine.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path+"?unknown=value", nil))
+	require.Equal(t, 401, response.Code, response.Body.String())
+}

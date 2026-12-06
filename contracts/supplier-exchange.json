@@ -421,6 +421,65 @@
         "name": "expires_at",
         "type": "time"
       }
+    ],
+    "SupplierReferenceWorkplace": [
+      {
+        "name": "source_product",
+        "type": "string",
+        "enum": ["pharmacy", "supply"]
+      },
+      {
+        "name": "source_organization_id",
+        "type": "uuid"
+      },
+      {
+        "name": "source_location_id",
+        "type": "uuid"
+      },
+      {
+        "name": "organization_name",
+        "type": "string",
+        "min": 1,
+        "max": 200,
+        "no_ascii_controls": true
+      },
+      {
+        "name": "location_name",
+        "type": "string",
+        "min": 1,
+        "max": 200,
+        "no_ascii_controls": true
+      },
+      {
+        "name": "location_code",
+        "type": "string",
+        "min": 1,
+        "max": 40,
+        "no_ascii_controls": true
+      },
+      {
+        "name": "time_zone",
+        "type": "string",
+        "min": 1,
+        "max": 100,
+        "no_ascii_controls": true
+      },
+      {
+        "name": "organization_version",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "location_version",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "observed_at",
+        "type": "time"
+      }
     ]
   }
 }

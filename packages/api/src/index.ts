@@ -196,6 +196,7 @@ export * from "./supplier-orders";
 export * from "./supplier-exchange-contract";
 export * from "./supplier-reference-connections";
 export * from "./supplier-reference-configuration";
+export * from "./supplier-reference-workplace";
 export * from "./supplier-orders-contract";
 export * from "./supplier-fulfilment";
 export * from "./supplier-fulfilment-contract";

@@ -363,3 +363,22 @@ withdraws the page. Endpoints remain absent from ordinary choice responses.
 Readers/senders with select permission cannot enumerate this private index.
 There is no count/snapshot promise across requests; current authority and
 configuration are rechecked by commands. Release classification stays locked.
+
+## Current named workplace context
+
+`GET .../supplier-reference-workplace` requires the current exact-source
+connection-selection duty before reading labels through the published
+`CurrentOperatingLocationGuard`. Supply's guarded owner reader now also returns
+its existing legal organization name, premise name/code and timezone; its tenant,
+owned-organization, active-premise, country and share-lock predicates are unchanged.
+The Pharmacy reader already supplies its owner labels. No copied directory master
+or extra administrator permission is introduced.
+
+The canonical ten-field projection contains source product, organization/location
+IDs, owner-provided names/code/timezone, owner revisions and observation time.
+It excludes Staff identity, contacts, ownership evidence and connection credentials.
+The caller receives it only after a minimal source read audit commits in the same
+current guarded owner context. Empty/foreign labels, invalid timezone, source,
+audit or authority outage fail closed; IDs are never substituted for missing names.
+These labels identify the workplace, not a trading/licence or dispatch grant.
+The API and UI remain release-locked; native Staff/browser acceptance is separate.

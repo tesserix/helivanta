@@ -199,3 +199,40 @@ foreign scope and disclosure-audit failure. The native-owner Global API supplier
 test covers current configurator admission, revocation and selection-only reader
 denial. These index tests require exact-head hosted evidence before acceptance;
 configuration UI and pharmacy native Staff/browser proof remain open.
+
+## Current workplace display context
+
+`GET /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-workplace`
+
+Current `supply.supplier_connection.select` operating duty is required for the
+exact independent employer/location. The owner reader resolves current names
+through the existing published operating-location contract, under the same
+active guarded transaction. It does not grant broad directory access or rely on
+client-supplied labels. Hospital scope remains refused. Query strings are refused.
+
+Canonical `SupplierReferenceWorkplace` returns `source_product`,
+`source_organization_id`, `source_location_id`, `organization_name`,
+`location_name`, `location_code`, `time_zone`, `organization_version`,
+`location_version` and `observed_at`. Names/code/timezone come from the current
+source owner. They are not new directory masters or a claimed synthetic identity.
+Organization/location versions describe that observation, not current trading,
+licence, professional or dispatch eligibility. No Staff, contact, ownership,
+credential, endpoint or operator-rationale fields are disclosed.
+
+A minimal `supplier_reference_workplace_read` audit must commit before response.
+Invalid/empty source labels or timezone, foreign source evidence, missing owner
+reader, authority outage, storage or audit failure withdraw all names. No UUID or
+invented-label fallback is permitted. Standard private reference errors and
+no-store apply; no pagination envelope is used because this is one exact source.
+The route retains locked `supplier_collaboration` classification and activates
+nothing.
+
+`getSupplierReferenceWorkplace` uses the Global API with expected-account headers
+and cancellation. It validates the strict canonical response against all requested
+source IDs/product, safe nonempty labels and a supported IANA timezone. It preserves
+owner denial/unavailability and sanitizes malformed response errors. Both-source
+controlled-owner tests cover disclosure, source/authority/label failures and atomic
+audit refusal; the real-owner Global API supplier test verifies current names,
+revocation and selection-only reader access. Exact-head hosted evidence is required
+before relying on these new scenarios. Pharmacy native Staff/browser acceptance and
+the real configuration form remain unfinished.

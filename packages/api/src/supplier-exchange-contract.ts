@@ -319,3 +319,67 @@ export const SupplierReferenceConnectionInputContract = z
 export type SupplierReferenceConnectionInput = z.infer<
   typeof SupplierReferenceConnectionInputContract
 >;
+
+export const SupplierReferenceWorkplaceContract = z
+  .object({
+    source_product: z.enum(["pharmacy", "supply"]),
+    source_organization_id: identifier,
+    source_location_id: identifier,
+    organization_name: z
+      .string()
+      .min(1)
+      .max(200, "Use at most 200 characters.")
+      .refine(
+        (value) =>
+          [...value].every((char) => {
+            const code = char.charCodeAt(0);
+            return code >= 32 && code !== 127;
+          }),
+        "Remove control characters.",
+      )
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    location_name: z
+      .string()
+      .min(1)
+      .max(200, "Use at most 200 characters.")
+      .refine(
+        (value) =>
+          [...value].every((char) => {
+            const code = char.charCodeAt(0);
+            return code >= 32 && code !== 127;
+          }),
+        "Remove control characters.",
+      )
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    location_code: z
+      .string()
+      .min(1)
+      .max(40, "Use at most 40 characters.")
+      .refine(
+        (value) =>
+          [...value].every((char) => {
+            const code = char.charCodeAt(0);
+            return code >= 32 && code !== 127;
+          }),
+        "Remove control characters.",
+      )
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    time_zone: z
+      .string()
+      .min(1)
+      .max(100, "Use at most 100 characters.")
+      .refine(
+        (value) =>
+          [...value].every((char) => {
+            const code = char.charCodeAt(0);
+            return code >= 32 && code !== 127;
+          }),
+        "Remove control characters.",
+      )
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    organization_version: z.number().int().min(1).max(9007199254740991),
+    location_version: z.number().int().min(1).max(9007199254740991),
+    observed_at: z.string().datetime({ offset: true }),
+  })
+  .strict();
+export type SupplierReferenceWorkplace = z.infer<typeof SupplierReferenceWorkplaceContract>;

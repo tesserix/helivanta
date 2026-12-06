@@ -37,7 +37,17 @@ func testReferenceConfigurationAPI(t *testing.T, product string) {
 		kind = "pharmacy"
 	}
 	down := false
-	engine, db, _, _ := testutil.NewHarness(t, testutil.HarnessOptions{Tokens: map[string]string{"configurator": testutil.TenantA, "other": testutil.TenantA, "reader": testutil.TenantA, "sender": testutil.TenantA, "foreign": testutil.TenantB}, Modules: []platform.Module{supply.New()}, OperatingAuthorizer: func(db *tenantdb.DB) authz.OperatingScopeAuthorizer {
+	labelsDown, labelsForeign := false, false
+	labels := referenceWorkplaceSource(func(_ context.Context, scope authz.OperatingLocationScope) (authz.OperatingLocationReference, error) {
+		if labelsDown {
+			return authz.OperatingLocationReference{}, authz.ErrScopedAuthorizationUnavailable
+		}
+		if labelsForeign {
+			scope.LocationID = uuid.Must(uuid.NewV7())
+		}
+		return authz.OperatingLocationReference{Scope: scope, EmployerVersion: 1, LocationVersion: 1, Country: "IN", EmployerName: "TEST Named Employer", LocationName: "TEST Named Workplace", LocationCode: "TEST-LOC", TimeZone: "Asia/Kolkata"}, nil
+	})
+	engine, db, _, _ := testutil.NewHarness(t, testutil.HarnessOptions{Tokens: map[string]string{"configurator": testutil.TenantA, "other": testutil.TenantA, "reader": testutil.TenantA, "sender": testutil.TenantA, "foreign": testutil.TenantB}, Modules: []platform.Module{referenceWorkplaceModule{Module: supply.New(), source: labels}}, OperatingAuthorizer: func(db *tenantdb.DB) authz.OperatingScopeAuthorizer {
 		return referenceRowAuthority(func(ctx context.Context, request authz.OperatingScopeRequest, action func(context.Context, authz.OperatingScopeGrant) error) error {
 			if down {
 				return authz.ErrScopedAuthorizationUnavailable
@@ -55,6 +65,7 @@ func testReferenceConfigurationAPI(t *testing.T, product string) {
 	}})
 	collection := "/v1/supply/stock-owners/" + product + "/organizations/" + organization.String() + "/locations/" + location.String() + "/supplier-reference-connections"
 	root := collection + "/" + id.String()
+	workplace := strings.Replace(collection, "supplier-reference-connections", "supplier-reference-workplace", 1)
 	call := func(method, path, token string, body any, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		var raw []byte
@@ -92,6 +103,28 @@ func testReferenceConfigurationAPI(t *testing.T, product string) {
 		}
 		return value
 	}
+	for _, actor := range []string{"configurator", "reader", "sender"} {
+		response := call(http.MethodGet, workplace, actor, nil, 200)
+		require.Equal(t, "no-store", response.Header().Get("Cache-Control"))
+		var context supplycontract.SupplierReferenceWorkplace
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &context))
+		require.Equal(t, organization, context.SourceOrganizationID)
+		require.Equal(t, location, context.SourceLocationID)
+		require.Equal(t, "TEST Named Employer", context.OrganizationName)
+		require.Equal(t, "TEST Named Workplace", context.LocationName)
+		require.Equal(t, "Asia/Kolkata", context.TimeZone)
+		require.False(t, context.ObservedAt.IsZero())
+		require.NotContains(t, response.Body.String(), "actor_subject")
+		require.NotContains(t, response.Body.String(), "staff_id")
+	}
+	call(http.MethodGet, workplace, "foreign", nil, 404)
+	call(http.MethodGet, workplace+"?unknown=x", "reader", nil, 400)
+	labelsDown = true
+	require.NotContains(t, call(http.MethodGet, workplace, "reader", nil, 503).Body.String(), "TEST Named Workplace")
+	labelsDown = false
+	labelsForeign = true
+	require.NotContains(t, call(http.MethodGet, workplace, "reader", nil, 503).Body.String(), "TEST Named Workplace")
+	labelsForeign = false
 	original := read(call(http.MethodPut, root, "configurator", input, 201))
 	require.Equal(t, int64(1), original.Version)
 	require.Equal(t, "active", original.Status)
@@ -195,6 +228,7 @@ func testReferenceConfigurationAPI(t *testing.T, product string) {
 	malformed := map[string]any{"synthetic": true, "expected_version": 0, "credential_reference": "synthetic-test/foreign"}
 	call(http.MethodPut, root, "configurator", malformed, 400)
 	down = true
+	call(http.MethodGet, workplace, "reader", nil, 503)
 	call(http.MethodGet, index, "configurator", nil, 503)
 	failed := call(http.MethodGet, root, "configurator", nil, 503)
 	require.NotContains(t, failed.Body.String(), input.Endpoint)
@@ -219,5 +253,10 @@ func testReferenceConfigurationAPI(t *testing.T, product string) {
 	failed = call(http.MethodGet, index, "configurator", nil, 503)
 	require.NotContains(t, failed.Body.String(), input.Endpoint)
 	require.NotContains(t, failed.Body.String(), "has_more")
+
+	require.NoError(t, db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_reference_workplace_audit_refusal", SQL: `ALTER TABLE audit_events ADD CONSTRAINT test_reference_workplace_audit_refusal CHECK(action<>'supplier_reference_workplace_read') NOT VALID`}}))
+	failed = call(http.MethodGet, workplace, "reader", nil, 503)
+	require.NotContains(t, failed.Body.String(), "TEST Named Workplace")
+	require.NotContains(t, failed.Body.String(), "TEST Named Employer")
 
 }

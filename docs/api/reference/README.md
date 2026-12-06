@@ -1274,6 +1274,7 @@ Source: [backend/internal/modules/supply/module.go](../../../backend/internal/mo
 | GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection` | `public` | false | false |
 | PUT | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection` | `public` | false | false |
 | GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections` | `public` | true | false |
+| GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-workplace` | `public` | false | false |
 | GET | `/v1/supply/supplier-orders/:order/commands/:command` | `public` | false | false |
 | PUT | `/v1/supply/supplier-orders/:order/commands/:command` | `public` | false | false |
 | PUT | `/v1/supply/supplier-orders/:order/shipments/:shipment/receiving/responses/:response` | `public` | false | false |

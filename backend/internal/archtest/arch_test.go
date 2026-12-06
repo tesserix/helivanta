@@ -451,6 +451,8 @@ func TestNoTenantMembershipAllowlist(t *testing.T) {
 // tenant has enough rows, which is #816. Adding an entry here is a
 // decision a reviewer sees.
 var unpaginatedGETAllowlist = map[string]string{
+	"GET /supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-workplace": "one exact source-authorized workplace name/timezone projection with current selection duty and committed read audit; no collection",
+
 	"GET /supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection":                     "one exact source-bound private configuration latest revision under current read duty and committed audit; connection choice collections remain cursor-paginated",
 	"GET /supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection/revisions/:revision": "one exact immutable private configuration revision by connection and revision number under current read duty and audit; no history collection",
 

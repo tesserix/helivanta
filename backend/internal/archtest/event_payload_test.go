@@ -71,6 +71,16 @@ var eventPayloadPHIAllowlist = map[string]string{
 // are plain `string` fields, so the distinction is recorded here
 // instead of inferred.
 var eventPayloadReviewedNonPHI = map[string]string{
+	"supply.SupplierReferenceWorkplace.SourceProduct":                     "closed pharmacy/supply source discriminator; no clinical or person data; no event is registered",
+	"supply.SupplierReferenceWorkplace.SourceOrganizationID":              "exact current employer organization reference; no patient/encounter linkage; no event is registered",
+	"supply.SupplierReferenceWorkplace.SourceLocationID":                  "exact current premise/outlet reference; no patient/encounter linkage; no event is registered",
+	"supply.SupplierReferenceWorkplace.OrganizationName":                  "current owner-provided commercial organization display name for safe workplace identification; no patient/Staff name requested; exact-source current duty and audit required; no event is registered",
+	"supply.SupplierReferenceWorkplace.LocationName":                      "current owner-provided commercial workplace label; no patient/Staff name requested; exact-source current duty and audit required; no event is registered",
+	"supply.SupplierReferenceWorkplace.LocationCode":                      "current owner-provided workplace code for identification; no clinical/person reference; no event is registered",
+	"supply.SupplierReferenceWorkplace.TimeZone":                          "owner-provided IANA workplace timezone; no person address or clinical observation; no event is registered",
+	"supply.SupplierReferenceWorkplace.OrganizationVersion":               "current owner employer revision for observation provenance; no clinical authority; no event is registered",
+	"supply.SupplierReferenceWorkplace.LocationVersion":                   "current owner location revision for observation provenance; no clinical authority; no event is registered",
+	"supply.SupplierReferenceWorkplace.ObservedAt":                        "server observation of current source labels; not a clinical observation or eligibility reservation; no event is registered",
 	"supply.SupplierReferenceConnectionInput.Synthetic":                   "required explicit synthetic-mode marker; no person or clinical data; no event is registered",
 	"supply.SupplierReferenceConnectionInput.ExpectedVersion":             "optimistic configuration revision; no clinical or credential content; no event is registered",
 	"supply.SupplierReferenceConnectionInput.Name":                        "TEST-labelled synthetic commercial configuration name; no patient or Staff name requested; no event is registered",

@@ -1,0 +1,158 @@
+package pharmacy_test
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+	"github.com/tesserix/helivanta/internal/modules/pharmacy" //nolint:depguard // external test importing its own owner module
+	"github.com/tesserix/helivanta/internal/platform"
+	"github.com/tesserix/helivanta/internal/testinfra"
+	"github.com/tesserix/helivanta/internal/testutil"
+	"github.com/tesserix/helivanta/pkg/attachments"
+	"github.com/tesserix/helivanta/pkg/authz"
+	"github.com/tesserix/helivanta/pkg/tenantdb"
+	"gorm.io/gorm"
+)
+
+func catalogueImportPath(id string) string {
+	return "/v1/pharmacy/pharmacies/" + pharmaOrganization + "/outlets/" + pharmaOutlet + "/catalogue/imports/" + id
+}
+
+func catalogueImportBody(file string) string {
+	digest := sha256.Sum256([]byte("Code,Label\nTEST-001,TEST private item\n"))
+	return fmt.Sprintf(`{"file_id":%q,"filename":"TEST private catalogue.csv","content_type":"text/csv","size":38,"sha256":%q}`, file, hex.EncodeToString(digest[:]))
+}
+
+func catalogueImportHarness(t *testing.T) (*gin.Engine, *tenantdb.DB) {
+	t.Helper()
+	cloud := testinfra.NewGCSProtocol(t)
+	files, err := attachments.NewGCS(cloud.Client, cloud.Quarantine, cloud.Released)
+	require.NoError(t, err)
+	permissions := []authz.Permission{pharmacy.PermCatalogueRead, pharmacy.PermCatalogueWrite, pharmacy.PermAccessManage}
+	r, db, _, _ := testutil.NewHarness(t, testutil.HarnessOptions{
+		Tokens:  map[string]string{"editor": testutil.TenantA, "reader": testutil.TenantA, "sibling": testutil.TenantA, "foreign": testutil.TenantB, "denied": testutil.TenantA},
+		Perms:   map[string][]authz.Permission{"editor": permissions, "reader": permissions, "sibling": permissions, "foreign": permissions},
+		Modules: []platform.Module{pharmacy.New()}, Documents: files, PharmacyEvidenceEnabled: true,
+	})
+	seedPharmacyOutlet(t, r)
+	grantCatalogue(t, r, "user-editor", "editor")
+	grantCatalogue(t, r, "user-reader", "reader")
+	return r, db
+}
+
+func TestCatalogueImportSourceIntentRecoversTheOriginalWithoutAnotherSource(t *testing.T) {
+	r, db := catalogueImportHarness(t)
+	batch, file := uuid.Must(uuid.NewV7()).String(), uuid.Must(uuid.NewV7()).String()
+	path, body := catalogueImportPath(batch), catalogueImportBody(file)
+	created := do(r, "PUT", path, "editor", body)
+	require.Equal(t, http.StatusCreated, created.Code, created.Body.String())
+	var receipt map[string]any
+	require.NoError(t, json.Unmarshal(created.Body.Bytes(), &receipt))
+	require.Equal(t, batch, receipt["id"])
+	require.Equal(t, file, receipt["file_id"])
+	require.Equal(t, pharmaOutlet, receipt["outlet_id"])
+	require.Equal(t, "upload_pending", receipt["source_status"])
+	require.Equal(t, "user-editor", receipt["actor_subject"])
+	require.NotContains(t, created.Body.String(), "storage.googleapis.com")
+	for _, method := range []string{"GET", "PUT"} {
+		request := ""
+		if method == "PUT" {
+			request = body
+		}
+		recovered := do(r, method, path, "editor", request)
+		require.Equal(t, http.StatusOK, recovered.Code, recovered.Body.String())
+		require.JSONEq(t, created.Body.String(), recovered.Body.String())
+	}
+	testutil.WithAdmin(t, db, func(tx *gorm.DB) error {
+		var count int64
+		if err := tx.Table("pharmacy_catalogue_import_batches").Where("tenant_id=? AND outlet_id=? AND id=?", testutil.TenantA, pharmaOutlet, batch).Count(&count).Error; err != nil {
+			return err
+		}
+		require.EqualValues(t, 1, count)
+		return nil
+	})
+}
+
+func TestCatalogueImportSourceIntentScopesReadsAndActorBoundRetries(t *testing.T) {
+	r, _ := catalogueImportHarness(t)
+	batch, file := uuid.Must(uuid.NewV7()).String(), uuid.Must(uuid.NewV7()).String()
+	path, body := catalogueImportPath(batch), catalogueImportBody(file)
+	require.Equal(t, 201, do(r, "PUT", path, "editor", body).Code)
+	for token, status := range map[string]int{"reader": 200, "sibling": 404, "foreign": 404, "denied": 403, "unknown": 401} {
+		got := do(r, "GET", path, token, "")
+		require.Equal(t, status, got.Code, got.Body.String())
+	}
+	for _, token := range []string{"reader", "sibling", "foreign"} {
+		require.Equal(t, 404, do(r, "PUT", path, token, body).Code)
+	}
+	grantCatalogue(t, r, "user-sibling", "editor")
+	require.Equal(t, 409, do(r, "PUT", path, "sibling", body).Code, "a matching body cannot transfer a committed command to another actor")
+	changed := strings.Replace(body, "TEST private catalogue.csv", "TEST changed catalogue.csv", 1)
+	require.Equal(t, 409, do(r, "PUT", path, "editor", changed).Code)
+	require.Equal(t, 409, do(r, "PUT", catalogueImportPath(uuid.Must(uuid.NewV7()).String()), "editor", body).Code, "a file identity cannot be rebound to another batch")
+	wrongParent := strings.Replace(path, pharmaOrganization, "0199e000-0000-7000-8000-000000000002", 1)
+	require.Equal(t, 404, do(r, "GET", wrongParent, "editor", "").Code)
+}
+
+func TestCatalogueImportConcurrentSourceIntentHasOneOriginalReceipt(t *testing.T) {
+	r, db := catalogueImportHarness(t)
+	batch, file := uuid.Must(uuid.NewV7()).String(), uuid.Must(uuid.NewV7()).String()
+	path, body := catalogueImportPath(batch), catalogueImportBody(file)
+	start := make(chan struct{})
+	codes := make(chan int, 4)
+	responses := make(chan string, 4)
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			got := do(r, "PUT", path, "editor", body)
+			codes <- got.Code
+			responses <- got.Body.String()
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(codes)
+	close(responses)
+	created := 0
+	for code := range codes {
+		require.Contains(t, []int{200, 201}, code)
+		if code == 201 {
+			created++
+		}
+	}
+	require.Equal(t, 1, created)
+	var original string
+	for response := range responses {
+		if original == "" {
+			original = response
+		}
+		require.JSONEq(t, original, response)
+	}
+	testutil.WithAdmin(t, db, func(tx *gorm.DB) error {
+		var count int64
+		if err := tx.Table("pharmacy_catalogue_import_batches").Where("tenant_id=? AND outlet_id=? AND id=?", testutil.TenantA, pharmaOutlet, batch).Count(&count).Error; err != nil {
+			return err
+		}
+		require.EqualValues(t, 1, count)
+		return nil
+	})
+}
+
+func TestCatalogueImportSourceIntentRefusesAnAbsentProcessor(t *testing.T) {
+	r, _ := catalogueHarness(t)
+	grantCatalogue(t, r, "user-editor", "editor")
+	got := do(r, "PUT", catalogueImportPath(uuid.Must(uuid.NewV7()).String()), "editor", catalogueImportBody(uuid.Must(uuid.NewV7()).String()))
+	require.Equal(t, 503, got.Code, got.Body.String())
+}

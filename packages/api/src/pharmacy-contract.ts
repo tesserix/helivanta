@@ -1680,7 +1680,7 @@ export const pharmacyCatalogueImportSourceSelectionSchema = z
       .string()
       .min(0)
       .max(256, "Use at most 256 characters.")
-      .regex(new RegExp("^[^\\x00-\\x1f\\x7f-\\x9f]*$"), "Use the required format."),
+      .regex(new RegExp("^[\\x20-\\x7e\\u00a0-\\uffff]*$"), "Use the required format."),
   })
   .strict();
 
@@ -1691,7 +1691,7 @@ export const pharmacyCatalogueImportSourceColumnSchema = z
       .string()
       .min(1)
       .max(256, "Use at most 256 characters.")
-      .regex(new RegExp("^[^\\x00-\\x1f\\x7f-\\x9f]*$"), "Use the required format."),
+      .regex(new RegExp("^[\\x20-\\x7e\\u00a0-\\uffff]*$"), "Use the required format."),
   })
   .strict();
 
@@ -1707,7 +1707,7 @@ export const pharmacyCatalogueImportSourceColumnsSchema = z
       .string()
       .min(0)
       .max(256, "Use at most 256 characters.")
-      .regex(new RegExp("^[^\\x00-\\x1f\\x7f-\\x9f]*$"), "Use the required format."),
+      .regex(new RegExp("^[\\x20-\\x7e\\u00a0-\\uffff]*$"), "Use the required format."),
     columns: z.array(pharmacyCatalogueImportSourceColumnSchema).min(1).max(64),
   })
   .strict();

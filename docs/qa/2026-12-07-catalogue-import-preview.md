@@ -155,3 +155,26 @@ Source inspection caught that the first read-helper refactor (4518c8f9) omitted
 the existing binding conversion before staging. Restore that conversion unchanged
 before relying on hosted results. The full SDK suite now passes 2,288 tests; Go
 owner validation remains hosted-only and pending on the corrected head.
+
+
+The header candidate's hosted SDK job on bf89313d rejected three generated
+negative control-character regexes under no-control-regex. Express the same
+permitted characters with positive printable/Unicode ranges in the canonical
+input and regenerate, rather than disabling lint or editing generated code.
+The corrected owner run remains live; no Go test result is inferred from this
+SDK lint finding. Generated-file lint is now part of the local scoped check.
+
+
+Hosted owner job 146273486391 in 47710056211 on bf89313d passes source-column
+reading and all existing source/preview/Global API/authority-seal gates. Its
+contractdocs artifact supplies the exact new route inventory; generated parity
+was the expected failure until those outputs were retained. The new read is
+explicitly unreleased, and the source ledger retains 1,397 surfaces with 1,233
+unclassified. No new import-duty or professional classification is inferred.
+The printable-range canonical correction passes generated-file lint and the 14
+column schema/client tests. New owner cases for malformed/pending/stale selectors,
+foreign and second authorized outlet isolation, read-permission and grant loss,
+post-read audit outage, unavailable/same-size-changed released bytes and exact
+Unicode worksheet selection are prepared for the next focused run. They have not
+yet executed; storage corruption uses the same byte length and unchanged headers
+so the test exercises whole-file SHA provenance rather than only a size mismatch.

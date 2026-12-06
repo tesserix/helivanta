@@ -2793,7 +2793,7 @@ stale versions conflict rather than return invented empty columns.
 parser version and selected sheet. Its 1–64 `CatalogueImportSourceColumn` values
 contain only physical positions and normalized header names (bounded 256 bytes
 by the owner parser). It never includes sample cells, source rows, storage URLs
-or mapping guesses. This GET is to be classified `unreleased`, with the same
+or mapping guesses. This GET is classified `unreleased`, with the same
 current identity/read permission/outlet controls as historical source access.
 
 Pharmacy records an attributable source read before retrieving the exact released
@@ -2808,5 +2808,7 @@ The SDK requires an authorized available source descriptor and explicit scanned
 sheet selection, encodes the pinned selector, rejects mismatched source/file/hash
 and malformed/ambiguous columns, and uses the account-scoped no-store boundary.
 The first real HTTP assertion in run 47706807027 failed with expected 200/actual
-404 before route implementation. Owner/API validation and generated registry
-inventory/classification for this new read remain pending at this checkpoint.
+404 before route implementation. Hosted owner run 47710056211 on bf89313d passes the real read and existing
+preview/source/Global API/authority-seal regressions. Its generated registry
+artifact is retained and the new read is explicitly unreleased. Expanded private
+read denial, selector, audit and storage-failure cases remain pending.

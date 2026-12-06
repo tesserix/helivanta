@@ -33,10 +33,14 @@ describe("visibleZones", () => {
       "/medicore/opd",
       "/lab",
       "/settings/organization",
+      "/pharmacy/ward-indents",
+      "/pharmacy/ward-indent-requests",
     ])
       expect(pharmacy).not.toContain(hospital);
     expect(paths("hospital")).toContain("/medicore/opd");
     expect(paths("hospital")).toContain("/pharmacy/setup");
+    expect(paths("hospital")).toContain("/pharmacy/ward-indents");
+    expect(paths("hospital")).toContain("/pharmacy/ward-indent-requests");
     expect(paths(null)).not.toContain("/pharmacy/setup");
     expect(paths(null)).not.toContain("/workforce");
     expect(paths(null)).toContain("/settings/security");

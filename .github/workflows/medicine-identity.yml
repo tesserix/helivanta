@@ -24,6 +24,7 @@ on:
       - "packages/api/src/pharmacy-templates*"
       - "backend/internal/modules/pharmacy/catalogue_template*"
       - "backend/internal/modules/pharmacy/catalogueimport/**"
+      - "backend/pkg/attachments/**"
       - "packages/api/src/stock-product-contract*"
       - "packages/api/package.json"
       - "packages/ui/src/select*"
@@ -57,9 +58,9 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
-      - name: Bounded untrusted catalogue source parsing
+      - name: Bounded catalogue source parsing and private object scopes
         working-directory: backend
-        run: go test -race -v -count=1 ./internal/modules/pharmacy/catalogueimport
+        run: go test -race -v -count=1 ./internal/modules/pharmacy/catalogueimport ./pkg/attachments
       - name: Rejected wide-record allocation evidence
         working-directory: backend
         run: go test -run '^$' -bench '^BenchmarkCSVRejectsWideRecord$' -benchtime=1x -benchmem ./internal/modules/pharmacy/catalogueimport

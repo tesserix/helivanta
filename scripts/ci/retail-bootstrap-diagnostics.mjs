@@ -1,3 +1,7 @@
+import {
+  bootstrapErrorCodes as nodeErrorCodes,
+  parseBootstrapFailure,
+} from "../lib/zitadel-bootstrap-diagnostic.mjs";
 const phases = [
   ["scripts/preflight.sh", "preflight"],
   ["up -d --wait postgres nats redis openfga", "infrastructure"],
@@ -18,23 +22,10 @@ const signalPatterns = [
   ["database_missing", /database .* does not exist/i],
   ["database_authentication", /password authentication failed/i],
 ];
-const nodeErrorCodes = [
-  "ENOENT",
-  "ENOTFOUND",
-  "EACCES",
-  "EPERM",
-  "ECONNREFUSED",
-  "EHOSTUNREACH",
-  "ETIMEDOUT",
-  "EADDRINUSE",
-  "UND_ERR_CONNECT_TIMEOUT",
-  "UND_ERR_HEADERS_TIMEOUT",
-  "UND_ERR_BODY_TIMEOUT",
-  "ERR_INVALID_URL",
-];
 const sqlStates = new Set(["28P01", "42501", "42P01", "3D000", "23505", "08006", "53300", "57P03"]);
 export function summarizeBootstrap(log = "") {
   const text = typeof log === "string" ? log.slice(-2 * 1024 * 1024) : "";
+  const failure = parseBootstrapFailure(text);
   let stage = "unknown";
   let position = -1;
   for (const [marker, value] of phases) {
@@ -64,6 +55,17 @@ export function summarizeBootstrap(log = "") {
   if (httpStatuses.length) signals.push("http_failure");
   if (/SQLSTATE/.test(text)) signals.push("sql_failure");
   const errorCodes = nodeErrorCodes.filter((code) => new RegExp(`\\b${code}\\b`).test(text));
+  if (failure) {
+    return {
+      stage,
+      signals,
+      httpStatuses: [...new Set([...httpStatuses, ...failure.httpStatuses])].sort(),
+      sqlStates: states,
+      errorCodes: [...new Set([...errorCodes, ...failure.errorCodes])].sort(),
+      operation: failure.operation,
+      errorNames: failure.errorNames,
+    };
+  }
   return { stage, signals, httpStatuses, sqlStates: states, errorCodes };
 }
 export const diagnosticServices = [

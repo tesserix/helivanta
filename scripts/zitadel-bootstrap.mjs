@@ -32,6 +32,12 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { managementAPI, readMachinePAT } from "./lib/zitadel.mjs";
 import { localWebPort } from "./lib/local-web-port.mjs";
+import {
+  bootstrapFailureFacts,
+  bootstrapFailurePrefix,
+} from "./lib/zitadel-bootstrap-diagnostic.mjs";
+
+let operation = "initialization";
 
 const ISSUER = process.env.ZITADEL_ISSUER_URL ?? "http://auth.tesserix.localhost:20080";
 const idlePort = localWebPort(process.env.HELIVANTA_IDLE_WEB_PORT, 4399);
@@ -54,11 +60,13 @@ const ORG_NAME = "Helivanta";
 const PROJECT_NAME = "Helivanta";
 
 async function findProjectByName(pat, name) {
+  operation = "find_project";
   const { result } = await managementAPI(ISSUER, pat, "/management/v1/projects/_search", {});
   return (result ?? []).find((p) => p.name === name) ?? null;
 }
 
 async function findAppByName(pat, projectId, name) {
+  operation = "find_oidc_app";
   const { result } = await managementAPI(
     ISSUER,
     pat,
@@ -71,6 +79,7 @@ async function findAppByName(pat, projectId, name) {
 // _search does not return oidcConfig (just id/name/state), so reusing an
 // existing app needs a second GET for its clientId.
 async function getApp(pat, projectId, appId) {
+  operation = "read_oidc_app";
   const res = await fetch(`${ISSUER}/management/v1/projects/${projectId}/apps/${appId}`, {
     headers: { Authorization: `Bearer ${pat}` },
   });
@@ -119,6 +128,7 @@ async function provisionApp(
     // branches, is what actually sets every field including loginVersion.
     // See that PUT's own comment for why this is now the ONLY place any
     // oidc_config field gets set, and why that matters.
+    operation = "create_oidc_app";
     const created = await managementAPI(
       ISSUER,
       pat,
@@ -185,6 +195,7 @@ async function provisionApp(
   // all genuinely POST per lib/zitadel.mjs's managementAPI doc comment),
   // Zitadel's oidc_config update is a PUT. Raw fetch here rather than
   // bending managementAPI's hardcoded POST to fit.
+  operation = "configure_oidc_app";
   const updateRes = await fetch(
     `${ISSUER}/management/v1/projects/${project.id}/apps/${appId}/oidc_config`,
     {
@@ -225,6 +236,7 @@ async function provisionApp(
     );
   }
 
+  operation = "write_client_configuration";
   writeFileSync(envOutPath, `ZITADEL_CLIENT_ID=${clientId}\n`);
   console.log(`Wrote ${envOutPath}`);
   return clientId;
@@ -232,12 +244,14 @@ async function provisionApp(
 
 async function main() {
   mkdirSync(SECRETS_DIR, { recursive: true });
+  operation = "read_machine_pat";
   const pat = readMachinePAT();
 
   let project = await findProjectByName(pat, PROJECT_NAME);
   if (project) {
     console.log(`Reusing existing project "${PROJECT_NAME}" (${project.id})`);
   } else {
+    operation = "create_project";
     const created = await managementAPI(ISSUER, pat, "/management/v1/projects", {
       name: PROJECT_NAME,
     });
@@ -309,6 +323,7 @@ Zitadel provisioned:
 }
 
 main().catch((e) => {
+  console.error(bootstrapFailurePrefix + JSON.stringify(bootstrapFailureFacts(operation, e)));
   console.error(e);
   process.exit(1);
 });

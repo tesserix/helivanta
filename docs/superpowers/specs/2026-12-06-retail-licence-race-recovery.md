@@ -122,3 +122,24 @@ authority restoration, screenshot review, exact runtime revisions/images and
 hosted cleanup. No production rollout/migration/flag change, legal policy,
 independent reviewer appointment or clinical authority is activated. The full
 #1989/#2011 domains and #2058/#2071 acceptance remain open.
+
+## Bootstrap failure operation diagnostics
+
+Hosted run 47634403936 failed before application/identity-owner creation. The
+safe report identified identity_bootstrap but no HTTP, SQL or known Node error
+code. Infrastructure and login were healthy at collection; that observation
+does not identify the earlier failure or authorize an authentication workaround.
+
+The bootstrap script now reports the exact allowlisted operation on failure,
+with bounded error type/code/status facts from nested causes. The public
+projection strictly validates the structured marker and never returns error
+messages, stacks, URLs, paths, tokens, contacts or response bodies. Existing raw
+errors remain in the VM-private bootstrap log. Shared known-code vocabulary and
+cycle/size bounds prevent a diagnostic from expanding its public payload.
+Original nonzero exit behavior, requests, credentials and authorization remain.
+
+Tests cover nested/cyclic causes, unknown values, strict public projection and
+malformed/expanded records. Per the owner's direct-main delivery instruction,
+the commit is pushed without waiting for hosted checks, followed by focused
+validation and an actual main-revision native retry. No root-cause fix or native
+acceptance is claimed by adding these diagnostics.

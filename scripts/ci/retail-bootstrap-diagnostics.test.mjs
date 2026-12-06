@@ -51,3 +51,30 @@ test("retain only known Node bootstrap failure codes without publishing URLs or 
   assert.deepEqual(unknown.errorCodes, []);
   assert.equal(JSON.stringify(unknown).includes("PRIVATE-"), false);
 });
+
+test("structured bootstrap operation survives the public diagnostic projection", () => {
+  const result = summarizeBootstrap(
+    "node scripts/zitadel-bootstrap.mjs\nHELIVANTA_BOOTSTRAP_FAILURE " +
+      JSON.stringify({
+        operation: "read_machine_pat",
+        errorNames: ["Error"],
+        errorCodes: ["ENOENT"],
+        httpStatuses: [],
+      }),
+  );
+  assert.equal(result.operation, "read_machine_pat");
+  assert.deepEqual(result.errorNames, ["Error"]);
+  assert.deepEqual(result.errorCodes, ["ENOENT"]);
+  const poisoned = summarizeBootstrap(
+    "HELIVANTA_BOOTSTRAP_FAILURE " +
+      JSON.stringify({
+        operation: "find_project",
+        errorNames: ["Error"],
+        errorCodes: [],
+        httpStatuses: [],
+        token: "PRIVATE",
+      }),
+  );
+  assert.equal(poisoned.operation, undefined);
+  assert.equal(JSON.stringify(poisoned).includes("PRIVATE"), false);
+});

@@ -49,6 +49,7 @@ type Row struct {
 
 // Source retains the original file digest and bounded tabular extraction.
 type Source struct {
+	SheetName        string
 	SHA256           string
 	Headers          []string
 	Rows             []Row
@@ -82,21 +83,11 @@ func ParseCSV(input []byte) (Source, error) {
 	if len(headers) > maxColumns {
 		return Source{}, ErrSourceLimit
 	}
-	for _, raw := range headers {
-		header := strings.TrimSpace(raw)
-		if len(header) > maxHeaderBytes {
-			return Source{}, ErrSourceLimit
-		}
-		if header == "" || strings.ContainsFunc(header, unicode.IsControl) {
-			return Source{}, fmt.Errorf("%w: blank or invalid header", ErrInvalidSource)
-		}
-		for _, prior := range source.Headers {
-			if strings.EqualFold(prior, header) {
-				return Source{}, fmt.Errorf("%w: duplicate header", ErrInvalidSource)
-			}
-		}
-		source.Headers = append(source.Headers, header)
+	source.Headers, err = normalizeHeaders(headers)
+	if err != nil {
+		return Source{}, err
 	}
+
 	for {
 		start := reader.InputOffset()
 		record, err := reader.Read()
@@ -191,4 +182,30 @@ func checkCSVShape(data []byte) error {
 		}
 	}
 	return nil
+}
+
+func normalizeHeaders(headers []string) ([]string, error) {
+	if len(headers) == 0 {
+		return nil, ErrInvalidSource
+	}
+	if len(headers) > maxColumns {
+		return nil, ErrSourceLimit
+	}
+	var normalized []string
+	for _, raw := range headers {
+		header := strings.TrimSpace(raw)
+		if len(header) > maxHeaderBytes {
+			return nil, ErrSourceLimit
+		}
+		if header == "" || strings.ContainsFunc(header, unicode.IsControl) {
+			return nil, fmt.Errorf("%w: blank or invalid header", ErrInvalidSource)
+		}
+		for _, prior := range normalized {
+			if strings.EqualFold(prior, header) {
+				return nil, fmt.Errorf("%w: duplicate header", ErrInvalidSource)
+			}
+		}
+		normalized = append(normalized, header)
+	}
+	return normalized, nil
 }

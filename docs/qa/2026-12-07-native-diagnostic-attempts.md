@@ -223,3 +223,39 @@ Read-only production verification confirms e6a649fc on API, Global API and Shell
 all with 2 updated/ready/available replicas and observed generations matching.
 Kargo is Healthy/Ready/Verified. Migration 0084 remains outside production pending
 its explicit named approval.
+
+## Complete native continuation on main 744974c6
+
+[Hosted run 47697841281](https://github.com/tesserix/helivanta/actions/runs/47697841281)
+passed on `744974c689437d25ea5f2426f4bda23f2f04d3f1`: both native
+reviewer regressions, licence competing decisions/committed-response loss/restart,
+and signup committed-response-loss recovery. Cleanup is verified. This is one
+attempt with zero case retries. All four runtime service source labels match the
+candidate. The workflow's startup, lint, no-emit typechecks and policy checks pass.
+No local build, application, database or container runtime was started for this
+continuation. Execution used the isolated hosted native profile.
+
+The licence responses are 200/409 and the same approved decision survives actual
+API/Global API restart. API assertions compare actor, reason, time and original
+private evidence bytes; current professional source remains explicitly unknown.
+The three sanitized screenshots were visually inspected: the maker shows clean
+scan/independent review required; both reviewers show the original approved TEST
+licence after restart. Some retained actor/reason fields are below the visible
+card, so screenshot-only evidence does not establish those exact values.
+
+Retained [result and runtime revisions](retail01/licence-recovery-20261207/result.json):
+
+- [Maker clean evidence](retail01/licence-recovery-20261207/maker-clean-evidence-and-independent-review-required.png)
+- [Reviewer one after restart](retail01/licence-recovery-20261207/reviewer-1-original-decision-after-restart.png)
+- [Reviewer two after restart](retail01/licence-recovery-20261207/reviewer-2-original-decision-after-restart.png)
+
+Commands observed in this continuation: `gh run view 47697841281 --repo
+ tesserix/helivanta --json conclusion,headSha`, hosted artifact download and
+sanitized result inspection. Earlier failed attempts and corrections remain
+above. Signed-image run 47697841504 also passes for this revision. Main CI
+47697841535 is still running and production release 47698646735 remains queued;
+this record does not claim the candidate is deployed or all required checks pass.
+Story #2058 stays open until its remaining acceptance gates are satisfied.
+Signup #2071 case A passes; B–F and the wider #2011/Domain 01 matrix remain open.
+Synthetic scanner/storage/native infrastructure is not statutory verification or
+production integration evidence. Domain 02 migration 0084 remains unapproved.

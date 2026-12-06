@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from "node:util";
 import {
   bootstrapErrorCodes as nodeErrorCodes,
   parseBootstrapFailure,
@@ -211,7 +212,7 @@ const browserSources = new Set([
   "e2e/tests/support/pharmacy-counter.ts",
 ]);
 export function summarizeEvidence(log = "") {
-  const text = typeof log === "string" ? log.slice(-2 * 1024 * 1024) : "";
+  const text = stripVTControlCharacters(typeof log === "string" ? log.slice(-2 * 1024 * 1024) : "");
   let phase = "unknown";
   for (const match of text.matchAll(/^HELIVANTA_EVIDENCE_PHASE ([a-z_]+)\r?$/gm)) {
     if (evidencePhases.has(match[1])) phase = match[1];

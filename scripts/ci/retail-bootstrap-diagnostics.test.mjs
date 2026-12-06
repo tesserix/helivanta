@@ -221,3 +221,14 @@ PRIVATE-RESPONSE`);
   assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
   assert.deepEqual(summarizeEvidence("PRIVATE").browserLocations, []);
 });
+
+test("browser source coordinates survive terminal colour without exporting terminal content", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const report = summarizeEvidence(
+    "at /PRIVATE/e2e/local-qa/support/retail-reviewer.ts:\u001b[33m73\u001b[39m:\u001b[33m7\u001b[39m) PRIVATE-COOKIE",
+  );
+  assert.deepEqual(report.browserLocations, [
+    { source: "e2e/local-qa/support/retail-reviewer.ts", line: 73, column: 7 },
+  ]);
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+});

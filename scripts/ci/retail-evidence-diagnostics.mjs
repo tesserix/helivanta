@@ -44,6 +44,7 @@ export function readEvidenceDiagnostics(root) {
     application: { available: false },
     browser: { available: false },
     restore: { available: false },
+    browserAttempts: [],
   };
   try {
     const project = realpathSync(root);
@@ -60,6 +61,13 @@ export function readEvidenceDiagnostics(root) {
       .sort()
       .reverse();
     if (attempts.length === 0 || attempts.length > 64) return report;
+    report.browserAttempts = attempts
+      .slice()
+      .reverse()
+      .map((name, index) => ({
+        sequence: index + 1,
+        ...summary(path.join(state, name, "browser.log")),
+      }));
     const latest = path.join(state, attempts[0]);
     for (const [key, file] of [
       ["provider", "provider.log"],

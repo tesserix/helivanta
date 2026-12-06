@@ -40,7 +40,7 @@ func TestCSVRejectsAmbiguousHeadersAndInvalidEncoding(t *testing.T) {
 		"duplicate normalized header": []byte(" SKU ,sku\nTEST-1,TEST-2\n"),
 		"missing header":              []byte("SKU,,Name\nTEST-1,x,y\n"),
 		"header after ignored rows":   []byte("\nSKU,Name\nTEST-1,TEST name\n"),
-		"invalid UTF-8":               []byte{'S', 'K', 'U', '\n', 0xff, '\n'},
+		"invalid UTF-8":               {'S', 'K', 'U', '\n', 0xff, '\n'},
 		"header contains control":     []byte("SKU,PRIVATE\x00HEADER\nTEST-1,TEST\n"),
 	} {
 		t.Run(name, func(t *testing.T) {

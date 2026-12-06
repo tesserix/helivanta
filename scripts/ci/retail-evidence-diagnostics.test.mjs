@@ -63,3 +63,28 @@ test("refuse symlinked or public logs and expose no raw content", (t) => {
   assert.equal(report.providerError.available, false);
   assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
 });
+
+test("retain an earlier failed browser when a later independent suite passes", (t) => {
+  const { root, state } = fixture(t);
+  const failed = path.join(state, "retail-evidence-1796560000000");
+  const passed = path.join(state, "retail-evidence-1796570000000");
+  mkdirSync(failed, { mode: 0o700 });
+  mkdirSync(passed, { mode: 0o700 });
+  writeFileSync(
+    path.join(failed, "browser.log"),
+    "TimeoutError: PRIVATE-SELECTOR\n at /PRIVATE/e2e/local-qa/support/retail-reviewer.ts:73:7\n",
+    { mode: 0o600 },
+  );
+  writeFileSync(path.join(passed, "browser.log"), "1 passed PRIVATE-COOKIE\n", { mode: 0o600 });
+  const report = readEvidenceDiagnostics(root);
+  assert.deepEqual(report.browser.browserLocations, []);
+  assert.equal(report.browserAttempts.length, 2);
+  assert.equal(report.browserAttempts[0].sequence, 1);
+  assert.deepEqual(report.browserAttempts[0].browserLocations, [
+    { source: "e2e/local-qa/support/retail-reviewer.ts", line: 73, column: 7 },
+  ]);
+  assert.ok(report.browserAttempts[0].signals.includes("browser_timeout"));
+  assert.deepEqual(report.browserAttempts[1].browserLocations, []);
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+  assert.equal(JSON.stringify(report).includes(root), false);
+});

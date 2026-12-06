@@ -18,7 +18,7 @@ export function snapshotLocalSource(source, target, files) {
   const manifest = path.join(state, "source-files.json");
   const previous = existsSync(manifest) ? JSON.parse(readFileSync(manifest, "utf8")) : [];
   const excluded = (file) =>
-    /^(?:\.git\/|\.local-qa\/|output\/|dev\/zitadel\/secrets\/)/.test(file) ||
+    /^(?:\.git|\.local-qa|output|dev\/zitadel\/secrets)(?:\/|$)/.test(file) ||
     (path.basename(file).startsWith(".env") && path.basename(file) !== ".env.example");
   for (const file of [...files, ...previous]) {
     if (path.isAbsolute(file) || file.split(/[\\/]/).includes(".."))

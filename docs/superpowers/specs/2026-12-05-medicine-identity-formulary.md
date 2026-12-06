@@ -813,9 +813,11 @@ This correction must ship before enabling a caller of the new source-scan method
 
 ### Proposed durable import batch contract for #619 — next implementation
 
-The following is a design for the still-missing complete workflow, not registered
-or deployed routes. Keep all #619 and MI-10–15 requirements, including non-drug
-items, tenant-private missing medicines, review, sign-off and reconciliation.
+The following remains the design for the missing complete workflow. The source-intent
+PUT and metadata GET now have a development candidate on the durable batch branch;
+they are not deployed. Upload/scan, mapping, validation, review, sign-off, row effects
+and reconciliation are still missing. Keep all #619 and MI-10–15 requirements,
+including non-drug items and tenant-private missing medicines.
 The existing parser/storage/scan foundations are not a replacement for this work.
 
 **Owner and authority.** PharmaConnect owns batches, immutable source intents,

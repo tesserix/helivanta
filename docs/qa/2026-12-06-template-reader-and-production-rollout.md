@@ -323,3 +323,21 @@ permission/outlet/audit checks. No capability eligibility, desired provider valu
 pilot target, page or professional authority changes. Contract documentation is
 regenerated only in hosted Actions; its initial diff is expected and will be
 retained before committing the canonical generated reference outputs.
+
+Run 47673017727 passed the SDK's 17 contract tests plus lint/format/type/generator
+checks. Its owner job passed the real Global API stale-account, role/scope,
+replay/conflict tests and both existing authority-seal regressions, alongside the
+owner/HTTP cases. Scoped Go lint found only the known redundant byte-slice type;
+the one-line main correction is now incorporated into this branch. Contractdocs
+generation and `-check` succeeded; the final committed-diff check failed as expected.
+Downloaded its three allowlisted reference files and committed only their generated
+2-route/1-migration delta. Release classification generator `--check` then passed.
+
+Inventory regeneration correctly refused whole-file source drift. Inspected the
+catalogue.go delta against 719f3a10: only the separate source-handler registration.
+Verified module.go's complete delta is only the new embed and migration entry.
+Refreshed their existing source pins with those reasons, preserving all existing
+classifications and runtime obligations; new import surfaces remain unclassified.
+The regenerated ledger reports 1,390 surfaces and 1,226 unclassified. All 15
+inventory mechanism tests passed and the exact inventory `--check` passed. This
+is not employment, professional-policy, import-role or live-activation acceptance.

@@ -2634,3 +2634,29 @@ Migration `0080_pharmacy_ward_indents` follows main's prescription evidence migr
 `0079`; live migration and release remain separately approved operator actions.
 Ward-stock indents, in-charge approval, substitution and MIS remain outside slice 1.
 See the [design](../../superpowers/specs/2026-11-26-ward-indents-design.md).
+
+## Catalogue import source intents — development candidate (#619)
+
+PharmaConnect's durable batch branch registers `PUT` and `GET` at
+`/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch`.
+Canonical request/receipt types are `CatalogueImportSourceInput` and
+`CatalogueImportBatchSource` in `contracts/pharmacy.json`. The PUT captures an
+immutable source intent and original receipt under a UUIDv7 batch/file identity;
+identical actor/intent retries recover it, while changed or rebound intent conflicts.
+No source bytes or storage URLs are returned. Metadata reads/replays require the
+current account, permission and exact outlet and fail closed if audit fails.
+
+The candidate uses existing catalogue permission/object-scope checks for source
+metadata preparation; this does not establish accepted IAM import-duty bindings or
+professional classification/review authority. Those remain required before import
+activation. New source creation is `unreleased`. Retained metadata GET is `baseline`
+availability with its independent authorization/audit checks. No feature eligibility,
+provider value, clinical decision, medicine master, stock or financial record changes.
+
+Candidate migration `0084_pharmacy_catalogue_import_batches` adds immutable private
+source metadata with forced RLS, audit and guarded purpose policies; it verifies the
+existing authority seals before extending their inventory. It is not approved or
+applied in production. The complete upload/scan, reusable mapping, matching,
+qualified review, sign-off, resumable row effects and UI workflow remain required
+by [MI-10–15 and the proposed batch contract](../../superpowers/specs/2026-12-05-medicine-identity-formulary.md).
+Hosted owner/Global API checks are evidence for the tested candidate only.

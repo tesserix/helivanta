@@ -195,9 +195,14 @@ The source procurement evidence must answer all of these before live release:
 6. Reviewed vendor-to-canonical mapping, size budget, private archive/backup,
    independent stewardship credentials and approved exact release/image revisions.
 
-No vendor or licensed release has been supplied for this work. Existing #1683
-documentation records an empty production catalogue on 19 November; that is
-historical evidence, not a new production query. RxNorm/openFDA do not establish
+No vendor or licensed release has been supplied for this work. A read-only
+production metadata probe on 6 December 2026 (Melbourne; 5 December UTC) found
+zero published release rows under `hms_app`; the forced-RLS SELECT policy for
+that role admits all rows whose status is `published`. This does not establish
+whether staged/rejected content exists or validate source rights. The deployed
+API image remained `7be6a403`; no publication, migration or rollout was performed.
+Existing #1683 documentation also records the historical empty catalogue on
+19 November. RxNorm/openFDA do not establish
 complete Indian pack or regulatory coverage. Synthetic fixtures are for isolated
 hosted tests only, visibly labelled, and cannot close licensed-content acceptance.
 

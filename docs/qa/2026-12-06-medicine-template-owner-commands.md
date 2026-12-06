@@ -1,0 +1,55 @@
+# Medicine template owner commands — draft acceptance
+
+Epic #1990, story #988, native stack #2081, PR #2085. The source owner is
+PharmaConnect at verified tenant/pharmacy/outlet scope. Inputs and receipts are
+canonical `contracts/pharmacy.json`, generated to Go and browser Zod. Business
+clients use the Global API; no direct client-to-product integration is added.
+
+## Observed red
+
+Run 47594671831, job 145908766129, head 516ceac1: all four owner cases
+failed at the actual HTTP boundary with 404 (expected 200 for creation/recovery
+or 503 for unavailable canonical generic source). Logs inspected; this was
+missing implementation, not a cache or compiler failure.
+
+## Implemented command boundary, acceptance pending
+
+- PUT `O/catalogue/templates/{template}/revisions/{command}` normalizes and
+  validates the existing strict 64 KiB input; both path IDs must be UUIDv7.
+- Route catalogue permission plus the current exact-outlet editor grant is
+  rechecked/locked in the guarded owner transaction. Readers recover receipts;
+  sibling/foreign outlets and tenants do not gain access. Existing grants are
+  administrative configuration authority, not professional/clinical approval.
+- A scoped template lock serializes versions. The command identity, original
+  actor and normalized request digest are immutable. Identical delivery recovers
+  the original receipt before current item/source validation; changed content,
+  actor or expected version conflicts.
+- New commands lock exact active local item/version/unit references. Adopted
+  items retain their current published source guard. Generic lines resolve exact
+  canonical formulation/version facts without adopting or selecting a brand.
+  Publication exclusion belongs to the owner command through commit.
+- Migration 0082 stores immutable receipts, source snapshots and actor evidence,
+  with tenant/outlet forced RLS, uniqueness, bounds, identity checks and audit
+  insertion in the same transaction. No live migration was executed.
+- New routes remain unclassified in the Staff source ledger. The 18 existing
+  reviewed surfaces with catalogue/module source pins were checked against the
+  additive two-route/migration diff; their authority and remaining obligations
+  are unchanged. No new operating or clinical acceptance is inferred.
+
+## Verification
+
+Locally ran gofmt, canonical pharmacy generation/check, contractdocs generation
+and check, Staff inventory generation/check, and git diff --check. No local
+behavioral tests, builds, apps, databases or containers. Hosted owner, source,
+contract and protected tests for the implementation commit are required next.
+
+The four current owner tests cover recovery after withdrawal, current scope and
+actor/content/version conflicts, concurrent identical commands, and fail-closed
+unavailable generic sources. Further source-backed owner composition, audit
+rollback/immutability checks, effective history/list UX, source-authority review
+and browser/Global API journeys remain required; these tests alone do not prove
+complete template delivery. Administrative requested state `active` confers no
+review/publication, clinical, stock reservation, supply or substitution authority.
+No orders/indents are changed and no patient/stay data is copied into templates.
+The full stories/epic remain open, including licensed data/qualified review and
+the unresolved discount-precedence decision.

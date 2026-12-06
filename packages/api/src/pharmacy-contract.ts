@@ -1450,3 +1450,36 @@ export const pharmacyCatalogueTemplateInputSchema = z
     lines: z.array(pharmacyCatalogueTemplateLineInputSchema).min(1).max(100),
   })
   .strict();
+
+export const pharmacyCatalogueTemplateRevisionSchema = z
+  .object({
+    id: identifier,
+    outlet_id: identifier,
+    template_id: identifier,
+    version: z.number().int().min(1).max(9007199254740991),
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100, "Use at most 100 characters.")
+      .regex(new RegExp("^[ -~\\u0080-\\uffff]+$"), "Use the required format."),
+    state: z.enum(["active", "retired"]),
+    surgery_kit: z.boolean(),
+    effective_from: z
+      .string()
+      .min(10)
+      .max(10, "Use at most 10 characters.")
+      .date("Use a full valid date."),
+    reason: z
+      .string()
+      .trim()
+      .min(5)
+      .max(300, "Use at most 300 characters.")
+      .regex(new RegExp("^[ -~\\u0080-\\uffff]+$"), "Use the required format."),
+    lines: z.array(pharmacyCatalogueTemplateLineInputSchema).min(1).max(100),
+    actor_subject: z.string().min(1).max(200, "Use at most 200 characters."),
+    created_at: z
+      .string()
+      .datetime({ offset: true, message: "Use a valid date and time with a timezone." }),
+  })
+  .strict();

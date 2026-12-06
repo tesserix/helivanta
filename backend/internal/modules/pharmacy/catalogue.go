@@ -89,6 +89,8 @@ func catalogueRoutes(g *platform.Router, deps platform.Deps) {
 	h.drugCatalogue, _ = deps.StockProducts.(stockproduct.CatalogueSource)
 	s := g.Group("/pharmacies/:pharmacy/outlets/:outlet")
 	s.GET("/catalogue/drugmaster", PermCatalogueRead, h.searchDrugCatalogue)
+	s.PUT("/catalogue/templates/:template/revisions/:command", PermCatalogueWrite, h.putCatalogueTemplateRevision)
+	s.GET("/catalogue/templates/:template/revisions/:command", PermCatalogueRead, h.getCatalogueTemplateRevision)
 	s.PUT("/catalogue/products/:id/from-drugmaster", PermCatalogueWrite, h.importDrugProduct)
 	s.GET("/access", PermCatalogueRead, h.getAccess)
 	s.GET("/overview", PermCatalogueRead, h.getOverview)

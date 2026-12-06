@@ -279,10 +279,12 @@ original historical decisions while current commands use current authority.
 
 ## Proposed outlet templates (#988)
 
-This continuation is a proposed owner contract, not a registered API, clinical
-approval, enabled capability or completed #988 journey. The first implementation
-slice establishes the canonical request boundary; persistence, current authority,
-UI, stock visibility and consumer acceptance remain required before exposure.
+This continuation defines the owner contract. PR #2085 now registers the two
+immutable revision-command routes in source and adds append-only persistence;
+its hosted acceptance and authority classification remain pending. History/list
+routes below remain proposed. Source registration is not an available capability,
+clinical approval or completed #988 journey. Current operating authority, UI,
+stock visibility and consumer acceptance remain required before exposure.
 
 PharmaConnect owns a reusable template at verified tenant, pharmacy and outlet
 scope. It is an administrative collection of explicit inventory requirements.
@@ -341,8 +343,9 @@ none establishes professional competence or clinical approval. Verify the actual
 Staff/operational source classification before registering a route. Do not add
 a private role vocabulary, broad administrator fallback or invented Chief role.
 
-Proposed routes below use the Global API and the existing outlet prefix `O`;
-they are not promises of currently available endpoints:
+The routes below use the Global API and existing outlet prefix `O`. The PUT
+and exact-command GET are registered in draft source; history/list are proposed.
+None is a claim of deployed or available functionality:
 
 | Proposed route                                             | Owner behavior                                                                                                                                                  |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |

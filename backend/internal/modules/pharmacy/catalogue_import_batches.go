@@ -48,6 +48,7 @@ func catalogueImportRoutes(s *platform.Router, h *catalogueHandlers, files *atta
 	owner := &catalogueImportHandlers{catalogueHandlers: h, files: files}
 	s.PUT("/catalogue/imports/:batch", PermCatalogueWrite, owner.putSourceIntent)
 	s.GET("/catalogue/imports/:batch", PermCatalogueRead, owner.getSourceIntent)
+	s.PUT("/catalogue/imports/:batch/source", PermCatalogueWrite, owner.uploadSource)
 }
 
 func catalogueImportID(c *gin.Context) (uuid.UUID, bool) {
@@ -127,7 +128,7 @@ func (h *catalogueImportHandlers) putSourceIntent(c *gin.Context) {
 			return err
 		}
 		timestamp := at.UTC().Format(time.RFC3339Nano)
-		receipt = CatalogueImportBatchSource{ID: id, OutletID: outlet, FileID: input.FileID, Filename: input.Filename, ContentType: input.ContentType, Size: input.Size, Sha256: input.Sha256, SourceStatus: "upload_pending", ScanAttempt: 1, ActorSubject: p.Subject, CreatedAt: timestamp, UpdatedAt: timestamp}
+		receipt = CatalogueImportBatchSource{ID: id, OutletID: outlet, FileID: input.FileID, Filename: input.Filename, ContentType: input.ContentType, Size: input.Size, Sha256: input.Sha256, SourceStatus: "upload_pending", ScanAttempt: 1, SourceVersion: 1, ActorSubject: p.Subject, CreatedAt: timestamp, UpdatedAt: timestamp}
 		snapshot, err := json.Marshal(receipt)
 		if err != nil {
 			return err
@@ -138,6 +139,10 @@ func (h *catalogueImportHandlers) putSourceIntent(c *gin.Context) {
 		}
 		row := catalogueImportBatch{ID: id, TenantID: tenant, OutletID: outlet, FileID: input.FileID, Filename: input.Filename, ContentType: input.ContentType, Size: input.Size, SHA256: input.Sha256, ActorSubject: p.Subject, RequestHash: requestHash, Snapshot: snapshot, CreatedAt: at}
 		if err := tx.Create(&row).Error; err != nil {
+			return err
+		}
+		state := catalogueImportSourceState{TenantID: tenant, OutletID: outlet, BatchID: id, FileID: input.FileID, SourceVersion: 1, SourceStatus: "upload_pending", ScanAttempt: 1, ScanRequestedBy: p.Subject, SheetNames: json.RawMessage("[]"), CreatedAt: at, UpdatedAt: at}
+		if err := tx.Create(&state).Error; err != nil {
 			return err
 		}
 		created = true
@@ -169,7 +174,12 @@ func (h *catalogueImportHandlers) getSourceIntent(c *gin.Context) {
 		if err := tx.Where("tenant_id=? AND outlet_id=? AND id=?", p.TenantID, outlet, id).Take(&row).Error; err != nil {
 			return err
 		}
-		if err := json.Unmarshal(row.Snapshot, &receipt); err != nil {
+		state, err := catalogueSourceState(tx, p, outlet, id, false)
+		if err != nil {
+			return errCatalogueImportUnavailable
+		}
+		receipt, err = catalogueSourceProgress(row, state)
+		if err != nil {
 			return err
 		}
 		return auditCatalogueImportRead(tx, p, id)

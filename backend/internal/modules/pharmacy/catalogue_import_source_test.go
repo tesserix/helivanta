@@ -9,12 +9,14 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"github.com/tesserix/helivanta/pkg/tenantdb"
+	"github.com/xuri/excelize/v2"
 	"gorm.io/gorm"
 )
 
@@ -82,6 +84,8 @@ func TestCatalogueImportUploadQueuesOneBoundSourceAndKeepsOriginalIntentReceipt(
 
 func TestCatalogueImportUploadRejectsWrongBytesFormatsAndActorsBeforeStorage(t *testing.T) {
 	r, db, cloud := catalogueImportSourceHarness(t)
+	var writes atomic.Int64
+	cloud.AfterQuarantineWrite(func() { writes.Add(1) })
 	path, _, _, _ := createCatalogueSource(t, r, catalogueSourceCSV, "text/csv")
 	for _, tt := range []struct {
 		token, mime string
@@ -110,6 +114,7 @@ func TestCatalogueImportUploadRejectsWrongBytesFormatsAndActorsBeforeStorage(t *
 	}
 	require.Empty(t, catalogueSourceEvents(t, db))
 	require.Zero(t, cloud.CopyCount())
+	require.Zero(t, writes.Load())
 }
 
 func TestCatalogueImportConcurrentUploadsShareOneAdmission(t *testing.T) {
@@ -143,4 +148,77 @@ func TestCatalogueImportConcurrentUploadsShareOneAdmission(t *testing.T) {
 	}
 	require.Equal(t, 1, admitted)
 	require.Len(t, catalogueSourceEvents(t, db), 1)
+}
+
+func TestCatalogueImportUploadInspectsAllWorkbookNamesWithoutExposingUnscannedRows(t *testing.T) {
+	r, db, _ := catalogueImportSourceHarness(t)
+	book := excelize.NewFile()
+	t.Cleanup(func() { require.NoError(t, book.Close()) })
+	require.NoError(t, book.SetSheetName("Sheet1", "TEST Items"))
+	require.NoError(t, book.SetSheetRow("TEST Items", "A1", &[]any{"Code", "Label"}))
+	require.NoError(t, book.SetSheetRow("TEST Items", "A2", &[]any{"TEST-001", "TEST private product"}))
+	_, err := book.NewSheet("TEST Other")
+	require.NoError(t, err)
+	require.NoError(t, book.SetSheetRow("TEST Other", "A1", &[]any{"Code", "Label"}))
+	require.NoError(t, book.SetSheetRow("TEST Other", "A2", &[]any{"TEST-002", "TEST another private product"}))
+	data, err := book.WriteToBuffer()
+	require.NoError(t, err)
+	contentType := "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+	path, batch, _, _ := createCatalogueSource(t, r, data.Bytes(), contentType)
+	result := uploadCatalogueSource(r, path, "editor", contentType, data.Bytes())
+	require.Equal(t, 202, result.Code, result.Body.String())
+	var receipt map[string]any
+	require.NoError(t, json.Unmarshal(result.Body.Bytes(), &receipt))
+	require.Nil(t, receipt["sheet_names"])
+	require.NotContains(t, result.Body.String(), "TEST private product")
+	var names string
+	require.NoError(t, catalogueTx(t, db, func(tx *gorm.DB) error {
+		return tx.Raw("SELECT sheet_names::text FROM pharmacy_catalogue_import_source_state WHERE batch_id=?", batch).Scan(&names).Error
+	}))
+	require.JSONEq(t, `["TEST Items","TEST Other"]`, names)
+	require.Len(t, catalogueSourceEvents(t, db), 1)
+}
+
+func TestCatalogueImportUploadReconcilesStoredBytesAfterQueueRollback(t *testing.T) {
+	r, db, cloud := catalogueImportSourceHarness(t)
+	path, _, _, _ := createCatalogueSource(t, r, catalogueSourceCSV, "text/csv")
+	var writes atomic.Int64
+	cloud.AfterQuarantineWrite(func() { writes.Add(1) })
+	require.NoError(t, db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_catalogue_source_queue_fault", SQL: `CREATE FUNCTION test_catalogue_source_queue_fault()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF NEW.subject='helivanta.in.pharmacy.catalogue_source_scan_requested.v1'THEN RAISE EXCEPTION 'TEST private queue failure';END IF;RETURN NEW;END $$;CREATE TRIGGER test_catalogue_source_queue_fault BEFORE INSERT ON outbox_events FOR EACH ROW EXECUTE FUNCTION test_catalogue_source_queue_fault();`}}))
+	failed := uploadCatalogueSource(r, path, "editor", "text/csv", catalogueSourceCSV)
+	require.Equal(t, 503, failed.Code, failed.Body.String())
+	require.NotContains(t, failed.Body.String(), "TEST private")
+	require.EqualValues(t, 1, writes.Load())
+	require.Empty(t, catalogueSourceEvents(t, db))
+	var pending map[string]any
+	require.NoError(t, json.Unmarshal(do(r, "GET", path, "editor", "").Body.Bytes(), &pending))
+	require.Equal(t, "upload_pending", pending["source_status"])
+	require.Nil(t, pending["uploaded_at"])
+	require.NoError(t, db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_catalogue_source_queue_recover", SQL: `DROP TRIGGER test_catalogue_source_queue_fault ON outbox_events;`}}))
+	recovered := uploadCatalogueSource(r, path, "editor", "text/csv", catalogueSourceCSV)
+	require.Equal(t, 202, recovered.Code, recovered.Body.String())
+	require.EqualValues(t, 1, writes.Load())
+	require.Len(t, catalogueSourceEvents(t, db), 1)
+	require.Zero(t, cloud.CopyCount())
+}
+
+func TestCatalogueImportUploadCannotPublishAfterGrantWithdrawalDuringStorage(t *testing.T) {
+	r, db, cloud := catalogueImportSourceHarness(t)
+	path, _, _, _ := createCatalogueSource(t, r, catalogueSourceCSV, "text/csv")
+	var grantStatus atomic.Int64
+	cloud.AfterQuarantineWrite(func() {
+		result := do(r, "PUT", "/v1/pharmacy/pharmacies/"+pharmaOrganization+"/outlets/"+pharmaOutlet+"/access/user-editor", "editor", `{"level":"reader"}`)
+		grantStatus.Store(int64(result.Code))
+	})
+	result := uploadCatalogueSource(r, path, "editor", "text/csv", catalogueSourceCSV)
+	require.EqualValues(t, 200, grantStatus.Load())
+	require.Equal(t, 404, result.Code, result.Body.String())
+	require.Empty(t, catalogueSourceEvents(t, db))
+	require.Zero(t, cloud.CopyCount())
+	progress := do(r, "GET", path, "reader", "")
+	require.Equal(t, 200, progress.Code, progress.Body.String())
+	var state map[string]any
+	require.NoError(t, json.Unmarshal(progress.Body.Bytes(), &state))
+	require.Equal(t, "upload_pending", state["source_status"])
+	require.Nil(t, state["uploaded_at"])
 }

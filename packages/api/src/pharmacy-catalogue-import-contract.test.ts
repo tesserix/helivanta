@@ -64,6 +64,8 @@ describe("private catalogue source intent contract", () => {
       id: "0199e000-0000-7000-8000-000000000022",
       outlet_id: "0199e000-0000-7000-8000-000000000023",
       source_status: "upload_pending",
+      source_version: 1,
+      sheet_names: null,
       scan_attempt: 1,
       actor_subject: "TEST actor",
       created_at: "2026-12-06T16:00:00Z",

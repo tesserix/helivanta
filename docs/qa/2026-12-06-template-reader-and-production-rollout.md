@@ -341,3 +341,34 @@ classifications and runtime obligations; new import surfaces remain unclassified
 The regenerated ledger reports 1,390 surfaces and 1,226 unclassified. All 15
 inventory mechanism tests passed and the exact inventory `--check` passed. This
 is not employment, professional-policy, import-role or live-activation acceptance.
+
+## Source upload admission candidate
+
+Hosted red baseline 47680794969 reached the source cases and failed at the absent
+upload route (expected 202/400, actual 404), while the earlier intent cases passed.
+The development branch now adds the unreleased raw source upload route. It reads
+only the declared size plus one byte, binds exact SHA-256 and canonical MIME, and
+uses the owner's passive CSV or complete-workbook shape inspection before storage.
+Each source uses the catalogue_import namespace and immutable tenant/outlet/batch/
+file tuple; the first attempted upload date is retained for object-key recovery.
+Confirmed uploaded_at is recorded only after verified storage. Pending/error states
+publish no available worksheet list and never imply a clean scan or item creation.
+
+The candidate migration adds source progress, immutable admission receipts and
+immutable versioned progress history with forced RLS and purpose boundaries. Existing
+batch source bytes and interpretation metadata cannot be overwritten. Source scan
+admission and its minimal ID-only outbox event share one transaction. Same-body
+concurrent uploads recover one original admission; a failed queue commit can recover
+an already stored quarantine object without replacing bytes. Tests additionally
+cover grant withdrawal during storage and normal multi-sheet Excelize workbooks.
+These new Go checks are pending. Worker processing/subscription, scan retry/release,
+preview/mapping, accepted IAM import-duty bindings, review, row commands and UI are
+still missing. No new migration or source upload route is on production main.
+
+The two progress fields were added through contracts/pharmacy.json and regenerated.
+The SDK first rejected their absence from the canonical schema, then all 17 tests
+passed with nullable worksheet names and a bounded monotonic source version. Actual
+worksheet names are bounded and validated by the owner parser and database. Ran
+canonical generator/check, Prettier, gofmt -s and git diff --check. No local app,
+database/container or Go build/test was started. Hosted reference regeneration and
+updated source review fingerprints remain necessary before this candidate is ready.

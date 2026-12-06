@@ -1590,5 +1590,7 @@ export const pharmacyCatalogueImportBatchSourceSchema = z
         "integrity_mismatch",
       ])
       .nullable(),
+    source_version: z.number().int().min(1).max(9007199254740991),
+    sheet_names: z.array(z.string()).max(16).nullable(),
   })
   .strict();

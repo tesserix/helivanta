@@ -75,3 +75,15 @@ the canonical input and regenerated manifest; no availability is activated.
 Actual logs confirm successful Node and Go cache restoration. No cache changes,
 assertion weakening or production changes were used. Local validation is limited
 to generation/check, gofmt and diff checking; corrected hosted results are pending.
+
+## Calendar guard regression — test-first, not yet accepted
+
+The specification requires an actual outlet calendar date and refusal of new
+backdated revisions. The current command validates calendar syntax only. The
+new HTTP regression pins the existing module clock to 2026-12-06 20:00 UTC,
+when the seeded Asia/Kolkata outlet is already on December 7. It requires a
+December 6 command to return 400 with no revision or insertion audit, permits
+December 7, and recovers that exact committed result after advancing the clock
+while refusing a new backdated command. This administrative history protection
+confers no publication, dispensing or professional authority. Hosted red is
+required before implementation; no local test/runtime was run.

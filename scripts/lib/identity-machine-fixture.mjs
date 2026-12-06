@@ -34,7 +34,10 @@ export async function ensureLocalIdentityMachine({
       body: JSON.stringify(body),
     });
     if (!response.ok)
-      throw new Error(`native identity machine setup unavailable (${method} ${response.status})`);
+      throw Object.assign(
+        new Error(`native identity machine setup unavailable (${method} ${response.status})`),
+        { status: response.status },
+      );
     const text = await response.text();
     if (text.length > 8192) throw new Error("oversized native identity machine proof");
     try {

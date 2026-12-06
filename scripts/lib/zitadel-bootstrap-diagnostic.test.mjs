@@ -42,3 +42,16 @@ test("bootstrap diagnostics refuse malformed or expanded public facts", () => {
   assert.equal(parseBootstrapFailure(bootstrapFailurePrefix + "x".repeat(5000)), null);
   assert.equal(bootstrapFailureFacts("PRIVATE-PATH", null).operation, "unknown");
 });
+
+test("seed operations and known database codes remain bounded without private row contents", () => {
+  const facts = bootstrapFailureFacts("seed_membership", {
+    name: "Error",
+    code: "23514",
+    message: "PRIVATE-ROW",
+    detail: "PRIVATE-CONTACT",
+  });
+  assert.equal(facts.operation, "seed_membership");
+  assert.deepEqual(facts.errorCodes, ["23514"]);
+  assert.deepEqual(parseBootstrapFailure(bootstrapFailurePrefix + JSON.stringify(facts)), facts);
+  assert.equal(JSON.stringify(facts).includes("PRIVATE"), false);
+});

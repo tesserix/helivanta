@@ -103,3 +103,18 @@ test("classify bounded build and runtime failure categories without exporting di
     assert.equal(JSON.stringify(result).includes("PRIVATE"), false);
   }
 });
+
+test("seed database failures retain only allowlisted operation and SQL state", () => {
+  const result = summarizeBootstrap(
+    "node scripts/seed-dev.mjs\nHELIVANTA_BOOTSTRAP_FAILURE " +
+      JSON.stringify({
+        operation: "seed_membership",
+        errorNames: ["Error"],
+        errorCodes: ["23514"],
+        httpStatuses: [],
+      }),
+  );
+  assert.equal(result.stage, "product_seed");
+  assert.equal(result.operation, "seed_membership");
+  assert.deepEqual(result.sqlStates, ["23514"]);
+});

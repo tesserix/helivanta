@@ -97,3 +97,21 @@ API-created outlet, passing mocked UI tests, a deliberately unavailable control
 or a successful HTML response must never be reported as a complete retail
 onboarding pass. Keep failed and blocked cases visible until their real owner
 and persisted outcomes have been exercised.
+
+### Hosted seed-stage diagnosis — 7 December continuation
+
+Native run [47652154232](https://github.com/tesserix/helivanta/actions/runs/47652154232)
+at `d50bac6e` failed before application/identity-owner creation. Its allowlisted
+artifact now identifies `product_seed`, after the actual migration and identity
+bootstrap commands, with infrastructure and Zitadel/login healthy at collection.
+The old `identity_bootstrap` summary was insufficient to locate this failure.
+No HTTP/SQL code or precise seed operation was retained by that revision, so the
+underlying failure remains unproven and browser acceptance remains unexecuted.
+
+The next source adds fixed seed-operation names and known Node/PostgreSQL codes
+to the existing bounded diagnostic frame; native fixture HTTP refusals retain
+numeric status without response bodies. Raw seed logs, account/tenant values,
+passwords, tokens and database details remain private on the ephemeral runner.
+This changes diagnostics only: no credential, permission, seed role, retry,
+deadline or live availability is changed. Existing native identity ownership,
+nonlocal-issuer refusal and private-credential tests remain required.

@@ -31,7 +31,19 @@ const signalPatterns = [
   ["disk_full", /no space left on device/i],
   ["tls_trust", /tls: failed to verify certificate|x509: certificate/i],
 ];
-const sqlStates = new Set(["28P01", "42501", "42P01", "3D000", "23505", "08006", "53300", "57P03"]);
+const sqlStates = new Set([
+  "28P01",
+  "42501",
+  "42P01",
+  "3D000",
+  "23505",
+  "23514",
+  "23503",
+  "42703",
+  "08006",
+  "53300",
+  "57P03",
+]);
 export function summarizeBootstrap(log = "") {
   const text = typeof log === "string" ? log.slice(-2 * 1024 * 1024) : "";
   const failure = parseBootstrapFailure(text);
@@ -69,7 +81,9 @@ export function summarizeBootstrap(log = "") {
       stage,
       signals,
       httpStatuses: [...new Set([...httpStatuses, ...failure.httpStatuses])].sort(),
-      sqlStates: states,
+      sqlStates: [
+        ...new Set([...states, ...failure.errorCodes.filter((code) => sqlStates.has(code))]),
+      ].sort(),
       errorCodes: [...new Set([...errorCodes, ...failure.errorCodes])].sort(),
       operation: failure.operation,
       errorNames: failure.errorNames,

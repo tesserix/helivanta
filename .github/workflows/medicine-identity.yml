@@ -35,6 +35,7 @@ on:
       - "backend/internal/modules/pharmacy/catalogue_input_text.go"
       - "backend/internal/globalapi/catalogue_import*"
       - "packages/api/src/pharmacy-catalogue-import*"
+      - "packages/api/src/pharmacy-catalogue-preview*"
       - "backend/pkg/attachments/**"
       - "packages/api/src/stock-product-contract*"
       - "packages/api/package.json"

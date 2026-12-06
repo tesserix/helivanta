@@ -53,13 +53,43 @@ additional assertions; it is not recorded as passing validation.
 
 Candidate 7e4c38a1 adds private-read scope refusal, audit outage rollback/recovery,
 10,000-row near-limit CSV persistence and bounded cursor pages, and a controlled
-cross-batch command-ID race. These cases have not executed at this checkpoint.
-A final green hosted run and deeper direct SQL/RLS integrity cases remain required.
+cross-batch command-ID race. Expanded run 47703058350 on 92e5e9d6 passes private-read denials and audit outage
+rollback/recovery, but exposes three failures: same-command replay returned 409,
+cross-batch command-ID reuse returned 503, and near-limit source processing failed
+before staging. The first two are command races: the initial prior lookup and
+source-version lookup could straddle a concurrent commit, and different batches
+did not serialize their shared command ID. Candidate ccc55ee1 locks the scoped
+command ID in both short transactions and checks the original receipt before
+source state. The latter failure is test-server metadata: the GCS protocol omitted
+Content-Length for large responses, causing the vendor reader to reject an
+unknown-size object. The fixture now supplies the exact length, preserving all
+production read-integrity checks and the unchanged 10,000-row assertion.
+
+Hosted run 47703618160 on ccc55ee1 is fully green, including both unchanged race
+assertions, direct SQL bare/foreign tenant reads, immutable parent/rows, forbidden
+later row append and deferred incomplete-parent rollback. The 5,120,011-byte CSV
+persisted all 10,000 rows in 17.838654699 seconds; the complete maximum-input test
+(including setup and two bounded cursor pages) took 22.23 seconds. This is one
+hosted fixture measurement, not a production capacity/SLO claim. Setup logs prove
+successful Go cache restoration; no cache change was needed.
+
+The next test adds current outlet-grant withdrawal during the released-source
+read, restoration/retry of the original command, a distinct authorized actor's
+replay conflict and reader-write refusal. Its execution remains pending. The
+cross-batch test now drains all concurrent responses before asserting outcomes,
+so failure cannot race fixture teardown; business assertions are unchanged.
 The migration keeps immutable parent/row history, same-transaction row admission,
 forced outlet RLS and deferred exact row/blocking counts. Existing purpose and
 hospital authority seals must continue passing.
 
-SDK HTTP functions, mapping reuse, UI, matching/proposals, independent qualified
+SDK recording/recovery/bounded-row functions now use the existing account-bound
+Global API helper, verify exact command/receipt bindings and preserve uncertain
+failures without retries. Initial module resolution failed; executable stubs then
+reproduced three behavioral failures before implementation. All 40 focused SDK
+contract/client tests, SDK no-emit typecheck and scoped ESLint pass locally. Hosted
+SDK checks are included in run 47703618160; no local Go test/build/runtime ran.
+
+Mapping reuse, UI, matching/proposals, independent qualified
 review and row commit/reconciliation remain unfinished. No medicine, formulary,
 stock or financial effect is claimed by staged receipts. A new production preview
 migration needs its own concrete review and named approval; approval of source

@@ -321,16 +321,20 @@ func TestCatalogueImportPreviewCommandIDCannotRaceAcrossBatches(t *testing.T) {
 		}
 	}
 	release.Do(func() { close(resume) })
-	created := 0
+	outcomes := make([]*httptest.ResponseRecorder, 0, len(paths))
 	for range paths {
 		select {
 		case result := <-results:
-			require.Contains(t, []int{201, 409}, result.Code, result.Body.String())
-			if result.Code == 201 {
-				created++
-			}
+			outcomes = append(outcomes, result)
 		case <-deadline.C:
 			t.Fatal("Concurrent preview commands did not finish")
+		}
+	}
+	created := 0
+	for _, result := range outcomes {
+		require.Contains(t, []int{201, 409}, result.Code, result.Body.String())
+		if result.Code == 201 {
+			created++
 		}
 	}
 	require.Equal(t, 1, created)
@@ -342,4 +346,39 @@ func TestCatalogueImportPreviewCommandIDCannotRaceAcrossBatches(t *testing.T) {
 		require.Equal(t, int64(1), count)
 		return nil
 	}))
+}
+
+func TestCatalogueImportPreviewRechecksOutletGrantAfterPrivateSourceRead(t *testing.T) {
+	s := newCatalogueSourceScenario(t)
+	status, err := s.processor(t, "stream: OK\x00").Process(t.Context(), s.input)
+	require.NoError(t, err)
+	require.Equal(t, "available", status)
+	path := s.path + "/previews/" + uuid.Must(uuid.NewV7()).String()
+	body := fmt.Sprintf(`{"source_version":%.0f,"expected_preview_version":0,"sheet_name":"","columns":[{"header":"Code","field":"local_code"},{"header":"Label","field":"brand_name"}]}`, s.progress(t)["source_version"])
+	var grantStatus atomic.Int64
+	s.cloud.AfterReleasedRead(func() {
+		result := do(s.r, "PUT", "/v1/pharmacy/pharmacies/"+pharmaOrganization+"/outlets/"+pharmaOutlet+"/access/user-editor", "editor", `{"level":"reader"}`)
+		grantStatus.Store(int64(result.Code))
+	})
+	denied := do(s.r, "PUT", path, "editor", body)
+	require.EqualValues(t, 200, grantStatus.Load())
+	require.Equal(t, 404, denied.Code, denied.Body.String())
+	require.NotContains(t, denied.Body.String(), "TEST private item")
+	require.NoError(t, catalogueTx(t, s.db, func(tx *gorm.DB) error {
+		var count int64
+		if err := tx.Table("pharmacy_catalogue_import_previews").Count(&count).Error; err != nil {
+			return err
+		}
+		require.Zero(t, count)
+		return nil
+	}))
+	grantCatalogue(t, s.r, "user-editor", "editor")
+	recovered := do(s.r, "PUT", path, "editor", body)
+	require.Equal(t, 201, recovered.Code, recovered.Body.String())
+	grantCatalogue(t, s.r, "user-sibling", "editor")
+	otherActor := do(s.r, "PUT", path, "sibling", body)
+	require.Equal(t, 409, otherActor.Code, otherActor.Body.String())
+	require.NotContains(t, otherActor.Body.String(), "TEST private item")
+	readerWrite := do(s.r, "PUT", path, "reader", body)
+	require.Equal(t, 404, readerWrite.Code, readerWrite.Body.String())
 }

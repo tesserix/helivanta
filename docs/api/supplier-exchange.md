@@ -111,7 +111,8 @@ without activating it.
 `disabled`), `reason`, `valid_from` and `expires_at`. Name is 6–100 characters,
 reason 1–500; surrounding whitespace/control characters are refused. The endpoint
 accepts only normalized HTTP loopback IP with explicit port (1–65535), no
-hostname, URL credentials, path, query, fragment or redirect. Effective instants
+hostname, URL credentials, non-root path, query, fragment or redirect. An
+optional root slash is normalized away. Effective instants
 are RFC3339, retained at UTC microsecond precision; expiry must follow start.
 A new active revision must not already be expired. No network call occurs.
 
@@ -146,4 +147,13 @@ disablement, source/duty privacy, and audit rollback. The Global API native-owne
 test covers supplier configurator review, authority outage/revocation and denied
 private access after replacing it with a reader duty. Until those tests pass on
 the exact head, these scenarios are unverified. Pharmacy native duty/browser,
-SDK/UI, dispatch and recovery acceptance remain open.
+UI, dispatch and recovery acceptance remain open.
+
+The API package now exports `getSupplierReferenceConfiguration` (latest or exact
+revision) and `configureSupplierReferenceConnection`. Both use the Global API,
+expected-account headers, no-store and cancellation. They parse strict canonical
+responses, reject credential/provenance extras, foreign IDs/revisions and invalid
+loopback endpoints, and sanitize malformed response errors. PUT sends the exact
+original input and requires its next revision in the receipt; retries remain an
+explicit caller action. The SDK response is retained evidence, not proof of
+current connection eligibility or a completed transmission.

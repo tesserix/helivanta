@@ -30,9 +30,11 @@ on:
       - backend/internal/modules/supply/supplier_reference_transmission_connections.sql
       - backend/internal/modules/supply/module.go
       - backend/internal/archtest/event_payload_test.go
+      - backend/internal/archtest/arch_test.go
       - backend/internal/modules/supply/contract/supplier_exchange_types_generated.go
       - packages/api/src/supplier-exchange-contract.ts
       - packages/api/src/supplier-reference-connections*.ts
+      - packages/api/src/supplier-reference-configuration*.ts
       - packages/api/src/supplier-orders*.ts
       - packages/api/src/supplier-fulfilment*.ts
       - packages/api/src/index.ts
@@ -92,6 +94,6 @@ jobs:
         run: go test -race -count=1 -timeout=3m -run '^(TestSupplierReferenceChoiceAPIUsesReviewedOperatingDuty|TestSupplierReferenceConfigurationAPIUsesSeparateCurrentDuty)$' ./internal/globalapi
       - name: Connection choice SDK and existing source order clients
         run: |
-          pnpm --filter @helivanta/api exec vitest run src/supplier-reference-connections.test.ts src/supplier-orders.test.ts src/supplier-fulfilment.test.ts
+          pnpm --filter @helivanta/api exec vitest run src/supplier-reference-connections.test.ts src/supplier-reference-configuration.test.ts src/supplier-orders.test.ts src/supplier-fulfilment.test.ts
           pnpm --filter @helivanta/api type-check
-          pnpm --filter @helivanta/api exec eslint src/supplier-reference-connections.ts src/supplier-reference-connections.test.ts src/supplier-orders.ts src/index.ts
+          pnpm --filter @helivanta/api exec eslint src/supplier-reference-connections.ts src/supplier-reference-connections.test.ts src/supplier-reference-configuration.ts src/supplier-reference-configuration.test.ts src/supplier-orders.ts src/index.ts

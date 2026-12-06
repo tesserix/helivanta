@@ -3,56 +3,65 @@ package attachments
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 )
 
+func catalogueSourceScope() ObjectScope {
+	return ObjectScope{TenantID: uuid.New(), OwnerKind: "pharmacy_outlet", OwnerID: uuid.New(), RecordKind: "catalogue_import", RecordID: uuid.New(), FileID: uuid.New(), Version: 1, UploadedAt: time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)}
+}
+
 func TestCatalogueImportKeysBindTenantOutletAndBatch(t *testing.T) {
-	tenant, outlet, batch, evidence := uuid.New(), uuid.New(), uuid.New(), uuid.New()
-	scope := ObjectScope{TenantID: tenant, OwnerKind: "pharmacy_outlet", OwnerID: outlet, RecordKind: "catalogue_import", RecordID: batch}
-	for _, stage := range []Stage{StageQuarantine, StageRelease} {
-		key, err := ObjectKey(scope, stage, evidence, "source.csv")
-		if err != nil {
-			t.Fatal(err)
-		}
-		expected := "t/" + tenant.String() + "/o/pharmacy_outlet/" + outlet.String() + "/k/catalogue_import/" + batch.String() + "/s/" + string(stage) + "/" + evidence.String() + "/source.csv"
-		if key != expected {
-			t.Fatalf("key=%s want=%s", key, expected)
-		}
-		if !MatchesScope(key, scope, stage) || MatchesScope(key, ObjectScope{TenantID: uuid.New(), OwnerKind: scope.OwnerKind, OwnerID: outlet, RecordKind: scope.RecordKind, RecordID: batch}, stage) {
-			t.Fatal("source scope did not bind tenant")
-		}
-		for _, changed := range []ObjectScope{
-			{TenantID: tenant, OwnerKind: scope.OwnerKind, OwnerID: uuid.New(), RecordKind: scope.RecordKind, RecordID: batch},
-			{TenantID: tenant, OwnerKind: scope.OwnerKind, OwnerID: outlet, RecordKind: scope.RecordKind, RecordID: uuid.New()},
-			{TenantID: tenant, OwnerKind: scope.OwnerKind, OwnerID: outlet, RecordKind: "licence", RecordID: batch},
-		} {
-			if MatchesScope(key, changed, stage) {
-				t.Fatal("source crossed outlet, batch or record-kind boundary")
-			}
+	scope := catalogueSourceScope()
+	key, err := ObjectKey(scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected := "t/" + scope.TenantID.String() + "/o/pharmacy_outlet/" + scope.OwnerID.String() + "/k/catalogue_import/r/" + scope.RecordID.String() + "/d/2026/12/06/f/" + scope.FileID.String() + "/v/1"
+	if key != expected {
+		t.Fatalf("key=%s want=%s", key, expected)
+	}
+	for _, change := range []func(*ObjectScope){
+		func(s *ObjectScope) { s.TenantID = uuid.New() },
+		func(s *ObjectScope) { s.OwnerID = uuid.New() },
+		func(s *ObjectScope) { s.RecordID = uuid.New() },
+		func(s *ObjectScope) { s.FileID = uuid.New() },
+		func(s *ObjectScope) { s.Version++ },
+		func(s *ObjectScope) { s.RecordKind = "licence" },
+		func(s *ObjectScope) { s.RecordKind = "" },
+	} {
+		changed := scope
+		change(&changed)
+		other, err := ObjectKey(changed)
+		if err != nil || other == key {
+			t.Fatalf("private source aliased another record: %v", err)
 		}
 	}
 	licence := scope
 	licence.RecordKind = "licence"
-	key, err := ObjectKey(licence, StageQuarantine, evidence, "file")
-	if err != nil || !strings.Contains(key, "/k/licence/") || MatchesScope(key, scope, StageQuarantine) {
-		t.Fatal("licence namespace changed or mixed with import sources")
+	prior, err := ObjectKey(licence)
+	if err != nil || !strings.Contains(prior, "/k/licence/r/") {
+		t.Fatal("licence namespace changed")
 	}
 }
 
-func TestCatalogueImportKeysRejectHospitalOwnerAndUntrustedRecordKinds(t *testing.T) {
-	scope := ObjectScope{TenantID: uuid.New(), OwnerKind: "pharmacy_outlet", OwnerID: uuid.New(), RecordKind: "catalogue_import", RecordID: uuid.New()}
-	for _, owner := range []string{"hospital", "employee", "tenant", "PHARMACY_OUTLET", "pharmacy_outlet/other"} {
+func TestCatalogueImportKeysRejectUnsupportedOwnersAndUntrustedRecordKinds(t *testing.T) {
+	scope := catalogueSourceScope()
+	for _, owner := range []string{"organisation", "practitioner", "patient", "staff", "hospital", "PHARMACY_OUTLET", "pharmacy_outlet/other"} {
 		changed := scope
 		changed.OwnerKind = owner
-		if _, err := ObjectKey(changed, StageQuarantine, uuid.New(), "source.xlsx"); err == nil {
+		if owner == "patient" || owner == "staff" {
+			changed.HospitalID = uuid.New()
+		}
+		if _, err := ObjectKey(changed); err == nil {
 			t.Fatalf("unsupported source owner accepted: %s", owner)
 		}
 	}
-	for _, kind := range []string{"catalogue_import/../licence", "catalogue-import", "drug_catalogue", "", "Catalogue_import"} {
+	for _, kind := range []string{"catalogue_import/../licence", "catalogue-import", "drug_catalogue", "Catalogue_import"} {
 		changed := scope
 		changed.RecordKind = kind
-		if _, err := ObjectKey(changed, StageQuarantine, uuid.New(), "source.xlsx"); err == nil {
+		if _, err := ObjectKey(changed); err == nil {
 			t.Fatalf("untrusted source namespace accepted: %s", kind)
 		}
 	}

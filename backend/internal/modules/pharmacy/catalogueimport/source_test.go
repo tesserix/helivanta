@@ -1,23 +1,21 @@
-package catalogueimport_test
+package catalogueimport
 
 import (
 	"errors"
 	"testing"
-
-	"github.com/tesserix/helivanta/internal/modules/pharmacy/catalogueimport"
 )
 
 func TestSourceInspectionAcceptsSupportedBoundedFilesWithoutResolvingConcerns(t *testing.T) {
 	csv := []byte("Code,Label\nTEST-1,=PRIVATE-EXPRESSION\n")
-	if err := catalogueimport.InspectSource(csv, "text/csv"); err != nil {
+	if err := InspectSource(csv, "text/csv"); err != nil {
 		t.Fatal(err)
 	}
-	source, err := catalogueimport.ParseCSV(csv)
+	source, err := ParseCSV(csv)
 	if err != nil || len(source.Rows) != 1 || len(source.Rows[0].Issues) != 1 || source.Rows[0].Issues[0].Code != "formula_cell" {
 		t.Fatal("source admission resolved or lost a formula concern")
 	}
 	workbook := zipWorkbook(t, workbookParts())
-	if err := catalogueimport.InspectSource(workbook, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"); err != nil {
+	if err := InspectSource(workbook, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -38,7 +36,7 @@ func TestSourceInspectionRejectsMismatchedUnsupportedAndMalformedFiles(t *testin
 		{name: "macros unsupported", mime: "application/vnd.ms-excel.sheet.macroEnabled.12", data: workbook},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := catalogueimport.InspectSource(tc.data, tc.mime); !errors.Is(err, catalogueimport.ErrInvalidSource) {
+			if err := InspectSource(tc.data, tc.mime); !errors.Is(err, ErrInvalidSource) {
 				t.Fatalf("invalid source admitted: %v", err)
 			}
 		})

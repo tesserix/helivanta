@@ -1,4 +1,4 @@
-package catalogueimport_test
+package catalogueimport
 
 import (
 	"crypto/sha256"
@@ -9,13 +9,11 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-
-	"github.com/tesserix/helivanta/internal/modules/pharmacy/catalogueimport"
 )
 
 func TestCSVRetainsExactUntrustedCellsAndSourcePositions(t *testing.T) {
 	input := []byte("\xef\xbb\xbf SKU ,Description,Quantity\r\nTEST-1,\"TEST item, 5 mg\",2\r\n\r\nTEST-2,\"TEST multi\nline\",3\r\n")
-	parsed, err := catalogueimport.ParseCSV(input)
+	parsed, err := ParseCSV(input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +44,7 @@ func TestCSVRejectsAmbiguousHeadersAndInvalidEncoding(t *testing.T) {
 		"header contains control":     []byte("SKU,PRIVATE\x00HEADER\nTEST-1,TEST\n"),
 	} {
 		t.Run(name, func(t *testing.T) {
-			parsed, err := catalogueimport.ParseCSV(input)
+			parsed, err := ParseCSV(input)
 			if err == nil {
 				t.Fatal("unsafe or ambiguous source accepted")
 			}
@@ -70,7 +68,7 @@ func TestCSVEnforcesIndependentSourceBounds(t *testing.T) {
 		"cell bytes":   "SKU,Name\nTEST-1," + strings.Repeat("x", 4097) + "\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			parsed, err := catalogueimport.ParseCSV([]byte(input))
+			parsed, err := ParseCSV([]byte(input))
 			if err == nil {
 				t.Fatal("source bound was not enforced")
 			}
@@ -82,14 +80,14 @@ func TestCSVEnforcesIndependentSourceBounds(t *testing.T) {
 }
 
 func TestCSVRetainsProblemRowsWithoutEvaluatingOrSilentlyDroppingCells(t *testing.T) {
-	parsed, err := catalogueimport.ParseCSV([]byte("SKU,Name\nTEST-1\nTEST-2,=PRIVATE_FORMULA()\nTEST-3,PRIVATE\x00CELL\n"))
+	parsed, err := ParseCSV([]byte("SKU,Name\nTEST-1\nTEST-2,=PRIVATE_FORMULA()\nTEST-3,PRIVATE\x00CELL\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(parsed.Rows) != 3 {
 		t.Fatal("every nonblank source record must remain reconcilable")
 	}
-	expected := []catalogueimport.Issue{{Code: "column_count", Column: 0}, {Code: "formula_cell", Column: 2}, {Code: "invalid_text", Column: 2}}
+	expected := []Issue{{Code: "column_count", Column: 0}, {Code: "formula_cell", Column: 2}, {Code: "invalid_text", Column: 2}}
 	for index, issue := range expected {
 		if len(parsed.Rows[index].Issues) != 1 || parsed.Rows[index].Issues[0] != issue || parsed.Rows[index].SourceRow != index+2 {
 			t.Fatalf("row %d: %#v", index, parsed.Rows[index])
@@ -113,7 +111,7 @@ func FuzzCSVReturnsOnlyBoundedSourcesOrNoPartialData(f *testing.F) {
 	f.Add([]byte("SKU\n\nTEST-1\n"))
 	f.Add([]byte("SKU\n\"unterminated"))
 	f.Fuzz(func(t *testing.T, input []byte) {
-		parsed, err := catalogueimport.ParseCSV(input)
+		parsed, err := ParseCSV(input)
 		if err != nil {
 			if parsed.SHA256 != "" || len(parsed.Headers) != 0 || len(parsed.Rows) != 0 {
 				t.Fatal("failed parse returned partial data")
@@ -148,7 +146,7 @@ func TestCSVAcceptsSupportedBoundariesWithoutTruncatingData(t *testing.T) {
 		"cell byte boundary":   "SKU,Name\nTEST-1," + strings.Repeat("x", 4096) + "\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			parsed, err := catalogueimport.ParseCSV([]byte(input))
+			parsed, err := ParseCSV([]byte(input))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -165,7 +163,7 @@ func TestCSVAcceptsSupportedBoundariesWithoutTruncatingData(t *testing.T) {
 func TestCSVRetainsEscapedQuoteAndEmbeddedCRLFAtCellBoundary(t *testing.T) {
 	for _, value := range []string{strings.Repeat("\"", 4096), strings.Repeat("\n", 4096)} {
 		encoded := strings.ReplaceAll(strings.ReplaceAll(value, "\"", "\"\""), "\n", "\r\n")
-		parsed, err := catalogueimport.ParseCSV([]byte("Name\r\n\"" + encoded + "\"\r\n"))
+		parsed, err := ParseCSV([]byte("Name\r\n\"" + encoded + "\"\r\n"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -179,7 +177,7 @@ func BenchmarkCSVRejectsWideRecord(b *testing.B) {
 	input := []byte(strings.Repeat(",", 5*1024*1024-1) + "\n")
 	b.ReportAllocs()
 	for b.Loop() {
-		if _, err := catalogueimport.ParseCSV(input); err == nil {
+		if _, err := ParseCSV(input); err == nil {
 			b.Fatal("wide record accepted")
 		}
 	}
@@ -189,9 +187,9 @@ func TestCSVRejectsDelimiterStormBeforeAllocatingFieldTables(t *testing.T) {
 	input := []byte(strings.Repeat(",", 5*1024*1024-1) + "\n")
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
-	_, err := catalogueimport.ParseCSV(input)
+	_, err := ParseCSV(input)
 	runtime.ReadMemStats(&after)
-	if !errors.Is(err, catalogueimport.ErrSourceLimit) {
+	if !errors.Is(err, ErrSourceLimit) {
 		t.Fatal("delimiter storm did not return a source limit")
 	}
 	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 16*1024*1024 {

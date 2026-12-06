@@ -249,3 +249,25 @@ catalogue matching, medicine/classification approval, qualified sign-off, durabl
 batch/row persistence, resumable owner commands or UI/API import. Those and #619's
 licensed data/reviewer/customer/real performance gates remain outstanding. No
 route, migration, registered payload, permission or published schema was changed.
+
+Hosted staging acceptance 47668668684 completed successfully. Its logs show all
+new staging boundary/duplicate tests passing, catalogue parser and attachment
+race tests passing, allocation evidence passing and a successful bounded fuzz run
+(7,533 executions). setup-go restored its cache successfully. These are source
+staging checks, not the #619 end-to-end five/ten-minute import budgets.
+
+Post-push monitoring found CI 47666183508's `go-static` failures were four external
+importer test packages importing their own module under the denylist and one
+existing gofmt issue. Converted only those tests to their owning package and ran
+gofmt; kept every test/assertion and the module-isolation policy. No package-level
+function collisions were found. Hosted verification of the adjusted test files
+remains required.
+
+That run's web job failed on the Staff review's whole-file go.mod fingerprint.
+Reviewed the complete delta from be71467b: only Excelize v2.11.1 plus five new
+transitive imports; the native identity version and authority handlers do not
+change. Updated nine dependency-source pins and recorded this reason, preserving
+all classifications, scope and remaining acceptance obligations; regenerated the
+inventory. All 15 inventory tests and the exact CI `--check` passed locally. The
+stronger `--require-classified` command correctly still fails on 1,224 unclassified
+surfaces; no employment-enforcement activation is claimed or attempted.

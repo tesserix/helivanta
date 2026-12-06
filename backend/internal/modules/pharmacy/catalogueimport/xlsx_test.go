@@ -1,4 +1,4 @@
-package catalogueimport_test
+package catalogueimport
 
 import (
 	"archive/zip"
@@ -12,8 +12,6 @@ import (
 	"sort"
 	"strings"
 	"testing"
-
-	"github.com/tesserix/helivanta/internal/modules/pharmacy/catalogueimport"
 )
 
 func workbookParts() map[string]string {
@@ -53,26 +51,26 @@ func zipWorkbook(t *testing.T, parts map[string]string) []byte {
 
 func TestXLSXRetainsTextNumericLexemesAndFormulaConcernsWithoutCachedValues(t *testing.T) {
 	input := zipWorkbook(t, workbookParts())
-	names, err := catalogueimport.XLSXSheetNames(input)
+	names, err := XLSXSheetNames(input)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(names, []string{"Items"}) {
 		t.Fatalf("sheet names: %#v", names)
 	}
-	source, err := catalogueimport.ParseXLSX(input, "")
+	source, err := ParseXLSX(input, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if source.SheetName != "Items" || !reflect.DeepEqual(source.Headers, []string{"Local code", "Label", "Quantity"}) || len(source.Rows) != 2 {
 		t.Fatalf("source shape: %#v", source)
 	}
-	expected := []catalogueimport.Cell{{Text: "000123", Kind: "text"}, {Text: "TEST capsule 5 mg", Kind: "text"}, {Text: "12.50", Kind: "number"}}
+	expected := []Cell{{Text: "000123", Kind: "text"}, {Text: "TEST capsule 5 mg", Kind: "text"}, {Text: "12.50", Kind: "number"}}
 	if !reflect.DeepEqual(source.Rows[0].Cells, expected) || source.Rows[0].SourceRow != 2 {
 		t.Fatalf("source meaning changed: %#v", source.Rows[0])
 	}
 	formula := source.Rows[1]
-	if formula.SourceRow != 3 || formula.Cells[1].Kind != "formula" || formula.Cells[1].Text != `CONCAT("TEST"," expression")` || !reflect.DeepEqual(formula.Issues, []catalogueimport.Issue{{Code: "formula_cell", Column: 2}}) {
+	if formula.SourceRow != 3 || formula.Cells[1].Kind != "formula" || formula.Cells[1].Text != `CONCAT("TEST"," expression")` || !reflect.DeepEqual(formula.Issues, []Issue{{Code: "formula_cell", Column: 2}}) {
 		t.Fatalf("formula concern: %#v", formula)
 	}
 	for _, row := range source.Rows {
@@ -95,9 +93,9 @@ func TestXLSXRejectsSparseOutOfBoundsRowsBeforeWorksheetAllocation(t *testing.T)
 	runtime.GC()
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
-	source, err := catalogueimport.ParseXLSX(input, "")
+	source, err := ParseXLSX(input, "")
 	runtime.ReadMemStats(&after)
-	if !errors.Is(err, catalogueimport.ErrSourceLimit) || !reflect.DeepEqual(source, catalogueimport.Source{}) {
+	if !errors.Is(err, ErrSourceLimit) || !reflect.DeepEqual(source, Source{}) {
 		t.Fatalf("expected no partial data and limit error, got %v", err)
 	}
 	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 16*1024*1024 {
@@ -114,37 +112,37 @@ func TestXLSXRejectsUnsafeOrAmbiguousSourcesWithoutPartialData(t *testing.T) {
 	}{
 		{name: "external relationship", change: func(p map[string]string) {
 			p["xl/_rels/workbook.xml.rels"] = strings.Replace(p["xl/_rels/workbook.xml.rels"], "</Relationships>", `<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.invalid/private" TargetMode="External"/></Relationships>`, 1)
-		}, want: catalogueimport.ErrInvalidSource},
-		{name: "macro", change: func(p map[string]string) { p["xl/vbaProject.bin"] = "TEST" }, want: catalogueimport.ErrInvalidSource},
+		}, want: ErrInvalidSource},
+		{name: "macro", change: func(p map[string]string) { p["xl/vbaProject.bin"] = "TEST" }, want: ErrInvalidSource},
 		{name: "duplicate headers", change: func(p map[string]string) {
 			p["xl/worksheets/sheet1.xml"] = strings.Replace(p["xl/worksheets/sheet1.xml"], "<t>Label</t>", "<t>local CODE</t>", 1)
-		}, want: catalogueimport.ErrInvalidSource},
+		}, want: ErrInvalidSource},
 		{name: "header formula", change: func(p map[string]string) {
 			p["xl/worksheets/sheet1.xml"] = strings.Replace(p["xl/worksheets/sheet1.xml"], `<c r="A1" t="inlineStr"><is><t>Local code</t></is></c>`, `<c r="A1" t="str"><f>CONCAT("Local"," code")</f><v>Local code</v></c>`, 1)
-		}, want: catalogueimport.ErrInvalidSource},
+		}, want: ErrInvalidSource},
 		{name: "malformed worksheet", change: func(p map[string]string) {
 			p["xl/worksheets/sheet1.xml"] = strings.TrimSuffix(p["xl/worksheets/sheet1.xml"], "</worksheet>")
-		}, want: catalogueimport.ErrInvalidSource},
+		}, want: ErrInvalidSource},
 		{name: "duplicate cell reference", change: func(p map[string]string) {
 			p["xl/worksheets/sheet1.xml"] = strings.Replace(p["xl/worksheets/sheet1.xml"], `r="B2"`, `r="A2"`, 1)
-		}, want: catalogueimport.ErrInvalidSource},
+		}, want: ErrInvalidSource},
 		{name: "empty formula with cached value", change: func(p map[string]string) {
 			p["xl/worksheets/sheet1.xml"] = strings.Replace(p["xl/worksheets/sheet1.xml"], `<f>CONCAT(&quot;TEST&quot;,&quot; expression&quot;)</f>`, `<f/>`, 1)
-		}, want: catalogueimport.ErrInvalidSource},
-		{name: "missing sheet", sheet: "Other", want: catalogueimport.ErrInvalidSource},
-		{name: "path traversal", change: func(p map[string]string) { p["../private.xml"] = "TEST" }, want: catalogueimport.ErrInvalidSource},
+		}, want: ErrInvalidSource},
+		{name: "missing sheet", sheet: "Other", want: ErrInvalidSource},
+		{name: "path traversal", change: func(p map[string]string) { p["../private.xml"] = "TEST" }, want: ErrInvalidSource},
 		{name: "control text", change: func(p map[string]string) {
 			p["xl/sharedStrings.xml"] = strings.Replace(p["xl/sharedStrings.xml"], "000123", "TEST_x0001_CODE", 1)
 		}, want: nil},
 		{name: "cell bound", change: func(p map[string]string) {
 			p["xl/sharedStrings.xml"] = strings.Replace(p["xl/sharedStrings.xml"], "000123", strings.Repeat("x", 4097), 1)
-		}, want: catalogueimport.ErrSourceLimit},
+		}, want: ErrSourceLimit},
 		{name: "column bound", change: func(p map[string]string) {
 			p["xl/worksheets/sheet1.xml"] = strings.Replace(p["xl/worksheets/sheet1.xml"], "</row>", `<c r="BM1" t="inlineStr"><is><t>Over bound</t></is></c></row>`, 1)
-		}, want: catalogueimport.ErrSourceLimit},
+		}, want: ErrSourceLimit},
 		{name: "row bound", change: func(p map[string]string) {
 			p["xl/worksheets/sheet1.xml"] = strings.Replace(p["xl/worksheets/sheet1.xml"], "</sheetData>", `<row r="10002"><c r="A10002" t="inlineStr"><is><t>Over bound</t></is></c></row></sheetData>`, 1)
-		}, want: catalogueimport.ErrSourceLimit},
+		}, want: ErrSourceLimit},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -152,12 +150,12 @@ func TestXLSXRejectsUnsafeOrAmbiguousSourcesWithoutPartialData(t *testing.T) {
 			if tt.change != nil {
 				tt.change(parts)
 			}
-			source, err := catalogueimport.ParseXLSX(zipWorkbook(t, parts), tt.sheet)
+			source, err := ParseXLSX(zipWorkbook(t, parts), tt.sheet)
 			if tt.want == nil {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if !reflect.DeepEqual(source.Rows[0].Issues, []catalogueimport.Issue{{Code: "invalid_text", Column: 1}}) {
+				if !reflect.DeepEqual(source.Rows[0].Issues, []Issue{{Code: "invalid_text", Column: 1}}) {
 					t.Fatalf("invalid text concern missing: %#v", source.Rows[0].Issues)
 				}
 				return
@@ -165,7 +163,7 @@ func TestXLSXRejectsUnsafeOrAmbiguousSourcesWithoutPartialData(t *testing.T) {
 			if !errors.Is(err, tt.want) {
 				t.Fatalf("error=%v want=%v", err, tt.want)
 			}
-			if !reflect.DeepEqual(source, catalogueimport.Source{}) {
+			if !reflect.DeepEqual(source, Source{}) {
 				t.Fatal("invalid workbook returned partial data")
 			}
 		})
@@ -179,14 +177,14 @@ func TestXLSXRequiresDeliberateSheetSelection(t *testing.T) {
 	parts["xl/worksheets/sheet2.xml"] = parts["xl/worksheets/sheet1.xml"]
 	parts["[Content_Types].xml"] = strings.Replace(parts["[Content_Types].xml"], "</Types>", `<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`, 1)
 	input := zipWorkbook(t, parts)
-	names, err := catalogueimport.XLSXSheetNames(input)
+	names, err := XLSXSheetNames(input)
 	if err != nil || !reflect.DeepEqual(names, []string{"Items", "Other"}) {
 		t.Fatalf("sheet choices: %v %v", names, err)
 	}
-	if source, err := catalogueimport.ParseXLSX(input, ""); !errors.Is(err, catalogueimport.ErrInvalidSource) || !reflect.DeepEqual(source, catalogueimport.Source{}) {
+	if source, err := ParseXLSX(input, ""); !errors.Is(err, ErrInvalidSource) || !reflect.DeepEqual(source, Source{}) {
 		t.Fatalf("ambiguous sheet accepted: %v", err)
 	}
-	source, err := catalogueimport.ParseXLSX(input, "Other")
+	source, err := ParseXLSX(input, "Other")
 	if err != nil || source.SheetName != "Other" || len(source.Rows) != 2 || source.Rows[0].Cells[0].Text != "000123" {
 		t.Fatalf("explicit sheet extraction: %v", err)
 	}
@@ -197,12 +195,12 @@ func TestXLSXRejectsArchiveExpansionAndEntryLimits(t *testing.T) {
 	parts["xl/over-limit.xml"] = strings.Repeat("x", 32*1024*1024+1)
 	for name, input := range map[string][]byte{"expansion": zipWorkbook(t, parts), "original file size": make([]byte, 5*1024*1024+1), "not an archive": []byte("TEST source is not a workbook")} {
 		t.Run(name, func(t *testing.T) {
-			names, err := catalogueimport.XLSXSheetNames(input)
+			names, err := XLSXSheetNames(input)
 			if err == nil || names != nil {
 				t.Fatal("invalid workbook exposed sheet choices")
 			}
-			source, err := catalogueimport.ParseXLSX(input, "")
-			if err == nil || !reflect.DeepEqual(source, catalogueimport.Source{}) {
+			source, err := ParseXLSX(input, "")
+			if err == nil || !reflect.DeepEqual(source, Source{}) {
 				t.Fatal("invalid workbook returned source data")
 			}
 		})
@@ -211,7 +209,7 @@ func TestXLSXRejectsArchiveExpansionAndEntryLimits(t *testing.T) {
 	for index := 0; index < 129; index++ {
 		parts[fmt.Sprintf("extra/%d.xml", index)] = "<x/>"
 	}
-	if _, err := catalogueimport.XLSXSheetNames(zipWorkbook(t, parts)); !errors.Is(err, catalogueimport.ErrSourceLimit) {
+	if _, err := XLSXSheetNames(zipWorkbook(t, parts)); !errors.Is(err, ErrSourceLimit) {
 		t.Fatalf("entry limit: %v", err)
 	}
 }

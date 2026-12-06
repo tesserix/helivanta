@@ -1,0 +1,85 @@
+package catalogueimport_test
+
+import (
+	"archive/zip"
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"reflect"
+	"sort"
+	"testing"
+
+	"github.com/tesserix/helivanta/internal/modules/pharmacy/catalogueimport"
+)
+
+func workbookParts() map[string]string {
+	return map[string]string{
+		"[Content_Types].xml":        `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>`,
+		"_rels/.rels":                `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+		"xl/workbook.xml":            `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Items" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+		"xl/_rels/workbook.xml.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>`,
+		"xl/sharedStrings.xml":       `<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="1" uniqueCount="1"><si><t>000123</t></si></sst>`,
+		"xl/worksheets/sheet1.xml":   `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Local code</t></is></c><c r="B1" t="inlineStr"><is><t>Label</t></is></c><c r="C1" t="inlineStr"><is><t>Quantity</t></is></c></row><row r="2"><c r="A2" t="s"><v>0</v></c><c r="B2" t="inlineStr"><is><r><t xml:space="preserve">TEST </t></r><r><t>capsule 5 mg</t></r></is></c><c r="C2"><v>12.50</v></c></row><row r="3"><c r="A3" t="inlineStr"><is><t>TEST-FORMULA</t></is></c><c r="B3" t="str"><f>CONCAT(&quot;TEST&quot;,&quot; expression&quot;)</f><v>PRIVATE-CACHED-VALUE</v></c><c r="C3"><v>1</v></c></row></sheetData></worksheet>`,
+	}
+}
+
+func zipWorkbook(t *testing.T, parts map[string]string) []byte {
+	t.Helper()
+	var data bytes.Buffer
+	writer := zip.NewWriter(&data)
+	names := make([]string, 0, len(parts))
+	for name := range parts {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		entry, err := writer.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = entry.Write([]byte(parts[name])); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return data.Bytes()
+}
+
+func TestXLSXRetainsTextNumericLexemesAndFormulaConcernsWithoutCachedValues(t *testing.T) {
+	input := zipWorkbook(t, workbookParts())
+	names, err := catalogueimport.XLSXSheetNames(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(names, []string{"Items"}) {
+		t.Fatalf("sheet names: %#v", names)
+	}
+	source, err := catalogueimport.ParseXLSX(input, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if source.SheetName != "Items" || !reflect.DeepEqual(source.Headers, []string{"Local code", "Label", "Quantity"}) || len(source.Rows) != 2 {
+		t.Fatalf("source shape: %#v", source)
+	}
+	expected := []catalogueimport.Cell{{Text: "000123", Kind: "text"}, {Text: "TEST capsule 5 mg", Kind: "text"}, {Text: "12.50", Kind: "number"}}
+	if !reflect.DeepEqual(source.Rows[0].Cells, expected) || source.Rows[0].SourceRow != 2 {
+		t.Fatalf("source meaning changed: %#v", source.Rows[0])
+	}
+	formula := source.Rows[1]
+	if formula.SourceRow != 3 || formula.Cells[1].Kind != "formula" || formula.Cells[1].Text != `CONCAT("TEST"," expression")` || !reflect.DeepEqual(formula.Issues, []catalogueimport.Issue{{Code: "formula_cell", Column: 2}}) {
+		t.Fatalf("formula concern: %#v", formula)
+	}
+	for _, row := range source.Rows {
+		for _, cell := range row.Cells {
+			if cell.Text == "PRIVATE-CACHED-VALUE" {
+				t.Fatal("cached formula result became import data")
+			}
+		}
+	}
+	digest := sha256.Sum256(input)
+	if source.SHA256 != hex.EncodeToString(digest[:]) {
+		t.Fatal("file digest changed")
+	}
+}

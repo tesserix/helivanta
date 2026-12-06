@@ -13,7 +13,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/tesserix/helivanta/internal/platform/respond"
 	"github.com/tesserix/helivanta/pkg/authn"
+	"github.com/tesserix/helivanta/pkg/pagination"
 	"github.com/tesserix/helivanta/pkg/stockproduct"
+	"github.com/tesserix/helivanta/pkg/tenantdb"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -35,22 +37,73 @@ func (catalogueTemplateRecord) TableName() string { return "pharmacy_catalogue_t
 var errCatalogueTemplateConflict = errors.New("catalogue template revision conflict")
 var errCatalogueTemplateBackdated = errors.New("template effective date must not precede the outlet current date")
 
-func catalogueTemplateIDs(c *gin.Context) (uuid.UUID, uuid.UUID, bool) {
-	parse := func(key string) (uuid.UUID, error) {
-		raw := c.Param(key)
-		id, err := uuid.Parse(raw)
-		if err != nil || id.Version() != 7 || id.Variant() != uuid.RFC4122 || id.String() != raw {
-			return uuid.Nil, errCatalogueTemplateConflict
-		}
-		return id, nil
+func catalogueTemplateID(raw string) (uuid.UUID, error) {
+	id, err := uuid.Parse(raw)
+	if err != nil || id.Version() != 7 || id.Variant() != uuid.RFC4122 || id.String() != raw {
+		return uuid.Nil, errCatalogueTemplateConflict
 	}
-	id, err := parse("template")
-	command, commandErr := parse("command")
+	return id, nil
+}
+
+func catalogueTemplateIDs(c *gin.Context) (uuid.UUID, uuid.UUID, bool) {
+	id, err := catalogueTemplateID(c.Param("template"))
+	command, commandErr := catalogueTemplateID(c.Param("command"))
 	if err != nil || commandErr != nil {
 		respond.NotFound(c, "catalogue template revision")
 		return uuid.Nil, uuid.Nil, false
 	}
 	return id, command, true
+}
+
+type catalogueTemplateHistoryRow struct {
+	CatalogueTemplateRevision
+	recordedAt time.Time
+}
+
+func (r catalogueTemplateHistoryRow) PageKey() (time.Time, uuid.UUID) {
+	return r.recordedAt, r.ID
+}
+
+func (h *catalogueHandlers) listCatalogueTemplateRevisions(c *gin.Context, params pagination.Params) ([]catalogueTemplateHistoryRow, error) {
+	p, outlet, ok := catalogueScope(c)
+	if !ok {
+		return nil, nil
+	}
+	id, err := catalogueTemplateID(c.Param("template"))
+	if err != nil {
+		respond.NotFound(c, "catalogue template")
+		return nil, nil
+	}
+	var out []catalogueTemplateHistoryRow
+	err = h.transaction(c.Request.Context(), p, outlet, false, func(tx *gorm.DB) error {
+		scope := func(q *gorm.DB) *gorm.DB {
+			return q.Table("pharmacy_catalogue_template_revisions").Where("tenant_id=? AND outlet_id=? AND template_id=?", p.TenantID, outlet, id)
+		}
+		var exists struct{ ID uuid.UUID }
+		if err := scope(tx).Select("id").Take(&exists).Error; err != nil {
+			return err
+		}
+		var rows []struct {
+			ID        uuid.UUID
+			CreatedAt time.Time
+			Snapshot  json.RawMessage
+		}
+		if err := tenantdb.ApplyKeyset(scope(tx), params).Select("id,created_at,snapshot").Find(&rows).Error; err != nil {
+			return err
+		}
+		out = make([]catalogueTemplateHistoryRow, len(rows))
+		for i, row := range rows {
+			if err := json.Unmarshal(row.Snapshot, &out[i].CatalogueTemplateRevision); err != nil {
+				return err
+			}
+			out[i].recordedAt = row.CreatedAt
+		}
+		return nil
+	})
+	if err != nil {
+		catalogueTemplateError(c, err)
+	}
+	return out, nil
 }
 
 func catalogueTemplateError(c *gin.Context, err error) {

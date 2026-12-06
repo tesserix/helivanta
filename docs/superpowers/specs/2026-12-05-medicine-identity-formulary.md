@@ -344,7 +344,8 @@ Staff/operational source classification before registering a route. Do not add
 a private role vocabulary, broad administrator fallback or invented Chief role.
 
 The routes below use the Global API and existing outlet prefix `O`. The PUT
-and exact-command GET are registered in draft source; history/list are proposed.
+and exact-command GET and bounded history are registered in unreleased source;
+the outlet list remains proposed.
 None is a claim of deployed or available functionality:
 
 | Proposed route                                             | Owner behavior                                                                                                                                                  |
@@ -505,3 +506,29 @@ regression, using canonical validation and inline errors before a request. Blank
 UI input omits the code; invalid input is not truncated or silently regenerated.
 New-head API/component/browser passing evidence remains pending; this is not an
 available or activated release capability.
+
+
+### Retained template history
+
+`GET O/catalogue/templates/{template}/revisions` returns the original
+`CatalogueTemplateRevision` receipts in the standard `{data,page}` envelope,
+newest first by persisted `(created_at,id)`. Default and maximum page size are
+10; a limit-plus-one indexed query determines continuation. The cursor binds
+the authenticated actor, route, exact pharmacy/outlet/template and query. Every
+page rechecks current catalogue permission and the exact outlet grant in the
+same owner transaction; a cursor is never authority. Unknown templates are 404.
+Missing/foreign/revoked scope is denied; unavailable reads return the owner
+error rather than a fabricated empty history. Receipts retain original labels,
+units, actor, reason, dates and version references even after withdrawal or
+retirement. Private source-fact arrays are not disclosed by this history API.
+
+This is administrative evidence, with canonical `unreleased` classification.
+It does not choose an effective or approved template, select a pack, resolve a
+brand, grant professional authority or change any inventory/order. Full outlet
+list, approved effective-policy/publication, UI and consumer acceptance remain
+required. Hazards: stale authority or a reused cursor could expose another
+configuration; current scope and actor/resource cursor binding prevent that.
+Synthetic owner tests cover paging, receipt equality, source withdrawal,
+foreign/sibling denial, changed actor/template/outlet, invalid limits and grant
+revocation between pages. Qualified medicine/source/clinical policy remains
+unresolved and inactive (IN-PH-01/02/06); no legal rule is introduced.

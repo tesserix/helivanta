@@ -74,6 +74,7 @@ END $$;
 
 CREATE TABLE pharmacy_catalogue_import_source_state(
  tenant_id uuid NOT NULL,outlet_id uuid NOT NULL,batch_id uuid NOT NULL,file_id uuid NOT NULL,
+ id uuid GENERATED ALWAYS AS(batch_id) STORED,
  source_version bigint NOT NULL DEFAULT 1 CHECK(source_version BETWEEN 1 AND 9007199254740991),
  source_status text NOT NULL DEFAULT 'upload_pending' CHECK(source_status IN('upload_pending','scan_pending','available','rejected','scan_error')),
  scan_attempt bigint NOT NULL DEFAULT 1 CHECK(scan_attempt BETWEEN 1 AND 9007199254740991),
@@ -162,6 +163,7 @@ CREATE TRIGGER pharmacy_catalogue_source_history AFTER INSERT OR UPDATE ON pharm
 
 CREATE TABLE pharmacy_catalogue_import_scan_admissions(
  tenant_id uuid NOT NULL,outlet_id uuid NOT NULL,batch_id uuid NOT NULL,file_id uuid NOT NULL,
+ id uuid GENERATED ALWAYS AS(batch_id) STORED,
  scan_attempt bigint NOT NULL CHECK(scan_attempt BETWEEN 1 AND 9007199254740991),
  actor_subject text NOT NULL CHECK(length(btrim(actor_subject)) BETWEEN 1 AND 200),
  source_generation bigint NOT NULL CHECK(source_generation>0),snapshot jsonb NOT NULL CHECK(jsonb_typeof(snapshot)='object'),

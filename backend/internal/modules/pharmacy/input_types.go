@@ -1024,7 +1024,7 @@ type CatalogueImportPreview struct {
 
 type CatalogueImportMappedCell struct {
 	Field string `json:"field" binding:"required,min=1,max=64"`
-	Kind  string `json:"kind" binding:"required,oneof=empty text number boolean formula error"`
+	Kind  string `json:"kind" binding:"required,oneof=text number boolean date error formula"`
 	Text  string `json:"text" binding:"max=4096"`
 }
 
@@ -1043,7 +1043,7 @@ type CatalogueImportPreviewRow struct {
 	PreviewID    uuid.UUID                    `json:"preview_id" binding:"required"`
 	SourceRow    int                          `json:"source_row" binding:"min=2,max=1048576"`
 	LocalCode    string                       `json:"local_code" binding:"max=4096"`
-	Fields       []CatalogueImportMappedCell  `json:"fields" binding:"required,min=1,max=64,dive"`
+	Fields       []CatalogueImportMappedCell  `json:"fields" binding:"required,min=0,max=64,dive"`
 	SourceIssues []CatalogueImportSourceIssue `json:"source_issues" binding:"required,max=256,dive"`
 	Concerns     []CatalogueImportRowConcern  `json:"concerns" binding:"required,max=64,dive"`
 	CreatedAt    string                       `json:"created_at"`

@@ -3,6 +3,7 @@ import {
   pharmacyCatalogueImportPreviewInputSchema,
   pharmacyCatalogueImportPreviewRowSchema,
   pharmacyCatalogueImportPreviewSchema,
+  pharmacyCatalogueImportMappedCellSchema,
 } from "./pharmacy-contract";
 
 const id = "019a1b62-0000-7000-8000-000000000001";
@@ -14,6 +15,13 @@ const input = {
 };
 
 describe("retained catalogue preview contracts", () => {
+  it("retains parser date cells without inventing an empty-cell kind", () => {
+    const cell = { field: "pack_size", kind: "date", text: "45234" };
+    expect(pharmacyCatalogueImportMappedCellSchema.parse(cell)).toEqual(cell);
+    expect(
+      pharmacyCatalogueImportMappedCellSchema.safeParse({ ...cell, kind: "empty" }).success,
+    ).toBe(false);
+  });
   it("retains exact selected sheet and column names under an explicit source version", () => {
     expect(pharmacyCatalogueImportPreviewInputSchema.parse(input)).toEqual(input);
     for (const invalid of [

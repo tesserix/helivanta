@@ -4469,7 +4469,7 @@
         {
           "name": "kind",
           "type": "string",
-          "enum": ["empty", "text", "number", "boolean", "formula", "error"]
+          "enum": ["text", "number", "boolean", "date", "error", "formula"]
         },
         {
           "name": "text",
@@ -4539,7 +4539,7 @@
         {
           "name": "fields",
           "type": "[]CatalogueImportMappedCell",
-          "min": 1,
+          "min": 0,
           "max": 64
         },
         {

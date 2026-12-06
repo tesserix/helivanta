@@ -1639,7 +1639,7 @@ export const pharmacyCatalogueImportPreviewSchema = z
 export const pharmacyCatalogueImportMappedCellSchema = z
   .object({
     field: z.string().min(1).max(64, "Use at most 64 characters."),
-    kind: z.enum(["empty", "text", "number", "boolean", "formula", "error"]),
+    kind: z.enum(["text", "number", "boolean", "date", "error", "formula"]),
     text: z.string().max(4096, "Use at most 4096 characters."),
   })
   .strict();
@@ -1664,7 +1664,7 @@ export const pharmacyCatalogueImportPreviewRowSchema = z
     preview_id: identifier,
     source_row: z.number().int().min(2).max(1048576),
     local_code: z.string().max(4096, "Use at most 4096 characters."),
-    fields: z.array(pharmacyCatalogueImportMappedCellSchema).min(1).max(64),
+    fields: z.array(pharmacyCatalogueImportMappedCellSchema).min(0).max(64),
     source_issues: z.array(pharmacyCatalogueImportSourceIssueSchema).max(256),
     concerns: z.array(pharmacyCatalogueImportRowConcernSchema).max(64),
     created_at: z

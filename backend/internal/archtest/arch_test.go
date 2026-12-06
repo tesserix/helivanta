@@ -451,6 +451,7 @@ func TestNoTenantMembershipAllowlist(t *testing.T) {
 // tenant has enough rows, which is #816. Adding an entry here is a
 // decision a reviewer sees.
 var unpaginatedGETAllowlist = map[string]string{
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview":                                          "one immutable staged preview receipt with at most 64 column bindings; source rows are a separate paginated collection",
 	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch":                                                            "one immutable source intent with current progress and at most 16 worksheet names; no source rows or history are embedded",
 	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command":                                    "One immutable template command receipt; discovery and revision history use cursor pagination.",
 	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command/sources":                            "One exact template revision snapshot with at most 100 ordered requirements; not a source catalogue or history collection.",

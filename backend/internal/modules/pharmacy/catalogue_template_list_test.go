@@ -108,6 +108,15 @@ func TestCatalogueTemplateListUpgradeRetainsExistingHistoryAndDropsBackfillAutho
 		saved := do(r, "PUT", catalogueTemplatePath(id)+"/revisions/"+uuid.Must(uuid.NewV7()).String(), "editor", catalogueTemplateBody(product, version))
 		require.Equal(t, 200, saved.Code, saved.Body.String())
 	}
+
+	require.NoError(t, catalogueTx(t, db, func(tx *gorm.DB) error {
+		var rows int64
+		if err := tx.Table("pharmacy_catalogue_template_revisions").Where("template_id=?", id).Count(&rows).Error; err != nil {
+			return err
+		}
+		require.EqualValues(t, 2, rows, "the upgrade fixture contains retained history before backfill")
+		return nil
+	}))
 	require.NoError(t, db.Migrate(t.Context(), module.Migrations()[len(prior.Migrations()):]))
 	require.NoError(t, db.Migrate(t.Context(), module.Migrations()[len(prior.Migrations()):]), "reapplying the migration is idempotent")
 	listed := do(r, "GET", templateCollection(), "reader", "")
@@ -123,6 +132,20 @@ func TestCatalogueTemplateListUpgradeRetainsExistingHistoryAndDropsBackfillAutho
 		return tx.Raw(`SELECT count(*) FROM pg_policies WHERE schemaname=current_schema() AND policyname='template_heads_backfill'`).Scan(&backfillPolicies).Error
 	}))
 	require.Zero(t, backfillPolicies, "no migration-only policy survives commit")
+	require.NoError(t, db.WithTenant(t.Context(), testutil.TenantA, func(tx *gorm.DB) error {
+		var secured bool
+		if err := tx.Raw(`SELECT bool_and(relrowsecurity AND relforcerowsecurity) FROM pg_class WHERE oid IN('pharmacy_catalogue_template_revisions'::regclass,'pharmacy_catalogue_template_heads'::regclass)`).Scan(&secured).Error; err != nil {
+			return err
+		}
+		require.True(t, secured, "both runtime tables retain forced RLS after migration")
+		var invisible int64
+		if err := tx.Table("pharmacy_catalogue_template_heads").Count(&invisible).Error; err != nil {
+			return err
+		}
+		require.Zero(t, invisible, "the app role without a verified outlet subject cannot see backfilled rows")
+		return nil
+	}))
+
 }
 
 func TestCatalogueTemplateListProjectionFailureRollsBackReceiptAuditAndRetry(t *testing.T) {

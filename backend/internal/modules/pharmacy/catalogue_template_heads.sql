@@ -78,12 +78,18 @@ END $$;
 CREATE TRIGGER pharmacy_catalogue_template_head_record AFTER INSERT ON pharmacy_catalogue_template_revisions
  FOR EACH ROW EXECUTE FUNCTION pharmacy_catalogue_template_head_record();
 
--- These migration-owner policies exist only inside this transaction. Runtime
--- sessions cannot see them, and they are dropped before the authority seals.
-CREATE POLICY template_heads_backfill ON pharmacy_catalogue_template_revisions
- FOR SELECT TO CURRENT_USER USING(true);
-CREATE POLICY template_heads_backfill ON pharmacy_catalogue_template_heads
- FOR ALL TO CURRENT_USER USING(true)WITH CHECK(true);
+-- Restrictive tenant policies also apply to the non-BYPASS schema owner.
+-- Owner maintenance is confined to this DDL transaction. Runtime sessions wait
+-- on its table locks and never observe a committed owner bypass or new grant.
+DO $$BEGIN
+ IF current_user='hms_app' OR EXISTS(
+  SELECT 1 FROM pg_class c WHERE c.oid IN('pharmacy_catalogue_template_revisions'::regclass,'pharmacy_catalogue_template_heads'::regclass)
+   AND NOT pg_has_role((SELECT oid FROM pg_roles WHERE rolname=current_user),c.relowner,'USAGE')) THEN
+  RAISE EXCEPTION 'template backfill requires the existing table owner' USING ERRCODE='42501';
+ END IF;
+END $$;
+ALTER TABLE pharmacy_catalogue_template_revisions NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE pharmacy_catalogue_template_heads NO FORCE ROW LEVEL SECURITY;
 
 INSERT INTO pharmacy_catalogue_template_heads(tenant_id,outlet_id,id,version,created_at)
  SELECT latest.tenant_id,latest.outlet_id,latest.template_id,latest.version,original.created_at
@@ -99,8 +105,8 @@ DO $$BEGIN
   RAISE EXCEPTION 'template history has no original revision' USING ERRCODE='23514';
  END IF;
 END $$;
-DROP POLICY template_heads_backfill ON pharmacy_catalogue_template_revisions;
-DROP POLICY template_heads_backfill ON pharmacy_catalogue_template_heads;
+ALTER TABLE pharmacy_catalogue_template_revisions FORCE ROW LEVEL SECURITY;
+ALTER TABLE pharmacy_catalogue_template_heads FORCE ROW LEVEL SECURITY;
 
 DO $purpose$
 DECLARE target text;

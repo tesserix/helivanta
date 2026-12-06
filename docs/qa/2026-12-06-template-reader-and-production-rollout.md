@@ -55,3 +55,34 @@ No current route/migration metadata was hand-authored. Dependent Staff inventory
 and canonical release checks are rerun locally; these do not prove payload or
 runtime authority acceptance. No further API/schema/migration change is introduced
 by this UI integration.
+
+## Populated upgrade correction
+
+Hosted owner run 47642924897 / job 146061190296 passed the new source display,
+scoped paging, atomic projection/audit rollback and prior-policy drift cases,
+but the populated production-owner upgrade returned zero projected rows. The
+source's restrictive operating-choice policy includes hms_tenant_visible; an
+additional permissive migration-owner policy cannot override it. No cache defect
+is inferred and the populated assertion remains unchanged.
+
+Migration 0083 is not part of the verified production revision d624bfee. The
+pending reader release 47645941924 was cancelled before production approval so
+the known failing upgrade is not promoted. Its un-deployed migration is corrected:
+assert the actual existing table-owner privilege, keep RLS enabled, suspend FORCE
+only inside the owner DDL transaction while backfilling, then restore FORCE before
+seal capture/commit. No runtime policy or grant is added; runtime non-owner reads
+remain subject to the same restrictive policies. Table locks isolate this
+maintenance from other sessions, and existing statement/lock bounds remain.
+
+The regression now first proves the two preexisting source rows and additionally
+checks both final forced-RLS flags and invisibility to an app-role read lacking
+outlet-subject authority. Populated backfill, exact source FK, idempotence,
+older-writer maintenance and actor/scope rules remain mandatory. Corrected hosted
+execution and generated migration-checksum reconciliation remain pending. This
+correction changes no production feature desired values or qualified policy.
+
+The existing Medicine identity workflow now supports an explicit template-owner
+manual target, retaining real PostgreSQL/race owner cases and the existing reorder
+and hospital-integrity regressions while skipping unrelated jobs for that manual
+run only. Ordinary PR/full validation is unchanged. No expectation or timeout is
+weakened; the original populated-upgrade failure stays in its run history.

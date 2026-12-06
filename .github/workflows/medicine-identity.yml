@@ -1,6 +1,12 @@
 name: Medicine identity acceptance
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: Focused owner correction or the complete medicine slice
+        type: choice
+        options: [all, template-owner]
+        default: all
   pull_request:
     paths:
       - "apps/shell/components/pharmacy/drug-catalogue-picker*"
@@ -50,6 +56,7 @@ jobs:
         working-directory: backend
         run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^Test(StocktakeHospitalAuthorityIntegrityRejectsDrift|ReorderScopeReplayConcurrencyAndHistory)$'
   template-owner-input:
+    if: github.event_name != 'workflow_dispatch' || inputs.target != 'template-owner'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -62,6 +69,7 @@ jobs:
         working-directory: backend
         run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueTemplateHTTPInput$'
   template-contract:
+    if: github.event_name != 'workflow_dispatch' || inputs.target != 'template-owner'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -82,6 +90,7 @@ jobs:
           pnpm --filter @helivanta/api format:check
           pnpm --filter @helivanta/api type-check
   pack-selection:
+    if: github.event_name != 'workflow_dispatch' || inputs.target != 'template-owner'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -111,6 +120,7 @@ jobs:
           pnpm --dir e2e type-check
           pnpm --dir e2e lint
   catalogue-source:
+    if: github.event_name != 'workflow_dispatch' || inputs.target != 'template-owner'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -131,6 +141,7 @@ jobs:
       - name: Source reference wire models
         run: go test -race -v -count=1 ./pkg/stockproduct
   contract-docs:
+    if: github.event_name != 'workflow_dispatch' || inputs.target != 'template-owner'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -155,6 +166,7 @@ jobs:
       - name: Require committed generated contracts
         run: git diff --exit-code -- ../docs/api/reference
   migration-indexes:
+    if: github.event_name != 'workflow_dispatch' || inputs.target != 'template-owner'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:

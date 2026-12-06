@@ -555,13 +555,13 @@ the original creation anchor, so an edited unseen template does not jump above
 a saved discovery cursor. Refreshing sees newly created templates.
 
 The migration verifies predecessor seals, retains the existing lock/statement
-bounds, and backfills existing source history under temporary policies restricted
-to the actual schema migration role. FORCE RLS is retained; these policies are
-created/dropped inside the same DDL transaction and never exposed to runtime
-sessions. Original-source triggers serialize mixed-version writes with migration
+bounds, and backfills existing source history under explicit table-owner maintenance.
+RLS remains enabled. FORCE is suspended only for the already-privileged table
+owner inside the DDL transaction and restored before commit; runtime app sessions
+remain non-owners and cannot observe a committed bypass or new grant. Original-source triggers serialize mixed-version writes with migration
 DDL; latest pointers reference original receipts without copying a second master.
 All original source/recovery seals are checked before changes and re-established
-after the migration-owned policies have been removed. Startup failure rolls the
+after forced RLS has been restored. Startup failure rolls the
 migration back; no live imperative migration or source-policy activation is run.
 
 Acceptance covers populated upgrade with the production schema-owner shape,

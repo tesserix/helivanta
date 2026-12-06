@@ -1,0 +1,158 @@
+package pharmacy_test
+
+import (
+	"encoding/json"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+
+	"github.com/tesserix/helivanta/internal/modules/pharmacy"                           //nolint:depguard // external test importing its own owner
+	pharmacycontract "github.com/tesserix/helivanta/internal/modules/pharmacy/contract" //nolint:depguard // own data-only contract
+	"github.com/tesserix/helivanta/internal/testinfra"
+	"github.com/tesserix/helivanta/internal/testutil"
+	"github.com/tesserix/helivanta/pkg/attachments"
+	"github.com/tesserix/helivanta/pkg/tenantdb"
+)
+
+type catalogueSourceScenario struct {
+	r     *gin.Engine
+	db    *tenantdb.DB
+	cloud *testinfra.GCSProtocol
+	files *attachments.GCS
+	path  string
+	input pharmacycontract.CatalogueSourceScanInput
+}
+
+func newCatalogueSourceScenario(t *testing.T) catalogueSourceScenario {
+	t.Helper()
+	r, db, cloud := catalogueImportSourceHarness(t)
+	path, batch, file, _ := createCatalogueSource(t, r, catalogueSourceCSV, "text/csv")
+	result := uploadCatalogueSource(r, path, "editor", "text/csv", catalogueSourceCSV)
+	require.Equal(t, 202, result.Code, result.Body.String())
+	files, err := attachments.NewGCS(cloud.Client, cloud.Quarantine, cloud.Released)
+	require.NoError(t, err)
+	return catalogueSourceScenario{r: r, db: db, cloud: cloud, files: files, path: path, input: pharmacycontract.CatalogueSourceScanInput{TenantID: testutil.TenantA, OutletID: pharmaOutlet, BatchID: batch, FileID: file, ScanAttempt: 1}}
+}
+func (s catalogueSourceScenario) worker(t *testing.T) *tenantdb.DB {
+	t.Helper()
+	var database string
+	require.NoError(t, s.db.WithSystem(t.Context(), func(tx *gorm.DB) error { return tx.Raw("SELECT current_database()").Scan(&database).Error }))
+	db, err := tenantdb.OpenRuntime(t.Context(), testinfra.PharmacyEvidenceWorkerDSN(t, database))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+	return db
+}
+func (s catalogueSourceScenario) processor(t *testing.T, reply string) *pharmacy.CatalogueSourceProcessor {
+	t.Helper()
+	scanner, err := attachments.NewClamAV(testinfra.ClamAVProtocol(t, reply), time.Second, attachments.MaxFileBytes)
+	require.NoError(t, err)
+	processor, err := pharmacy.NewCatalogueSourceProcessor(t.Context(), s.worker(t), s.files, scanner)
+	require.NoError(t, err)
+	return processor
+}
+func (s catalogueSourceScenario) progress(t *testing.T) map[string]any {
+	t.Helper()
+	got := do(s.r, "GET", s.path, "reader", "")
+	require.Equal(t, 200, got.Code, got.Body.String())
+	var body map[string]any
+	require.NoError(t, json.Unmarshal(got.Body.Bytes(), &body))
+	return body
+}
+
+func TestCatalogueImportWorkerReleasesOnlyTheAdmittedSourceAndRecoversCompletion(t *testing.T) {
+	s := newCatalogueSourceScenario(t)
+	processor := s.processor(t, "stream: OK\x00")
+	status, err := processor.Process(t.Context(), s.input)
+	require.NoError(t, err)
+	require.Equal(t, "available", status)
+	require.Equal(t, 1, s.cloud.CopyCount())
+	body := s.progress(t)
+	require.Equal(t, "available", body["source_status"])
+	require.NotNil(t, body["scanned_at"])
+	require.Equal(t, []any{}, body["sheet_names"])
+	status, err = processor.Process(t.Context(), s.input)
+	require.NoError(t, err)
+	require.Equal(t, "available", status)
+	require.Equal(t, 1, s.cloud.CopyCount())
+	for _, change := range []func(*pharmacycontract.CatalogueSourceScanInput){
+		func(in *pharmacycontract.CatalogueSourceScanInput) { in.TenantID = testutil.TenantB },
+		func(in *pharmacycontract.CatalogueSourceScanInput) { in.OutletID = uuid.Must(uuid.NewV7()).String() },
+		func(in *pharmacycontract.CatalogueSourceScanInput) { in.BatchID = uuid.Must(uuid.NewV7()).String() },
+		func(in *pharmacycontract.CatalogueSourceScanInput) { in.FileID = uuid.Must(uuid.NewV7()).String() },
+	} {
+		in := s.input
+		change(&in)
+		_, err := processor.Process(t.Context(), in)
+		require.Error(t, err)
+	}
+	require.Equal(t, 1, s.cloud.CopyCount())
+	scanner, err := attachments.NewClamAV(testinfra.ClamAVProtocol(t, "stream: OK\x00"), time.Second, attachments.MaxFileBytes)
+	require.NoError(t, err)
+	_, err = pharmacy.NewCatalogueSourceProcessor(t.Context(), s.db, s.files, scanner)
+	require.Error(t, err)
+}
+
+func TestCatalogueImportWorkerPreservesMalwareAndUnavailableOutcomes(t *testing.T) {
+	for _, tt := range []struct {
+		name, reply, status, code string
+		failed                    bool
+	}{
+		{"malware", "stream: TEST-Signature FOUND\x00", "rejected", "malware_detected", false},
+		{"unavailable", "stream: scanner offline ERROR\x00", "scan_error", "scanner_unavailable", true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newCatalogueSourceScenario(t)
+			processor := s.processor(t, tt.reply)
+			status, err := processor.Process(t.Context(), s.input)
+			if tt.failed {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+			require.Equal(t, tt.status, status)
+			require.Zero(t, s.cloud.CopyCount())
+			body := s.progress(t)
+			require.Equal(t, tt.status, body["source_status"])
+			require.Equal(t, tt.code, body["failure_code"])
+			require.Nil(t, body["sheet_names"])
+			before := body["source_version"]
+			_, _ = processor.Process(t.Context(), s.input)
+			require.Equal(t, before, s.progress(t)["source_version"], "identical failure does not invent another transition")
+		})
+	}
+}
+
+func TestCatalogueImportWorkerDetectsChangedQuarantineBytes(t *testing.T) {
+	s := newCatalogueSourceScenario(t)
+	var started time.Time
+	require.NoError(t, catalogueTx(t, s.db, func(tx *gorm.DB) error {
+		return tx.Raw("SELECT upload_started_at FROM pharmacy_catalogue_import_source_state WHERE batch_id=?", s.input.BatchID).Scan(&started).Error
+	}))
+	key, err := attachments.ObjectKey(attachments.ObjectScope{TenantID: uuid.MustParse(s.input.TenantID), OwnerKind: "pharmacy_outlet", OwnerID: uuid.MustParse(s.input.OutletID), RecordKind: "catalogue_import", RecordID: uuid.MustParse(s.input.BatchID), FileID: uuid.MustParse(s.input.FileID), Version: 1, UploadedAt: started})
+	require.NoError(t, err)
+	s.cloud.CorruptQuarantine(key, []byte("Code,Label\nTEST-001,TEST changed item\n"))
+	status, err := s.processor(t, "stream: OK\x00").Process(t.Context(), s.input)
+	require.NoError(t, err)
+	require.Equal(t, "rejected", status)
+	require.Zero(t, s.cloud.CopyCount())
+	require.Equal(t, "integrity_mismatch", s.progress(t)["failure_code"])
+}
+
+func TestCatalogueImportWorkerRecoversReleaseStoredBeforeAuditFailure(t *testing.T) {
+	s := newCatalogueSourceScenario(t)
+	require.NoError(t, s.db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_source_scan_audit_failure", SQL: `CREATE FUNCTION test_source_scan_audit_failure()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF NEW.resource_type='pharmacy_catalogue_import_source_state' THEN RAISE EXCEPTION 'TEST private source audit failure';END IF;RETURN NEW;END $$;CREATE TRIGGER test_source_scan_audit_failure BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION test_source_scan_audit_failure();`}}))
+	processor := s.processor(t, "stream: OK\x00")
+	_, err := processor.Process(t.Context(), s.input)
+	require.Error(t, err)
+	require.Equal(t, 1, s.cloud.CopyCount())
+	require.Equal(t, "scan_pending", s.progress(t)["source_status"])
+	require.NoError(t, s.db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_source_scan_audit_recover", SQL: `DROP TRIGGER test_source_scan_audit_failure ON audit_events;`}}))
+	status, err := processor.Process(t.Context(), s.input)
+	require.NoError(t, err)
+	require.Equal(t, "available", status)
+	require.Equal(t, 1, s.cloud.CopyCount())
+}

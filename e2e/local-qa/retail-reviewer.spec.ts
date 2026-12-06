@@ -289,7 +289,7 @@ async function verifyIndependentStaffReview(browser: Browser) {
         data: {},
       });
       expect(sent.status()).toBe(200);
-      await recipient.goto(await recipientLink(owner, target.email));
+      await recipient.goto(await recipientLink(owner, target.email, target.delivery));
       await recipient.getByLabel("New password", { exact: true }).fill(target.password);
       await recipient.getByLabel("Confirm password", { exact: true }).fill(target.password);
       const proof = recipient.waitForResponse(

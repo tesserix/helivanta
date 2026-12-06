@@ -8289,7 +8289,7 @@
         },
         {
           "id": "0084_pharmacy_catalogue_import_batches",
-          "sql_sha256": "25fb2a91049c837a7fe5a3bbb7e9b591ab3234f077a35e98bcfacae037187d60",
+          "sql_sha256": "d6f920cf0cbfb80c02a0e1a8bf22d06f20589d58fa38bf16975db69adcd5f3bf",
           "creates_tables": [
             "pharmacy_catalogue_import_batches",
             "pharmacy_catalogue_import_source_state",

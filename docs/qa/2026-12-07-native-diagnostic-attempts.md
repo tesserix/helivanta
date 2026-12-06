@@ -31,3 +31,102 @@ reported one remaining gofmt issue in csv_test.go. The installed Go version is
 redundant byte-slice literal type. Applied that true one-line formatting correction
 with gofmt -s, preserving the test bytes and assertion. Hosted lint remains the
 verification gate; no cache problem is inferred from this formatter diagnostic.
+
+## Located Staff invitation mismatch
+
+Run [47673631033](https://github.com/tesserix/helivanta/actions/runs/47673631033)
+confirmed the new collector retains all three browser attempts. Reviewer and
+licence setup both stopped at `support/retail-reviewer.ts:86` (recipientLink's
+Mailpit poll), called at line 242. Signup recovery passed for the third time.
+The published coordinates reveal no invitation ticket or provider code.
+
+Inspected the exact pinned identity-owner source at
+`onboarding-service/apps/api` revision `6efe75c7cc57`. Its `signupmail.SendStaff`
+constructs `https://helivanta.app/staff/accept#...`; the isolated local SMTP transport
+retains that text. Our local reader only matched the localhost origin, explaining
+why a normal Staff delivery could not be consumed by either native suite.
+
+The isolated QA reader now accepts only that exact production origin or the exact
+local origin, requires the Staff acceptance path and fragment, and rejects userinfo,
+query parameters, other ports/hosts/paths and unbounded/absent mail text. It routes
+the known link to the local UI while preserving the issued fragment byte-for-byte.
+Native ticket/code verification, password setup, ordinary enrollment, MFA, reviewer
+appointment and authorization assertions still execute through their existing paths.
+No provider proof is manufactured, decoded/re-encoded or logged; no production mail
+code, policy, dependency pin, role or permission was changed.
+
+The new unit test first failed on the missing adapter. All three adapter tests and
+22 existing evidence/diagnostic tests then passed on Node 24. Ran Prettier and git
+diff --check. Local root and package-scoped tsc/lint attempts could not execute
+because this checkout has no installed e2e tooling; the hosted workflow's existing
+candidate TypeScript/lint step remains required. No local app/database/container or
+Go build/test was started. Native reviewer/licence acceptance remains unverified
+until a completed retry proves its assertions.
+
+Release [47674313726](https://github.com/tesserix/helivanta/actions/runs/47674313726)
+advanced `8c7fe101`. Warehouse discovery found freight
+`ecd41dff94544dd2d654593c74763d071f9e9f90`; all API, Global API and Shell images now
+reference `8c7fe101`, each with desired/updated/ready/available 2. Kargo reports
+Healthy/Ready/Verified and the migration job succeeded. This release contains no
+candidate `0084_pharmacy_catalogue_import_batches` migration, which stays only on
+the separate durable import development branch.
+
+## Form unavailable after consuming the correct mail origin
+
+Run 47677188789 advanced past the Mailpit poll. Both reviewer and licence setup
+now stop at the existing New password visibility assertion (retail-reviewer.ts:243).
+Signup recovery passed again. The invitation-origin correction is useful evidence,
+not proof of completed Staff setup or reviewer/licence acceptance.
+
+The actual candidate Staff page already combines email verification and password
+setup. Its form depends on both parsed fragment shape and the owner status receipt.
+Add observation-only diagnostics before opening that page: known receipt state and
+HTTP status, plus booleans for the exact four-field fragment, UUIDv7 invitation,
+43-character ticket and bounded provider code. The failed form assertion still
+throws normally. The observer changes no requests, proofs, cookies or permissions.
+Sanitize again when collecting the marker; unknown values become unknown and no
+recipient, ID, ticket, code, body or private error is exported.
+
+Two new diagnostic tests first failed on the missing helper. All 28 focused Node
+tests then passed on Node 24, including private-field rejection through the final
+collector. Ran Prettier and git diff --check. Hosted candidate TypeScript/lint and
+the next native run remain required; no local application, database, container or
+Go build/test was started.
+
+## Bind mail consumption to the admitted delivery
+
+Run 47682175578 reported valid four-field fragment, UUIDv7 invitation, ticket and
+provider-code shapes, but Staff recipient status returned HTTP 404 in both failed
+suites. The form remains unavailable; signup still passes. This is not evidence
+that the recipient proof or the reviewer/licence workflow has succeeded.
+
+The helper previously accepted the first Staff link for an address without binding
+it to the delivery request just admitted by the owner. The SDK's existing private
+invitation call already treats that delivery UUID as the expected invitation ID.
+Carry that same UUID into mail selection, including the existing second-reviewer
+caller, and select only its exact invitation. Reject absent/malformed expected IDs;
+preserve ticket/code/phase fragment bytes. A new counterexample first failed because
+an older invitation could be selected, then all 29 focused tests passed. This
+strengthens the ordinary mail flow; it creates no proof, receipt, role or cookie.
+The next native run must establish whether this resolves the observed 404 or
+whether the owner lookup has another cause. No authentication assertion was removed.
+
+## Owner fixture route correction
+
+Run 47686621212 still returned 404 for valid, delivery-bound Staff links. Tracing
+both private clients proves they use the same local owner and database. The pinned
+owner's `localCustomerHandler` excludes all Staff recipient actions, and its
+fallback explicitly returns 404. The request never reaches the invitation lookup.
+
+The upstream #72 fix already defines the four exact recipient actions with the
+existing customer-workload verification, synthetic Staff contacts and local mail
+origin. The pinned branch had omitted those changes. Upstream regression run
+47690198547 reproduced `status returned 404 want 204` and the absent synthetic
+contact guard. Integrated those existing changes on top of the pinned fixture;
+owner revision `5d42f58382dc` is under hosted validation in 47690346755. Helivanta
+now pins that revision. No production schema or authority policy changes are part
+of this correction. Native reviewer/licence acceptance remains pending its rerun.
+
+Read-only rollout verification confirms main `0c396600` on API, Global API and
+Shell, each with 2 updated/ready/available replicas and observed generations equal
+to desired. Kargo reports Healthy/Ready/Verified. Repository visibility is PUBLIC.

@@ -58,7 +58,8 @@ func (g *GCS) ScanCatalogueSourceQuarantine(ctx context.Context, scope ObjectSco
 		if len(data) == 0 || len(data) > 5*1024*1024 {
 			return "", ErrUnsupportedContent
 		}
-		if err := inspect(data, mediaType); err != nil {
+		checked := bytes.Clone(data)
+		if err := inspect(checked, mediaType); err != nil || !bytes.Equal(checked, data) {
 			return "", ErrUnsupportedContent
 		}
 		return mediaType, nil

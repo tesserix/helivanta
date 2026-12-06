@@ -23,10 +23,11 @@ import (
 
 func TestCatalogueSourcePromotionRequiresOwnerPolicyAndCleanPinnedScan(t *testing.T) {
 	for _, tc := range []struct {
-		name, reply, mime                          string
-		reject, missing, oversize, licence, legacy bool
+		name, reply, mime                                  string
+		reject, missing, oversize, licence, legacy, mutate bool
 	}{
 		{name: "clean CSV", reply: "stream: OK\x00", mime: "text/csv"},
+		{name: "owner validator mutates bytes", reply: "stream: OK\x00", mime: "text/csv", mutate: true},
 		{name: "owner validation rejects", reply: "stream: OK\x00", mime: "text/csv", reject: true},
 		{name: "malware", reply: "stream: Eicar-Test-Signature FOUND\x00", mime: "text/csv"},
 		{name: "incomplete verdict", reply: "stream: OK", mime: "text/csv"},
@@ -100,6 +101,9 @@ func TestCatalogueSourcePromotionRequiresOwnerPolicyAndCleanPinnedScan(t *testin
 				policy = func(content []byte, declared string) error {
 					require.Equal(t, data, content)
 					require.Equal(t, "text/csv", declared)
+					if tc.mutate {
+						content[0] = '='
+					}
 					if tc.reject {
 						return errors.New("PRIVATE validation concern")
 					}

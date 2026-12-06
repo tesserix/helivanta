@@ -156,3 +156,31 @@ func TestCatalogueImportWorkerRecoversReleaseStoredBeforeAuditFailure(t *testing
 	require.Equal(t, "available", status)
 	require.Equal(t, 1, s.cloud.CopyCount())
 }
+
+func TestCatalogueImportRetryAdmitsOneActorBoundAttemptAndFencesOldWork(t *testing.T) {
+	s := newCatalogueSourceScenario(t)
+	status, err := s.processor(t, "stream: offline ERROR\x00").Process(t.Context(), s.input)
+	require.Error(t, err)
+	require.Equal(t, "scan_error", status)
+	retried := do(s.r, "POST", s.path+"/source/retry/2", "editor", "")
+	require.Equal(t, 202, retried.Code, retried.Body.String())
+	repeated := do(s.r, "POST", s.path+"/source/retry/2", "editor", "")
+	require.Equal(t, 200, repeated.Code, repeated.Body.String())
+	require.JSONEq(t, retried.Body.String(), repeated.Body.String())
+	grantCatalogue(t, s.r, "user-sibling", "editor")
+	require.Equal(t, 409, do(s.r, "POST", s.path+"/source/retry/2", "sibling", "").Code)
+	require.Equal(t, 409, do(s.r, "POST", s.path+"/source/retry/4", "editor", "").Code)
+	require.Equal(t, 400, do(s.r, "POST", s.path+"/source/retry/3", "editor", `{"source_status":"available"}`).Code)
+	processor := s.processor(t, "stream: OK\x00")
+	status, err = processor.Process(t.Context(), s.input)
+	require.NoError(t, err)
+	require.Equal(t, "superseded", status)
+	require.Zero(t, s.cloud.CopyCount())
+	next := s.input
+	next.ScanAttempt = 2
+	status, err = processor.Process(t.Context(), next)
+	require.NoError(t, err)
+	require.Equal(t, "available", status)
+	require.Equal(t, 409, do(s.r, "POST", s.path+"/source/retry/3", "editor", "").Code)
+	require.Len(t, catalogueSourceEvents(t, s.db), 2)
+}

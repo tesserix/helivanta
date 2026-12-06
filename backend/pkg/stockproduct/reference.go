@@ -46,4 +46,11 @@ type CatalogueBatchSource interface {
 
 const CatalogueBatchLimit = 100
 
+// FormulationSource verifies canonical generic identities without requiring a
+// branded pack. Publication remains held on the active owner command through
+// its commit; this port does not establish clinical or outlet authority.
+type FormulationSource interface {
+	WithCurrentFormulationsInCommand(context.Context, string, []uuid.UUID, func(context.Context, []CatalogueFormulation) error) error
+}
+
 var ErrInvalidSearch = errors.New("enter a 2 to 200 character query, supported matching mode and complete filters; similar names require at least three letters")

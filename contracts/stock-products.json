@@ -94,6 +94,56 @@
         "nullable": true
       }
     ],
+    "CatalogueFormulation": [
+      {
+        "name": "formulation_id",
+        "type": "uuid"
+      },
+      {
+        "name": "version_id",
+        "type": "uuid"
+      },
+      {
+        "name": "valid_from",
+        "type": "string",
+        "format": "date"
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "min": 1,
+        "max": 500
+      },
+      {
+        "name": "dose_form",
+        "type": "string",
+        "min": 1,
+        "max": 500
+      },
+      {
+        "name": "route",
+        "type": "string",
+        "min": 1,
+        "max": 500
+      },
+      {
+        "name": "regulatory_class",
+        "type": "string",
+        "min": 1,
+        "max": 100
+      },
+      {
+        "name": "ndps",
+        "type": "bool"
+      },
+      {
+        "name": "ingredients",
+        "type": "[]CatalogueIngredient",
+        "min": 1,
+        "max": 20,
+        "orm_ignore": true
+      }
+    ],
     "CatalogueProduct": [
       {
         "name": "product_id",

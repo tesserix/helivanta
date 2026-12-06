@@ -71,6 +71,41 @@ export const CatalogueIngredientContract = z
   .strict();
 export type CatalogueIngredient = z.infer<typeof CatalogueIngredientContract>;
 
+export const CatalogueFormulationContract = z
+  .object({
+    formulation_id: identifier,
+    version_id: identifier,
+    valid_from: z
+      .string()
+      .date("Use a valid date.")
+      .refine((value) => value >= "0001-01-01", "Use a valid date.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    label: z
+      .string()
+      .min(1)
+      .max(500, "Use at most 500 characters.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    dose_form: z
+      .string()
+      .min(1)
+      .max(500, "Use at most 500 characters.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    route: z
+      .string()
+      .min(1)
+      .max(500, "Use at most 500 characters.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    regulatory_class: z
+      .string()
+      .min(1)
+      .max(100, "Use at most 100 characters.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    ndps: z.boolean(),
+    ingredients: z.array(CatalogueIngredientContract).min(1).max(20),
+  })
+  .strict();
+export type CatalogueFormulation = z.infer<typeof CatalogueFormulationContract>;
+
 export const CatalogueProductContract = z
   .object({
     product_id: identifier,

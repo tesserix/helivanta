@@ -34,7 +34,7 @@ func (g *operatingLocationGuard) CurrentOperatingLocation(ctx context.Context, s
 		if err = tx.Exec(`SELECT set_config('app.supply_employer_check','true',true),set_config('app.supply_operating_reference','true',true),set_config('app.supply_reference_party',?,true),set_config('app.supply_reference_premise',?,true)`, scope.EmployerID.String(), scope.LocationID.String()).Error; err != nil {
 			return err
 		}
-		return tx.Raw(`SELECT p.version,l.version,l.country_code FROM supply_parties p JOIN supply_premises l ON l.tenant_id=p.tenant_id AND l.party_id=p.id WHERE p.tenant_id=? AND p.id=? AND p.record_kind='owned_organisation' AND p.country_code='IN' AND l.id=? AND l.status='active' AND l.kind IN('warehouse','depot') AND l.country_code='IN' FOR SHARE OF p,l`, scope.TenantID, scope.EmployerID, scope.LocationID).Row().Scan(&result.EmployerVersion, &result.LocationVersion, &result.Country)
+		return tx.Raw(`SELECT p.version,l.version,l.country_code,p.legal_name,l.name,l.code,l.time_zone FROM supply_parties p JOIN supply_premises l ON l.tenant_id=p.tenant_id AND l.party_id=p.id WHERE p.tenant_id=? AND p.id=? AND p.record_kind='owned_organisation' AND p.country_code='IN' AND l.id=? AND l.status='active' AND l.kind IN('warehouse','depot') AND l.country_code='IN' FOR SHARE OF p,l`, scope.TenantID, scope.EmployerID, scope.LocationID).Row().Scan(&result.EmployerVersion, &result.LocationVersion, &result.Country, &result.EmployerName, &result.LocationName, &result.LocationCode, &result.TimeZone)
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return authz.OperatingLocationReference{}, authz.ErrScopedCommandDenied

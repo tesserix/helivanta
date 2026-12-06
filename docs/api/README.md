@@ -88,6 +88,8 @@ The deployed [supplier access preparation contract](partner-grants.md) records
 typed named-person/group intent for either stock owner. It provides no effective
 external assignment, bilateral consent, disclosure or fulfilment authority.
 
+The unreleased [synthetic supplier exchange contract](supplier-exchange.md) documents current workplace labels, safe connection choices, private configuration management and revision configuration; transmission commands, durable recovery and UI acceptance remain unfinished.
+
 Unreleased supplier workflow candidates: [supplier stock intake](supply-stock.md) and [independent employer Staff/account identity](workforce-independent-identity.md). Their operating, collaboration and release gates remain explicit in those contracts.
 
 The unreleased [independent operating duty contract](operating-duties.md) records implemented administrative/projection boundaries and remaining product consumers.

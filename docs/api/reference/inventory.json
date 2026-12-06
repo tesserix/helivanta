@@ -1621,6 +1621,11 @@
           "id": "0066_iam_independent_link_reviews",
           "sql_sha256": "df6967bf0b5deb3a5bee403621b58a1bd3687c78a7d54d0d1aadf55850f3b611",
           "creates_tables": []
+        },
+        {
+          "id": "0067_iam_supplier_reference_templates",
+          "sql_sha256": "56f058d38283f425827080ee8c398be6684286845ba78d5f6b7b1af53005ccea",
+          "creates_tables": []
         }
       ]
     },
@@ -10216,6 +10221,24 @@
         },
         {
           "method": "GET",
+          "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmissions/:transmission",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmissions/:transmission",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
           "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order",
           "permission": "public",
           "authentication_required": true,
@@ -10230,6 +10253,60 @@
           "authentication_required": true,
           "membership_required": true,
           "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-configurations",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection/revisions/:revision",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-workplace",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
           "counted": false
         },
         {
@@ -10288,6 +10365,26 @@
         }
       ],
       "grants": [
+        {
+          "permission": "supply.supplier_connection.select",
+          "roles": []
+        },
+        {
+          "permission": "supply.supplier_connection.read",
+          "roles": []
+        },
+        {
+          "permission": "supply.supplier_connection.configure",
+          "roles": []
+        },
+        {
+          "permission": "supply.supplier_transmission.read",
+          "roles": []
+        },
+        {
+          "permission": "supply.supplier_transmission.prepare",
+          "roles": []
+        },
         {
           "permission": "supply.purchase_order.read",
           "roles": []
@@ -10884,6 +10981,37 @@
         {
           "id": "0021_supply_fulfilment_balance_guard",
           "sql_sha256": "24b2f1280f0ea457eeaa0f2cf4fb31ecbbd2e94280d66a29f5e8d1cfa66908f4",
+          "creates_tables": []
+        },
+        {
+          "id": "0022_supply_reference_transmissions",
+          "sql_sha256": "0a17f837514c1ef83b6610b027fe51dbf717fca92c1061b3d424033ac1ee824b",
+          "creates_tables": [
+            "supply_supplier_reference_transmissions"
+          ]
+        },
+        {
+          "id": "0023_supply_reference_acknowledgements",
+          "sql_sha256": "16a5b980c6c7a5f112965ff88c619502cf762682568f8f9a6fd052d094729442",
+          "creates_tables": [
+            "supply_supplier_reference_acknowledgements"
+          ]
+        },
+        {
+          "id": "0024_supply_reference_connections",
+          "sql_sha256": "da446c090addc7ca91e78c58d0c6b8cfee3cd6b899aa677a9bfc521e6056107d",
+          "creates_tables": [
+            "supply_supplier_reference_connections"
+          ]
+        },
+        {
+          "id": "0025_supply_reference_transmission_connections",
+          "sql_sha256": "99e2a66271b2cdc24169de115608b01b87cfd3eae952bfa24032fbadfab99bc9",
+          "creates_tables": []
+        },
+        {
+          "id": "0026_supply_reference_approval_identity",
+          "sql_sha256": "1cc522b39cc88b1b25c002e351d93058cbdab70e493b50e0a90e02dd5a041fe0",
           "creates_tables": []
         }
       ]

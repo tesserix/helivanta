@@ -33,17 +33,21 @@ const record = id.refine(
   (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value),
   "Choose an exact record.",
 );
-export function supplierSourceOrdersRoot(scope: SupplierSourceOrderScope) {
+export function supplierSourceWorkplaceRoot(scope: SupplierSourceOrderScope) {
   const product = z.enum(["supply", "pharmacy"]).parse(scope.product);
   const organization = record.parse(scope.organizationId),
     location = record.parse(scope.locationId);
   if (scope.hospitalId !== undefined || scope.departmentId !== undefined) {
     if (product !== "pharmacy")
       throw new Error("Hospital supplier scope requires its governed pharmacy outlet.");
-    return `/supply/hospitals/${id.parse(scope.hospitalId)}/departments/${record.parse(scope.departmentId)}/pharmacies/${organization}/outlets/${location}/supplier-orders`;
+    return `/supply/hospitals/${id.parse(scope.hospitalId)}/departments/${record.parse(scope.departmentId)}/pharmacies/${organization}/outlets/${location}`;
   }
-  return `/supply/stock-owners/${product}/organizations/${organization}/locations/${location}/supplier-orders`;
+  return `/supply/stock-owners/${product}/organizations/${organization}/locations/${location}`;
 }
+export function supplierSourceOrdersRoot(scope: SupplierSourceOrderScope) {
+  return `${supplierSourceWorkplaceRoot(scope)}/supplier-orders`;
+}
+
 function buyerBase(scope: SupplierBuyerOrderScope, order: string) {
   return `/supply/hospitals/${id.parse(scope.hospitalId)}/departments/${record.parse(scope.departmentId)}/outlets/${record.parse(scope.outletId)}/purchase-orders/${record.parse(order)}`;
 }

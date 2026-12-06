@@ -247,6 +247,10 @@ export const releasePages = [
   { path: "/settings/payments", capability: "pharmacy_payables" },
   { path: "/settings/security", capability: "baseline" },
   {
+    path: "/suppliers/stock-owners/:product/organizations/:organization/locations/:location/supplier-connections",
+    capability: "supplier_collaboration",
+  },
+  {
     path: "/suppliers/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders",
     capability: "unreleased",
   },
@@ -299,6 +303,7 @@ export const releasePages = [
   { path: "/docs/glossary", capability: "baseline" },
 ] as const;
 export const releasePanels = [
+  { key: "supplier.reference_configuration", capability: "supplier_collaboration" },
   { key: "staff.posting_drafts", capability: "department_teams" },
   { key: "staff.setup_departments", capability: "department_teams" },
   { key: "staff.assignments.leave", capability: "workforce_scheduling" },
@@ -352,6 +357,30 @@ export const releasePanels = [
   { key: "staff.sign_in.invitations", capability: "staff_login_invitations" },
   { key: "pharmacy.setup_readiness", capability: "pharmacy_setup" },
   { key: "pharmacy.low_stock.consumption", capability: "pharmacy_reports" },
+  {
+    key: "staff.operating.supply.supplier_reference_reader.v1",
+    capability: "supplier_collaboration",
+  },
+  {
+    key: "staff.operating.supply.supplier_reference_sender.v1",
+    capability: "supplier_collaboration",
+  },
+  {
+    key: "staff.operating.supply.supplier_reference_configurator.v1",
+    capability: "supplier_collaboration",
+  },
+  {
+    key: "staff.operating.pharmacy.supplier_reference_reader.v1",
+    capability: "supplier_collaboration",
+  },
+  {
+    key: "staff.operating.pharmacy.supplier_reference_sender.v1",
+    capability: "supplier_collaboration",
+  },
+  {
+    key: "staff.operating.pharmacy.supplier_reference_configurator.v1",
+    capability: "supplier_collaboration",
+  },
 ] as const;
 const identifier = z
   .string()

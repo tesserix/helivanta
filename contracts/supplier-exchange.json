@@ -1,0 +1,527 @@
+{
+  "owner": "supply",
+  "status": "candidate synthetic reference transport; no production provider contract or activation",
+  "reference": {
+    "profile": "helivanta-synthetic-supplier.v1",
+    "maximum_bytes": 65536,
+    "maximum_lines": 100,
+    "maximum_units": 1000000000,
+    "sku_pattern": "^[A-Z0-9][A-Z0-9._-]{0,99}$",
+    "unit_pattern": "^[a-z][a-z0-9_-]{0,31}$",
+    "quantity_pattern": "^(?:[1-9][0-9]{0,8}|1000000000)$",
+    "identifier_pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[47][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+  },
+  "models": {
+    "ReferenceSupplierLine": [
+      {
+        "name": "id",
+        "type": "uuid"
+      },
+      {
+        "name": "supplier_sku",
+        "type": "string",
+        "pattern": "^[A-Z0-9][A-Z0-9._-]{0,99}$"
+      },
+      {
+        "name": "units",
+        "type": "string",
+        "pattern": "^(?:[1-9][0-9]{0,8}|1000000000)$"
+      },
+      {
+        "name": "unit_code",
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+      }
+    ],
+    "ReferenceSupplierDocument": [
+      {
+        "name": "profile",
+        "type": "string",
+        "enum": ["helivanta-synthetic-supplier.v1"]
+      },
+      {
+        "name": "connection_id",
+        "type": "uuid"
+      },
+      {
+        "name": "order_id",
+        "type": "uuid"
+      },
+      {
+        "name": "revision",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "lines",
+        "type": "[]ReferenceSupplierLine",
+        "min": 1,
+        "max": 100
+      }
+    ],
+    "ReferenceSupplierAcknowledgementLine": [
+      {
+        "name": "line_id",
+        "type": "uuid"
+      },
+      {
+        "name": "accepted_units",
+        "type": "string",
+        "pattern": "^(?:0|[1-9][0-9]{0,8}|1000000000)$"
+      },
+      {
+        "name": "backordered_units",
+        "type": "string",
+        "pattern": "^(?:0|[1-9][0-9]{0,8}|1000000000)$"
+      },
+      {
+        "name": "rejected_units",
+        "type": "string",
+        "pattern": "^(?:0|[1-9][0-9]{0,8}|1000000000)$"
+      }
+    ],
+    "ReferenceSupplierAcknowledgement": [
+      {
+        "name": "synthetic",
+        "type": "bool",
+        "required_true": "The reference supplier must identify itself as synthetic."
+      },
+      {
+        "name": "profile",
+        "type": "string",
+        "enum": ["helivanta-synthetic-supplier.v1"]
+      },
+      {
+        "name": "connection_id",
+        "type": "uuid"
+      },
+      {
+        "name": "order_id",
+        "type": "uuid"
+      },
+      {
+        "name": "revision",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "lines",
+        "type": "[]ReferenceSupplierAcknowledgementLine",
+        "min": 1,
+        "max": 100
+      }
+    ],
+    "SupplierReferencePreparationReceipt": [
+      {
+        "name": "id",
+        "type": "uuid"
+      },
+      {
+        "name": "synthetic",
+        "type": "bool",
+        "required_true": "Preparation is synthetic intent, not supplier dispatch or acknowledgement."
+      },
+      {
+        "name": "source_order_version",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "connection_version",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "document",
+        "type": "ReferenceSupplierDocument"
+      },
+      {
+        "name": "recorded_at",
+        "type": "time"
+      }
+    ],
+    "SupplierReferenceTransmissionInput": [
+      {
+        "name": "expected_order_version",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "connection_id",
+        "type": "uuid"
+      },
+      {
+        "name": "expected_connection_version",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "min": 1,
+        "max": 500,
+        "no_ascii_controls": true
+      }
+    ],
+    "SupplierReferencePreparationInput": [
+      {
+        "name": "synthetic",
+        "type": "bool",
+        "required_true": "Explicitly confirm synthetic preparation; no external supplier is contacted."
+      },
+      {
+        "name": "intent",
+        "type": "SupplierReferenceTransmissionInput"
+      }
+    ],
+    "SupplierReferenceTransmission": [
+      {
+        "name": "id",
+        "type": "uuid"
+      },
+      {
+        "name": "owner_tenant_id",
+        "type": "uuid"
+      },
+      {
+        "name": "source_product",
+        "type": "string",
+        "enum": ["pharmacy", "supply"]
+      },
+      {
+        "name": "source_organization_id",
+        "type": "uuid"
+      },
+      {
+        "name": "source_location_id",
+        "type": "uuid"
+      },
+      {
+        "name": "source_hospital_id",
+        "type": "uuid",
+        "optional": true
+      },
+      {
+        "name": "source_department_id",
+        "type": "uuid",
+        "optional": true
+      },
+      {
+        "name": "order_id",
+        "type": "uuid"
+      },
+      {
+        "name": "connection_version",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "connection_sha256",
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      {
+        "name": "source_order_version",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "source_buyer_epoch",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "source_input_sha256",
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      {
+        "name": "intent_sha256",
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      {
+        "name": "input",
+        "type": "SupplierReferenceTransmissionInput"
+      },
+      {
+        "name": "document",
+        "type": "ReferenceSupplierDocument"
+      },
+      {
+        "name": "actor_subject",
+        "type": "string",
+        "min": 1,
+        "max": 200,
+        "no_ascii_controls": true
+      },
+      {
+        "name": "actor_staff_id",
+        "type": "uuid"
+      },
+      {
+        "name": "recorded_at",
+        "type": "time"
+      }
+    ],
+    "SupplierReferenceAcknowledgementEvidence": [
+      {
+        "name": "id",
+        "type": "uuid"
+      },
+      {
+        "name": "owner_tenant_id",
+        "type": "uuid"
+      },
+      {
+        "name": "transmission_id",
+        "type": "uuid"
+      },
+      {
+        "name": "transmission_intent_sha256",
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      {
+        "name": "acknowledgement",
+        "type": "ReferenceSupplierAcknowledgement"
+      },
+      {
+        "name": "evidence_sha256",
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      {
+        "name": "actor_subject",
+        "type": "string",
+        "min": 1,
+        "max": 200,
+        "no_ascii_controls": true
+      },
+      {
+        "name": "actor_staff_id",
+        "type": "uuid"
+      },
+      {
+        "name": "recorded_at",
+        "type": "time"
+      }
+    ],
+    "SupplierReferenceConnectionChoice": [
+      {
+        "name": "id",
+        "type": "uuid"
+      },
+      {
+        "name": "synthetic",
+        "type": "bool",
+        "required_true": "Synthetic supplier connection choices must be explicitly labelled."
+      },
+      {
+        "name": "profile",
+        "type": "string",
+        "enum": ["helivanta-synthetic-supplier.v1"]
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "min": 6,
+        "max": 100,
+        "pattern": "^TEST .+",
+        "no_ascii_controls": true
+      },
+      {
+        "name": "version",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "valid_from",
+        "type": "time"
+      },
+      {
+        "name": "expires_at",
+        "type": "time"
+      },
+      {
+        "name": "recorded_at",
+        "type": "time"
+      },
+      {
+        "name": "observed_at",
+        "type": "time"
+      }
+    ],
+    "SupplierReferenceConnectionConfiguration": [
+      {
+        "name": "id",
+        "type": "uuid"
+      },
+      {
+        "name": "synthetic",
+        "type": "bool",
+        "required_true": "Synthetic supplier connection choices must be explicitly labelled."
+      },
+      {
+        "name": "profile",
+        "type": "string",
+        "enum": ["helivanta-synthetic-supplier.v1"]
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "min": 6,
+        "max": 100,
+        "pattern": "^TEST .+",
+        "no_ascii_controls": true
+      },
+      {
+        "name": "version",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "enum": ["active", "disabled"]
+      },
+      {
+        "name": "endpoint",
+        "type": "string",
+        "min": 1,
+        "max": 200,
+        "no_ascii_controls": true
+      },
+      {
+        "name": "valid_from",
+        "type": "time"
+      },
+      {
+        "name": "expires_at",
+        "type": "time"
+      },
+      {
+        "name": "recorded_at",
+        "type": "time"
+      }
+    ],
+    "SupplierReferenceConnectionInput": [
+      {
+        "name": "synthetic",
+        "type": "bool",
+        "required_true": "Synthetic supplier connection choices must be explicitly labelled."
+      },
+      {
+        "name": "expected_version",
+        "type": "int64",
+        "min": 0,
+        "max": 9007199254740990
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "min": 6,
+        "max": 100,
+        "pattern": "^TEST .+",
+        "no_ascii_controls": true
+      },
+      {
+        "name": "endpoint",
+        "type": "string",
+        "min": 1,
+        "max": 200,
+        "no_ascii_controls": true
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "enum": ["active", "disabled"]
+      },
+      {
+        "name": "reason",
+        "type": "string",
+        "min": 1,
+        "max": 500,
+        "no_ascii_controls": true
+      },
+      {
+        "name": "valid_from",
+        "type": "time"
+      },
+      {
+        "name": "expires_at",
+        "type": "time"
+      }
+    ],
+    "SupplierReferenceWorkplace": [
+      {
+        "name": "source_product",
+        "type": "string",
+        "enum": ["pharmacy", "supply"]
+      },
+      {
+        "name": "source_organization_id",
+        "type": "uuid"
+      },
+      {
+        "name": "source_location_id",
+        "type": "uuid"
+      },
+      {
+        "name": "organization_name",
+        "type": "string",
+        "min": 1,
+        "max": 200,
+        "no_ascii_controls": true
+      },
+      {
+        "name": "location_name",
+        "type": "string",
+        "min": 1,
+        "max": 200,
+        "no_ascii_controls": true
+      },
+      {
+        "name": "location_code",
+        "type": "string",
+        "min": 1,
+        "max": 40,
+        "no_ascii_controls": true
+      },
+      {
+        "name": "time_zone",
+        "type": "string",
+        "min": 1,
+        "max": 100,
+        "no_ascii_controls": true
+      },
+      {
+        "name": "organization_version",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "location_version",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "observed_at",
+        "type": "time"
+      }
+    ]
+  }
+}

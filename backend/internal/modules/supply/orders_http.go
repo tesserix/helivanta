@@ -44,7 +44,7 @@ func purchaseOrderPrincipal(c *gin.Context, list ...bool) (authn.Principal, bool
 	for key, expected := range map[string]string{"X-Helivanta-Expected-Tenant": p.TenantID, "X-Helivanta-Expected-Subject": p.Subject} {
 		values := c.Request.Header.Values(key)
 		if len(values) != 1 || values[0] != expected {
-			respond.Error(c, 409, "context_changed", "Your workspace or account changed. Reopen the purchase order.")
+			respond.Error(c, 409, "context_changed", "Your workspace or account changed. Reopen this workspace.")
 			return p, false
 		}
 	}

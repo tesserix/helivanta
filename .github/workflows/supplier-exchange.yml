@@ -1,0 +1,131 @@
+name: Supplier exchange reference protocol
+on:
+  pull_request:
+    paths:
+      - .github/workflows/supplier-exchange.yml
+      - contracts/supplier-exchange.json
+      - contracts/operating-assignments.json
+      - contracts/release-capabilities.json
+      - scripts/supplier-reference-authority.test.mjs
+      - scripts/generate-operating-assignments.mjs
+      - backend/internal/modules/iam/supplier_reference_templates_*.sql
+      - backend/internal/modules/iam/supplier_reference_templates_migration_test.go
+      - backend/internal/modules/iam/operating_templates_*.sql
+      - backend/internal/modules/iam/operating_types_generated.go
+      - backend/internal/modules/iam/module.go
+      - backend/internal/globalapi/supplier_reference_choices_test.go
+      - backend/internal/modules/supply/supplier_reference_choices*.go
+      - backend/internal/modules/supply/supplier_reference_configuration*.go
+      - backend/internal/modules/supply/supplier_reference_workplace*.go
+      - backend/internal/modules/supply/supplier_reference_preparation*.go
+      - backend/internal/modules/supply/supplier_reference_transmission*.go
+      - backend/internal/modules/supply/supplier_reference_approval_identity.sql
+      - backend/internal/modules/supply/supplier_reference_permissions.go
+      - backend/internal/modules/supply/supplier_reference_authority*.go
+      - backend/internal/modules/supply/supplier_exchange_*.go
+      - backend/internal/modules/supply/supplier_transmission*.go
+      - backend/internal/modules/supply/supplier_connection*.go
+      - backend/internal/modules/supply/supplier_reference_connections.sql
+      - backend/internal/modules/supply/order_authority.go
+      - backend/internal/modules/supply/operating_location_guard.go
+      - backend/internal/modules/supply/supplier_exchange_*.sql
+      - backend/internal/modules/supply/supplier_acknowledgement*.go
+      - backend/internal/modules/supply/supplier_reference_acknowledgements.sql
+      - backend/internal/modules/supply/supplier_reference_transmissions.sql
+      - backend/internal/modules/supply/supplier_reference_transmission_connections.sql
+      - backend/internal/modules/supply/module.go
+      - backend/internal/archtest/event_payload_test.go
+      - backend/internal/archtest/arch_test.go
+      - backend/internal/modules/supply/contract/supplier_exchange_types_generated.go
+      - packages/api/src/supplier-exchange-contract.ts
+      - packages/api/src/supplier-reference-connections*.ts
+      - packages/api/src/supplier-reference-configuration*.ts
+      - packages/api/src/supplier-reference-workplace*.ts
+      - packages/api/src/supplier-reference-preparation*.ts
+      - packages/api/src/supplier-orders*.ts
+      - packages/api/src/supplier-fulfilment*.ts
+      - packages/api/src/index.ts
+      - apps/shell/components/suppliers/**
+      - apps/shell/app/(workspace)/suppliers/**
+      - scripts/generate-supplier-exchange.mjs
+      - scripts/lib/contract-codegen.mjs
+      - scripts/lib/supplier-simulator*.mjs
+      - scripts/fixtures/run-supplier-simulator.mjs
+  push:
+    branches: [feat/pharmacy03-supplier-transmission]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supplier-exchange-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v4.5.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6.4.0
+        with:
+          node-version: "24"
+          cache: pnpm
+      - run: pnpm --filter @helivanta/shell... install --frozen-lockfile
+      - name: Supplier workspace interactions and recovery
+        run: pnpm --filter @helivanta/shell exec vitest run components/suppliers
+      - name: Workspace types and affected lint
+        run: |
+          pnpm --filter @helivanta/shell type-check
+          pnpm --filter @helivanta/shell exec eslint components/suppliers/supplier-reference-connections.tsx components/suppliers/supplier-reference-editor.tsx components/suppliers/supplier-reference-connections.test.tsx components/suppliers/source-supplier-operations.tsx components/suppliers/supplier-operation-hosts.test.tsx 'app/(workspace)/suppliers/stock-owners/[product]/organizations/[organization]/locations/[location]/supplier-connections/page.tsx'
+      - name: Hosted production workspace build
+        run: pnpm --filter @helivanta/shell build
+        env:
+          API_URL: http://127.0.0.1:8081
+          NEXT_PUBLIC_ZITADEL_CLIENT_ID: ci-build-client-id
+          NEXT_PUBLIC_ZITADEL_ISSUER_URL: http://auth.tesserix.localhost:20080
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GOMAXPROCS: "4"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v4.5.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6.4.0
+        with:
+          node-version: "24"
+          cache: pnpm
+      - run: pnpm --filter @helivanta/scripts... --filter @helivanta/api... install --frozen-lockfile
+      - name: Canonical reference models and script lint
+        run: |
+          node scripts/generate-supplier-exchange.mjs --check
+          node scripts/generate-operating-assignments.mjs --check
+          node scripts/generate-release-capabilities.mjs --check
+          node --test scripts/supplier-reference-authority.test.mjs
+          pnpm --filter @helivanta/scripts exec eslint generate-supplier-exchange.mjs lib/supplier-simulator.mjs fixtures/run-supplier-simulator.mjs
+      - name: Both remote test profiles and failure controls
+        run: node --test --test-timeout=10000 scripts/lib/supplier-simulator.test.mjs
+      - name: Go transport, owner persistence and actual Node interoperability
+        working-directory: backend
+        run: |
+          go test -race -count=1 -timeout=2m -run '^(TestReferenceSupplier|TestSupplierTransmission|TestSupplierReferenceTransmissionStorage|TestSupplierReferenceApproval|TestSupplierReferencePreparation|TestSupplierReferenceConnection|TestSupplierReferenceAdmission|TestSupplierReferenceChoice|TestSupplierReferenceConfiguration|TestSupplierReferenceWorkplace)' ./internal/modules/supply
+      - name: Architecture, schema ownership and payload privacy
+        working-directory: backend
+        run: go test -count=1 -timeout=5m ./internal/archtest
+      - name: Append-only supplier duty migration and release classification
+        working-directory: backend
+        run: go test -count=1 -timeout=3m -run '^(TestMigrationIDIsPhaseScoped|TestSupplierReferenceTemplateMigration|TestOperatingTemplateRelease)' ./internal/modules/iam
+      - name: Connection choices through Global API and reviewed operating duty
+        working-directory: backend
+        run: go test -race -count=1 -timeout=3m -run '^(TestSupplierReferenceChoiceAPIUsesReviewedOperatingDuty|TestSupplierReferenceConfigurationAPIUsesSeparateCurrentDuty)$' ./internal/globalapi
+      - name: Reference supplier SDK and existing source order clients
+        run: |
+          pnpm --filter @helivanta/api exec vitest run src/supplier-reference-connections.test.ts src/supplier-reference-configuration.test.ts src/supplier-reference-workplace.test.ts src/supplier-reference-preparation.test.ts src/supplier-orders.test.ts src/supplier-fulfilment.test.ts
+          pnpm --filter @helivanta/api type-check
+          pnpm --filter @helivanta/api exec eslint src/supplier-reference-connections.ts src/supplier-reference-connections.test.ts src/supplier-reference-configuration.ts src/supplier-reference-configuration.test.ts src/supplier-reference-workplace.ts src/supplier-reference-workplace.test.ts src/supplier-reference-preparation.ts src/supplier-reference-preparation.test.ts src/supplier-orders.ts src/index.ts

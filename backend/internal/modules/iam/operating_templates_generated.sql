@@ -10,4 +10,10 @@ WHEN template='pharmacy.stock_fulfiller.v1'AND kind='pharmacy'THEN '["pharmacy.s
 WHEN template='pharmacy.stocktake_reader.v1'AND kind='pharmacy'THEN '["pharmacy.stocktake.read"]'::jsonb
 WHEN template='pharmacy.stocktake_counter.v1'AND kind='pharmacy'THEN '["pharmacy.stocktake.read","pharmacy.stocktake.count"]'::jsonb
 WHEN template='pharmacy.stocktake_reviewer.v1'AND kind='pharmacy'THEN '["pharmacy.stocktake.read","pharmacy.stocktake.review"]'::jsonb
+WHEN template='supply.supplier_reference_reader.v1'AND kind='supplier'THEN '["supply.supplier_connection.select","supply.supplier_transmission.read","supply.supplier_order.read"]'::jsonb
+WHEN template='supply.supplier_reference_sender.v1'AND kind='supplier'THEN '["supply.supplier_connection.select","supply.supplier_transmission.read","supply.supplier_transmission.prepare","supply.supplier_order.read"]'::jsonb
+WHEN template='supply.supplier_reference_configurator.v1'AND kind='supplier'THEN '["supply.supplier_connection.select","supply.supplier_connection.read","supply.supplier_connection.configure"]'::jsonb
+WHEN template='pharmacy.supplier_reference_reader.v1'AND kind='pharmacy'THEN '["supply.supplier_connection.select","supply.supplier_transmission.read","supply.supplier_order.read"]'::jsonb
+WHEN template='pharmacy.supplier_reference_sender.v1'AND kind='pharmacy'THEN '["supply.supplier_connection.select","supply.supplier_transmission.read","supply.supplier_transmission.prepare","supply.supplier_order.read"]'::jsonb
+WHEN template='pharmacy.supplier_reference_configurator.v1'AND kind='pharmacy'THEN '["supply.supplier_connection.select","supply.supplier_connection.read","supply.supplier_connection.configure"]'::jsonb
 ELSE NULL END $$;

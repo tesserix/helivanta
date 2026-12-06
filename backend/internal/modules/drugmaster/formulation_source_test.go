@@ -2,6 +2,9 @@ package drugmaster_test
 
 import (
 	"context"
+	"fmt"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -66,6 +69,48 @@ func TestOutletCatalogueFormulationDoesNotRequireABrandedPack(t *testing.T) {
 		})
 	}))
 	require.True(t, called)
+}
+
+func TestOutletCatalogueFormulationAccepts100IndependentGenericVersions(t *testing.T) {
+	s := newStack(t)
+	source := formulationSource(t, s)
+	file := amoxicillin("TEST 100 generic formulations", "2020-01-01", "H", "active")
+	base := file.Formulations[0]
+	file.Products, file.Formulations = nil, nil
+	for i := range 100 {
+		item := base
+		item.Code = fmt.Sprintf("TEST-GENERIC-%03d", i)
+		item.Label = fmt.Sprintf("TEST synthetic formulation %03d", i)
+		item.Ingredients = slices.Clone(base.Ingredients)
+		item.Ingredients[0].StrengthValue = strconv.Itoa(i + 1)
+		file.Formulations = append(file.Formulations, item)
+	}
+	release := s.publish(t, file)
+	var versions []struct{ ID uuid.UUID }
+	require.NoError(t, s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
+		return tx.Raw(`SELECT id FROM drugmaster_formulation_versions WHERE release_id=? ORDER BY formulation_id DESC`, release).Scan(&versions).Error
+	}))
+	require.Len(t, versions, 100)
+	ids := make([]uuid.UUID, len(versions))
+	for i, version := range versions {
+		ids[i] = version.ID
+	}
+	before := slices.Clone(ids)
+	tenant := uuid.Must(uuid.NewV7()).String()
+	called := false
+	require.NoError(t, s.db.WithGuardedTenantCommand(t.Context(), tenant, time.Now().Add(10*time.Second), func(*gorm.DB) error { return nil }, func(ctx context.Context) error {
+		return source.WithCurrentFormulationsInCommand(ctx, tenant, ids, func(_ context.Context, rows []stockproduct.CatalogueFormulation) error {
+			called = true
+			require.Len(t, rows, 100)
+			for i, row := range rows {
+				require.Equal(t, ids[i], row.VersionID)
+				require.Len(t, row.Ingredients, 1)
+			}
+			return nil
+		})
+	}))
+	require.True(t, called)
+	require.Equal(t, before, ids)
 }
 
 func TestOutletCatalogueFormulationRejectsUnframedWrongTenantAndIncompleteSelection(t *testing.T) {

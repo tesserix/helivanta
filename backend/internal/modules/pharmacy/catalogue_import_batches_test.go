@@ -156,3 +156,51 @@ func TestCatalogueImportSourceIntentRefusesAnAbsentProcessor(t *testing.T) {
 	got := do(r, "PUT", catalogueImportPath(uuid.Must(uuid.NewV7()).String()), "editor", catalogueImportBody(uuid.Must(uuid.NewV7()).String()))
 	require.Equal(t, 503, got.Code, got.Body.String())
 }
+
+func TestCatalogueImportSourceIntentAuditFailureRollsBackAndRefusesDisclosure(t *testing.T) {
+	r, db := catalogueImportHarness(t)
+	batch, file := uuid.Must(uuid.NewV7()).String(), uuid.Must(uuid.NewV7()).String()
+	path, body := catalogueImportPath(batch), catalogueImportBody(file)
+	require.Equal(t, 201, do(r, "PUT", path, "editor", body).Code)
+	require.NoError(t, db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_catalogue_import_audit_failure", SQL: `CREATE FUNCTION test_catalogue_import_audit_failure()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF NEW.resource_type='pharmacy_catalogue_import_batches'THEN RAISE EXCEPTION 'TEST private audit failure';END IF;RETURN NEW;END $$;CREATE TRIGGER test_catalogue_import_audit_failure BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION test_catalogue_import_audit_failure();`}}))
+	for _, method := range []string{"GET", "PUT"} {
+		request := ""
+		if method == "PUT" {
+			request = body
+		}
+		got := do(r, method, path, "editor", request)
+		require.Equal(t, 503, got.Code, got.Body.String())
+		require.NotContains(t, got.Body.String(), "TEST private catalogue")
+		require.NotContains(t, got.Body.String(), "TEST private audit failure")
+	}
+	another := uuid.Must(uuid.NewV7()).String()
+	failed := do(r, "PUT", catalogueImportPath(another), "editor", catalogueImportBody(uuid.Must(uuid.NewV7()).String()))
+	require.Equal(t, 503, failed.Code, failed.Body.String())
+	var count int64
+	require.NoError(t, catalogueTx(t, db, func(tx *gorm.DB) error {
+		return tx.Table("pharmacy_catalogue_import_batches").Where("id=?", another).Count(&count).Error
+	}))
+	require.Zero(t, count)
+}
+
+func TestCatalogueImportSourceIntentIsImmutableAndHiddenWithoutOutletScope(t *testing.T) {
+	r, db := catalogueImportHarness(t)
+	batch := uuid.Must(uuid.NewV7()).String()
+	require.Equal(t, 201, do(r, "PUT", catalogueImportPath(batch), "editor", catalogueImportBody(uuid.Must(uuid.NewV7()).String())).Code)
+	for _, statement := range []string{`UPDATE pharmacy_catalogue_import_batches SET filename='TEST changed.csv' WHERE id=?`, `DELETE FROM pharmacy_catalogue_import_batches WHERE id=?`, `TRUNCATE pharmacy_catalogue_import_batches`} {
+		require.Error(t, catalogueTx(t, db, func(tx *gorm.DB) error {
+			if strings.Contains(statement, "?") {
+				return tx.Exec(statement, batch).Error
+			}
+			return tx.Exec(statement).Error
+		}))
+	}
+	for _, tenant := range []string{testutil.TenantA, testutil.TenantB} {
+		var count int64
+		require.NoError(t, db.WithTenant(t.Context(), tenant, func(tx *gorm.DB) error {
+			return tx.Table("pharmacy_catalogue_import_batches").Where("id=?", batch).Count(&count).Error
+		}))
+		require.Zero(t, count, "a tenant session alone does not disclose private outlet metadata")
+	}
+	require.Equal(t, 200, do(r, "GET", catalogueImportPath(batch), "editor", "").Code)
+}

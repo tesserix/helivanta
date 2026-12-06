@@ -129,6 +129,7 @@ func catalogueRoutes(g *platform.Router, deps platform.Deps) {
 	}
 	prescriptionImageRoutes(s, h, evidence)
 	licenceEvidenceRoutes(s, h, evidence)
+	catalogueImportRoutes(s, h, evidence)
 }
 
 func decodeCatalogue(c *gin.Context, in any) bool { return decodeCatalogueWithin(c, in, 32768) }

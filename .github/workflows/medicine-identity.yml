@@ -5,7 +5,14 @@ on:
       target:
         description: Focused owner correction or the complete medicine slice
         type: choice
-        options: [all, template-owner, template-contract, catalogue-import-input, catalogue-import-owner]
+        options:
+          [
+            all,
+            template-owner,
+            template-contract,
+            catalogue-import-input,
+            catalogue-import-owner,
+          ]
         default: all
   pull_request:
     paths:
@@ -67,6 +74,26 @@ jobs:
       - name: Fuzz untrusted CSV framing and extraction bounds
         working-directory: backend
         run: go test -run '^$' -fuzz '^FuzzCSVReturnsOnlyBoundedSourcesOrNoPartialData$' -fuzztime=10s -parallel=2 ./internal/modules/pharmacy/catalogueimport
+  catalogue-import-contract:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Source intent and progress wire boundaries
+        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-catalogue-import-contract.test.ts
+      - name: Canonical contract parity and SDK static checks
+        run: |
+          node scripts/generate-pharmacy-contract.mjs --check
+          pnpm --filter @helivanta/api lint
+          pnpm --filter @helivanta/api format:check
+          pnpm --filter @helivanta/api type-check
   catalogue-import-owner:
     if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner'
     runs-on: ubuntu-latest

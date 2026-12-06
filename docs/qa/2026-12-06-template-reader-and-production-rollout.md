@@ -271,3 +271,35 @@ all classifications, scope and remaining acceptance obligations; regenerated the
 inventory. All 15 inventory tests and the exact CI `--check` passed locally. The
 stronger `--require-classified` command correctly still fails on 1,224 unclassified
 surfaces; no employment-enforcement activation is claimed or attempted.
+
+## Durable import source-intent development branch
+
+Production `719f3a10` was verified at 2/2 ready/available for API, Global API and
+Shell, with the migration job successful and Kargo Healthy/Ready/Verified. Native
+run 47667940976 passed RET01-02A's real committed-response-loss browser case, but
+reviewer and licence-restart suites failed; the overall run remains failed. Its
+artifact reports signup recovery separately and does not close RET01-02B–F or the
+review/licence acceptance. Runtime-image/source binding and cleanup evidence must
+still be assessed before claiming the whole acceptance layer.
+
+`feat/catalogue-import-batch-owner` develops the first durable batch owner. This
+branch is not merged/deployed and does not yet provide complete import, source
+upload/scan, mapping, validation, sign-off, row effects or reconciliation. The new
+`0084_pharmacy_catalogue_import_batches` migration is a candidate only; no live
+application of it is authorized or attempted by this work.
+
+The corrected hosted red baseline 47671087748 reached real PostgreSQL and failed
+on missing routes (expected 201/503, actual 404). The earlier run 47670650738 failed
+on an incorrect test-helper name and is not the feature red baseline. New owner
+code creates immutable actor/intent-bound source metadata and an original receipt,
+recovers identical commands, audits authorized metadata reads/replays, rejects
+rebound file IDs and scopes everything to the verified outlet. It adds no stock,
+medicine approval, clinical policy, professional grant or financial effect. Its
+schema validates existing authority seals before extending the purpose inventory.
+
+All 17 new SDK contract tests first failed on absent schemas, then passed using
+Node 24 after canonical regeneration. Added hosted owner tests for concurrency,
+scope, immutable history and failed-audit rollback/refusal, plus HTTP tests for
+bounds, Unicode, invalid UTF-8, duplicate keys and supplied authority. These Go
+checks remain pending. No local Go build/test, app, database or container runtime
+was started. Ran gofmt, canonical generator/check, Prettier and git diff --check.

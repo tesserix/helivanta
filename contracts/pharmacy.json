@@ -4152,6 +4152,149 @@
           "max": 100
         }
       ]
+    },
+    {
+      "name": "CatalogueImportSourceInput",
+      "schema": "pharmacyCatalogueImportSourceInputSchema",
+      "fields": [
+        {
+          "name": "file_id",
+          "type": "uuid"
+        },
+        {
+          "name": "filename",
+          "type": "string",
+          "trim": true,
+          "min": 1,
+          "max": 180,
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f/\\\\]+$"
+        },
+        {
+          "name": "content_type",
+          "type": "string",
+          "enum": [
+            "text/csv",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          ]
+        },
+        {
+          "name": "size",
+          "type": "int64",
+          "min": 1,
+          "max": 5242880
+        },
+        {
+          "name": "sha256",
+          "type": "string",
+          "min": 64,
+          "max": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      ]
+    },
+    {
+      "name": "CatalogueImportBatchSource",
+      "schema": "pharmacyCatalogueImportBatchSourceSchema",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid"
+        },
+        {
+          "name": "outlet_id",
+          "type": "uuid"
+        },
+        {
+          "name": "file_id",
+          "type": "uuid"
+        },
+        {
+          "name": "filename",
+          "type": "string",
+          "trim": true,
+          "min": 1,
+          "max": 180,
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f/\\\\]+$"
+        },
+        {
+          "name": "content_type",
+          "type": "string",
+          "enum": [
+            "text/csv",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          ]
+        },
+        {
+          "name": "size",
+          "type": "int64",
+          "min": 1,
+          "max": 5242880
+        },
+        {
+          "name": "sha256",
+          "type": "string",
+          "min": 64,
+          "max": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        {
+          "name": "source_status",
+          "type": "string",
+          "enum": [
+            "upload_pending",
+            "scan_pending",
+            "available",
+            "rejected",
+            "scan_error"
+          ]
+        },
+        {
+          "name": "scan_attempt",
+          "type": "int64",
+          "min": 1,
+          "max": 9007199254740991
+        },
+        {
+          "name": "actor_subject",
+          "type": "string",
+          "min": 1,
+          "max": 200
+        },
+        {
+          "name": "created_at",
+          "type": "string",
+          "format": "datetime"
+        },
+        {
+          "name": "updated_at",
+          "type": "string",
+          "format": "datetime"
+        },
+        {
+          "name": "uploaded_at",
+          "type": "string",
+          "format": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "scanned_at",
+          "type": "string",
+          "format": "datetime",
+          "nullable": true
+        },
+        {
+          "name": "failure_code",
+          "type": "string",
+          "enum": [
+            "unsupported_content",
+            "malware_detected",
+            "scanner_unavailable",
+            "storage_unavailable",
+            "integrity_mismatch"
+          ],
+          "nullable": true
+        }
+      ]
     }
   ]
 }

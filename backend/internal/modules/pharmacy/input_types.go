@@ -960,3 +960,29 @@ type CatalogueTemplateSnapshot struct {
 	OutletID   uuid.UUID                       `json:"outlet_id" binding:"required"`
 	Items      []CatalogueTemplateLineSnapshot `json:"items" binding:"required,min=1,max=100,dive"`
 }
+
+type CatalogueImportSourceInput struct {
+	FileID      uuid.UUID `json:"file_id" binding:"required"`
+	Filename    string    `json:"filename" binding:"required,min=1,max=180"`
+	ContentType string    `json:"content_type" binding:"required,oneof=text/csv application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"`
+	Size        int64     `json:"size" binding:"min=1,max=5242880"`
+	Sha256      string    `json:"sha256" binding:"required,min=64,max=64"`
+}
+
+type CatalogueImportBatchSource struct {
+	ID           uuid.UUID `json:"id" binding:"required"`
+	OutletID     uuid.UUID `json:"outlet_id" binding:"required"`
+	FileID       uuid.UUID `json:"file_id" binding:"required"`
+	Filename     string    `json:"filename" binding:"required,min=1,max=180"`
+	ContentType  string    `json:"content_type" binding:"required,oneof=text/csv application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"`
+	Size         int64     `json:"size" binding:"min=1,max=5242880"`
+	Sha256       string    `json:"sha256" binding:"required,min=64,max=64"`
+	SourceStatus string    `json:"source_status" binding:"required,oneof=upload_pending scan_pending available rejected scan_error"`
+	ScanAttempt  int64     `json:"scan_attempt" binding:"min=1,max=9007199254740991"`
+	ActorSubject string    `json:"actor_subject" binding:"required,min=1,max=200"`
+	CreatedAt    string    `json:"created_at"`
+	UpdatedAt    string    `json:"updated_at"`
+	UploadedAt   *string   `json:"uploaded_at" binding:"omitempty"`
+	ScannedAt    *string   `json:"scanned_at" binding:"omitempty"`
+	FailureCode  *string   `json:"failure_code" binding:"omitempty,required,oneof=unsupported_content malware_detected scanner_unavailable storage_unavailable integrity_mismatch"`
+}

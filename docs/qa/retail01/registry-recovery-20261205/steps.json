@@ -1,0 +1,26 @@
+[
+  {
+    "step": "retained registration intent",
+    "result": "ISSUED /api/v1/pharmacy/pharmacies/01a24648-b21f-7429-b28a-0e1815776232; TEST-REPLAY-E819EF06"
+  },
+  {
+    "step": "owner committed before response loss",
+    "result": "PASS; actual owner returned200, browser response dropped"
+  },
+  {
+    "step": "unknown registration outcome retains UUID and safe inputs",
+    "result": "PASS; same UUID twice, exact stored replay, changed intent409, original identity unchanged"
+  },
+  {
+    "step": "current profile version, identical replay and competing writers",
+    "result": "PASS; initial/replay version1; real concurrent writes produce200/409 and one retained version2"
+  },
+  {
+    "step": "stale native editor preserves draft and explicitly reloads current owner facts",
+    "result": "PASS; stale save409 retains draft; explicit reload shows unchanged current version3"
+  },
+  {
+    "step": "real foreign tenant cannot read or change retained registry/profile",
+    "result": "PASS; actual distinct tenant GET org/profile404, PUT404, current owner version3 unchanged"
+  }
+]

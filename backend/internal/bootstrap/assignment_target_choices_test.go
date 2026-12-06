@@ -89,7 +89,7 @@ func exerciseGovernedAssignmentTargetChoices(t *testing.T, router *gin.Engine, d
 	require.Equal(t, []iam.AssignmentTargetChoice{target}, get(t, path+"?status=eligible&limit=20", "admin", 200))
 	require.EqualValues(t, 1, reads.Load())
 	assertAssignmentQualificationLocksAreReadOnly(t, db, t.Context(), hospital, staff, link)
-	exerciseNativeAssignmentBrowser(t, router, hospital, staff, target.Subject, target.Name, target.Email)
+	exerciseNativeAssignmentBrowser(t, router, db, hospital, staff, target.Subject, target.Name, target.Email)
 	for _, audit := range []struct{ table, action string }{
 		{"audit_events", "iam.assignment.target_choices.read"},
 		{"workforce_audit", "workforce.assignment_target.qualification.read"},

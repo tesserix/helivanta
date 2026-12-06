@@ -20,10 +20,12 @@ export function StocktakeContinuations({
   scope,
   timeZone,
   canCancel,
+  showEmpty = false,
 }: {
   scope: PharmacyStocktakeScope;
   timeZone: string;
   canCancel: boolean;
+  showEmpty?: boolean;
 }) {
   const client = useQueryClient();
   const leave = useConfirmLeave();
@@ -45,6 +47,7 @@ export function StocktakeContinuations({
         <StocktakeList
           scope={scope}
           timeZone={timeZone}
+          showEmpty={showEmpty}
           onOpen={(count) => setSelected(count.id)}
         />
       </div>

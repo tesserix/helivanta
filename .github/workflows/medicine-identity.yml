@@ -60,6 +60,9 @@ jobs:
       - name: Bounded untrusted catalogue source parsing
         working-directory: backend
         run: go test -race -v -count=1 ./internal/modules/pharmacy/catalogueimport
+      - name: Fuzz untrusted CSV framing and extraction bounds
+        working-directory: backend
+        run: go test -run '^$' -fuzz '^FuzzCSVReturnsOnlyBoundedSourcesOrNoPartialData$' -fuzztime=10s -parallel=2 ./internal/modules/pharmacy/catalogueimport
   template-revisions:
     if: github.event_name != 'workflow_dispatch' || inputs.target != 'catalogue-import-input'
     runs-on: ubuntu-latest

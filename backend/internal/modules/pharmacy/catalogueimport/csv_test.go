@@ -137,3 +137,25 @@ func FuzzCSVReturnsOnlyBoundedSourcesOrNoPartialData(f *testing.F) {
 		}
 	})
 }
+
+func TestCSVAcceptsSupportedBoundariesWithoutTruncatingData(t *testing.T) {
+	for name, input := range map[string]string{
+		"ten thousand rows":    "SKU\n" + strings.Repeat("TEST-1\n", 10000),
+		"sixty four columns":   strings.Join(headerNames(64), ",") + "\n",
+		"header byte boundary": strings.Repeat("x", 256) + "\n",
+		"cell byte boundary":   "SKU,Name\nTEST-1," + strings.Repeat("x", 4096) + "\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			parsed, err := catalogueimport.ParseCSV([]byte(input))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if name == "ten thousand rows" && len(parsed.Rows) != 10000 {
+				t.Fatal("source rows were truncated")
+			}
+			if name == "cell byte boundary" && len(parsed.Rows[0].Cells[1].Text) != 4096 {
+				t.Fatal("source cell was truncated")
+			}
+		})
+	}
+}

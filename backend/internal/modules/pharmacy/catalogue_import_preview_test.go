@@ -1,4 +1,4 @@
-package pharmacy
+package pharmacy_test
 
 import (
 	"encoding/json"

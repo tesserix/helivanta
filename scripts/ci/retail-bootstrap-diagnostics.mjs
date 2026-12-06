@@ -227,6 +227,7 @@ const signupPhases = new Set([
   "outlet_saved",
   "completed",
   "email_proof_lost",
+  "password_proof_lost",
   "ordinary_signin_started",
   "ordinary_credentials_submitted",
   "failed",
@@ -267,9 +268,13 @@ function signupRecoveryDiagnostics(text) {
     if (
       !event ||
       Array.isArray(event) ||
-      !["signup_loss", "email_proof_loss", "receipt_isolation", "used_email_link"].includes(
-        event.case,
-      )
+      ![
+        "signup_loss",
+        "email_proof_loss",
+        "receipt_isolation",
+        "used_email_link",
+        "password_proof_loss",
+      ].includes(event.case)
     )
       continue;
     const keys = Object.keys(event);

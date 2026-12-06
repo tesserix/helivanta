@@ -402,3 +402,37 @@ runtime/reviewer/licence/signup and cleanup budgets fit. This is additional case
 coverage, not an extension of any existing case/assertion timeout. Existing live
 run47713834820 and queued F candidate47714949239 remain their own source tuples.
 The password-link half of D, C/E and the wider domain matrices remain open.
+
+## Split password-proof response-loss candidate (#2071 C)
+
+The independent candidate starts a normal native UI signup, verifies the delivered
+email through the existing Global API without optional password, then uses the
+UI's existing Send password link action. This is a legitimate split-proof API
+precondition, not a newly exposed email-only UI action, seeded identity or changed
+product policy. The received password delivery must match that original owner.
+The browser submits the real password proof; observation forwards it once to its
+exact local endpoint, drains the committed response and drops it without installing
+the rotated receipt or parked session. Ordinary personal sign-in/MFA must reach
+the original pharmacy/outlet with one signup, one password proof and no `/new`.
+
+Mail lookup now scans at most32 recipient-matched messages and selects the explicit
+phase/owner instead of assuming the first message is the email proof. The pure
+parser accepts only the fixed isolated origin/path, no credentials/query/extra or
+duplicate fields, bounded unambiguous text and the verification consumer's existing
+owner/code limits. It preserves opaque proof bytes and includes its source hash in
+the runtime comparison. Password selection requires the owner. No provider URL or
+production proof is rewritten. The helper caller graph includes onboarding, retail
+readiness/evidence and reviewer journeys; hosted reviewer regression remains required.
+
+New parser import/selector regressions failed before implementation. All33 focused
+parser/diagnostic/evidence tests now pass on Node24.11.1; E2E no-emit TypeScript,
+E2E/scoped script ESLint, formatting/diff checks and five-case discovery pass. The
+new pure parser tests are included in the dependency-free hosted policy job. No
+local runtime/build/database/browser/container was started. Native C has not yet
+executed. The shared workflow allows37 minutes for five existing seven-minute
+case bounds plus collection, with a130-minute total job ceiling; individual
+timeouts, assertions and zero retries are unchanged. D password and E remain open.
+
+Import owner run47715140415 on789257dd completed successfully after the one-line
+JSON numeric-type correction; actual job logs and remaining migration approval
+are still required before accepting/merging the Domain02 candidates.

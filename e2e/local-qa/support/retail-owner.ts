@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { generateTOTP } from "../../tests/support/totp";
 import { signOut } from "../../tests/support/sign-out";
 import { nativeSignupPhase } from "./native-signup-diagnostic";
+import { nativeSignupLink } from "./native-signup-link";
 
 export async function startNativeRetailSignup(page: Page) {
   await page.context().route("**/*", (route) => {
@@ -291,7 +292,12 @@ async function assertRetailSession(page: Page, tenant: string) {
   });
 }
 
-export async function localVerificationLink(page: Page, email: string) {
+export async function localVerificationLink(
+  page: Page,
+  email: string,
+  phase: "email" | "password" = "email",
+  owner?: string,
+) {
   let link: string | undefined;
   await expect
     .poll(
@@ -301,14 +307,20 @@ export async function localVerificationLink(page: Page, email: string) {
         );
         if (!list.ok()) return false;
         const inbox = await list.json();
-        const message = inbox.messages?.find((entry: { To?: { Address: string }[] }) =>
-          entry.To?.some((to) => to.Address === email),
-        );
-        if (!message) return false;
-        const detail = await page.request.get(`http://127.0.0.1:4304/api/v1/message/${message.ID}`);
-        if (!detail.ok()) return false;
-        const body = await detail.json();
-        link = body.Text?.match(/http:\/\/helivanta\.localhost:4301\/signup\/verify#[^\s<>]+/)?.[0];
+        const messages = Array.isArray(inbox.messages) ? inbox.messages : [];
+        for (const message of messages
+          .filter((entry: { To?: { Address: string }[] }) =>
+            entry.To?.some((to) => to.Address === email),
+          )
+          .slice(0, 32)) {
+          const detail = await page.request.get(
+            `http://127.0.0.1:4304/api/v1/message/${message.ID}`,
+          );
+          if (!detail.ok()) continue;
+          const body = await detail.json();
+          link = nativeSignupLink(body.Text, phase, owner);
+          if (link) break;
+        }
         return Boolean(link);
       },
       { timeout: 120_000, message: "Native verification email must reach the local SMTP inbox" },

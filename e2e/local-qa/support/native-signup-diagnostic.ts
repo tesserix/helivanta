@@ -17,6 +17,7 @@ type Phase =
   | "outlet_saved"
   | "completed"
   | "email_proof_lost"
+  | "password_proof_lost"
   | "ordinary_signin_started"
   | "ordinary_credentials_submitted"
   | "failed";
@@ -33,6 +34,7 @@ function sourceMatches() {
     "e2e/local-qa/support/retail-owner.ts",
     "e2e/local-qa/support/native-signup-diagnostic.ts",
     "e2e/local-qa/support/native-signup-case.ts",
+    "e2e/local-qa/support/native-signup-link.ts",
   ];
   try {
     const root = execFileSync("git", ["rev-parse", "--show-toplevel"], {

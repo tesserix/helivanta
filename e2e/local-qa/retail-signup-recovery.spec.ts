@@ -409,3 +409,129 @@ test("RET01-02D: a used email link recovers only its original owner", async ({
   expect(signupPosts).toBe(0);
   expect(newReceipts).toBe(0);
 });
+
+test("RET01-02C: a lost committed password proof recovers its original workspace", async ({
+  page,
+}, testInfo) => {
+  await startNativeRetailSignup(page);
+  const applicant = await prepareNativeRetailSignup(page);
+  let signupPosts = 0;
+  let newReceipts = 0;
+  let passwordPosts = 0;
+  page.on("request", (request) => {
+    if (request.method() !== "POST") return;
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/auth/signup") signupPosts++;
+    if (path === "/api/v1/auth/signup/new") newReceipts++;
+    if (path === "/api/v1/auth/signup/password") passwordPosts++;
+  });
+  const started = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/api/v1/auth/signup",
+  );
+  await page.getByRole("button", { name: "Create workspace", exact: true }).click();
+  expect((await started).status()).toBe(202);
+  const emailLink = await localVerificationLink(page, applicant.email);
+  const fields = new URLSearchParams(new URL(emailLink).hash.slice(1));
+  const owner = fields.get("userId");
+  if (!owner || !/^owner-[a-f0-9-]{36}$/.test(owner))
+    throw new Error("Synthetic signup delivery did not identify its original native owner");
+  const originalTenant = owner.slice("owner-".length);
+  // The published proof API allows email verification separately from password setup.
+  const verified = await page.request.post("/api/v1/auth/signup/verify-email", {
+    headers: { Origin: origin },
+    data: { userId: owner, code: fields.get("code") },
+  });
+  expect(verified.status()).toBe(200);
+  expect((await verified.json()).state).toBe("password_action_required");
+  await page.goto(emailLink).catch(() => {
+    throw new Error("Verified local email-link navigation failed");
+  });
+  await expect(
+    page.getByRole("heading", { name: "Email already verified", exact: true }),
+  ).toBeVisible();
+  const requested = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/api/v1/auth/signup/password-link",
+  );
+  await page.getByRole("button", { name: "Send password link", exact: true }).click();
+  expect((await requested).status()).toBe(202);
+  const passwordLink = await localVerificationLink(page, applicant.email, "password", owner);
+  await page.goto(passwordLink).catch(() => {
+    throw new Error("Local password-link navigation failed");
+  });
+  await expect(page.getByRole("heading", { name: "Set your password", exact: true })).toBeVisible();
+  expect(new URL(page.url()).hash).toBe("");
+  await page.getByLabel("New password", { exact: true }).fill(applicant.password);
+  await page.getByLabel("Confirm password", { exact: true }).fill(applicant.password);
+  const originalBinding = await receiptBinding(page);
+  expect(originalBinding).not.toBeNull();
+  let committed!: (status: number) => void;
+  let failed!: (error: Error) => void;
+  const outcome = new Promise<number>((resolve, reject) => {
+    committed = resolve;
+    failed = reject;
+  });
+  const loseProof = async (route: Route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    try {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.origin !== origin || url.pathname !== "/api/v1/auth/signup/password")
+        throw new Error("Password proof escaped the isolated signup boundary");
+      const response = await fetch(url, {
+        method: "POST",
+        headers: await request.allHeaders(),
+        body: request.postData(),
+        redirect: "manual",
+        signal: AbortSignal.timeout(45_000),
+      });
+      const hasRotatedReceipt = response.headers
+        .get("set-cookie")
+        ?.includes("__Host-helivanta-signup=");
+      await response.arrayBuffer();
+      await route.abort("connectionreset");
+      if (!hasRotatedReceipt)
+        throw new Error("Committed password proof did not rotate its browser receipt");
+      committed(response.status);
+    } catch {
+      failed(
+        new Error("Could not observe and drop the committed isolated password-proof response"),
+      );
+      await route.abort("failed").catch(() => undefined);
+    }
+  };
+  await page.route("**/api/v1/auth/signup/password", loseProof);
+  try {
+    const dropped = page.waitForEvent(
+      "requestfailed",
+      (request) =>
+        request.method() === "POST" &&
+        new URL(request.url()).pathname === "/api/v1/auth/signup/password",
+    );
+    await page.getByRole("button", { name: "Set password", exact: true }).click();
+    expect(await outcome).toBe(200);
+    await nativeSignupPhase(page, "password_proof_lost");
+    await dropped;
+    expect(await receiptBinding(page)).toBe(originalBinding);
+  } finally {
+    await page.unroute("**/api/v1/auth/signup/password", loseProof);
+  }
+  await nativeSignupPhase(page, "ordinary_signin_started");
+  await page.goto("/login");
+  await page.getByLabel("Email or username", { exact: true }).fill(applicant.email);
+  await page.getByLabel("Password", { exact: true }).fill(applicant.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await nativeSignupPhase(page, "ordinary_credentials_submitted");
+  const { scope } = await finishNativeRetailOutlet(page, applicant, originalTenant);
+  expect(scope.tenant).toBe(originalTenant);
+  expect(scope.subject).toBe(owner);
+  expect(signupPosts).toBe(1);
+  expect(newReceipts).toBe(0);
+  expect(passwordPosts).toBe(1);
+  await page.screenshot({
+    path: testInfo.outputPath("original-workspace-after-lost-password-proof.png"),
+  });
+});

@@ -75,3 +75,19 @@ the canonical input and regenerated manifest; no availability is activated.
 Actual logs confirm successful Node and Go cache restoration. No cache changes,
 assertion weakening or production changes were used. Local validation is limited
 to generation/check, gofmt and diff checking; corrected hosted results are pending.
+
+## Corrected owner and integrity evidence
+
+At rebased head `2db585f3`, run 47634034094 / job 146032954464 passed
+all four owner cases plus the existing reorder concurrency/history test and
+hospital integrity tamper/restoration matrix. Actual logs and successful Go
+cache restoration were inspected. Pack-selection, contract and full catalogue
+source jobs also passed; broader protected checks were still pending.
+
+Contractdocs generation and `-check` succeeded in job 146032954544, then the
+committed-output comparison found only migration 0082's changed SQL checksum.
+The generated `inventory.json` was copied from that run's artifact
+15980584833 (medicine-contractdocs-e37e5247d330cea38d02e11d3cdbff63a95630a0),
+then the dependent Staff inventory regenerated and checked. No generated hash
+was manually calculated or substituted. This metadata correction needs its
+own current-head checks; earlier green does not prove later revisions.

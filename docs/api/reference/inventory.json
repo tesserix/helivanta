@@ -8205,7 +8205,7 @@
         },
         {
           "id": "0082_pharmacy_catalogue_templates",
-          "sql_sha256": "cd854a02d656d89efad76502dc13146f27bbc1c424caebaa07a95fdea1d6b572",
+          "sql_sha256": "27050a68239d0f70bc73e9a7199732f4f52394dd44c30915602d319f66ce65dd",
           "creates_tables": [
             "pharmacy_catalogue_template_revisions"
           ]

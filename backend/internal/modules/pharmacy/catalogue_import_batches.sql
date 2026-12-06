@@ -156,7 +156,7 @@ CREATE TRIGGER pharmacy_catalogue_source_history_immutable BEFORE UPDATE OR DELE
 CREATE FUNCTION pharmacy_catalogue_source_history_append() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
  INSERT INTO pharmacy_catalogue_import_source_history(tenant_id,outlet_id,batch_id,source_version,actor_subject,snapshot)
- VALUES(NEW.tenant_id,NEW.outlet_id,NEW.batch_id,NEW.source_version,CASE WHEN current_user='helivanta_pharmacy_evidence_worker' THEN 'pharmacy-evidence-worker' ELSE NULLIF(current_setting('app.pharmacy_subject',true),'') END,to_jsonb(NEW));
+ VALUES(NEW.tenant_id,NEW.outlet_id,NEW.batch_id,NEW.source_version,CASE WHEN current_user='helivanta_pharmacy_evidence_worker' THEN 'service:pharmacy-evidence-worker' ELSE NULLIF(current_setting('app.pharmacy_subject',true),'') END,to_jsonb(NEW));
  RETURN NEW;
 END $$;
 CREATE TRIGGER pharmacy_catalogue_source_history AFTER INSERT OR UPDATE ON pharmacy_catalogue_import_source_state FOR EACH ROW EXECUTE FUNCTION pharmacy_catalogue_source_history_append();
@@ -188,6 +188,58 @@ END $$;
 CREATE TRIGGER pharmacy_catalogue_source_admission_guard BEFORE INSERT ON pharmacy_catalogue_import_scan_admissions FOR EACH ROW EXECUTE FUNCTION pharmacy_catalogue_source_admission_guard();
 CREATE TRIGGER pharmacy_catalogue_source_admission_audit AFTER INSERT ON pharmacy_catalogue_import_scan_admissions FOR EACH ROW EXECUTE FUNCTION audit_record_change();
 CREATE TRIGGER pharmacy_catalogue_source_admission_immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON pharmacy_catalogue_import_scan_admissions FOR EACH STATEMENT EXECUTE FUNCTION pharmacy_catalogue_immutable();
+
+CREATE FUNCTION pharmacy_catalogue_source_worker_allowed(t uuid,o uuid,b uuid,f uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
+ SELECT current_user='helivanta_pharmacy_evidence_worker'
+ AND COALESCE(current_setting('app.pharmacy_catalogue_source',true),'')='true'
+ AND t::text=COALESCE(current_setting('app.tenant_id',true),'')
+ AND o::text=COALESCE(current_setting('app.pharmacy_outlet',true),'')
+ AND b::text=COALESCE(current_setting('app.pharmacy_catalogue_batch',true),'')
+ AND f::text=COALESCE(current_setting('app.pharmacy_file',true),'')
+ AND COALESCE(current_setting('app.pharmacy_licence',true),'')=''
+ AND COALESCE(current_setting('app.pharmacy_prescription',true),'')=''
+$$;
+ALTER POLICY tenant_isolation ON pharmacy_catalogue_import_batches
+ USING(hms_tenant_visible(tenant_id) AND CASE WHEN current_user='helivanta_pharmacy_evidence_worker' THEN pharmacy_catalogue_source_worker_allowed(tenant_id,outlet_id,id,file_id) ELSE pharmacy_outlet_allowed(tenant_id,outlet_id,false) END)
+ WITH CHECK(current_user<>'helivanta_pharmacy_evidence_worker' AND pharmacy_outlet_allowed(tenant_id,outlet_id,true) AND actor_subject=NULLIF(current_setting('app.pharmacy_subject',true),''));
+ALTER POLICY tenant_isolation ON pharmacy_catalogue_import_source_state
+ USING(hms_tenant_visible(tenant_id) AND CASE WHEN current_user='helivanta_pharmacy_evidence_worker' THEN pharmacy_catalogue_source_worker_allowed(tenant_id,outlet_id,batch_id,file_id) ELSE pharmacy_outlet_allowed(tenant_id,outlet_id,false) END)
+ WITH CHECK(CASE WHEN current_user='helivanta_pharmacy_evidence_worker' THEN pharmacy_catalogue_source_worker_allowed(tenant_id,outlet_id,batch_id,file_id) AND scan_attempt::text=current_setting('app.pharmacy_scan_attempt',true) ELSE pharmacy_outlet_allowed(tenant_id,outlet_id,true) END);
+ALTER POLICY tenant_isolation ON pharmacy_catalogue_import_scan_admissions
+ USING(hms_tenant_visible(tenant_id) AND CASE WHEN current_user='helivanta_pharmacy_evidence_worker' THEN pharmacy_catalogue_source_worker_allowed(tenant_id,outlet_id,batch_id,file_id) AND scan_attempt::text=current_setting('app.pharmacy_scan_attempt',true) ELSE pharmacy_outlet_allowed(tenant_id,outlet_id,false) END);
+ALTER POLICY tenant_isolation ON pharmacy_catalogue_import_source_history
+ WITH CHECK(CASE WHEN current_user='helivanta_pharmacy_evidence_worker' THEN pharmacy_catalogue_source_worker_allowed(tenant_id,outlet_id,batch_id,(snapshot->>'file_id')::uuid) AND snapshot->>'scan_attempt'=current_setting('app.pharmacy_scan_attempt',true) AND actor_subject='service:pharmacy-evidence-worker' ELSE pharmacy_outlet_allowed(tenant_id,outlet_id,true) AND actor_subject=NULLIF(current_setting('app.pharmacy_subject',true),'') END);
+GRANT SELECT ON pharmacy_catalogue_import_batches,pharmacy_catalogue_import_source_state,pharmacy_catalogue_import_scan_admissions TO helivanta_pharmacy_evidence_worker;
+GRANT UPDATE(source_status,source_version,released_generation,released_sha256,engine_version,definition_version,definitions_updated_at,scanned_at,failure_code,updated_at) ON pharmacy_catalogue_import_source_state TO helivanta_pharmacy_evidence_worker;
+GRANT INSERT ON pharmacy_catalogue_import_source_history TO helivanta_pharmacy_evidence_worker;
+
+CREATE FUNCTION pharmacy_catalogue_source_audit_allowed(t uuid,actor text,kind text,rid uuid,operation text,fields text[],at_time timestamptz) RETURNS boolean LANGUAGE sql STABLE AS $$
+ SELECT COALESCE(pharmacy_catalogue_source_worker_allowed(t,NULLIF(current_setting('app.pharmacy_outlet',true),'')::uuid,rid,NULLIF(current_setting('app.pharmacy_file',true),'')::uuid)
+ AND actor='service:pharmacy-evidence-worker' AND kind='pharmacy_catalogue_import_source_state' AND operation='update'
+ AND cardinality(fields) BETWEEN 1 AND 10 AND fields<@ARRAY['source_status','source_version','released_generation','released_sha256','engine_version','definition_version','definitions_updated_at','scanned_at','failure_code','updated_at']::text[]
+ AND at_time BETWEEN clock_timestamp()-interval '5 minutes' AND clock_timestamp()+interval '5 minutes',false)
+$$;
+CREATE FUNCTION pharmacy_catalogue_source_outbox_allowed(t uuid,event_id uuid,topic text,envelope jsonb,at_time timestamptz) RETURNS boolean LANGUAGE sql STABLE AS $$
+ SELECT COALESCE(t=NULLIF(current_setting('app.tenant_id',true),'')::uuid AND topic='helivanta.in.pharmacy.catalogue_source_changed.v1'
+ AND jsonb_typeof(envelope)='object' AND envelope-ARRAY['event_id','type','version','occurred_at','tenant_id','data']='{}'::jsonb
+ AND envelope->>'event_id'=event_id::text AND envelope->>'type'=topic AND envelope->'version'='1'::jsonb AND envelope->>'tenant_id'=t::text
+ AND jsonb_typeof(envelope->'occurred_at')='string' AND length(envelope->>'occurred_at') BETWEEN 20 AND 35
+ AND(envelope->>'occurred_at')::timestamptz BETWEEN at_time-interval '5 minutes' AND at_time+interval '5 minutes'
+ AND EXISTS(SELECT 1 FROM pharmacy_catalogue_import_source_state s
+  WHERE pharmacy_catalogue_source_worker_allowed(s.tenant_id,s.outlet_id,s.batch_id,s.file_id)
+  AND s.tenant_id=t AND s.scan_attempt::text=current_setting('app.pharmacy_scan_attempt',true) AND s.source_status IN('available','rejected','scan_error')
+  AND envelope->'data'=jsonb_build_object('outlet_id',s.outlet_id::text,'batch_id',s.batch_id::text,'file_id',s.file_id::text,'scan_attempt',s.scan_attempt,'source_version',s.source_version,'status',s.source_status)),false)
+$$;
+DO $worker_boundaries$
+DECLARE previous text;
+BEGIN
+ SELECT pg_get_expr(p.polwithcheck,p.polrelid) INTO previous FROM pg_policy p WHERE p.polrelid='audit_events'::regclass AND p.polname='pharmacy_worker_audit_boundary';
+ IF previous IS NULL THEN RAISE EXCEPTION 'pharmacy worker audit boundary unavailable' USING ERRCODE='23514';END IF;
+ EXECUTE format('ALTER POLICY pharmacy_worker_audit_boundary ON audit_events WITH CHECK((%s) OR pharmacy_catalogue_source_audit_allowed(tenant_id,actor_subject,resource_type,resource_id,action,changed_fields,occurred_at))',previous);
+ SELECT pg_get_expr(p.polwithcheck,p.polrelid) INTO previous FROM pg_policy p WHERE p.polrelid='outbox_events'::regclass AND p.polname='pharmacy_worker_outbox_boundary';
+ IF previous IS NULL THEN RAISE EXCEPTION 'pharmacy worker outbox boundary unavailable' USING ERRCODE='23514';END IF;
+ EXECUTE format('ALTER POLICY pharmacy_worker_outbox_boundary ON outbox_events WITH CHECK((%s) OR pharmacy_catalogue_source_outbox_allowed(tenant_id,id,subject,payload,created_at))',previous);
+END $worker_boundaries$;
 
 DO $purpose$
 DECLARE target text;

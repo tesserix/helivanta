@@ -4558,6 +4558,91 @@
           "format": "datetime"
         }
       ]
+    },
+    {
+      "name": "CatalogueImportSourceSelection",
+      "schema": "pharmacyCatalogueImportSourceSelectionSchema",
+      "fields": [
+        {
+          "name": "source_version",
+          "type": "int64",
+          "min": 1,
+          "max": 9007199254740991
+        },
+        {
+          "name": "sheet_name",
+          "type": "string",
+          "min": 0,
+          "max": 256,
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$"
+        }
+      ]
+    },
+    {
+      "name": "CatalogueImportSourceColumn",
+      "schema": "pharmacyCatalogueImportSourceColumnSchema",
+      "fields": [
+        {
+          "name": "position",
+          "type": "int",
+          "min": 1,
+          "max": 64
+        },
+        {
+          "name": "header",
+          "type": "string",
+          "min": 1,
+          "max": 256,
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$"
+        }
+      ]
+    },
+    {
+      "name": "CatalogueImportSourceColumns",
+      "schema": "pharmacyCatalogueImportSourceColumnsSchema",
+      "fields": [
+        {
+          "name": "batch_id",
+          "type": "uuid"
+        },
+        {
+          "name": "outlet_id",
+          "type": "uuid"
+        },
+        {
+          "name": "file_id",
+          "type": "uuid"
+        },
+        {
+          "name": "source_version",
+          "type": "int64",
+          "min": 1,
+          "max": 9007199254740991
+        },
+        {
+          "name": "source_sha256",
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        {
+          "name": "parser_version",
+          "type": "string",
+          "enum": ["catalogue-source-v1"]
+        },
+        {
+          "name": "sheet_name",
+          "type": "string",
+          "min": 0,
+          "max": 256,
+          "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$"
+        },
+        {
+          "name": "columns",
+          "type": "[]CatalogueImportSourceColumn",
+          "min": 1,
+          "max": 64
+        }
+      ]
     }
   ]
 }

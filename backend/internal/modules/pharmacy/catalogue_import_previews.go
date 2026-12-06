@@ -96,29 +96,9 @@ func cataloguePreviewLatest(tx *gorm.DB, p authn.Principal, outlet, batch uuid.U
 }
 
 func cataloguePreviewSource(tx *gorm.DB, p authn.Principal, outlet, batch uuid.UUID, input CatalogueImportPreviewInput, lock bool) (catalogueImportBatch, catalogueImportSourceState, error) {
-	var origin catalogueImportBatch
-	if err := tx.Where("tenant_id=? AND outlet_id=? AND id=?", p.TenantID, outlet, batch).Take(&origin).Error; err != nil {
-		return origin, catalogueImportSourceState{}, err
-	}
-	state, err := catalogueSourceState(tx, p, outlet, batch, lock)
+	origin, state, err := catalogueAvailableSource(tx, p, outlet, batch, input.SourceVersion, input.SheetName, lock)
 	if err != nil {
 		return origin, state, err
-	}
-	if state.SourceStatus != "available" || state.SourceVersion != input.SourceVersion || state.SourceGeneration == nil || state.ReleasedGeneration == nil || state.ReleasedSHA256 == nil || *state.ReleasedSHA256 != origin.SHA256 || state.SourceInspectorVersion == nil || *state.SourceInspectorVersion != catalogueSourceInspectorVersion {
-		return origin, state, errCatalogueImportConflict
-	}
-	var names []string
-	if err := json.Unmarshal(state.SheetNames, &names); err != nil {
-		return origin, state, err
-	}
-	found := origin.ContentType == "text/csv" && input.SheetName == ""
-	for _, name := range names {
-		if name == input.SheetName {
-			found = true
-		}
-	}
-	if !found {
-		return origin, state, errCatalogueImportConflict
 	}
 	latest, err := cataloguePreviewLatest(tx, p, outlet, batch)
 	if err != nil {
@@ -178,33 +158,10 @@ func (h *catalogueImportHandlers) putPreview(c *gin.Context) {
 		respond.OK(c, *receipt)
 		return
 	}
-	if h.files == nil {
-		catalogueImportError(c, errCatalogueImportUnavailable)
-		return
-	}
-	scope, err := catalogueSourceScope(origin, saved)
+	source, err := h.readAvailableSource(c.Request.Context(), origin, saved, input.SheetName)
 	if err != nil {
 		catalogueImportError(c, err)
 		return
-	}
-	content, err := h.files.ReadReleased(c.Request.Context(), scope, *saved.ReleasedGeneration)
-	if err != nil || content.Generation != *saved.ReleasedGeneration || content.SHA256 != origin.SHA256 || content.Size != origin.Size {
-		catalogueImportError(c, errCatalogueImportUnavailable)
-		return
-	}
-	var source catalogueimport.Source
-	if origin.ContentType == "text/csv" {
-		source, err = catalogueimport.ParseCSV(content.Bytes)
-	} else {
-		source, err = catalogueimport.ParseXLSX(content.Bytes, input.SheetName)
-	}
-	if err != nil {
-		catalogueImportError(c, errCatalogueImportUnavailable)
-		return
-	}
-	bindings := make([]catalogueimport.ColumnBinding, len(input.Columns))
-	for i, binding := range input.Columns {
-		bindings[i] = catalogueimport.ColumnBinding{Header: binding.Header, Field: binding.Field}
 	}
 	staged, err := catalogueimport.StageSource(source, bindings)
 	if err != nil {

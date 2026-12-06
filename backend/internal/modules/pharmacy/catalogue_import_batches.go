@@ -48,6 +48,7 @@ func catalogueImportRoutes(s *platform.Router, h *catalogueHandlers, files *atta
 	owner := &catalogueImportHandlers{catalogueHandlers: h, files: files}
 	s.PUT("/catalogue/imports/:batch", PermCatalogueWrite, owner.putSourceIntent)
 	s.GET("/catalogue/imports/:batch", PermCatalogueRead, owner.getSourceIntent)
+	s.GET("/catalogue/imports/:batch/source/columns", PermCatalogueRead, owner.getSourceColumns)
 	s.PUT("/catalogue/imports/:batch/source", PermCatalogueWrite, owner.uploadSource)
 	s.POST("/catalogue/imports/:batch/source/retry/:attempt", PermCatalogueWrite, owner.retrySource)
 	s.PUT("/catalogue/imports/:batch/previews/:preview", PermCatalogueWrite, owner.putPreview)

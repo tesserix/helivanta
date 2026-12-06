@@ -1048,3 +1048,24 @@ type CatalogueImportPreviewRow struct {
 	Concerns     []CatalogueImportRowConcern  `json:"concerns" binding:"required,max=64,dive"`
 	CreatedAt    string                       `json:"created_at"`
 }
+
+type CatalogueImportSourceSelection struct {
+	SourceVersion int64  `json:"source_version" binding:"min=1,max=9007199254740991"`
+	SheetName     string `json:"sheet_name" binding:"min=0,max=256"`
+}
+
+type CatalogueImportSourceColumn struct {
+	Position int    `json:"position" binding:"min=1,max=64"`
+	Header   string `json:"header" binding:"required,min=1,max=256"`
+}
+
+type CatalogueImportSourceColumns struct {
+	BatchID       uuid.UUID                     `json:"batch_id" binding:"required"`
+	OutletID      uuid.UUID                     `json:"outlet_id" binding:"required"`
+	FileID        uuid.UUID                     `json:"file_id" binding:"required"`
+	SourceVersion int64                         `json:"source_version" binding:"min=1,max=9007199254740991"`
+	SourceSha256  string                        `json:"source_sha256"`
+	ParserVersion string                        `json:"parser_version" binding:"required,oneof=catalogue-source-v1"`
+	SheetName     string                        `json:"sheet_name" binding:"min=0,max=256"`
+	Columns       []CatalogueImportSourceColumn `json:"columns" binding:"required,min=1,max=64,dive"`
+}

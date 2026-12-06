@@ -2776,3 +2776,37 @@ The owner still validates the actual uploaded hash/content; client metadata is
 not source authority. The importer UI, selectable header discovery and reusable mapping persistence,
 matching/proposals, independent qualified review/sign-off and resumable row effects
 remain unfinished. No availability or professional-policy activation is implied.
+
+
+### Released-source column discovery — same development candidate
+
+`GET .../catalogue/imports/:batch/source/columns` is one bounded source projection,
+not a source-row collection. The query requires exactly one canonical positive
+safe-integer `source_version` and one `sheet_name`, including `sheet_name=` for
+CSV. Duplicate/unknown parameters, malformed encodings, controls or an unsafe
+version return 400 `invalid_catalogue_source_selection` before private storage
+access. A nonempty XLSX sheet must exactly match the clean scanned catalogue.
+The source must be available at that exact version; unknown sheets, pending or
+stale versions conflict rather than return invented empty columns.
+
+`CatalogueImportSourceColumns` binds batch/outlet/file, source version/hash,
+parser version and selected sheet. Its 1–64 `CatalogueImportSourceColumn` values
+contain only physical positions and normalized header names (bounded 256 bytes
+by the owner parser). It never includes sample cells, source rows, storage URLs
+or mapping guesses. This GET is to be classified `unreleased`, with the same
+current identity/read permission/outlet controls as historical source access.
+
+Pharmacy records an attributable source read before retrieving the exact released
+generation. After parsing it refreshes identity and current IAM read permission,
+locks current outlet scope, verifies the same source version/generations/hash
+and records `catalogue_import_source_columns_read` before disclosure. Audit,
+identity, storage and provenance failures disclose no headers. Source progress
+and all earlier previews remain unchanged. The read introduces no new database
+migration, copied source master or clinical/stock effect.
+
+The SDK requires an authorized available source descriptor and explicit scanned
+sheet selection, encodes the pinned selector, rejects mismatched source/file/hash
+and malformed/ambiguous columns, and uses the account-scoped no-store boundary.
+The first real HTTP assertion in run 47706807027 failed with expected 200/actual
+404 before route implementation. Owner/API validation and generated registry
+inventory/classification for this new read remain pending at this checkpoint.

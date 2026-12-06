@@ -1672,3 +1672,42 @@ export const pharmacyCatalogueImportPreviewRowSchema = z
       .datetime({ offset: true, message: "Use a valid date and time with a timezone." }),
   })
   .strict();
+
+export const pharmacyCatalogueImportSourceSelectionSchema = z
+  .object({
+    source_version: z.number().int().min(1).max(9007199254740991),
+    sheet_name: z
+      .string()
+      .min(0)
+      .max(256, "Use at most 256 characters.")
+      .regex(new RegExp("^[^\\x00-\\x1f\\x7f-\\x9f]*$"), "Use the required format."),
+  })
+  .strict();
+
+export const pharmacyCatalogueImportSourceColumnSchema = z
+  .object({
+    position: z.number().int().min(1).max(64),
+    header: z
+      .string()
+      .min(1)
+      .max(256, "Use at most 256 characters.")
+      .regex(new RegExp("^[^\\x00-\\x1f\\x7f-\\x9f]*$"), "Use the required format."),
+  })
+  .strict();
+
+export const pharmacyCatalogueImportSourceColumnsSchema = z
+  .object({
+    batch_id: identifier,
+    outlet_id: identifier,
+    file_id: identifier,
+    source_version: z.number().int().min(1).max(9007199254740991),
+    source_sha256: z.string().regex(new RegExp("^[a-f0-9]{64}$"), "Use the required format."),
+    parser_version: z.enum(["catalogue-source-v1"]),
+    sheet_name: z
+      .string()
+      .min(0)
+      .max(256, "Use at most 256 characters.")
+      .regex(new RegExp("^[^\\x00-\\x1f\\x7f-\\x9f]*$"), "Use the required format."),
+    columns: z.array(pharmacyCatalogueImportSourceColumnSchema).min(1).max(64),
+  })
+  .strict();

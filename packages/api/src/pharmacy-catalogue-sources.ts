@@ -4,11 +4,16 @@ import { pharmacyRoot, type PharmacyScope } from "./pharmacy";
 import {
   pharmacyCatalogueImportSourceInputSchema,
   pharmacyCatalogueImportBatchSourceSchema,
+  pharmacyCatalogueImportSourceColumnsSchema,
+  pharmacyCatalogueImportSourceSelectionSchema,
 } from "./pharmacy-contract";
 
 export type PharmacyCatalogueSourceScope = PharmacyScope & AccountRequestScope;
 export type PharmacyCatalogueSourceInput = z.infer<typeof pharmacyCatalogueImportSourceInputSchema>;
 export type PharmacyCatalogueSource = z.infer<typeof pharmacyCatalogueImportBatchSourceSchema>;
+export type PharmacyCatalogueSourceColumns = z.infer<
+  typeof pharmacyCatalogueImportSourceColumnsSchema
+>;
 const identifier = pharmacyCatalogueImportBatchSourceSchema.shape.id;
 const attemptSchema = z.number().int().min(2).max(Number.MAX_SAFE_INTEGER);
 function id(value: string) {
@@ -129,4 +134,48 @@ export async function retryPharmacyCatalogueSourceScan(
   if (receipt.scan_attempt !== attempt || receipt.source_status !== "scan_pending")
     return mismatch();
   return receipt;
+}
+
+export async function readPharmacyCatalogueSourceColumns(
+  scope: PharmacyCatalogueSourceScope,
+  source: PharmacyCatalogueSource,
+  sheetName: string,
+  signal?: AbortSignal,
+): Promise<PharmacyCatalogueSourceColumns> {
+  const current = checked(scope, source.id, source);
+  const selection = pharmacyCatalogueImportSourceSelectionSchema.parse({
+    source_version: current.source_version,
+    sheet_name: sheetName,
+  });
+  if (
+    current.source_status !== "available" ||
+    current.sheet_names === null ||
+    (current.content_type === "text/csv"
+      ? sheetName !== "" || current.sheet_names.length !== 0
+      : !current.sheet_names.includes(sheetName))
+  )
+    return mismatch();
+  const params = new URLSearchParams({
+    source_version: String(selection.source_version),
+    sheet_name: selection.sheet_name,
+  });
+  const description = pharmacyCatalogueImportSourceColumnsSchema.parse(
+    await accountScopedRequest(
+      scope,
+      `${root(scope, current.id)}/source/columns?${params}`,
+      requestSignal(signal),
+    ),
+  );
+  if (
+    id(description.batch_id) !== id(current.id) ||
+    description.outlet_id.toLowerCase() !== scope.outletId.toLowerCase() ||
+    id(description.file_id) !== id(current.file_id) ||
+    description.source_sha256 !== current.sha256 ||
+    description.source_version !== selection.source_version ||
+    description.sheet_name !== selection.sheet_name ||
+    description.columns.some((column, index) => column.position !== index + 1) ||
+    new Set(description.columns.map((column) => column.header)).size !== description.columns.length
+  )
+    return mismatch();
+  return description;
 }

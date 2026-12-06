@@ -121,7 +121,9 @@ loss test configures the recorded connection to the test process endpoint before
 preparation; the remote identity and commercial units stay unchanged.
 
 Current source/Staff/connection admission, durable attempts/continuation and
-process restart, the Global API and the UI remain unfinished. These internal
+process restart and the transmission Global API/UI remain unfinished. Private
+configuration now has scoped APIs and a component-tested form/history workspace;
+native Staff/browser acceptance remains open. These internal
 storage helpers do not authorize their caller or accept external client-posted
 acknowledgements. The combined test is not native sign-in or full-domain proof.
 Extend the reference scenarios for reviewed catalogue mappings, ASN and invoice/

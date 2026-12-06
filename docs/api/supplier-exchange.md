@@ -85,7 +85,7 @@ These hosted tests must pass on the exact proposed head before relying on them.
 Synthetic token fixtures and controlled owner tests do not establish browser
 Staff sign-in, production vendor compatibility or the complete workflow.
 
-Configuration API consumer/UI acceptance, transmission preparation/read APIs, current dispatch
+Configuration browser acceptance, transmission preparation/read APIs, current dispatch
 eligibility, private credential resolution, durable attempts/restart recovery,
 hospital duties and UI remain unfinished. Acknowledgement never approves an
 order, moves stock, creates receiving evidence or completes finance.
@@ -198,7 +198,7 @@ owner tests cover latest disabled/future/expired revisions, sealed continuation,
 foreign scope and disclosure-audit failure. The native-owner Global API supplier
 test covers current configurator admission, revocation and selection-only reader
 denial. These index tests require exact-head hosted evidence before acceptance;
-configuration UI and pharmacy native Staff/browser proof remain open.
+configuration browser acceptance and pharmacy native Staff proof remain open.
 
 ## Current workplace display context
 
@@ -234,5 +234,39 @@ owner denial/unavailability and sanitizes malformed response errors. Both-source
 controlled-owner tests cover disclosure, source/authority/label failures and atomic
 audit refusal; the real-owner Global API supplier test verifies current names,
 revocation and selection-only reader access. Exact-head hosted evidence is required
-before relying on these new scenarios. Pharmacy native Staff/browser acceptance and
-the real configuration form remain unfinished.
+before relying on these new scenarios. Pharmacy native Staff/browser acceptance remains unfinished.
+
+## Private configuration workspace
+
+The source-scoped Shell page
+`/suppliers/stock-owners/:product/organizations/:organization/locations/:location/supplier-connections`
+verifies the current account, resolves owner-provided workplace names and loads
+the private management index. It supports new disabled configurations, revision
+editing and bounded read-only history. The page and its
+`supplier.reference_configuration` panel use locked `supplier_collaboration`.
+The existing source fulfilment page retains its `unreleased` classification;
+its connection link additionally requires private read/configure permissions and
+the destination capability. A link grants no operating duty.
+
+The form uses the canonical input contract, explicit UTC dates and an operator
+reason. Unchanged source timestamps retain their original precision. Pending
+saves freeze the original connection ID and input; uncertain responses offer
+only an explicit replay of that original save. A later conflict after an
+uncertain response does not prove the first attempt failed. Recovery refetches
+the latest index and never inserts an old active receipt as current state.
+An initial definitive stale-version refusal retains the draft but requires a
+fresh revision selection before another edit.
+
+Current workplace, private list or history read failures withdraw private fields;
+they never become an empty list. Access restoration can recover the retained
+original save. Account/source changes reset drafts and isolate late responses;
+capability withdrawal removes the panel. Drafts are held in component memory,
+not browser storage. Navigation warns about unsaved work and that leaving an
+uncertain save does not cancel a possible committed revision. Browser restart
+recovery and transmission continuation remain separate unfinished work.
+
+Component tests exercise real SDK requests with synthetic HTTP responses; these
+prove rendered states and request intent, not deployed duty admission or browser
+sign-in. The focused supplier-exchange workflow now includes supplier component
+tests, Shell type/lint checks and a hosted production build. Native Staff/browser,
+dispatch, durable transmission and real-vendor acceptance remain open.

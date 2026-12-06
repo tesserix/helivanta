@@ -382,3 +382,21 @@ current guarded owner context. Empty/foreign labels, invalid timezone, source,
 audit or authority outage fail closed; IDs are never substituted for missing names.
 These labels identify the workplace, not a trading/licence or dispatch grant.
 The API and UI remain release-locked; native Staff/browser acceptance is separate.
+
+## Configuration workspace implementation
+
+The source-scoped `supplier-connections` page now consumes the named workplace,
+private index, immutable revision GET and configuration PUT contracts through the
+shared scoped query/mutation hooks. It supports disabled-first creation, editing,
+UTC intervals, required attribution reason, bounded immutable history, pagination
+and explicit original-save recovery. Historical revisions are read-only and do
+not replace the latest index after recovery. Canonical input validation and
+server-enforced exact-source duty remain separate controls.
+
+Private read failure withdraws fields without fabricating an empty state; access
+rechecks preserve a retained uncertain save. Context changes clear old drafts and
+isolate late responses. Capability withdrawal unmounts the private workspace.
+Component tests cover these behaviors using actual SDK clients and synthetic
+responses. The focused hosted workflow builds the Shell and checks affected
+components; live native Staff/browser acceptance and the remaining transmission,
+worker/continuation and restart contract are not established by these tests.

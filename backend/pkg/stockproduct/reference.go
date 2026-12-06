@@ -38,9 +38,12 @@ type CatalogueSource interface {
 // boundary. The callback receives every current active pack in input order, or
 // is not called. It must commit before returning; nested per-pack holds are not
 // a substitute for this bounded source operation.
+// Use the callback context for further reference checks and the consuming commit.
 type CatalogueBatchSource interface {
 	CatalogueSource
 	WithCatalogueProducts(context.Context, []uuid.UUID, func(context.Context, []CatalogueProduct) error) error
 }
+
+const CatalogueBatchLimit = 100
 
 var ErrInvalidSearch = errors.New("enter a 2 to 200 character query, supported matching mode and complete filters; similar names require at least three letters")

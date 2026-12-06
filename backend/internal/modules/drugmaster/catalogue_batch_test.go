@@ -140,6 +140,35 @@ func TestOutletCatalogueBatchBoundsDoNotDependOnSourceReadAvailability(t *testin
 	require.ErrorIs(t, source.WithCatalogueProducts(t.Context(), ids[:100], consumer), stockproduct.ErrUnavailable)
 }
 
+func TestOutletCatalogueBatchComposesWithReferenceGuardOnOneConnection(t *testing.T) {
+	s := newStack(t)
+	source := catalogueBatch(t, s)
+	_, ids := catalogueBatchFixture(t, s, 2, "template-batch-retained-frame")
+	require.NoError(t, s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
+		pool, err := tx.DB()
+		if err == nil {
+			pool.SetMaxOpenConns(1)
+			pool.SetMaxIdleConns(1)
+		}
+		return err
+	}))
+	type callerKey struct{}
+	ctx, cancel := context.WithTimeout(context.WithValue(t.Context(), callerKey{}, "TEST caller context"), 5*time.Second)
+	defer cancel()
+	checked := false
+	require.NoError(t, source.WithCatalogueProducts(ctx, ids, func(frame context.Context, rows []stockproduct.CatalogueProduct) error {
+		require.Equal(t, "TEST caller context", frame.Value(callerKey{}))
+		return drugmaster.New().StockProducts(s.db).WithCurrentStockProduct(frame, rows[0].VersionID, func(inner context.Context, ref stockproduct.Reference) error {
+			checked = true
+			require.Equal(t, "TEST caller context", inner.Value(callerKey{}))
+			require.Equal(t, rows[0].VersionID, ref.VersionID)
+			require.Equal(t, rows[0].FormulationVersionID, ref.FormulationVersionID)
+			return nil
+		})
+	}))
+	require.True(t, checked)
+}
+
 func TestOutletCatalogueBatchRejectsInvalidBoundsAndAnyMissingAnchor(t *testing.T) {
 	s := newStack(t)
 	source := catalogueBatch(t, s)

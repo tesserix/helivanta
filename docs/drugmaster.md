@@ -255,6 +255,11 @@ local code match.
 PR #2080; the interface declaration alone is not implemented or runtime-accepted
 template functionality. The existing single-product/search port remains intact.
 
+Use the existing command-level stock-reference guard when an already-adopted
+item's retained identity is sufficient. The batch port supplies full published
+pack/formulation projections for bounded acquisition such as bulk adoption;
+it is not a requirement to re-adopt branded items for a generic template.
+
 The batch callback receives every current active published pack in the caller's
 input order, or is not called. Empty, oversized, duplicate, missing, stale,
 staged or inactive selections fail as ineligible. Source infrastructure failure
@@ -262,6 +267,8 @@ is unavailable, never an empty successful result. Consumer errors are preserved.
 Resolve the set under one source transaction/publication hold and keep that hold
 until the consuming owner has committed; nesting one source connection per line
 is not an implementation of this contract.
+The callback receives the retained source context; nested reference checks must
+use that context so they share its connection and publication boundary.
 
 The caller must authorize its own scope before lookup, then reauthorize and
 verify its pinned local product and formulation versions through its commit.

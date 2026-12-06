@@ -49,6 +49,7 @@ func catalogueImportRoutes(s *platform.Router, h *catalogueHandlers, files *atta
 	s.PUT("/catalogue/imports/:batch", PermCatalogueWrite, owner.putSourceIntent)
 	s.GET("/catalogue/imports/:batch", PermCatalogueRead, owner.getSourceIntent)
 	s.PUT("/catalogue/imports/:batch/source", PermCatalogueWrite, owner.uploadSource)
+	s.POST("/catalogue/imports/:batch/source/retry/:attempt", PermCatalogueWrite, owner.retrySource)
 }
 
 func catalogueImportID(c *gin.Context) (uuid.UUID, bool) {

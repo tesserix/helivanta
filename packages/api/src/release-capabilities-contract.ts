@@ -351,6 +351,7 @@ export const releasePanels = [
   { key: "pharmacy.low_stock.overview", capability: "pharmacy_low_stock" },
   { key: "staff.sign_in.invitations", capability: "staff_login_invitations" },
   { key: "pharmacy.setup_readiness", capability: "pharmacy_setup" },
+  { key: "pharmacy.low_stock.consumption", capability: "pharmacy_reports" },
 ] as const;
 const identifier = z
   .string()

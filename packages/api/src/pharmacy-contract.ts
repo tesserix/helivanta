@@ -1355,3 +1355,37 @@ export const outletSetupReadinessSchema = z
       .max(3),
   })
   .strict();
+
+export const pharmacyConsumptionEvidenceSchema = z
+  .object({
+    product: pharmacyReorderProductSchema,
+    from_date: z.string().date("Use a full valid date."),
+    through_date: z.string().date("Use a full valid date."),
+    local_date: z.string().date("Use a full valid date."),
+    time_zone: z.string().min(1).max(100, "Use at most 100 characters."),
+    observed_at: z
+      .string()
+      .datetime({ offset: true, message: "Use a valid date and time with a timezone." }),
+    window_start_at: z
+      .string()
+      .datetime({ offset: true, message: "Use a valid date and time with a timezone." }),
+    window_end_at: z
+      .string()
+      .datetime({ offset: true, message: "Use a valid date and time with a timezone." }),
+    sale_units: z.string().regex(new RegExp("^(0|[1-9][0-9]*)$"), "Use the required format."),
+    customer_return_units: z
+      .string()
+      .regex(new RegExp("^(0|[1-9][0-9]*)$"), "Use the required format."),
+    supplier_dispatch_units: z
+      .string()
+      .regex(new RegExp("^(0|[1-9][0-9]*)$"), "Use the required format."),
+    movement_count: z.number().int().min(0).max(9007199254740991),
+  })
+  .strict();
+
+export const pharmacyConsumptionWindowSchema = z
+  .object({
+    from: z.string().date("Use a full valid date."),
+    through: z.string().date("Use a full valid date."),
+  })
+  .strict();

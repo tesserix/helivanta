@@ -9,6 +9,8 @@ import {
   pharmacyReorderLevelReceiptSchema,
   pharmacyReorderProductSchema,
   pharmacyLowStockOverviewSchema,
+  pharmacyConsumptionEvidenceSchema,
+  pharmacyConsumptionWindowSchema,
 } from "./pharmacy-contract";
 
 export type PharmacyOverviewStock = z.infer<typeof pharmacyOverviewStockSchema>;
@@ -17,6 +19,8 @@ export type PharmacyReorderLevelReceipt = z.infer<typeof pharmacyReorderLevelRec
 export type PharmacyLowStockProduct = z.infer<typeof pharmacyLowStockProductSchema>;
 export type PharmacyReorderProduct = z.infer<typeof pharmacyReorderProductSchema>;
 export type PharmacyLowStockOverview = z.infer<typeof pharmacyLowStockOverviewSchema>;
+export type PharmacyConsumptionEvidence = z.infer<typeof pharmacyConsumptionEvidenceSchema>;
+export type PharmacyConsumptionWindow = z.infer<typeof pharmacyConsumptionWindowSchema>;
 const id = z.string().guid();
 const pageSchema = z.object({
   data: z.array(pharmacyLowStockProductSchema).max(200),
@@ -92,6 +96,52 @@ function request(scope: PharmacyScope, signal?: AbortSignal): RequestInit {
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     cache: "no-store",
   };
+}
+
+export async function readConsumptionEvidence(
+  scope: PharmacyScope,
+  product: string,
+  window: PharmacyConsumptionWindow,
+  signal?: AbortSignal,
+) {
+  const query = new URLSearchParams(pharmacyConsumptionWindowSchema.parse(window));
+  const row = pharmacyConsumptionEvidenceSchema.parse(
+    await apiFetch(
+      `${pharmacyRoot(scope)}/catalogue/reorder-products/${id.parse(product)}/consumption?${query}`,
+      request(scope, signal),
+    ),
+  );
+  if (row.product.outlet_id !== scope.outletId || row.product.id !== product)
+    throw new Error("Recorded consumption does not match the selected product scope.");
+  verifyLowStockObservation(row);
+  const dates = new Intl.DateTimeFormat("en-CA", { timeZone: row.time_zone });
+  const times = new Intl.DateTimeFormat("en-GB", {
+    timeZone: row.time_zone,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+  const start = new Date(row.window_start_at);
+  const end = new Date(row.window_end_at);
+  const observed = Date.parse(row.observed_at);
+  const nextDate = new Date(Date.parse(`${window.through}T00:00:00Z`) + 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  if (
+    row.from_date !== window.from ||
+    row.through_date !== window.through ||
+    row.through_date > row.local_date ||
+    start.getTime() > end.getTime() ||
+    end.getTime() > observed ||
+    dates.format(start) !== row.from_date ||
+    times.format(start) !== "00:00:00" ||
+    (row.through_date === row.local_date
+      ? end.getTime() !== observed
+      : dates.format(end) !== nextDate || times.format(end) !== "00:00:00")
+  )
+    throw new Error("Recorded consumption period could not be verified. Refresh the evidence.");
+  return row;
 }
 function productRoot(scope: PharmacyScope, product: string) {
   return `${pharmacyRoot(scope)}/catalogue/products/${id.parse(product)}`;

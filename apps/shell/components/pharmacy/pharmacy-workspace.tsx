@@ -7,6 +7,7 @@ import {
   ApiError,
   countryProfile,
   capabilityForPage,
+  capabilityForPanel,
   useApiQuery,
   useApiPagedQuery,
   usePermissions,
@@ -483,8 +484,15 @@ function OutletPharmacy({
             <LowStockOverview scope={scope} />
             <LowStockPanel
               key={subject}
+              subject={subject}
               scope={scope}
               canConfigure={access.data?.level === "editor" && can("pharmacy.catalogue.write")}
+              canReviewConsumption={
+                !release.isTransitioning &&
+                !release.isLoading &&
+                !release.error &&
+                release.available(capabilityForPanel("pharmacy.low_stock.consumption"))
+              }
             />
           </div>
         ) : (

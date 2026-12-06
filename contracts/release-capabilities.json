@@ -6736,6 +6736,11 @@
       "method": "GET",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/operating-readiness",
       "capability": "pharmacy_setup"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/reorder-products/:id/consumption",
+      "capability": "pharmacy_reports"
     }
   ],
   "pages": [
@@ -7272,6 +7277,10 @@
     {
       "key": "pharmacy.setup_readiness",
       "capability": "pharmacy_setup"
+    },
+    {
+      "key": "pharmacy.low_stock.consumption",
+      "capability": "pharmacy_reports"
     }
   ],
   "models": {

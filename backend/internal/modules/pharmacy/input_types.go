@@ -878,3 +878,23 @@ type OutletSetupReadiness struct {
 	Checks                 []OutletSetupCheck `json:"checks" binding:"required,min=3,max=3,dive"`
 	NextSteps              []string           `json:"next_steps" binding:"required,min=1,max=3,dive,required,oneof=complete_business_profile review_licence_evidence obtain_current_professional_authority contact_setup_manager"`
 }
+
+type ConsumptionEvidence struct {
+	Product               ReorderProduct `json:"product"`
+	FromDate              string         `json:"from_date"`
+	ThroughDate           string         `json:"through_date"`
+	LocalDate             string         `json:"local_date"`
+	TimeZone              string         `json:"time_zone" binding:"required,min=1,max=100"`
+	ObservedAt            string         `json:"observed_at"`
+	WindowStartAt         string         `json:"window_start_at"`
+	WindowEndAt           string         `json:"window_end_at"`
+	SaleUnits             string         `json:"sale_units"`
+	CustomerReturnUnits   string         `json:"customer_return_units"`
+	SupplierDispatchUnits string         `json:"supplier_dispatch_units"`
+	MovementCount         int64          `json:"movement_count" binding:"min=0,max=9007199254740991"`
+}
+
+type ConsumptionWindow struct {
+	From    string `json:"from"`
+	Through string `json:"through"`
+}

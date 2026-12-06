@@ -63,6 +63,7 @@ func reorderRoutes(s *platform.Router, h *catalogueHandlers) {
 	platform.ListRoute(s, "/stock/low-products", PermStockRead, h.listLowStock)
 	platform.ListRoute(s, "/catalogue/reorder-products", PermStockRead, h.listReorderProducts)
 	s.GET("/catalogue/reorder-products/:id", PermStockRead, h.getReorderProduct)
+	s.GET("/catalogue/reorder-products/:id/consumption", PermStockRead, h.getConsumptionEvidence)
 	s.GET("/stock/low-products/overview", PermStockRead, h.getLowStockOverview)
 }
 

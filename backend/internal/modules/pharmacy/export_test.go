@@ -110,3 +110,5 @@ func SetTallyMapEntries(t interface{ Cleanup(func()) }, n int) {
 
 // LowStockSource exposes the owner query for hosted capacity plan diagnostics.
 var LowStockSource = lowStockSource
+
+var ConsumptionTotalsSQL = consumptionTotalsSQL

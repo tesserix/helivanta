@@ -253,6 +253,9 @@ export {
   readReorderLevel,
   readReorderReceipt,
   saveReorderLevel,
+  readConsumptionEvidence,
+  type PharmacyConsumptionEvidence,
+  type PharmacyConsumptionWindow,
   type PharmacyOverviewStock,
   type PharmacyLowStockProduct,
   type PharmacyReorderLevelInput,
@@ -312,7 +315,10 @@ export {
   pharmacyStocktakeDecisionInputSchema,
   pharmacyStocktakeStartInputSchema,
 } from "./pharmacy-contract";
-export { pharmacyReorderLevelInputSchema } from "./pharmacy-contract";
+export {
+  pharmacyReorderLevelInputSchema,
+  pharmacyConsumptionWindowSchema,
+} from "./pharmacy-contract";
 
 export * from "./pharmacy-actor";
 export * from "./pharmacy-setup-readiness";

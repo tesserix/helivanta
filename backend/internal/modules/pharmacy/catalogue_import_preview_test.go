@@ -1,13 +1,16 @@
 package pharmacy_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"sync/atomic"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	pharmacy "github.com/tesserix/helivanta/internal/modules/pharmacy" //nolint:depguard // own module public input and receipt models under test
+	"github.com/tesserix/helivanta/pkg/authz"
 	"gorm.io/gorm"
 )
 
@@ -62,4 +65,39 @@ func TestCatalogueImportPreviewRetainsCleanSourceLineageAndMappedRows(t *testing
 		return nil
 	}))
 	require.Equal(t, version, s.progress(t)["source_version"])
+}
+
+type cataloguePreviewAuthority struct{ withdrawn atomic.Bool }
+
+func (a *cataloguePreviewAuthority) Resolve(_ context.Context, _, _ string) (authz.PermissionSet, error) {
+	if a.withdrawn.Load() {
+		return authz.NewPermissionSet(pharmacy.PermCatalogueRead, pharmacy.PermAccessManage), nil
+	}
+	return authz.NewPermissionSet(pharmacy.PermCatalogueRead, pharmacy.PermCatalogueWrite, pharmacy.PermAccessManage), nil
+}
+
+func TestCatalogueImportPreviewRechecksIAMAfterReadingPrivateSource(t *testing.T) {
+	authority := &cataloguePreviewAuthority{}
+	s := newCatalogueSourceScenarioWithResolver(t, authority)
+	status, err := s.processor(t, "stream: OK\x00").Process(t.Context(), s.input)
+	require.NoError(t, err)
+	require.Equal(t, "available", status)
+	id := uuid.Must(uuid.NewV7())
+	path := s.path + "/previews/" + id.String()
+	body := fmt.Sprintf(`{"source_version":%.0f,"expected_preview_version":0,"sheet_name":"","columns":[{"header":"Code","field":"local_code"},{"header":"Label","field":"brand_name"}]}`, s.progress(t)["source_version"])
+	s.cloud.AfterReleasedRead(func() { authority.withdrawn.Store(true) })
+	denied := do(s.r, "PUT", path, "editor", body)
+	require.Equal(t, 403, denied.Code, denied.Body.String())
+	require.NotContains(t, denied.Body.String(), "TEST private item")
+	require.NoError(t, catalogueTx(t, s.db, func(tx *gorm.DB) error {
+		var count int64
+		if err := tx.Table("pharmacy_catalogue_import_previews").Count(&count).Error; err != nil {
+			return err
+		}
+		require.Zero(t, count)
+		return nil
+	}))
+	authority.withdrawn.Store(false)
+	retried := do(s.r, "PUT", path, "editor", body)
+	require.Equal(t, 201, retried.Code, retried.Body.String())
 }

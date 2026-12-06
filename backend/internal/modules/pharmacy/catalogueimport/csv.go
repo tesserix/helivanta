@@ -6,9 +6,27 @@ import (
 	"crypto/sha256"
 	"encoding/csv"
 	"encoding/hex"
+	"errors"
+	"fmt"
 	"io"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
+
+const (
+	maxFileBytes   = 5 * 1024 * 1024
+	maxRows        = 10000
+	maxColumns     = 64
+	maxHeaderBytes = 256
+	maxCellBytes   = 4096
+)
+
+// ErrInvalidSource identifies an unreadable or ambiguous catalogue source.
+var ErrInvalidSource = errors.New("invalid catalogue import source")
+
+// ErrSourceLimit identifies a source exceeding a supported parser bound.
+var ErrSourceLimit = errors.New("catalogue import source exceeds supported limits")
 
 // Cell retains source text without inferring medicine identity or units.
 type Cell struct {
@@ -39,6 +57,12 @@ type Source struct {
 
 // ParseCSV reads source text without interpreting numbers or expressions.
 func ParseCSV(input []byte) (Source, error) {
+	if len(input) > maxFileBytes {
+		return Source{}, ErrSourceLimit
+	}
+	if len(input) == 0 || !utf8.Valid(input) {
+		return Source{}, ErrInvalidSource
+	}
 	digest := sha256.Sum256(input)
 	source := Source{SHA256: hex.EncodeToString(digest[:])}
 	data := bytes.TrimPrefix(input, []byte{0xef, 0xbb, 0xbf})
@@ -46,24 +70,62 @@ func ParseCSV(input []byte) (Source, error) {
 	reader.FieldsPerRecord = -1
 	headers, err := reader.Read()
 	if err != nil {
-		return Source{}, err
+		return Source{}, fmt.Errorf("%w: invalid CSV header", ErrInvalidSource)
 	}
-	for _, header := range headers {
-		source.Headers = append(source.Headers, strings.TrimSpace(header))
+	headerRow, _ := reader.FieldPos(0)
+	if headerRow != 1 {
+		return Source{}, fmt.Errorf("%w: headers must be on the first row", ErrInvalidSource)
+	}
+	if len(headers) > maxColumns {
+		return Source{}, ErrSourceLimit
+	}
+	for _, raw := range headers {
+		header := strings.TrimSpace(raw)
+		if len(header) > maxHeaderBytes {
+			return Source{}, ErrSourceLimit
+		}
+		if header == "" || strings.ContainsFunc(header, unicode.IsControl) {
+			return Source{}, fmt.Errorf("%w: blank or invalid header", ErrInvalidSource)
+		}
+		for _, prior := range source.Headers {
+			if strings.EqualFold(prior, header) {
+				return Source{}, fmt.Errorf("%w: duplicate header", ErrInvalidSource)
+			}
+		}
+		source.Headers = append(source.Headers, header)
 	}
 	for {
 		start := reader.InputOffset()
 		record, err := reader.Read()
 		source.IgnoredBlankRows += blankPrefix(data[start:reader.InputOffset()])
+		if len(source.Rows)+source.IgnoredBlankRows > maxRows {
+			return Source{}, ErrSourceLimit
+		}
 		if err == io.EOF {
 			return source, nil
 		}
 		if err != nil {
-			return Source{}, err
+			return Source{}, fmt.Errorf("%w: invalid CSV record", ErrInvalidSource)
+		}
+		if len(source.Rows)+source.IgnoredBlankRows >= maxRows || len(record) > maxColumns {
+			return Source{}, ErrSourceLimit
 		}
 		rowNumber, _ := reader.FieldPos(0)
 		row := Row{SourceRow: rowNumber}
-		for _, value := range record {
+		if len(record) != len(source.Headers) {
+			row.Issues = append(row.Issues, Issue{Code: "column_count"})
+		}
+		for index, value := range record {
+			if len(value) > maxCellBytes {
+				return Source{}, ErrSourceLimit
+			}
+			if strings.ContainsFunc(value, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t' }) {
+				row.Issues = append(row.Issues, Issue{Code: "invalid_text", Column: index + 1})
+			}
+			significant := strings.TrimLeftFunc(value, func(r rune) bool { return unicode.IsSpace(r) || r == '\ufeff' })
+			if len(significant) > 0 && strings.ContainsRune("=+-@", rune(significant[0])) {
+				row.Issues = append(row.Issues, Issue{Code: "formula_cell", Column: index + 1})
+			}
 			row.Cells = append(row.Cells, Cell{Text: value, Kind: "text"})
 		}
 		source.Rows = append(source.Rows, row)

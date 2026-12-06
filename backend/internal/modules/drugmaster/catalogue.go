@@ -2,6 +2,7 @@ package drugmaster
 
 import (
 	"context"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -20,8 +21,15 @@ const catalogueQuery = `SELECT p.product_id,p.version_id,p.formulation_id,f.id A
  ORDER BY x.valid_from DESC,fr.sequence DESC LIMIT 1) f ON true `
 
 func catalogueProducts(tx *gorm.DB, predicate string, args ...any) ([]stockproduct.CatalogueProduct, error) {
+	return catalogueProductsWithLimit(tx, 21, predicate, args...)
+}
+
+func catalogueProductsWithLimit(tx *gorm.DB, limit int, predicate string, args ...any) ([]stockproduct.CatalogueProduct, error) {
+	if limit < 1 || limit > stockproduct.CatalogueBatchLimit {
+		return nil, stockproduct.ErrIneligible
+	}
 	rows := []stockproduct.CatalogueProduct{}
-	if err := tx.Raw(catalogueQuery+predicate+` LIMIT 21`, args...).Scan(&rows).Error; err != nil {
+	if err := tx.Raw(catalogueQuery+predicate+` LIMIT `+strconv.Itoa(limit), args...).Scan(&rows).Error; err != nil {
 		return nil, err
 	}
 	forms := []Formulation{}

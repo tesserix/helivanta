@@ -44,6 +44,9 @@ jobs:
       - name: Actual owner HTTP persistence, replay, scope and concurrency
         working-directory: backend
         run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueTemplate(Revision|Concurrent|GenericSource)'
+      - name: Preserve existing pharmacy purpose and hospital authority seals
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^Test(StocktakeHospitalAuthorityIntegrityRejectsDrift|ReorderScopeReplayConcurrencyAndHistory)$'
   template-owner-input:
     runs-on: ubuntu-latest
     timeout-minutes: 20

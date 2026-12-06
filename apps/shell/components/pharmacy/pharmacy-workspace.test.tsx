@@ -301,6 +301,17 @@ it("lets outlet readers recover stocktake outcomes without access-management per
   ).toBe(false);
 });
 
+it("keeps the dedicated recovery page visible when an outlet has no retained stocktakes", async () => {
+  const fetcher = mockPharmacy("reader");
+  renderWorkspace("stocktake-recovery");
+  expect(await screen.findByText("No retained stocktakes for this outlet.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Refresh stocktakes" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Start stocktake" })).not.toBeInTheDocument();
+  expect(
+    fetcher.mock.calls.some(([url]) => /\/lines|register\.csv|\/stock\/positions/.test(url)),
+  ).toBe(false);
+});
+
 it("shows private catalogue identity and clears rows when switching outlet", async () => {
   const fetcher = mockPharmacy();
   const { user } = renderWorkspace("catalogue");

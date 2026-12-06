@@ -5,8 +5,10 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/tesserix/helivanta/internal/modules/pharmacy/catalogueimport"
@@ -81,5 +83,63 @@ func TestXLSXRetainsTextNumericLexemesAndFormulaConcernsWithoutCachedValues(t *t
 	digest := sha256.Sum256(input)
 	if source.SHA256 != hex.EncodeToString(digest[:]) {
 		t.Fatal("file digest changed")
+	}
+}
+
+func TestXLSXRejectsUnsafeOrAmbiguousSourcesWithoutPartialData(t *testing.T) {
+	tests := []struct {
+		name   string
+		change func(map[string]string)
+		sheet  string
+		want   error
+	}{
+		{name: "external relationship", change: func(p map[string]string) {
+			p["xl/_rels/workbook.xml.rels"] = strings.Replace(p["xl/_rels/workbook.xml.rels"], "</Relationships>", `<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.invalid/private" TargetMode="External"/></Relationships>`, 1)
+		}, want: catalogueimport.ErrInvalidSource},
+		{name: "macro", change: func(p map[string]string) { p["xl/vbaProject.bin"] = "TEST" }, want: catalogueimport.ErrInvalidSource},
+		{name: "duplicate headers", change: func(p map[string]string) {
+			p["xl/worksheets/sheet1.xml"] = strings.Replace(p["xl/worksheets/sheet1.xml"], "<t>Label</t>", "<t>local CODE</t>", 1)
+		}, want: catalogueimport.ErrInvalidSource},
+		{name: "header formula", change: func(p map[string]string) {
+			p["xl/worksheets/sheet1.xml"] = strings.Replace(p["xl/worksheets/sheet1.xml"], `<c r="A1" t="inlineStr"><is><t>Local code</t></is></c>`, `<c r="A1" t="str"><f>CONCAT("Local"," code")</f><v>Local code</v></c>`, 1)
+		}, want: catalogueimport.ErrInvalidSource},
+		{name: "missing sheet", sheet: "Other", want: catalogueimport.ErrInvalidSource},
+		{name: "path traversal", change: func(p map[string]string) { p["../private.xml"] = "TEST" }, want: catalogueimport.ErrInvalidSource},
+		{name: "control text", change: func(p map[string]string) {
+			p["xl/sharedStrings.xml"] = strings.Replace(p["xl/sharedStrings.xml"], "000123", "TEST_x0001_CODE", 1)
+		}, want: nil},
+		{name: "cell bound", change: func(p map[string]string) {
+			p["xl/sharedStrings.xml"] = strings.Replace(p["xl/sharedStrings.xml"], "000123", strings.Repeat("x", 4097), 1)
+		}, want: catalogueimport.ErrSourceLimit},
+		{name: "column bound", change: func(p map[string]string) {
+			p["xl/worksheets/sheet1.xml"] = strings.Replace(p["xl/worksheets/sheet1.xml"], "</row>", `<c r="BM1" t="inlineStr"><is><t>Over bound</t></is></c></row>`, 1)
+		}, want: catalogueimport.ErrSourceLimit},
+		{name: "row bound", change: func(p map[string]string) {
+			p["xl/worksheets/sheet1.xml"] = strings.Replace(p["xl/worksheets/sheet1.xml"], "</sheetData>", `<row r="10002"><c r="A10002" t="inlineStr"><is><t>Over bound</t></is></c></row></sheetData>`, 1)
+		}, want: catalogueimport.ErrSourceLimit},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			parts := workbookParts()
+			if tt.change != nil {
+				tt.change(parts)
+			}
+			source, err := catalogueimport.ParseXLSX(zipWorkbook(t, parts), tt.sheet)
+			if tt.want == nil {
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(source.Rows[0].Issues, []catalogueimport.Issue{{Code: "invalid_text", Column: 1}}) {
+					t.Fatalf("invalid text concern missing: %#v", source.Rows[0].Issues)
+				}
+				return
+			}
+			if !errors.Is(err, tt.want) {
+				t.Fatalf("error=%v want=%v", err, tt.want)
+			}
+			if !reflect.DeepEqual(source, catalogueimport.Source{}) {
+				t.Fatal("invalid workbook returned partial data")
+			}
+		})
 	}
 }

@@ -138,9 +138,9 @@ The first real owner HTTP assertion is now prepared; hosted red evidence must
 precede implementation. Future UI/header selection remains unverified.
 
 
-Hosted source-SDK continuation 47706135289 on de431ed5 is fully green, including
+Hosted source-SDK continuation 47706135289 on de431799 is fully green, including
 source/preview/Global API regressions, generated contracts and existing authority
-seals. The new column projection's real HTTP assertion in 47706807027 on 6871317b
+seals. The new column projection's real HTTP assertion in 47706807027 on 687d3795
 reproduces expected 200/actual 404. Candidate implementation reuses available-source
 and private-byte validation with staging, refreshes current read authority after
 I/O, rechecks source/outlet scope and audits before disclosure. No migration is
@@ -149,3 +149,9 @@ assertions and two SDK happy paths first failed before implementation. All 42
 focused source/transport/column-schema/client cases pass, along with no-emit
 TypeScript and scoped ESLint. Exact-head owner validation, generated route inventory
 and unreleased classification remain pending; column discovery is not yet accepted.
+
+
+Source inspection caught that the first read-helper refactor (4518c8f9) omitted
+the existing binding conversion before staging. Restore that conversion unchanged
+before relying on hosted results. The full SDK suite now passes 2,288 tests; Go
+owner validation remains hosted-only and pending on the corrected head.

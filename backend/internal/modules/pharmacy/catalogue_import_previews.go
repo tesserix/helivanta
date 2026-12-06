@@ -163,6 +163,10 @@ func (h *catalogueImportHandlers) putPreview(c *gin.Context) {
 		catalogueImportError(c, err)
 		return
 	}
+	bindings := make([]catalogueimport.ColumnBinding, len(input.Columns))
+	for i, binding := range input.Columns {
+		bindings[i] = catalogueimport.ColumnBinding{Header: binding.Header, Field: binding.Field}
+	}
 	staged, err := catalogueimport.StageSource(source, bindings)
 	if err != nil {
 		respond.Error(c, 400, "invalid_catalogue_mapping", "Choose source columns for a valid local-code mapping.")

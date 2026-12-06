@@ -5,12 +5,14 @@ import {
   prepareLicenceEvidence,
   recordPharmacyLicence,
   retryLicenceEvidence,
+  reviewPharmacyLicence,
   submitLicenceEvidence,
   type PharmacyLicenceEvidence,
 } from "./pharmacy-licences";
 
 vi.mock("./client", () => ({ apiFetch: vi.fn(), apiFetchResponse: vi.fn() }));
 const scope = {
+  subject: "synthetic-licence-reviewer",
   tenantId: "11111111-1111-1111-1111-111111111111",
   pharmacyId: "019a1b62-0000-7000-8000-000000000001",
   outletId: "019a1b62-0000-7000-8000-000000000002",
@@ -47,6 +49,43 @@ const evidence: PharmacyLicenceEvidence = {
 beforeEach(() => vi.clearAllMocks());
 
 describe("private pharmacy licence commands", () => {
+  it("pins licence review to the current tenant and reviewer account", async () => {
+    vi.mocked(apiFetch).mockResolvedValue({
+      ...fields,
+      id: licence,
+      outlet_id: scope.outletId,
+      entered_by: "TEST-author",
+      created_at: "2026-11-01T00:00:00Z",
+      decision: "approved",
+      decision_reason: "TEST checked the retained image",
+      reviewed_by: scope.subject,
+      reviewed_at: "2026-11-01T00:01:00Z",
+      reviewed_evidence_file_id: fileID,
+    });
+    await reviewPharmacyLicence(scope, licence, {
+      decision: "approved",
+      reason: "TEST checked the retained image",
+    });
+    const [url, request] = vi.mocked(apiFetch).mock.calls[0]!;
+    expect(url).toBe(
+      `/pharmacy/pharmacies/${scope.pharmacyId}/outlets/${scope.outletId}/licences/${licence}/review`,
+    );
+    expect(request?.method).toBe("POST");
+    expect(new Headers(request?.headers).get("X-Helivanta-Expected-Tenant")).toBe(scope.tenantId);
+    expect(new Headers(request?.headers).get("X-Helivanta-Expected-Subject")).toBe(scope.subject);
+  });
+
+  it("refuses licence review without a valid expected account before making a request", async () => {
+    for (const invalid of [
+      { ...scope, subject: "" },
+      { ...scope, tenantId: "unverified" },
+    ])
+      await expect(
+        reviewPharmacyLicence(invalid, licence, { decision: "approved", reason: "TEST reason" }),
+      ).rejects.toThrow();
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
   it("rejects a declaration receipt for another outlet", async () => {
     vi.mocked(apiFetch).mockResolvedValue({
       ...fields,

@@ -172,3 +172,30 @@ instruction before the Tally handler runs. Align the expected text with that
 actual shared contract; retain 409, error-code, no-created-map, no-preview-binding
 and subsequent valid-session assertions. Focused hosted tax/ledger validation
 remains required. No live finance action or local Go test was performed.
+
+## Recipient routing verified; next native failures
+
+Native run 47690558911 on dd264c3d completed runtime startup and advanced beyond
+the former Staff setup 404. Both later reviewer journeys still failed; signup
+lost-response recovery passed. Sanitized browser source coordinates identify the
+shared seeded picker at retail-reviewer.spec.ts:668 and the expected-tenant race
+assertion at retail-licence-recovery.spec.ts:208. No raw browser logs, recipient
+proofs, sessions or identity values were exported.
+
+Tracing the latter reveals `reviewPharmacyLicence` sent neither expected-account
+header. New SDK and UI assertions reproduced the missing header. The command now
+requires PharmacyActorScope, validates the expected account before a request and
+uses the shared pharmacyActorHeaders helper. The licence UI supplies its explicit
+current subject. This preserves backend tenant/outlet authorization and the native
+race assertions. Ten SDK tests and six licence-panel tests pass after the fix;
+API, Shell and E2E no-emit typechecks, changed API/Shell ESLint and full E2E lint
+passed. The first attempted root ESLint invocation was unavailable; reran through
+the E2E package's installed lint command. No local application/build was started.
+
+The seeded picker expected `TEST Retail Integration`, a name never created by
+its setup. It now creates an explicitly synthetic independent organization and
+employer through the signed-in account's ordinary scoped Global API endpoints,
+selects that exact verified name, and checks that account identity and permissions
+remain unchanged. It does not submit an appointment. The fixed fixture and native
+race still require hosted execution. Neither this correction nor a partial native
+run closes the full Domain 01 acceptance matrix.

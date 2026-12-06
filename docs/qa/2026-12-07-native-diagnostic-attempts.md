@@ -321,3 +321,20 @@ a module`. Resolve the Git root through read-only Git discovery instead of
 import.meta in the CommonJS-transformed test helper. The next workflow discovers
 all three native suites before spending time building its isolated runtime.
 No product signup/MFA policy or existing assertions are changed by this correction.
+
+
+## Dependency-free policy selector
+
+Run [47713598923](https://github.com/tesserix/helivanta/actions/runs/47713598923)
+on `8c169e2a` stopped at runtime-policy: the selector regression imported the
+Playwright diagnostic module before the dependency-install job. Its actual log
+reports `ERR_MODULE_NOT_FOUND` for `@playwright/test`. No runtime or browser
+assertions executed.
+
+Extracted the unchanged title selector into a dependency-free TypeScript module
+used by both the observer and policy test. Source matching includes that module.
+The redirected regression first failed on the absent module; after extraction
+27 diagnostic/evidence tests passed on Node 24.11.1. E2E TypeScript no-emit,
+ESLint and static discovery of both signup recovery cases pass. No local app,
+build, database, browser or container was started. Hosted native acceptance and
+Domain 01/02 completion remain pending.

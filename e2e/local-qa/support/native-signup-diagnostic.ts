@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { test, type Page, type Response } from "@playwright/test";
 
-type CaseName = "signup_loss" | "email_proof_loss";
+import { nativeSignupCase } from "./native-signup-case.ts";
 type Phase =
   | "started"
   | "signup_commit_lost"
@@ -21,13 +21,6 @@ type Phase =
   | "ordinary_credentials_submitted"
   | "failed";
 const origin = "http://helivanta.localhost:4301";
-export function nativeSignupCase(title: string): CaseName | null {
-  return title.startsWith("RET01-02B:")
-    ? "email_proof_loss"
-    : title.startsWith("RET01-02A:")
-      ? "signup_loss"
-      : null;
-}
 function currentCase() {
   return nativeSignupCase(test.info().title);
 }
@@ -39,6 +32,7 @@ function sourceMatches() {
     "e2e/local-qa/retail-signup-recovery.spec.ts",
     "e2e/local-qa/support/retail-owner.ts",
     "e2e/local-qa/support/native-signup-diagnostic.ts",
+    "e2e/local-qa/support/native-signup-case.ts",
   ];
   try {
     const root = execFileSync("git", ["rev-parse", "--show-toplevel"], {

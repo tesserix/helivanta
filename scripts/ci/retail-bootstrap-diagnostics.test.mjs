@@ -322,7 +322,7 @@ test("signup diagnostics do not hide a source mismatch or grow with repeated pol
 
 test("both actual native signup story titles select their own diagnostic case", async () => {
   const { nativeSignupCase } =
-    await import("../../e2e/local-qa/support/native-signup-diagnostic.ts");
+    await import("../../e2e/local-qa/support/native-signup-case.ts");
   assert.equal(
     nativeSignupCase(
       "RET01-02A: a lost committed signup response recovers the original retail workspace",

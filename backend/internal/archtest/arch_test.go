@@ -451,6 +451,8 @@ func TestNoTenantMembershipAllowlist(t *testing.T) {
 // tenant has enough rows, which is #816. Adding an entry here is a
 // decision a reviewer sees.
 var unpaginatedGETAllowlist = map[string]string{
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command":                                    "One immutable template command receipt; discovery and revision history use cursor pagination.",
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command/sources":                            "One exact template revision snapshot with at most 100 ordered requirements; not a source catalogue or history collection.",
 	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/operating-readiness":                                                                 "one scoped setup assessment: exactly three typed checks and at most three permission-filtered next steps; no embedded collection",
 	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/barcodes/:gtin":                                                            "Exact outlet GTIN lookup returns one product, never a collection (#1688).",
 	"GET /practitioners/:practitioner/registrations/:registration/source-reconciliations/:reconciliation/withdrawals/:withdrawal":            "one immutable source-reconciliation withdrawal receipt within the exact practitioner/registration/reconciliation path",

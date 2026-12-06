@@ -53,6 +53,9 @@ jobs:
       - name: Actual owner HTTP persistence, replay, scope and concurrency
         working-directory: backend
         run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueTemplate(Revision|Concurrent|GenericSource|Calendar|History|List|Snapshot|Lookups)'
+      - name: Singleton receipts and paginated collection registration
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/archtest -run '^TestEveryCollectionGETIsPaginated$'
       - name: Preserve existing pharmacy purpose and hospital authority seals
         working-directory: backend
         run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^Test(StocktakeHospitalAuthorityIntegrityRejectsDrift|ReorderScopeReplayConcurrencyAndHistory)$'

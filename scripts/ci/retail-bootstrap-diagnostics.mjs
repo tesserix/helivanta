@@ -199,6 +199,17 @@ const evidencePhases = new Set([
   "application_readiness",
   "browser",
 ]);
+const browserSources = new Set([
+  "e2e/local-qa/support/retail-owner.ts",
+  "e2e/local-qa/support/retail-reviewer.ts",
+  "e2e/local-qa/support/retail-api-restart.ts",
+  "e2e/local-qa/retail-reviewer.spec.ts",
+  "e2e/local-qa/retail-licence-recovery.spec.ts",
+  "e2e/local-qa/retail-signup-recovery.spec.ts",
+  "e2e/tests/support/login.ts",
+  "e2e/tests/support/sign-out.ts",
+  "e2e/tests/support/pharmacy-counter.ts",
+]);
 export function summarizeEvidence(log = "") {
   const text = typeof log === "string" ? log.slice(-2 * 1024 * 1024) : "";
   let phase = "unknown";
@@ -211,5 +222,17 @@ export function summarizeEvidence(log = "") {
   )) {
     if (Number(match[1]) <= 255) browserExitCode = Number(match[1]);
   }
-  return { ...summarizeBootstrap(text), phase, browserExitCode };
+  const browserLocations = [];
+  const seen = new Set();
+  for (const match of text.matchAll(
+    /(?:^|[(/\s])(e2e\/(?:local-qa|tests)\/(?:support\/)?[a-z-]+(?:\.spec)?\.ts):([1-9][0-9]{0,4}):([1-9][0-9]{0,4})(?=[)\s]|$)/gm,
+  )) {
+    const [, source, line, column] = match;
+    const key = `${source}:${line}:${column}`;
+    if (browserSources.has(source) && !seen.has(key) && browserLocations.length < 16) {
+      browserLocations.push({ source, line: Number(line), column: Number(column) });
+      seen.add(key);
+    }
+  }
+  return { ...summarizeBootstrap(text), phase, browserExitCode, browserLocations };
 }

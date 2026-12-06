@@ -210,3 +210,18 @@ workflow result alone does not establish the running cluster revision.
 The broader local policy invocation passed 45 tests; five existing Compose-config
 checks could not execute because the Docker executable is absent (`ENOENT`). No
 local runtime or build was started. These checks remain assigned to hosted CI.
+
+Native retry [47666183395](https://github.com/tesserix/helivanta/actions/runs/47666183395)
+passed startup but its reviewer browser exited 1. The safe artifact now establishes
+phase `browser` and `browser_timeout`; it does not identify the failed assertion.
+Licence recovery did not execute in this older serial workflow. Retained summaries
+show API/identity services running and healthy identity-owner/provisioner. Add only
+allowlisted repository source coordinates from browser stacks to future summaries:
+fixed source names plus bounded line/column numbers, no messages or private paths.
+The new test first failed on missing coordinates; all 20 focused tests then passed.
+The independent-suite retry is run 47667940976 at revision `7e0d5ae6`.
+
+Read-only production inspection after release 47667691915 still observed application
+image revision `a9332c8d` on API/Global API/Shell, each 2/2 ready and available. Kargo
+was Healthy/Ready/Verified. Do not describe the workflow-only revision `73d41cfe`
+as a newly running application image.

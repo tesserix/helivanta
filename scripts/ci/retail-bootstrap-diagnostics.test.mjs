@@ -204,3 +204,20 @@ test("evidence stages distinguish provider, application and browser failures wit
     null,
   );
 });
+
+test("browser failure coordinates retain only known source names and bounded numbers", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const report = summarizeEvidence(`TimeoutError: PRIVATE-SELECTOR
+    at completeNativeRetailOutlet (/PRIVATE-WORKSPACE/e2e/local-qa/support/retail-owner.ts:107:15)
+    at /PRIVATE-WORKSPACE/e2e/local-qa/retail-reviewer.spec.ts:654:3
+    at /PRIVATE-WORKSPACE/e2e/local-qa/support/retail-owner.ts:107:15
+    at /PRIVATE-WORKSPACE/e2e/local-qa/support/private-token.ts:99:1
+    at /PRIVATE-WORKSPACE/e2e/local-qa/support/retail-owner.ts:99999999999:1
+PRIVATE-RESPONSE`);
+  assert.deepEqual(report.browserLocations, [
+    { source: "e2e/local-qa/support/retail-owner.ts", line: 107, column: 15 },
+    { source: "e2e/local-qa/retail-reviewer.spec.ts", line: 654, column: 3 },
+  ]);
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+  assert.deepEqual(summarizeEvidence("PRIVATE").browserLocations, []);
+});

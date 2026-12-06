@@ -91,7 +91,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Source intent and progress wire boundaries
-        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-catalogue-import-contract.test.ts src/pharmacy-catalogue-import-preview.test.ts
+        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-catalogue-import-contract.test.ts src/pharmacy-catalogue-import-preview.test.ts src/pharmacy-catalogue-preview-client.test.ts
       - name: Canonical contract parity and SDK static checks
         run: |
           node scripts/generate-pharmacy-contract.mjs --check

@@ -34,4 +34,13 @@ type CatalogueSource interface {
 	WithCatalogueProduct(context.Context, uuid.UUID, func(context.Context, CatalogueProduct) error) error
 }
 
+// CatalogueBatchSource resolves 1–100 distinct version IDs under one publication
+// boundary. The callback receives every current active pack in input order, or
+// is not called. It must commit before returning; nested per-pack holds are not
+// a substitute for this bounded source operation.
+type CatalogueBatchSource interface {
+	CatalogueSource
+	WithCatalogueProducts(context.Context, []uuid.UUID, func(context.Context, []CatalogueProduct) error) error
+}
+
 var ErrInvalidSearch = errors.New("enter a 2 to 200 character query, supported matching mode and complete filters; similar names require at least three letters")

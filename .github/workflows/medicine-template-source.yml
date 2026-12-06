@@ -1,0 +1,26 @@
+name: Medicine template source boundary
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - backend/internal/modules/drugmaster/catalogue*
+      - backend/pkg/stockproduct/**
+      - .github/workflows/medicine-template-source.yml
+permissions:
+  contents: read
+concurrency:
+  group: medicine-template-source-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  batch-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Bounded batch, one source connection and real publication exclusion
+        working-directory: backend
+        run: go test -race -v -count=1 -timeout 25m ./internal/modules/drugmaster -run '^TestOutletCatalogueBatch'

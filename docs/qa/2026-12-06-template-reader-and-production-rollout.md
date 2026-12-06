@@ -271,3 +271,167 @@ all classifications, scope and remaining acceptance obligations; regenerated the
 inventory. All 15 inventory tests and the exact CI `--check` passed locally. The
 stronger `--require-classified` command correctly still fails on 1,224 unclassified
 surfaces; no employment-enforcement activation is claimed or attempted.
+
+## Durable import source-intent development branch
+
+Production `719f3a10` was verified at 2/2 ready/available for API, Global API and
+Shell, with the migration job successful and Kargo Healthy/Ready/Verified. Native
+run 47667940976 passed RET01-02A's real committed-response-loss browser case, but
+reviewer and licence-restart suites failed; the overall run remains failed. Its
+artifact reports signup recovery separately and does not close RET01-02B–F or the
+review/licence acceptance. Runtime-image/source binding and cleanup evidence must
+still be assessed before claiming the whole acceptance layer.
+
+`feat/catalogue-import-batch-owner` develops the first durable batch owner. This
+branch is not merged/deployed and does not yet provide complete import, source
+upload/scan, mapping, validation, sign-off, row effects or reconciliation. The new
+`0084_pharmacy_catalogue_import_batches` migration is a candidate only; no live
+application of it is authorized or attempted by this work.
+
+The corrected hosted red baseline 47671087748 reached real PostgreSQL and failed
+on missing routes (expected 201/503, actual 404). The earlier run 47670650738 failed
+on an incorrect test-helper name and is not the feature red baseline. New owner
+code creates immutable actor/intent-bound source metadata and an original receipt,
+recovers identical commands, audits authorized metadata reads/replays, rejects
+rebound file IDs and scopes everything to the verified outlet. It adds no stock,
+medicine approval, clinical policy, professional grant or financial effect. Its
+schema validates existing authority seals before extending the purpose inventory.
+
+All 17 new SDK contract tests first failed on absent schemas, then passed using
+Node 24 after canonical regeneration. Added hosted owner tests for concurrency,
+scope, immutable history and failed-audit rollback/refusal, plus HTTP tests for
+bounds, Unicode, invalid UTF-8, duplicate keys and supplied authority. These Go
+checks remain pending. No local Go build/test, app, database or container runtime
+was started. Ran gofmt, canonical generator/check, Prettier and git diff --check.
+
+Owner job 146152958514 in run 47671974212 passed all 25 source HTTP input cases
+and six real PostgreSQL owner cases under the race detector: original receipt,
+actor/scope conflicts, four concurrent commands, absent processor, failed-audit
+rollback/disclosure refusal and immutable/private records. The SDK job correctly
+caught ESLint's no-control-regex rule in the new filename blacklist. Replaced it
+in the canonical model with the equivalent positive character ranges, preserving
+C0/C1 and slash/backslash rejection; all 17 SDK tests, SDK lint, format and full
+SDK type/generator checks then passed locally on Node 24.
+
+The next hosted layer additionally exercises real owner persistence through Global
+API, stale tenant/subject headers, immutable-command conflict, current reader and
+foreign denial; it also checks existing template text normalization, authority
+seals and scoped Go lint. The shared JavaScript-compatible trimming implementation
+now has a general catalogue name, with unchanged behavior. Source intent PUT is
+classified `unreleased`; retained metadata GET is `baseline` with its existing
+permission/outlet/audit checks. No capability eligibility, desired provider value,
+pilot target, page or professional authority changes. Contract documentation is
+regenerated only in hosted Actions; its initial diff is expected and will be
+retained before committing the canonical generated reference outputs.
+
+Run 47673017727 passed the SDK's 17 contract tests plus lint/format/type/generator
+checks. Its owner job passed the real Global API stale-account, role/scope,
+replay/conflict tests and both existing authority-seal regressions, alongside the
+owner/HTTP cases. Scoped Go lint found only the known redundant byte-slice type;
+the one-line main correction is now incorporated into this branch. Contractdocs
+generation and `-check` succeeded; the final committed-diff check failed as expected.
+Downloaded its three allowlisted reference files and committed only their generated
+2-route/1-migration delta. Release classification generator `--check` then passed.
+
+Inventory regeneration correctly refused whole-file source drift. Inspected the
+catalogue.go delta against 719f3a10: only the separate source-handler registration.
+Verified module.go's complete delta is only the new embed and migration entry.
+Refreshed their existing source pins with those reasons, preserving all existing
+classifications and runtime obligations; new import surfaces remain unclassified.
+The regenerated ledger reports 1,390 surfaces and 1,226 unclassified. All 15
+inventory mechanism tests passed and the exact inventory `--check` passed. This
+is not employment, professional-policy, import-role or live-activation acceptance.
+
+## Source upload admission candidate
+
+Hosted red baseline 47680794969 reached the source cases and failed at the absent
+upload route (expected 202/400, actual 404), while the earlier intent cases passed.
+The development branch now adds the unreleased raw source upload route. It reads
+only the declared size plus one byte, binds exact SHA-256 and canonical MIME, and
+uses the owner's passive CSV or complete-workbook shape inspection before storage.
+Each source uses the catalogue_import namespace and immutable tenant/outlet/batch/
+file tuple; the first attempted upload date is retained for object-key recovery.
+Confirmed uploaded_at is recorded only after verified storage. Pending/error states
+publish no available worksheet list and never imply a clean scan or item creation.
+
+The candidate migration adds source progress, immutable admission receipts and
+immutable versioned progress history with forced RLS and purpose boundaries. Existing
+batch source bytes and interpretation metadata cannot be overwritten. Source scan
+admission and its minimal ID-only outbox event share one transaction. Same-body
+concurrent uploads recover one original admission; a failed queue commit can recover
+an already stored quarantine object without replacing bytes. Tests additionally
+cover grant withdrawal during storage and normal multi-sheet Excelize workbooks.
+These new Go checks are pending. Worker processing/subscription, scan retry/release,
+preview/mapping, accepted IAM import-duty bindings, review, row commands and UI are
+still missing. No new migration or source upload route is on production main.
+
+The two progress fields were added through contracts/pharmacy.json and regenerated.
+The SDK first rejected their absence from the canonical schema, then all 17 tests
+passed with nullable worksheet names and a bounded monotonic source version. Actual
+worksheet names are bounded and validated by the owner parser and database. Ran
+canonical generator/check, Prettier, gofmt -s and git diff --check. No local app,
+database/container or Go build/test was started. Hosted reference regeneration and
+updated source review fingerprints remain necessary before this candidate is ready.
+
+Source upload validation 47686167947 passed owner/HTTP/Global API, existing authority
+seal regressions, scoped Go lint and all SDK checks. The implementation's early
+compile runs caught a data-only package declaration and the parser's byte-slice
+signature; corrected those without local Go builds. Its first real DB run correctly
+refused the new state audit without resource IDs; added generated IDs bound to the
+immutable batch, preserving generic audit and compound state/admission keys.
+
+All six upload cases passed: one admission/original intent, invalid bytes/formats/
+actors before storage, concurrent admission, normal multi-sheet workbook inspection,
+recovery of stored bytes after queue rollback, and grant withdrawal during storage.
+The generated references were downloaded from its allowlisted artifact. They add
+one locked upload route, the new ID-only event and the changed candidate migration
+hash. Refreshed only module.go's two source pins after checking its exact additive
+publication delta from 1ef3f740. Ledger regeneration and check passed at 1,391 surfaces,
+1,227 unclassified; no new role classification/runtime acceptance was claimed.
+
+Contractdocs generation/check passed; its committed-diff failure was expected before
+retaining those outputs. No worker or file release has run for this new source
+workflow. Candidate 0084 and all new source upload code remain unmerged/undeployed.
+
+
+## Source import stack integration, 7 December
+
+Integrated current main354f74ea into source candidate90eacb5b in a separate clean
+review worktree. Git merged without conflicts; no source/import contract or SQL
+was manually changed. Main's licence UX fixes, QA evidence and native recovery
+cases are preserved. Existing dirty SDK edits in the preview checkout are untouched.
+Import owner run47715140415 on child789257dd passed the source/worker/retry/preview
+assertions, source-column IAM/outlet withdrawal, unavailable/changed private bytes,
+10,000-row staging and Global API source-intent tests; actual job146289542752
+logs were inspected. This is hosted fixture evidence, not a live import or SLO.
+The refreshed source and child stack need new focused hosted checks and final
+review. Candidate migrations0084/0085 have not been applied or approved for
+production; import mutation classification remains unreleased.
+
+
+### Upload IAM admission regression
+
+Review of catalogue_import_source.go found that the final transaction rechecks
+the outlet grant after external quarantine storage, but does not refresh IAM/session
+authority as the child preview and source-header paths do. The uploaded bytes are
+private; the hazard is admitting their scan after catalogue-write authority was
+withdrawn or unavailable. Added a test-only fixture with current permission and
+outage changes exactly after quarantine storage. Both cases require refusal, no
+scan outbox admission and retained upload-pending state; restoration retries the
+same private object once and creates one original admission. No IAM bypass,
+production policy, SQL migration or scanner verdict changes accompany this red
+regression. Hosted execution is required; no local Go build/test/runtime ran.
+
+
+Hosted red47717326640/job146296570612 on494f4070 reproduced both upload-IAM
+failures: expected403/503, actual202 after quarantine write. The owner step
+compiled and reached the actual tests; this is not a cache or loader failure.
+Added the existing authn/authz refresh pattern after storage and before the scan
+admission transaction. The outlet grant remains rechecked under its existing
+lock. A refused request leaves the source upload-pending and the private object
+recoverable; no scan admission or fabricated release is returned. The recovery
+test keeps counting quarantine writes after authority restoration, so an extra
+physical upload cannot be hidden by disabling the injection callback.
+No migration/input/event/API schema or professional rule changed. Only gofmt and
+diff checks ran locally; hosted validation on the refreshed child includes the
+source and preview paths.

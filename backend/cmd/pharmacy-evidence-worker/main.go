@@ -81,6 +81,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	sourceProcessor, err := pharmacy.NewCatalogueSourceProcessor(ctx, db, files, scanner)
+	if err != nil {
+		return err
+	}
 	startup, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	c, err := client.DialContext(startup, client.Options{HostPort: cfg.TemporalAddress, Namespace: cfg.TemporalNamespace, Logger: slog.Default()})
@@ -93,6 +97,8 @@ func run() error {
 	w.RegisterActivityWithOptions(processor.ProcessActivity, activity.RegisterOptions{Name: pharmacy.PrescriptionImageActivityName})
 	w.RegisterWorkflowWithOptions(pharmacy.LicenceEvidenceWorkflow, workflow.RegisterOptions{Name: pharmacy.LicenceEvidenceWorkflowName})
 	w.RegisterActivityWithOptions(licenceProcessor.ProcessActivity, activity.RegisterOptions{Name: pharmacy.LicenceEvidenceActivityName})
+	w.RegisterWorkflowWithOptions(pharmacy.CatalogueSourceWorkflow, workflow.RegisterOptions{Name: pharmacy.CatalogueSourceWorkflowName})
+	w.RegisterActivityWithOptions(sourceProcessor.ProcessActivity, activity.RegisterOptions{Name: pharmacy.CatalogueSourceActivityName})
 	if err := w.Start(); err != nil {
 		return errors.New("private pharmacy evidence workflow worker unavailable")
 	}

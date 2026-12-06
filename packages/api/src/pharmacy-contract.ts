@@ -1508,3 +1508,89 @@ export const pharmacyCatalogueTemplateSnapshotSchema = z
     items: z.array(pharmacyCatalogueTemplateLineSnapshotSchema).min(1).max(100),
   })
   .strict();
+
+export const pharmacyCatalogueImportSourceInputSchema = z
+  .object({
+    file_id: identifier,
+    filename: z
+      .string()
+      .trim()
+      .min(1)
+      .max(180, "Use at most 180 characters.")
+      .regex(
+        new RegExp("^[\\x20-\\x2e\\x30-\\x5b\\x5d-\\x7e\\u00a0-\\uffff]+$"),
+        "Use the required format.",
+      ),
+    content_type: z.enum([
+      "text/csv",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ]),
+    size: z.number().int().min(1).max(5242880),
+    sha256: z
+      .string()
+      .min(64)
+      .max(64, "Use at most 64 characters.")
+      .regex(new RegExp("^[a-f0-9]{64}$"), "Use the required format."),
+  })
+  .strict();
+
+export const pharmacyCatalogueImportBatchSourceSchema = z
+  .object({
+    id: identifier,
+    outlet_id: identifier,
+    file_id: identifier,
+    filename: z
+      .string()
+      .trim()
+      .min(1)
+      .max(180, "Use at most 180 characters.")
+      .regex(
+        new RegExp("^[\\x20-\\x2e\\x30-\\x5b\\x5d-\\x7e\\u00a0-\\uffff]+$"),
+        "Use the required format.",
+      ),
+    content_type: z.enum([
+      "text/csv",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ]),
+    size: z.number().int().min(1).max(5242880),
+    sha256: z
+      .string()
+      .min(64)
+      .max(64, "Use at most 64 characters.")
+      .regex(new RegExp("^[a-f0-9]{64}$"), "Use the required format."),
+    source_status: z.enum([
+      "upload_pending",
+      "scan_pending",
+      "available",
+      "rejected",
+      "scan_error",
+    ]),
+    scan_attempt: z.number().int().min(1).max(9007199254740991),
+    actor_subject: z.string().min(1).max(200, "Use at most 200 characters."),
+    created_at: z
+      .string()
+      .datetime({ offset: true, message: "Use a valid date and time with a timezone." }),
+    updated_at: z
+      .string()
+      .datetime({ offset: true, message: "Use a valid date and time with a timezone." }),
+    uploaded_at: z
+      .string()
+      .datetime({ offset: true, message: "Use a valid date and time with a timezone." })
+      .nullable(),
+    scanned_at: z
+      .string()
+      .datetime({ offset: true, message: "Use a valid date and time with a timezone." })
+      .nullable(),
+    failure_code: z
+      .enum([
+        "unsupported_content",
+        "malware_detected",
+        "scanner_unavailable",
+        "storage_unavailable",
+        "integrity_mismatch",
+      ])
+      .nullable(),
+    source_version: z.number().int().min(1).max(9007199254740991),
+    sheet_names: z.array(z.string()).max(16).nullable(),
+  })
+  .strict();

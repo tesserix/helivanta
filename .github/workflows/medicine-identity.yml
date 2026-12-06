@@ -5,7 +5,14 @@ on:
       target:
         description: Focused owner correction or the complete medicine slice
         type: choice
-        options: [all, template-owner, template-contract, catalogue-import-input]
+        options:
+          [
+            all,
+            template-owner,
+            template-contract,
+            catalogue-import-input,
+            catalogue-import-owner,
+          ]
         default: all
   pull_request:
     paths:
@@ -24,6 +31,10 @@ on:
       - "packages/api/src/pharmacy-templates*"
       - "backend/internal/modules/pharmacy/catalogue_template*"
       - "backend/internal/modules/pharmacy/catalogueimport/**"
+      - "backend/internal/modules/pharmacy/catalogue_import*"
+      - "backend/internal/modules/pharmacy/catalogue_input_text.go"
+      - "backend/internal/globalapi/catalogue_import*"
+      - "packages/api/src/pharmacy-catalogue-import*"
       - "backend/pkg/attachments/**"
       - "packages/api/src/stock-product-contract*"
       - "packages/api/package.json"
@@ -49,7 +60,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   catalogue-import-input:
-    if: github.event_name != 'workflow_dispatch' || (inputs.target != 'template-owner' && inputs.target != 'template-contract')
+    if: github.event_name != 'workflow_dispatch' || (inputs.target == 'all' || inputs.target == 'catalogue-import-input')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -67,8 +78,67 @@ jobs:
       - name: Fuzz untrusted CSV framing and extraction bounds
         working-directory: backend
         run: go test -run '^$' -fuzz '^FuzzCSVReturnsOnlyBoundedSourcesOrNoPartialData$' -fuzztime=10s -parallel=2 ./internal/modules/pharmacy/catalogueimport
+  catalogue-import-contract:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Source intent and progress wire boundaries
+        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-catalogue-import-contract.test.ts
+      - name: Canonical contract parity and SDK static checks
+        run: |
+          node scripts/generate-pharmacy-contract.mjs --check
+          pnpm --filter @helivanta/api lint
+          pnpm --filter @helivanta/api format:check
+          pnpm --filter @helivanta/api type-check
+  catalogue-import-lint:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Scoped importer owner and Global API lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a
+        with:
+          install-mode: goinstall
+          version: v2.14.0
+          working-directory: backend
+          args: --timeout=10m ./internal/modules/pharmacy/... ./internal/globalapi/...
+  catalogue-import-owner:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Durable catalogue source intent and account isolation
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogue(Import.*|TemplateHTTPInput)$'
+      - name: Real owner source intent through the Global API
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/globalapi -run '^TestCatalogueImportSourceIntentThroughGlobalAPI$'
+      - name: Catalogue source event privacy and bounded route registration
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/archtest -run '^Test(EventPayloadPHI(FieldsAreAllowlisted|AllowlistIsPinnedExactly)|EveryCollectionGETIsPaginated)$'
+      - name: Preserve existing pharmacy purpose and hospital authority seals
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^Test(StocktakeHospitalAuthorityIntegrityRejectsDrift|ReorderScopeReplayConcurrencyAndHistory)$'
   template-revisions:
-    if: github.event_name != 'workflow_dispatch' || (inputs.target != 'catalogue-import-input' && inputs.target != 'template-contract')
+    if: github.event_name != 'workflow_dispatch' || (inputs.target == 'all' || inputs.target == 'template-owner')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -172,7 +242,7 @@ jobs:
       - name: Source reference wire models
         run: go test -race -v -count=1 ./pkg/stockproduct
   contract-docs:
-    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all'
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:

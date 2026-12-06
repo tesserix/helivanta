@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -27,8 +25,8 @@ func (in *CatalogueTemplateInput) UnmarshalJSON(data []byte) error {
 	if err != nil || date.Format(time.DateOnly) != decoded.EffectiveFrom {
 		return errors.New("template effective_from must be a valid calendar date")
 	}
-	decoded.Name = trimCatalogueTemplateText(decoded.Name)
-	decoded.Reason = trimCatalogueTemplateText(decoded.Reason)
+	decoded.Name = trimCatalogueText(decoded.Name)
+	decoded.Reason = trimCatalogueText(decoded.Reason)
 	texts := []string{decoded.Name, decoded.Reason}
 	for i := range decoded.Lines {
 		line := &decoded.Lines[i]
@@ -40,7 +38,7 @@ func (in *CatalogueTemplateInput) UnmarshalJSON(data []byte) error {
 				return errors.New("template identities must be UUIDv7 records")
 			}
 		}
-		line.UnitOfIssue = trimCatalogueTemplateText(line.UnitOfIssue)
+		line.UnitOfIssue = trimCatalogueText(line.UnitOfIssue)
 		texts = append(texts, line.UnitOfIssue)
 	}
 	for _, value := range texts {
@@ -52,11 +50,4 @@ func (in *CatalogueTemplateInput) UnmarshalJSON(data []byte) error {
 	}
 	*in = CatalogueTemplateInput(decoded)
 	return nil
-}
-
-func trimCatalogueTemplateText(value string) string {
-	// Match the generated JavaScript trim contract: BOM is whitespace, NEL is not.
-	return strings.TrimFunc(value, func(r rune) bool {
-		return r == '\ufeff' || (r != '\u0085' && unicode.IsSpace(r))
-	})
 }

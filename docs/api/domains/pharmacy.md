@@ -2634,3 +2634,76 @@ Migration `0080_pharmacy_ward_indents` follows main's prescription evidence migr
 `0079`; live migration and release remain separately approved operator actions.
 Ward-stock indents, in-charge approval, substitution and MIS remain outside slice 1.
 See the [design](../../superpowers/specs/2026-11-26-ward-indents-design.md).
+
+## Catalogue import source intents — development candidate (#619)
+
+PharmaConnect's durable batch branch registers `PUT` and `GET` at
+`/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch`.
+Canonical request/receipt types are `CatalogueImportSourceInput` and
+`CatalogueImportBatchSource` in `contracts/pharmacy.json`. The PUT captures an
+immutable source intent and original receipt under a UUIDv7 batch/file identity;
+identical actor/intent retries recover it, while changed or rebound intent conflicts.
+No source bytes or storage URLs are returned. Metadata reads/replays require the
+current account, permission and exact outlet and fail closed if audit fails.
+
+The candidate uses existing catalogue permission/object-scope checks for source
+metadata preparation; this does not establish accepted IAM import-duty bindings or
+professional classification/review authority. Those remain required before import
+activation. New source creation is `unreleased`. Retained metadata GET is `baseline`
+availability with its independent authorization/audit checks. No feature eligibility,
+provider value, clinical decision, medicine master, stock or financial record changes.
+
+Candidate migration `0084_pharmacy_catalogue_import_batches` adds immutable private
+source metadata with forced RLS, audit and guarded purpose policies; it verifies the
+existing authority seals before extending their inventory. It is not approved or
+applied in production. Reusable mapping persistence, matching,
+qualified review, sign-off, resumable row effects and UI workflow remain required
+by [MI-10–15 and the proposed batch contract](../../superpowers/specs/2026-12-05-medicine-identity-formulary.md).
+Hosted owner/Global API checks are evidence for the tested candidate only.
+
+The same candidate now implements unreleased `PUT .../catalogue/imports/:batch/source`
+with bounded binary CSV/XLSX content matching the immutable size/SHA-256/MIME intent.
+It inspects the complete passive source shape before storing private quarantine
+bytes, then reauthorizes before committing scan admission and its ID-only outbox
+request. A queue failure retains an attempted-upload watermark and can recover the
+same stored bytes; it does not assert confirmed upload or clean scan. Admission
+receipts and versioned progress history are immutable, and the original source
+intent receipt remains recoverable independently of current processing progress.
+The source version is bounded/monotonic; worksheet names remain unavailable until
+scan-clean progress. Actor conflicts, concurrent upload, queue rollback, withdrawal
+during storage and normal multi-sheet workbooks have hosted protocol/DB tests.
+
+`helivanta.in.pharmacy.catalogue_source_scan_requested.v1` carries only outlet,
+batch/file references and scan attempt; its data-only canonical Go type is in the
+owning module's contract package. No filename, rows, checksum or storage path is
+published. The candidate subscribes through the existing evidence worker and starts
+an attempt/scoped Temporal workflow; broker acknowledgement requires an accepted,
+matching execution. The restricted worker re-inspects exact generation/size/hash
+and passive format, requires a clean antivirus verdict, and records immutable
+released-object/scanner provenance before publishing available progress. Malware
+and changed bytes are rejected; scanner/storage failures retain bounded codes.
+Identical completion/failure replay does not invent another source transition.
+
+Unreleased `POST .../catalogue/imports/:batch/source/retry/:attempt` accepts no body,
+reauthorizes current outlet write scope, and admits only the exact next attempt
+following scan error or an expired pending admission. Each admission lasts 45
+minutes by the database clock. Expired work cannot publish completion; an expired
+pending source remains recoverable through an explicit new attempt. The attempt's
+actor-bound original receipt, state/history and ID-only outbox request commit
+atomically. Repeated commands recover that receipt; other actors cannot adopt it,
+and skipped attempts or terminal clean/rejected sources conflict. A new retry does
+not replace the source file or assert a clean verdict.
+
+Hosted candidate `6cb52512` passed worker/retry, Global API, existing authority-seal,
+lint and SDK contract checks; generated docs were retrieved from that run and
+committed. The expiry regression first reproduced a late available result on
+`b0020258`; the database-clock fence, storage-crossing expiry and six-request duplicate retry race passed in hosted run `47691607672` on `aef7e37a`.
+Actual worker deployment, real scanner service acceptance and all further import
+stages remain open. This remains an off-main candidate, not an enabled import.
+
+After quarantine storage and before admitting a scan request, upload refreshes
+the session and current `pharmacy.catalogue.write` permission. Withdrawal returns
+403 and an unavailable authority returns503; the existing locked transaction also
+rechecks outlet authority. Refusal leaves no scan admission and does not release
+private bytes. After authority is restored, retry the same intent/upload to recover
+the original object; do not create a replacement batch for an uncertain result.

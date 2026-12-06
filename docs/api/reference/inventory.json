@@ -5580,6 +5580,42 @@
         },
         {
           "method": "POST",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source/retry/:attempt",
+          "permission": "pharmacy.catalogue.write",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source",
+          "permission": "pharmacy.catalogue.write",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch",
+          "permission": "pharmacy.catalogue.write",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "POST",
           "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/products/:id/category/:declaration/review",
           "permission": "pharmacy.category.review",
           "authentication_required": true,
@@ -7406,6 +7442,8 @@
         }
       ],
       "publishes": [
+        "helivanta.in.pharmacy.catalogue_source_scan_requested.v1",
+        "helivanta.in.pharmacy.catalogue_source_changed.v1",
         "helivanta.in.pharmacy.ward_indent_raised.v1",
         "helivanta.in.pharmacy.ward_indent_closed.v1",
         "helivanta.in.pharmacy.supplier_credit_changed.v1",
@@ -7444,6 +7482,11 @@
         {
           "name": "pharmacy-licence-evidence-scan",
           "subject": "helivanta.in.pharmacy.licence_evidence_scan_requested.v1",
+          "after_commit": true
+        },
+        {
+          "name": "pharmacy-catalogue-source-scan",
+          "subject": "helivanta.in.pharmacy.catalogue_source_scan_requested.v1",
           "after_commit": true
         },
         {
@@ -8242,6 +8285,16 @@
           "sql_sha256": "47c0599052fefb8d88fdd3c6de193a9c9b2c8d97b32c1aaea5f8bf922042f884",
           "creates_tables": [
             "pharmacy_catalogue_template_heads"
+          ]
+        },
+        {
+          "id": "0084_pharmacy_catalogue_import_batches",
+          "sql_sha256": "d6f920cf0cbfb80c02a0e1a8bf22d06f20589d58fa38bf16975db69adcd5f3bf",
+          "creates_tables": [
+            "pharmacy_catalogue_import_batches",
+            "pharmacy_catalogue_import_source_state",
+            "pharmacy_catalogue_import_source_history",
+            "pharmacy_catalogue_import_scan_admissions"
           ]
         }
       ]

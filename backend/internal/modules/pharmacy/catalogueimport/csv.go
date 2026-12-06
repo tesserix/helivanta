@@ -66,6 +66,9 @@ func ParseCSV(input []byte) (Source, error) {
 	digest := sha256.Sum256(input)
 	source := Source{SHA256: hex.EncodeToString(digest[:])}
 	data := bytes.TrimPrefix(input, []byte{0xef, 0xbb, 0xbf})
+	if err := checkCSVShape(data); err != nil {
+		return Source{}, err
+	}
 	reader := csv.NewReader(bytes.NewReader(data))
 	reader.FieldsPerRecord = -1
 	headers, err := reader.Read()
@@ -148,4 +151,44 @@ func blankPrefix(data []byte) int {
 		break
 	}
 	return count
+}
+
+// The standard reader allocates field indexes before checking their count.
+// Bound framing first; encoding/csv still validates the actual CSV grammar.
+func checkCSVShape(data []byte) error {
+	quoted := false
+	columns, records, fieldBytes := 1, 0, 0
+	for index, value := range data {
+		if value == '"' {
+			quoted = !quoted
+		}
+		if !quoted {
+			switch value {
+			case ',':
+				columns++
+				fieldBytes = 0
+				if columns > maxColumns {
+					return ErrSourceLimit
+				}
+				continue
+			case '\n':
+				records++
+				columns = 1
+				fieldBytes = 0
+				if records > maxRows+1 {
+					return ErrSourceLimit
+				}
+				continue
+			case '\r':
+				if index+1 < len(data) && data[index+1] == '\n' {
+					continue
+				}
+			}
+		}
+		fieldBytes++
+		if fieldBytes > 2*maxCellBytes+2 {
+			return ErrSourceLimit
+		}
+	}
+	return nil
 }

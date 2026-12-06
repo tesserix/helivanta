@@ -657,3 +657,46 @@ component evidence. Browser, keyboard/mobile and native identity acceptance for
 this editor and downstream template application remain unexecuted. No clinical
 approval, professional authority, formulary activation, stock issue or prescribing
 consumer is established by recording this administrative configuration.
+
+### CSV source extraction foundation for #619
+
+PharmaConnect's internal `catalogueimport` parser extracts untrusted RFC 4180
+comma-separated UTF-8 input. The technical bounds are 5 MiB of original bytes,
+10,000 data/ignored blank records, 64 columns, 256 bytes per trimmed header and
+4,096 decoded bytes per cell. The data-row limit accommodates the original
+2,000–6,000 item onboarding range; the separate 5,000-row persistence/performance
+acceptance is still required. The parser does not infer a locale delimiter.
+
+Headers must start on the first physical source line and be nonempty, free of
+control characters and unique under trimmed case-insensitive comparison. A UTF-8
+BOM is accepted only as a file prefix. Values retain source text and a `text`
+kind: no numeric, medicine, price, tax, schedule, pack or unit interpretation.
+The standard CSV reader normalizes embedded CRLF to LF; the retained SHA-256
+binds the exact original file bytes, including BOM and original line endings.
+Quoted separators, doubled quotes and multiline values retain their meaning.
+Each extracted record retains its original physical starting line; ignored
+completely blank records are counted explicitly for later reconciliation.
+
+Ragged rows, formula-like cells and invalid control characters remain visible
+as row issues with fixed codes and column positions, without evaluating content
+or silently dropping a source record. Size/encoding/header/quoting failures
+return no partial source and no private cell/header text in error messages.
+Mapping/preview must retain every source row and report explicit exclusions;
+a row issue is not permission to match, approve or commit it.
+
+A framing guard checks column, record and encoded-cell budgets before the
+standard reader can allocate field tables. A rejected 5 MiB delimiter storm has
+a 16 MiB allocation budget; quoted 4,096-byte values remain supported even when
+doubled quotes or CRLF use up to 8,194 encoded field bytes. Standard CSV decoding
+still owns quoting/record validity. Hosted race tests, boundary cases, fuzzing
+and allocation measurement verify this trust boundary independently of service
+or database fixtures.
+
+This is an internal source-extraction foundation, with no HTTP registration,
+file storage/release, tenant authority, stage/commit effect or public wire DTO.
+The eventual caller must authorize/audit private source access in the verified
+account and exact outlet, retain the original private file and digest, and use
+canonical generated models at the API boundary. XLSX extraction, reusable
+mapping, staging, source matching, qualified review/sign-off, per-row commit,
+retry/recovery, private reports and downstream reconciliation remain required
+under the unchanged full #619 scope. No import availability is activated.

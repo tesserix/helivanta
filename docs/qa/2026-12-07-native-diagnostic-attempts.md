@@ -152,3 +152,23 @@ All 13 focused source snapshot, runtime-policy and evidence Node tests then pass
 Updated hosted Compose configuration assertions check label/linker propagation;
 those configuration checks, hosted TypeScript/lint and native acceptance remain
 required. No local app, database, container runtime or Go build/test was started.
+
+## Broader source/contract checks
+
+PR #2098's medicine run 47691607672 passes the source worker/retry/expiry/race,
+Global API and pharmacy authority-seal checks on aef7e37a. Its pack-selection job
+stopped at the authority source ledger because all nine MFA route reviews still
+pinned the pre-dd264c3d go.mod bytes. Verified each old hash matches that exact
+pre-pin file. The sole module change is 6efe75c7cc57 to 5d42f58382dc; the upstream
+diff adds the already reviewed local Staff routing/contact guard, mail origin,
+tests and QA note. Staff client, MFA recovery provider, authentication, store and
+service sources remain unchanged. Re-reviewed those dependency references and
+regenerated the inventory without changing classifications or remaining gates.
+All 15 inventory-script tests and generation/check passed locally.
+
+Interstate run 47691607626 retained one stale test message assertion: the shared
+pharmacy principal now returns `session_changed` with the current account refresh
+instruction before the Tally handler runs. Align the expected text with that
+actual shared contract; retain 409, error-code, no-created-map, no-preview-binding
+and subsequent valid-session assertions. Focused hosted tax/ledger validation
+remains required. No live finance action or local Go test was performed.

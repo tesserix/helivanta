@@ -133,8 +133,9 @@ func TestSupplierReferenceAdmissionStorageUsesOnlyTheAdmittedPurpose(t *testing.
 					return err
 				}
 				require.Equal(t, tc.visible, count)
-				accepted, _, err := supplierorder.Decide(source, supplierorder.SupplierOrderDecisionInput{ExpectedVersion: source.Version, Decision: "accept", Reason: "TEST forbidden acceptance from reference operation"}, admitted, time.Now().UTC())
+				accepted, _, err := supplierorder.Decide(source, supplierorder.SupplierOrderDecisionInput{ExpectedVersion: source.Version, Decision: "approve", Reason: "TEST forbidden acceptance from reference operation"}, admitted, time.Now().UTC())
 				require.NoError(t, err)
+				require.Equal(t, "accepted", accepted.Status)
 				require.NoError(t, tx.Exec("SAVEPOINT reference_forbidden_acceptance").Error)
 				refusal := supply.TestSavePurchaseOrder(tx, supply.TestLocalPurchaseOrder{Order: accepted}, actor.Subject, &actor.StaffID, nil)
 				require.Error(t, refusal, "reference operations must not accept source orders")

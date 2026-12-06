@@ -2656,7 +2656,7 @@ provider value, clinical decision, medicine master, stock or financial record ch
 Candidate migration `0084_pharmacy_catalogue_import_batches` adds immutable private
 source metadata with forced RLS, audit and guarded purpose policies; it verifies the
 existing authority seals before extending their inventory. It is not approved or
-applied in production. The complete upload/scan, reusable mapping, matching,
+applied in production. Reusable mapping persistence, matching,
 qualified review, sign-off, resumable row effects and UI workflow remain required
 by [MI-10–15 and the proposed batch contract](../../superpowers/specs/2026-12-05-medicine-identity-formulary.md).
 Hosted owner/Global API checks are evidence for the tested candidate only.
@@ -2676,5 +2676,27 @@ during storage and normal multi-sheet workbooks have hosted protocol/DB tests.
 `helivanta.in.pharmacy.catalogue_source_scan_requested.v1` carries only outlet,
 batch/file references and scan attempt; its data-only canonical Go type is in the
 owning module's contract package. No filename, rows, checksum or storage path is
-published. Processing subscription, scan/retry/release and further import stages
-are still unimplemented. This remains an off-main candidate, not an enabled import.
+published. The candidate subscribes through the existing evidence worker and starts
+an attempt/scoped Temporal workflow; broker acknowledgement requires an accepted,
+matching execution. The restricted worker re-inspects exact generation/size/hash
+and passive format, requires a clean antivirus verdict, and records immutable
+released-object/scanner provenance before publishing available progress. Malware
+and changed bytes are rejected; scanner/storage failures retain bounded codes.
+Identical completion/failure replay does not invent another source transition.
+
+Unreleased `POST .../catalogue/imports/:batch/source/retry/:attempt` accepts no body,
+reauthorizes current outlet write scope, and admits only the exact next attempt
+following scan error or an expired pending admission. Each admission lasts 45
+minutes by the database clock. Expired work cannot publish completion; an expired
+pending source remains recoverable through an explicit new attempt. The attempt's
+actor-bound original receipt, state/history and ID-only outbox request commit
+atomically. Repeated commands recover that receipt; other actors cannot adopt it,
+and skipped attempts or terminal clean/rejected sources conflict. A new retry does
+not replace the source file or assert a clean verdict.
+
+Hosted candidate `6cb52512` passed worker/retry, Global API, existing authority-seal,
+lint and SDK contract checks; generated docs were retrieved from that run and
+committed. The expiry regression first reproduced a late available result on
+`b0020258`; the database-clock fence is undergoing focused hosted validation.
+Actual worker deployment, real scanner service acceptance and all further import
+stages remain open. This remains an off-main candidate, not an enabled import.

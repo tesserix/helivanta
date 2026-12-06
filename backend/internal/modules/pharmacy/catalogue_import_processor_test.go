@@ -198,3 +198,26 @@ func TestCatalogueImportExpiredPendingAttemptCannotReleaseAndCanBeRetried(t *tes
 	require.Equal(t, "available", status)
 	require.Equal(t, 1, s.cloud.CopyCount())
 }
+
+func TestCatalogueImportExpiryDuringStorageCannotPublishAvailability(t *testing.T) {
+	s := newCatalogueSourceScenario(t)
+	s.cloud.AfterCopy(func() {
+		require.NoError(t, s.db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_catalogue_source_copy_expiry", SQL: `ALTER TABLE pharmacy_catalogue_import_scan_admissions DISABLE TRIGGER pharmacy_catalogue_source_admission_immutable; UPDATE pharmacy_catalogue_import_scan_admissions SET created_at=created_at-interval '46 minutes'; ALTER TABLE pharmacy_catalogue_import_scan_admissions ENABLE TRIGGER pharmacy_catalogue_source_admission_immutable;`}}))
+	})
+	processor := s.processor(t, "stream: OK\x00")
+	status, err := processor.Process(t.Context(), s.input)
+	require.NoError(t, err)
+	require.Equal(t, "expired", status)
+	before := s.progress(t)
+	require.Equal(t, "scan_pending", before["source_status"])
+	require.Nil(t, before["sheet_names"])
+	require.Nil(t, before["scanned_at"])
+	retried := do(s.r, "POST", s.path+"/source/retry/2", "editor", "")
+	require.Equal(t, 202, retried.Code, retried.Body.String())
+	next := s.input
+	next.ScanAttempt = 2
+	status, err = processor.Process(t.Context(), next)
+	require.NoError(t, err)
+	require.Equal(t, "available", status)
+	require.Equal(t, 1, s.cloud.CopyCount())
+}

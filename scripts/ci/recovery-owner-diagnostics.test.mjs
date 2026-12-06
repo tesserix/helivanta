@@ -224,3 +224,48 @@ test("recovery admission diagnostics expose only known native proof stages", () 
     { component: "native_removal", stage: "presence" },
   ]);
 });
+
+test("fixture database failures retain only stage, safe cause, SQLSTATE and event time", () => {
+  const record = {
+    msg: "fixture database operation unavailable",
+    time: "2026-12-06T00:00:00.123456789Z",
+    stage: "acquire",
+    cause: "postgres",
+    sqlstate: "53300",
+    sql: "PRIVATE-FIXTURE-PAYLOAD",
+    arguments: ["PRIVATE-FIXTURE-PAYLOAD"],
+    connection: "PRIVATE-FIXTURE-PAYLOAD",
+    error: "PRIVATE-FIXTURE-PAYLOAD",
+  };
+  assert.deepEqual(recoveryDiagnostics(JSON.stringify(record)), [
+    {
+      component: "fixture_database",
+      time: record.time,
+      stage: "acquire",
+      cause: "postgres",
+      sqlstate: "53300",
+    },
+  ]);
+  for (const changes of [
+    { stage: "private-stage" },
+    { cause: "private-cause" },
+    { sqlstate: "PRIVATE-FIXTURE-PAYLOAD" },
+    { time: "PRIVATE-FIXTURE-PAYLOAD" },
+    { cause: "network", sqlstate: "53300" },
+  ])
+    assert.deepEqual(recoveryDiagnostics(JSON.stringify({ ...record, ...changes })), []);
+  assert.deepEqual(
+    recoveryDiagnostics(
+      JSON.stringify({ ...record, stage: "query", cause: "retry_safe", sqlstate: "" }),
+    ),
+    [
+      {
+        component: "fixture_database",
+        time: record.time,
+        stage: "query",
+        cause: "retry_safe",
+        sqlstate: "",
+      },
+    ],
+  );
+});

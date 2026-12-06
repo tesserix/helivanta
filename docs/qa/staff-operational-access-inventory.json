@@ -22156,7 +22156,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "894e23c134afb082bedaa5c337d1418209e3d4fe2f8b4a0a331cd1d1895f543d",
+            "sha256": "7f7682dd237e73980e0a3b74a69a9d5bfd517cb3afceac3aa337d365a4d11ad1",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -23537,7 +23537,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "894e23c134afb082bedaa5c337d1418209e3d4fe2f8b4a0a331cd1d1895f543d",
+            "sha256": "7f7682dd237e73980e0a3b74a69a9d5bfd517cb3afceac3aa337d365a4d11ad1",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -24131,7 +24131,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "894e23c134afb082bedaa5c337d1418209e3d4fe2f8b4a0a331cd1d1895f543d",
+            "sha256": "7f7682dd237e73980e0a3b74a69a9d5bfd517cb3afceac3aa337d365a4d11ad1",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -25414,7 +25414,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "894e23c134afb082bedaa5c337d1418209e3d4fe2f8b4a0a331cd1d1895f543d",
+            "sha256": "7f7682dd237e73980e0a3b74a69a9d5bfd517cb3afceac3aa337d365a4d11ad1",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -25628,7 +25628,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "894e23c134afb082bedaa5c337d1418209e3d4fe2f8b4a0a331cd1d1895f543d",
+            "sha256": "7f7682dd237e73980e0a3b74a69a9d5bfd517cb3afceac3aa337d365a4d11ad1",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -25714,7 +25714,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "894e23c134afb082bedaa5c337d1418209e3d4fe2f8b4a0a331cd1d1895f543d",
+            "sha256": "7f7682dd237e73980e0a3b74a69a9d5bfd517cb3afceac3aa337d365a4d11ad1",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -27418,7 +27418,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "894e23c134afb082bedaa5c337d1418209e3d4fe2f8b4a0a331cd1d1895f543d",
+            "sha256": "7f7682dd237e73980e0a3b74a69a9d5bfd517cb3afceac3aa337d365a4d11ad1",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -27977,7 +27977,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "894e23c134afb082bedaa5c337d1418209e3d4fe2f8b4a0a331cd1d1895f543d",
+            "sha256": "7f7682dd237e73980e0a3b74a69a9d5bfd517cb3afceac3aa337d365a4d11ad1",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -28336,7 +28336,7 @@
           },
           {
             "path": "backend/go.mod",
-            "sha256": "894e23c134afb082bedaa5c337d1418209e3d4fe2f8b4a0a331cd1d1895f543d",
+            "sha256": "7f7682dd237e73980e0a3b74a69a9d5bfd517cb3afceac3aa337d365a4d11ad1",
             "symbol": "github.com/tesserix/onboarding-service/api"
           }
         ],
@@ -28565,7 +28565,7 @@
           },
           {
             "path": "backend/internal/customeronboarding/handlers.go",
-            "sha256": "06851adf7a5254f90728378345025ebd234322442e7a31c23d5a4d3c7731ca9e",
+            "sha256": "48b504529b6f9ab850015abef277acabb9dd09a701fdc3ac578fe8371ce1bfb2",
             "symbol": "func (h *Handlers) browser("
           }
         ],
@@ -28667,7 +28667,7 @@
           },
           {
             "path": "backend/internal/customeronboarding/handlers.go",
-            "sha256": "06851adf7a5254f90728378345025ebd234322442e7a31c23d5a4d3c7731ca9e",
+            "sha256": "48b504529b6f9ab850015abef277acabb9dd09a701fdc3ac578fe8371ce1bfb2",
             "symbol": "func (h *Handlers) browser("
           }
         ],
@@ -28699,7 +28699,7 @@
           },
           {
             "path": "backend/internal/customeronboarding/handlers.go",
-            "sha256": "06851adf7a5254f90728378345025ebd234322442e7a31c23d5a4d3c7731ca9e",
+            "sha256": "48b504529b6f9ab850015abef277acabb9dd09a701fdc3ac578fe8371ce1bfb2",
             "symbol": "func (h *Handlers) browser("
           }
         ],

@@ -900,8 +900,8 @@ jobs:
       # started leaves no log, and that is information, not an error to
       # swallow. Suppressing the exit code would also suppress a genuine
       # read failure on a log that DOES exist.
-      - name: Show bounded recovery owner diagnostics on failure
-        if: ${{ !success() || cancelled() }}
+      - name: Show bounded recovery owner diagnostics
+        if: ${{ always() }}
         run: node scripts/ci/recovery-owner-diagnostics.mjs /tmp/hms-identity-owner.log
 
       - name: Dump API and web logs on failure

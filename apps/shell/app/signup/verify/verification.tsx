@@ -63,10 +63,8 @@ export function SignupVerification() {
       : null;
   const readyTenantId = ready?.tenantId;
   const alreadyVerified = receipt?.state === "password_action_required" || !!ready;
-  // A completed email link also set the password (one request, #1763); only a
-  // link reopened after an earlier, separate verification still owes one.
-  const passwordDone =
-    completed === "password" || completed === "email" || (link?.phase === "password" && !!ready);
+  // A successful email proof may still require native password-link recovery.
+  const passwordDone = completed === "password" || (link?.phase === "password" && !!ready);
   const emailDone = completed === "email" || (link?.phase === "email" && alreadyVerified);
   useEffect(() => {
     if (
@@ -88,17 +86,15 @@ export function SignupVerification() {
       suppressErrorToast: true,
     },
   );
-  // One request per link (#1763): the email link verifies the address and
-  // sets the password together, password first on the identity owner's side,
-  // so a refused password leaves the code unspent and the form retries.
   async function prove(secret: string) {
     if (!link || !link.code) return;
     setProblem(null);
     try {
-      if (link.phase === "email")
-        await verify.mutateAsync({ userId: link.userId, code: link.code, password: secret });
-      else await password.mutateAsync({ userId: link.userId, code: link.code, password: secret });
-      setCompleted(link.phase);
+      const result =
+        link.phase === "email"
+          ? await verify.mutateAsync({ userId: link.userId, code: link.code, password: secret })
+          : await password.mutateAsync({ userId: link.userId, code: link.code, password: secret });
+      setCompleted(result.state === "password_action_required" ? "email" : "password");
       linkStore.consume();
       void progress.refetch();
     } catch (error) {
@@ -124,7 +120,10 @@ export function SignupVerification() {
         </a>
       </div>
     );
-  if (receipt?.state === "needs_support" || (receipt?.state === "provisioning" && !passwordDone))
+  if (
+    receipt?.state === "needs_support" ||
+    (receipt?.state === "provisioning" && !passwordDone && !emailDone)
+  )
     return (
       <div className="space-y-5">
         {receipt.state === "provisioning" && <SignupProgress current="secure" />}
@@ -162,7 +161,7 @@ export function SignupVerification() {
         )}
       </div>
     );
-  if (emailDone && completed !== "email")
+  if (emailDone && !passwordDone)
     return (
       <div className="space-y-5">
         <h1 className="text-2xl font-medium">Your email is already verified</h1>

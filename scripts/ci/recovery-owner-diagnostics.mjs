@@ -20,6 +20,16 @@ const projectionPhases = new Set([
   "audit",
 ]);
 const perComponentLimit = 100;
+const databaseCauses = new Set([
+  "postgres",
+  "cancelled",
+  "deadline",
+  "retry_safe",
+  "network",
+  "other",
+]);
+const databaseStages = new Set(["query", "acquire"]);
+const diagnosticTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
 const stages = new Map([
   [
     "Staff MFA recovery admission unavailable",
@@ -99,6 +109,31 @@ export function recoveryDiagnostics(log) {
       continue;
     }
     if (!record || typeof record !== "object" || Array.isArray(record)) continue;
+    if (record.msg === "fixture database operation unavailable") {
+      const stateValid =
+        record.cause === "postgres"
+          ? typeof record.sqlstate === "string" &&
+            (/^[0-9A-Z]{5}$/.test(record.sqlstate) || record.sqlstate === "other")
+          : record.sqlstate === "";
+      if (
+        databaseStages.has(record.stage) &&
+        databaseCauses.has(record.cause) &&
+        stateValid &&
+        typeof record.time === "string" &&
+        record.time.length <= 35 &&
+        diagnosticTime.test(record.time) &&
+        Number.isFinite(Date.parse(record.time))
+      ) {
+        results.push({
+          component: "fixture_database",
+          time: record.time,
+          stage: record.stage,
+          cause: record.cause,
+          sqlstate: record.sqlstate,
+        });
+      }
+      continue;
+    }
     const rule = stages.get(record.msg);
     if (rule?.allowed.has(record.stage)) {
       results.push({ component: rule.component, stage: record.stage });

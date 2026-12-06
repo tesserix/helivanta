@@ -120,10 +120,12 @@ configuration fields never enter the remote document. The actual Node response-
 loss test configures the recorded connection to the test process endpoint before
 preparation; the remote identity and commercial units stay unchanged.
 
-Current source/Staff/connection admission, durable attempts/continuation and
-process restart and transmission dispatch Global API/UI remain unfinished.
-Preparation PUT/original-receipt GET are implemented in source, with owner/native
-Global API/browser acceptance still distinct and pending. Private
+Current exact-source Staff/connection admission and guarded preparation
+PUT/original-receipt GET are implemented, with owner, native API and browser
+acceptance remaining separate evidence. The SDK uses the canonical command/receipt
+and explicit original PUT replay; its HTTP doubles do not prove deployed duty
+admission. Durable attempts/continuation, process restart, actual dispatch and
+the sender UI remain unfinished. Private
 configuration now has scoped APIs and a component-tested form/history workspace;
 native Staff/browser acceptance remains open. These internal
 storage helpers do not authorize their caller or accept external client-posted
@@ -136,3 +138,26 @@ licence, price/tax, receiving or approval checks to make a synthetic test pass.
 Provider-specific mapping and contract tests will adapt a real vendor protocol
 to the owner contract; replacing this simulator's URL alone cannot establish
 production compatibility. #490 and the full Domain 03 matrix remain open.
+
+## Native preparation through the public procurement journey
+
+The compound-admission job in `.github/workflows/supplier-workflow.yml` executes
+`TestPreEmploymentPersonReviewPreservesInactiveJoiner`. Its existing public
+hospital buyer approval/source acceptance journey now also calls
+`assertPublicReferencePreparation` for both warehouse and pharmacy sources.
+These new scenarios require exact-head hosted results before claiming success.
+The short supplier-exchange reference job does not execute this larger journey.
+
+The assertions consume the actual incoming order delivered after supported
+buyer preparation and independent approval. They activate real reviewed IAM
+Staff duties, configure a synthetic connection through the Global API, and check
+that configuration cannot prepare, sending cannot disclose private configuration,
+and a historical reader cannot prepare. Preparation leaves the incoming source
+order unchanged. Immutable receipt validation checks all original commercial
+lines and units and excludes private operator/configuration fields. Changed or
+duplicate commands conflict; foreign tenant/location/order, graph outage and
+revoked duty withhold evidence. Original replay after the separate source
+acceptance retains its initial receipt; a new reviewed reader can read that
+evidence without gaining sending authority. No supplier HTTP or physical/financial
+effect is requested. Browser Staff sign-in, restart recovery, dispatch authority
+and the full procurement matrix remain separate required acceptance.

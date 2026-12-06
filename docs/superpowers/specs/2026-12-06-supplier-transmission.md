@@ -295,8 +295,26 @@ The owner HTTP scenarios cover supplier and independent-pharmacy source models,
 current duties, stale input, changed/duplicate commands, historical replay,
 foreign scope, revocation, outage and write/read-audit rollback using controlled
 current-authority adapters. These fixtures do not establish native Staff or
-Global API/browser acceptance. SDK/sender UI, actual dispatch and durable attempts
-remain required; preparation does not schedule or perform an external effect.
+Global API/browser acceptance. The canonical SDK PUT/GET now validates the exact
+command/order receipt, original PUT versions/connection, private extra fields,
+duplicate lines and supported UUIDs. It uses expected-account headers, no-store,
+cancellation and explicit original-command recovery without automatic retries.
+SDK HTTP doubles establish client behavior, not native owner admission.
+
+The existing compound public-order journey now additionally exercises synthetic
+preparation for both independent warehouse and pharmacy sources. It creates and
+independently approves the hospital purchase order through the actual Global API,
+then uses the received owner order rather than inserting purchase-order records.
+Separate reviewed Staff configurator/sender/reader duties are activated through
+IAM. Assertions cover purpose separation, immutable safe receipts, changed and
+duplicate commands, foreign tenant/location/order, graph outage, revocation and
+historical recovery after the separate source acceptance. These new assertions
+must pass on the exact hosted head before native API acceptance is claimed.
+They remain distinct from browser sign-in or release activation. The selector is
+the existing `TestPreEmploymentPersonReviewPreservesInactiveJoiner` in the supplier
+workflow's compound-admission job, not the short reference-choice test suite.
+Sender UI, actual dispatch and durable attempts remain required; preparation
+does not schedule or perform an external effect.
 
 ## Owner persistence and remaining commands
 

@@ -2697,6 +2697,6 @@ not replace the source file or assert a clean verdict.
 Hosted candidate `6cb52512` passed worker/retry, Global API, existing authority-seal,
 lint and SDK contract checks; generated docs were retrieved from that run and
 committed. The expiry regression first reproduced a late available result on
-`b0020258`; the database-clock fence is undergoing focused hosted validation.
+`b0020258`; the database-clock fence, storage-crossing expiry and six-request duplicate retry race passed in hosted run `47691607672` on `aef7e37a`.
 Actual worker deployment, real scanner service acceptance and all further import
 stages remain open. This remains an off-main candidate, not an enabled import.

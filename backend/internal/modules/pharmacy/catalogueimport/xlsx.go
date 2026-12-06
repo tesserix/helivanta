@@ -366,6 +366,14 @@ func checkWorksheetShape(entry *zip.File) (err error) {
 				if !inRow || row == 1 {
 					return ErrInvalidSource
 				}
+				var formula string
+				if err := decoder.DecodeElement(&formula, &value); err != nil || strings.TrimSpace(formula) == "" {
+					return ErrInvalidSource
+				}
+				if len(formula) > maxCellBytes {
+					return ErrSourceLimit
+				}
+				depth--
 			}
 		case xml.EndElement:
 			if value.Name.Local == "row" {

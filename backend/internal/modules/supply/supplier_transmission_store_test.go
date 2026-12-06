@@ -27,7 +27,32 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 	source, scope, _ := supply.TestReferenceSourceOrderAt(t, time.Now().UTC().Add(-time.Minute))
 	actor := supplierorder.Actor{Subject: "TEST-reference-source-operator", StaffID: uuid.New()}
 	ctx := tenantdb.WithActor(t.Context(), actor.Subject)
-	frame := map[string]string{"app.supply_order_mode": "seller_write", "app.supply_order_product": source.Terms.Seller.Product, "app.supply_order_organization": source.Terms.Seller.OrganizationID.String(), "app.supply_order_location": source.Terms.Seller.LocationID.String(), "app.supply_order_actor_staff": actor.StaffID.String()}
+	frame := map[string]string{"app.supply_order_mode": "seller_write", "app.supply_order_product": source.Terms.Seller.Product, "app.supply_order_organization": source.Terms.Seller.OrganizationID.String(), "app.supply_order_location": source.Terms.Seller.LocationID.String(), "app.supply_order_actor_staff": actor.StaffID.String(), "app.supplier_exchange_mode": "transmission_write"}
+	configureConnection := func(t *testing.T, id uuid.UUID, endpoint string) supply.TestReferenceConnection {
+		t.Helper()
+		configurationFrame := make(map[string]string, len(frame))
+		for k, v := range frame {
+			configurationFrame[k] = v
+		}
+		configurationFrame["app.supplier_exchange_mode"] = "connection_write"
+		var connection supply.TestReferenceConnection
+		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, configurationFrame, func() error {
+				var at time.Time
+				if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
+					return err
+				}
+				var err error
+				connection, _, err = supply.TestWriteReferenceConnection(tx, source.OwnerTenantID, scope, id, 0, actor, supply.TestReferenceConnectionInput{Name: "TEST transmission counterparty", Endpoint: endpoint, CredentialReference: "synthetic-test/" + source.OwnerTenantID.String() + "/" + id.String(), Status: "active", Reason: "TEST explicit source connection", ValidFrom: at.Add(-time.Minute), ExpiresAt: at.Add(time.Hour)}, at)
+				return err
+			})
+		}))
+		return connection
+	}
+	newConnection := func(t *testing.T) supply.TestReferenceConnection {
+		return configureConnection(t, uuid.Must(uuid.NewV7()), "http://127.0.0.1:12345")
+	}
+	initialConnection := newConnection(t)
 	var retained supplycontract.SupplierReferenceTransmission
 	require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
 		return supply.TestPurchaseOrderFrame(tx, frame, func() error {
@@ -48,7 +73,7 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 				return err
 			}
 			var replayed bool
-			retained, replayed, err = supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, uuid.Must(uuid.NewV7()), actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version, ConnectionID: uuid.New(), Reason: "TEST protocol storage"}, at)
+			retained, replayed, err = supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, uuid.Must(uuid.NewV7()), actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version, ConnectionID: initialConnection.ID, ExpectedConnectionVersion: initialConnection.Version, Reason: "TEST protocol storage"}, at)
 			require.False(t, replayed)
 			return err
 		})
@@ -130,6 +155,11 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 			r.SourceOrderVersion++
 			r.Input.ExpectedOrderVersion++
 		}},
+		{"wrong connection digest", func(r *supplycontract.SupplierReferenceTransmission) { r.ConnectionSha256 = strings.Repeat("0", 64) }},
+		{"wrong connection revision", func(r *supplycontract.SupplierReferenceTransmission) {
+			r.ConnectionVersion++
+			r.Input.ExpectedConnectionVersion++
+		}},
 		{"foreign source digest", func(r *supplycontract.SupplierReferenceTransmission) { r.SourceInputSha256 = strings.Repeat("0", 64) }},
 		{"altered original units", func(r *supplycontract.SupplierReferenceTransmission) { r.Document.Lines[0].Units = "999" }},
 		{"foreign original line", func(r *supplycontract.SupplierReferenceTransmission) { r.Document.Lines[0].ID = uuid.New() }},
@@ -139,16 +169,20 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 		{"duplicate business order", func(r *supplycontract.SupplierReferenceTransmission) {
 			r.Input.ConnectionID = retained.Input.ConnectionID
 			r.Document.ConnectionID = retained.Input.ConnectionID
+			r.ConnectionVersion = retained.ConnectionVersion
+			r.Input.ExpectedConnectionVersion = retained.ConnectionVersion
+			r.ConnectionSha256 = retained.ConnectionSha256
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
+			connection := newConnection(t)
 			require.Error(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
 				return supply.TestPurchaseOrderFrame(tx, frame, func() error {
 					var at time.Time
 					if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
 						return err
 					}
-					candidate, err := supply.TestPrepareReferenceTransmission(source.OwnerTenantID, scope, uuid.Must(uuid.NewV7()), actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version, ConnectionID: uuid.New(), Reason: "TEST denied persistence"}, source, at)
+					candidate, err := supply.TestPrepareReferenceTransmission(source.OwnerTenantID, scope, uuid.Must(uuid.NewV7()), actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version, ConnectionID: connection.ID, ExpectedConnectionVersion: connection.Version, Reason: "TEST denied persistence"}, source, connection, at)
 					require.NoError(t, err)
 					test.change(&candidate)
 					return supply.TestInsertReferenceTransmission(tx, candidate)
@@ -180,13 +214,14 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 		}))
 	})
 	t.Run("audit and preparation roll back together", func(t *testing.T) {
+		connection := newConnection(t)
 		rolledBack := uuid.Must(uuid.NewV7())
 		sentinel := errors.New("TEST rollback after preparation")
 		err := db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
 			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
 				var at time.Time
 				require.NoError(t, tx.Raw("SELECT clock_timestamp()").Scan(&at).Error)
-				candidate, err := supply.TestPrepareReferenceTransmission(source.OwnerTenantID, scope, rolledBack, actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version, ConnectionID: uuid.New(), Reason: "TEST rollback"}, source, at)
+				candidate, err := supply.TestPrepareReferenceTransmission(source.OwnerTenantID, scope, rolledBack, actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version, ConnectionID: connection.ID, ExpectedConnectionVersion: connection.Version, Reason: "TEST rollback"}, source, connection, at)
 				require.NoError(t, err)
 				require.NoError(t, supply.TestInsertReferenceTransmission(tx, candidate))
 				var count int64
@@ -230,6 +265,7 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 			readFrame[k] = v
 		}
 		readFrame["app.supply_order_mode"] = "seller_read"
+		readFrame["app.supplier_exchange_mode"] = "transmission_read"
 		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
 			return supply.TestPurchaseOrderFrame(tx, readFrame, func() error {
 				recovered, err := supply.TestLoadReferenceTransmission(tx, source.OwnerTenantID, scope, retained.ID)
@@ -274,7 +310,7 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 			name = "concurrent original command"
 		}
 		t.Run(name, func(t *testing.T) {
-			connection := uuid.New()
+			connection := newConnection(t).ID
 			command := uuid.Must(uuid.NewV7())
 			type outcome struct {
 				receipt  supplycontract.SupplierReferenceTransmission
@@ -298,7 +334,7 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 								return err
 							}
 							var err error
-							result.receipt, result.replayed, err = supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, candidate, actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version + 1, ConnectionID: connection, Reason: "TEST concurrent command"}, at)
+							result.receipt, result.replayed, err = supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, candidate, actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version + 1, ConnectionID: connection, ExpectedConnectionVersion: 1, Reason: "TEST concurrent command"}, at)
 							return err
 						})
 					})
@@ -497,7 +533,10 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 
 	t.Run("actual supplier response loss recovers persisted original evidence", func(t *testing.T) {
 		var transmission supplycontract.SupplierReferenceTransmission
-		input := supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version + 1, ConnectionID: uuid.New(), Reason: "TEST actual supplier bridge"}
+		connectionID := uuid.Must(uuid.NewV7())
+		peer := supply.TestStartReferenceSupplier(t, supplycontract.ReferenceSupplierDocument{ConnectionID: connectionID}, true)
+		connection := configureConnection(t, connectionID, supply.TestReferenceSupplierEndpoint(peer))
+		input := supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version + 1, ConnectionID: connection.ID, ExpectedConnectionVersion: connection.Version, Reason: "TEST actual supplier bridge"}
 		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
 			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
 				var at time.Time
@@ -509,7 +548,6 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 				return err
 			})
 		}))
-		peer := supply.TestStartReferenceSupplier(t, transmission.Document, true)
 		// Transport is outside every database transaction and authorization row lock.
 		_, err := supply.TestTransmitReferenceSupplier(peer, t.Context(), transmission.Document, "csv")
 		require.Error(t, err)
@@ -553,13 +591,14 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 	})
 
 	t.Run("acknowledgement and audit roll back together", func(t *testing.T) {
+		connection := newConnection(t)
 		command, evidenceID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 		sentinel := errors.New("TEST acknowledgement transaction rollback")
 		err := db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
 			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
 				var at time.Time
 				require.NoError(t, tx.Raw("SELECT clock_timestamp()").Scan(&at).Error)
-				parent, _, err := supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, command, actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version + 1, ConnectionID: uuid.New(), Reason: "TEST acknowledgement rollback"}, at)
+				parent, _, err := supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, command, actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version + 1, ConnectionID: connection.ID, ExpectedConnectionVersion: connection.Version, Reason: "TEST acknowledgement rollback"}, at)
 				require.NoError(t, err)
 				ack := supplycontract.ReferenceSupplierAcknowledgement{Synthetic: true, Profile: parent.Document.Profile, ConnectionID: parent.Document.ConnectionID, OrderID: parent.Document.OrderID, Revision: parent.Document.Revision}
 				for _, line := range parent.Document.Lines {
@@ -596,6 +635,7 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 	})
 
 	t.Run("concurrent identical acknowledgements retain one evidence record", func(t *testing.T) {
+		connection := newConnection(t)
 		var parent supplycontract.SupplierReferenceTransmission
 		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
 			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
@@ -604,7 +644,7 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 					return err
 				}
 				var err error
-				parent, _, err = supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, uuid.Must(uuid.NewV7()), actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version + 1, ConnectionID: uuid.New(), Reason: "TEST concurrent acknowledgement"}, at)
+				parent, _, err = supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, uuid.Must(uuid.NewV7()), actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version + 1, ConnectionID: connection.ID, ExpectedConnectionVersion: connection.Version, Reason: "TEST concurrent acknowledgement"}, at)
 				return err
 			})
 		}))
@@ -643,6 +683,105 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 		require.NoError(t, two.err)
 		require.NotEqual(t, one.replayed, two.replayed)
 		require.Equal(t, one.receipt, two.receipt)
+	})
+
+	t.Run("new preparation refuses disabled connection but recovers original command", func(t *testing.T) {
+		configurationFrame := make(map[string]string, len(frame))
+		for k, v := range frame {
+			configurationFrame[k] = v
+		}
+		configurationFrame["app.supplier_exchange_mode"] = "connection_write"
+		disabled := supply.TestReferenceConnectionInput{Name: initialConnection.Name, Endpoint: initialConnection.Endpoint, CredentialReference: initialConnection.CredentialReference, Status: "disabled", Reason: "TEST suspend original connection", ValidFrom: initialConnection.ValidFrom, ExpiresAt: initialConnection.ExpiresAt}
+		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, configurationFrame, func() error {
+				var at time.Time
+				if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
+					return err
+				}
+				_, _, err := supply.TestWriteReferenceConnection(tx, source.OwnerTenantID, scope, initialConnection.ID, 1, actor, disabled, at)
+				return err
+			})
+		}))
+		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				original, replayed, err := supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, retained.ID, actor, retained.Input, time.Now().UTC())
+				require.NoError(t, err)
+				require.True(t, replayed)
+				require.Equal(t, retained, original)
+				return nil
+			})
+		}))
+		candidateInput := retained.Input
+		candidateInput.ExpectedOrderVersion = source.Version + 1
+		candidateInput.ExpectedConnectionVersion = 2
+		// The original business identity remains deduplicated before live state checks.
+		require.Error(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				_, _, err := supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, uuid.Must(uuid.NewV7()), actor, candidateInput, time.Now().UTC())
+				return err
+			})
+		}))
+	})
+	t.Run("database refuses stale selected connection after configuration changes", func(t *testing.T) {
+		connection := newConnection(t)
+		var candidate supplycontract.SupplierReferenceTransmission
+		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				current, err := supply.TestLoadPurchaseOrder(tx, source.OwnerTenantID.String(), source.ID)
+				if err != nil {
+					return err
+				}
+				var at time.Time
+				if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
+					return err
+				}
+				candidate, err = supply.TestPrepareReferenceTransmission(source.OwnerTenantID, scope, uuid.Must(uuid.NewV7()), actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: current.Order.Version, ConnectionID: connection.ID, ExpectedConnectionVersion: connection.Version, Reason: "TEST binding race"}, current.Order, connection, at)
+				return err
+			})
+		}))
+		configurationFrame := make(map[string]string, len(frame))
+		for k, v := range frame {
+			configurationFrame[k] = v
+		}
+		configurationFrame["app.supplier_exchange_mode"] = "connection_write"
+		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, configurationFrame, func() error {
+				var at time.Time
+				if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
+					return err
+				}
+				_, _, err := supply.TestWriteReferenceConnection(tx, source.OwnerTenantID, scope, connection.ID, 1, actor, supply.TestReferenceConnectionInput{Name: connection.Name, Endpoint: connection.Endpoint, CredentialReference: connection.CredentialReference, Status: "disabled", Reason: "TEST disable before persistence", ValidFrom: connection.ValidFrom, ExpiresAt: connection.ExpiresAt}, at)
+				return err
+			})
+		}))
+		require.ErrorIs(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				if err := tx.Raw("SELECT clock_timestamp()").Scan(&candidate.RecordedAt).Error; err != nil {
+					return err
+				}
+				return supply.TestInsertReferenceTransmission(tx, candidate)
+			})
+		}), supply.TestReferenceConnectionConflict)
+		for _, expected := range []int64{1, 2} {
+			require.Error(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+				return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+					var at time.Time
+					if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
+						return err
+					}
+					_, _, err := supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, uuid.Must(uuid.NewV7()), actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version + 1, ConnectionID: connection.ID, ExpectedConnectionVersion: expected, Reason: "TEST disabled connection refused"}, at)
+					return err
+				})
+			}))
+		}
+		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				var count int64
+				require.NoError(t, tx.Table("supply_supplier_reference_transmissions").Where("tenant_id=? AND connection_id=?", source.OwnerTenantID, connection.ID).Count(&count).Error)
+				require.Zero(t, count)
+				return nil
+			})
+		}))
 	})
 
 }

@@ -107,12 +107,7 @@ func readReferenceSupplierConnectionRevision(tx *gorm.DB, tenant uuid.UUID, s se
 	row.ValidFrom = row.ValidFrom.UTC()
 	row.ExpiresAt = row.ExpiresAt.UTC()
 	row.RecordedAt = row.RecordedAt.UTC()
-	normalized, err := normalizeReferenceConnectionInput(tenant, id, referenceSupplierConnectionInput{Name: row.Name, Endpoint: row.Endpoint, CredentialReference: row.CredentialReference, Status: row.Status, Reason: row.Reason, ValidFrom: row.ValidFrom, ExpiresAt: row.ExpiresAt})
-	if err != nil || !referenceConnectionSourceValid(tenant, s) || row.TenantID != tenant || row.ID != id || id.Version() != 7 || id.Variant() != uuid.RFC4122 || row.Version < 1 || row.Version > 9007199254740991 || row.Profile != supplycontract.ReferenceSupplierProfile || row.Endpoint != normalized.Endpoint || !suppliertrade.Text(row.ActorSubject, 200) || row.ActorStaffID == uuid.Nil || row.ActorStaffID.Variant() != uuid.RFC4122 || row.RecordedAt.IsZero() {
-		return empty, errSupplierExchangeUnavailable
-	}
-	fingerprint, err := referenceConnectionFingerprint(row)
-	if err != nil || fingerprint != row.ConfigurationSha256 {
+	if !referenceConnectionMatchesSource(row, tenant, s) || row.ID != id || !validReferenceSupplierConnectionRecord(row) {
 		return empty, errSupplierExchangeUnavailable
 	}
 	return row, nil
@@ -171,4 +166,33 @@ func writeReferenceSupplierConnection(tx *gorm.DB, tenant uuid.UUID, s sellerOrd
 		return empty, false, errSupplierExchangeUnavailable
 	}
 	return candidate, false, nil
+}
+
+func referenceConnectionMatchesSource(c referenceSupplierConnection, tenant uuid.UUID, s sellerOrderScope) bool {
+	if c.TenantID != tenant || c.SourceProduct != s.product || c.SourceOrganizationID != s.organization || c.SourceLocationID != s.location {
+		return false
+	}
+	if s.hospital == uuid.Nil {
+		return s.department == uuid.Nil && c.SourceHospitalID == nil && c.SourceDepartmentID == nil
+	}
+	return c.SourceHospitalID != nil && c.SourceDepartmentID != nil && *c.SourceHospitalID == s.hospital && *c.SourceDepartmentID == s.department
+}
+
+func validReferenceSupplierConnectionRecord(c referenceSupplierConnection) bool {
+	scope := sellerOrderScope{product: c.SourceProduct, organization: c.SourceOrganizationID, location: c.SourceLocationID}
+	if c.SourceHospitalID != nil {
+		scope.hospital = *c.SourceHospitalID
+	}
+	if c.SourceDepartmentID != nil {
+		scope.department = *c.SourceDepartmentID
+	}
+	if !referenceConnectionMatchesSource(c, c.TenantID, scope) || !referenceConnectionSourceValid(c.TenantID, scope) || c.ID.Version() != 7 || c.ID.Variant() != uuid.RFC4122 || c.Version < 1 || c.Version > 9007199254740991 || c.Profile != supplycontract.ReferenceSupplierProfile || !suppliertrade.Text(c.ActorSubject, 200) || c.ActorStaffID == uuid.Nil || c.ActorStaffID.Variant() != uuid.RFC4122 || c.RecordedAt.IsZero() || (c.Status == "active" && !c.ExpiresAt.After(c.RecordedAt)) {
+		return false
+	}
+	normalized, err := normalizeReferenceConnectionInput(c.TenantID, c.ID, referenceSupplierConnectionInput{Name: c.Name, Endpoint: c.Endpoint, CredentialReference: c.CredentialReference, Status: c.Status, Reason: c.Reason, ValidFrom: c.ValidFrom, ExpiresAt: c.ExpiresAt})
+	if err != nil || normalized.Endpoint != c.Endpoint {
+		return false
+	}
+	fingerprint, err := referenceConnectionFingerprint(c)
+	return err == nil && fingerprint == c.ConfigurationSha256
 }

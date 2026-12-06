@@ -125,6 +125,12 @@
         "type": "uuid"
       },
       {
+        "name": "expected_connection_version",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
         "name": "reason",
         "type": "string",
         "min": 1,
@@ -167,6 +173,17 @@
       {
         "name": "order_id",
         "type": "uuid"
+      },
+      {
+        "name": "connection_version",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "connection_sha256",
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
       },
       {
         "name": "source_order_version",

@@ -112,6 +112,13 @@ protected-field JSON exclusion, canonical loopback destinations, tenant-bound
 credential references, historical replay without undoing later disablement,
 concurrent identical/conflicting edits and atomic configuration/audit rollback.
 These are row-scope tests, not current operating/Staff admission or live sending.
+Preparation additionally binds expected connection version and configuration
+digest, with an exact-revision composite FK and a SQL check of the latest active
+source-scoped configuration. Tests reject stale/disabled/expired/future or foreign
+bindings, preserve original command recovery after disablement, and verify that
+configuration fields never enter the remote document. The actual Node response-
+loss test configures the recorded connection to the test process endpoint before
+preparation; the remote identity and commercial units stay unchanged.
 
 Current source/Staff/connection admission, durable attempts/continuation and
 process restart, the Global API and the UI remain unfinished. These internal

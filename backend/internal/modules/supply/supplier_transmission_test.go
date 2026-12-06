@@ -44,9 +44,9 @@ func referenceApprovedSourceOrderAt(t *testing.T, at time.Time) (supplierorder.S
 func TestSupplierTransmissionBindsBuyerApprovedSourceAndStableRemoteIdentity(t *testing.T) {
 	order, scope, at := referenceApprovedSourceOrder(t)
 	actor := supplierorder.Actor{Subject: "TEST-source-transmission-operator", StaffID: uuid.New()}
-	id, connection := uuid.Must(uuid.NewV7()), uuid.New()
-	input := supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: order.Version, ConnectionID: connection, Reason: "TEST reference-protocol rehearsal"}
-	retained, err := prepareReferenceSupplierTransmission(order.OwnerTenantID, scope, id, actor, input, order, at)
+	id, connection := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	input := supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: order.Version, ConnectionID: connection, ExpectedConnectionVersion: 1, Reason: "TEST reference-protocol rehearsal"}
+	retained, err := prepareReferenceSupplierTransmission(order.OwnerTenantID, scope, id, actor, input, order, referenceConnectionForTransmissionTest(t, order.OwnerTenantID, scope, connection, at), at)
 	require.NoError(t, err)
 	require.Equal(t, id, retained.ID)
 	require.Equal(t, order.OwnerTenantID, retained.OwnerTenantID)
@@ -57,6 +57,8 @@ func TestSupplierTransmissionBindsBuyerApprovedSourceAndStableRemoteIdentity(t *
 	require.NotEqual(t, id, retained.Document.OrderID)
 	require.Equal(t, order.RemoteEpoch, retained.Document.Revision)
 	require.Equal(t, connection, retained.Document.ConnectionID)
+	require.Equal(t, input.ExpectedConnectionVersion, retained.ConnectionVersion)
+	require.NotEmpty(t, retained.ConnectionSha256)
 	require.Equal(t, supplycontract.ReferenceSupplierProfile, retained.Document.Profile)
 	require.Equal(t, []supplycontract.ReferenceSupplierLine{{ID: order.Input.Lines[0].ID, SupplierSku: "TEST-" + strings.ToUpper(order.Input.Lines[0].Product.ProductID.String()), Units: "10", UnitCode: "capsule"}}, retained.Document.Lines)
 	require.Equal(t, actor.Subject, retained.ActorSubject)
@@ -70,23 +72,25 @@ func TestSupplierTransmissionBindsBuyerApprovedSourceAndStableRemoteIdentity(t *
 }
 
 type referenceTransmissionFixture struct {
-	tenant uuid.UUID
-	scope  sellerOrderScope
-	id     uuid.UUID
-	actor  supplierorder.Actor
-	input  supplycontract.SupplierReferenceTransmissionInput
-	order  supplierorder.SupplierOrder
-	at     time.Time
+	tenant     uuid.UUID
+	scope      sellerOrderScope
+	id         uuid.UUID
+	actor      supplierorder.Actor
+	input      supplycontract.SupplierReferenceTransmissionInput
+	order      supplierorder.SupplierOrder
+	connection referenceSupplierConnection
+	at         time.Time
 }
 
 func newReferenceTransmissionFixture(t *testing.T) referenceTransmissionFixture {
 	t.Helper()
 	order, scope, at := referenceApprovedSourceOrder(t)
-	return referenceTransmissionFixture{tenant: order.OwnerTenantID, scope: scope, id: uuid.Must(uuid.NewV7()), actor: supplierorder.Actor{Subject: "TEST-source-transmission-operator", StaffID: uuid.New()}, input: supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: order.Version, ConnectionID: uuid.New(), Reason: "TEST reference-protocol rehearsal"}, order: order, at: at}
+	connectionID := uuid.Must(uuid.NewV7())
+	return referenceTransmissionFixture{tenant: order.OwnerTenantID, scope: scope, id: uuid.Must(uuid.NewV7()), actor: supplierorder.Actor{Subject: "TEST-source-transmission-operator", StaffID: uuid.New()}, input: supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: order.Version, ConnectionID: connectionID, ExpectedConnectionVersion: 1, Reason: "TEST reference-protocol rehearsal"}, order: order, connection: referenceConnectionForTransmissionTest(t, order.OwnerTenantID, scope, connectionID, at), at: at}
 }
 
 func (f referenceTransmissionFixture) prepare() (supplycontract.SupplierReferenceTransmission, error) {
-	return prepareReferenceSupplierTransmission(f.tenant, f.scope, f.id, f.actor, f.input, f.order, f.at)
+	return prepareReferenceSupplierTransmission(f.tenant, f.scope, f.id, f.actor, f.input, f.order, f.connection, f.at)
 }
 
 func TestSupplierTransmissionRejectsWrongSourceStaleOrUnapprovedEvidence(t *testing.T) {
@@ -213,4 +217,81 @@ func TestSupplierTransmissionRetainedDecoderBindsTheOriginalScopeAndFingerprint(
 	require.ErrorIs(t, err, errSupplierExchangeUnavailable)
 	_, err = decodeReferenceSupplierTransmission(raw, uuid.New(), fixture.scope, fixture.id)
 	require.ErrorIs(t, err, errSupplierExchangeUnavailable)
+}
+
+func referenceConnectionForTransmissionTest(t *testing.T, tenant uuid.UUID, scope sellerOrderScope, id uuid.UUID, at time.Time) referenceSupplierConnection {
+	t.Helper()
+	c := referenceSupplierConnection{TenantID: tenant, ID: id, Version: 1, SourceProduct: scope.product, SourceOrganizationID: scope.organization, SourceLocationID: scope.location, Name: "TEST source counterparty", Profile: supplycontract.ReferenceSupplierProfile, Endpoint: "http://127.0.0.1:12345", CredentialReference: "synthetic-test/" + tenant.String() + "/" + id.String(), Status: "active", Reason: "TEST source connection fixture", ValidFrom: at.Add(-time.Hour), ExpiresAt: at.Add(time.Hour), RecordedAt: at.Add(-time.Minute), ActorSubject: "TEST-configuration-operator", ActorStaffID: uuid.New()}
+	if scope.hospital != uuid.Nil {
+		c.SourceHospitalID, c.SourceDepartmentID = &scope.hospital, &scope.department
+	}
+	var err error
+	c.ConfigurationSha256, err = referenceConnectionFingerprint(c)
+	require.NoError(t, err)
+	return c
+}
+
+func TestSupplierTransmissionRejectsDisabledConnectionBeforeFreezing(t *testing.T) {
+	fixture := newReferenceTransmissionFixture(t)
+	fixture.connection.Status = "disabled"
+	var err error
+	fixture.connection.ConfigurationSha256, err = referenceConnectionFingerprint(fixture.connection)
+	require.NoError(t, err)
+	result, err := fixture.prepare()
+	require.ErrorIs(t, err, errSupplierExchangeConflict)
+	require.Zero(t, result.ID)
+}
+
+func TestSupplierTransmissionRequiresCurrentExactConnectionBinding(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		change   func(*referenceTransmissionFixture)
+		expected error
+	}{
+		{"missing expected connection revision", func(f *referenceTransmissionFixture) { f.input.ExpectedConnectionVersion = 0 }, errSupplierExchangeInvalid},
+		{"stale expected connection revision", func(f *referenceTransmissionFixture) { f.input.ExpectedConnectionVersion++ }, errSupplierExchangeConflict},
+		{"different connection", func(f *referenceTransmissionFixture) { f.connection.ID = uuid.Must(uuid.NewV7()) }, supplierorder.ErrIneligible},
+		{"foreign tenant", func(f *referenceTransmissionFixture) { f.connection.TenantID = uuid.New() }, supplierorder.ErrIneligible},
+		{"foreign location", func(f *referenceTransmissionFixture) { f.connection.SourceLocationID = uuid.Must(uuid.NewV7()) }, supplierorder.ErrIneligible},
+		{"future effective connection", func(f *referenceTransmissionFixture) { f.connection.ValidFrom = f.at.Add(time.Minute) }, errSupplierExchangeConflict},
+		{"expired connection", func(f *referenceTransmissionFixture) { f.connection.ExpiresAt = f.at }, errSupplierExchangeConflict},
+		{"future configuration evidence", func(f *referenceTransmissionFixture) { f.connection.RecordedAt = f.at.Add(time.Second) }, errSupplierExchangeConflict},
+		{"non-reference endpoint", func(f *referenceTransmissionFixture) { f.connection.Endpoint = "https://supplier.invalid" }, errSupplierExchangeUnavailable},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			fixture := newReferenceTransmissionFixture(t)
+			test.change(&fixture)
+			var err error
+			fixture.connection.ConfigurationSha256, err = referenceConnectionFingerprint(fixture.connection)
+			require.NoError(t, err)
+			result, err := fixture.prepare()
+			require.ErrorIs(t, err, test.expected)
+			require.Zero(t, result.ID)
+		})
+	}
+	fixture := newReferenceTransmissionFixture(t)
+	fixture.connection.ConfigurationSha256 = strings.Repeat("0", 64)
+	result, err := fixture.prepare()
+	require.ErrorIs(t, err, errSupplierExchangeUnavailable)
+	require.Zero(t, result.ID)
+}
+
+func TestSupplierTransmissionFingerprintBindsConnectionWithoutDisclosingConfiguration(t *testing.T) {
+	fixture := newReferenceTransmissionFixture(t)
+	original, err := fixture.prepare()
+	require.NoError(t, err)
+	fixture.connection.Version++
+	fixture.input.ExpectedConnectionVersion++
+	fixture.connection.ConfigurationSha256, err = referenceConnectionFingerprint(fixture.connection)
+	require.NoError(t, err)
+	changed, err := fixture.prepare()
+	require.NoError(t, err)
+	require.Equal(t, original.Document, changed.Document)
+	require.NotEqual(t, original.IntentSha256, changed.IntentSha256)
+	require.NotEqual(t, original.ConnectionSha256, changed.ConnectionSha256)
+	raw, err := json.Marshal(changed.Document)
+	require.NoError(t, err)
+	for _, private := range []string{fixture.connection.Endpoint, fixture.connection.CredentialReference, fixture.connection.Name, fixture.connection.Reason, fixture.connection.ActorSubject, fixture.connection.ActorStaffID.String()} {
+		require.NotContains(t, string(raw), private)
+	}
 }

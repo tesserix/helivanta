@@ -10888,7 +10888,7 @@
         },
         {
           "id": "0022_supply_reference_transmissions",
-          "sql_sha256": "80a9815e3b4bb778600ac002e4c6db3612eaac759a89afeae0eba1dc37bcfcca",
+          "sql_sha256": "b9d23fffbfb774dc7f950e63fe9ecf5fb401f932dc88e97b12522f87e560c533",
           "creates_tables": [
             "supply_supplier_reference_transmissions"
           ]
@@ -10902,10 +10902,15 @@
         },
         {
           "id": "0024_supply_reference_connections",
-          "sql_sha256": "edf51f3765fd90c82d3d94e00265376af2700e9121e312c4d4e687509ba21e93",
+          "sql_sha256": "7b5f13bd368d9ddbf671e347eefa526cef2ad294cd6779ca46fe8b7d6b3bf24c",
           "creates_tables": [
             "supply_supplier_reference_connections"
           ]
+        },
+        {
+          "id": "0025_supply_reference_transmission_connections",
+          "sql_sha256": "99e2a66271b2cdc24169de115608b01b87cfd3eae952bfa24032fbadfab99bc9",
+          "creates_tables": []
         }
       ]
     },

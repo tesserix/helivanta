@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	supplycontract "github.com/tesserix/helivanta/internal/modules/supply/contract" //nolint:depguard // Own module's generated data-only wire models.
 	"github.com/tesserix/helivanta/pkg/supplierorder"
 	"gorm.io/gorm"
@@ -14,6 +15,9 @@ import (
 
 //go:embed supplier_exchange_bounds_generated.sql
 var supplierExchangeBoundsSchema string
+
+//go:embed supplier_reference_transmission_connections.sql
+var supplierReferenceTransmissionConnectionsSchema string
 
 //go:embed supplier_reference_transmissions.sql
 var supplierReferenceTransmissionsSchema string
@@ -24,15 +28,22 @@ func insertReferenceSupplierTransmission(tx *gorm.DB, receipt supplycontract.Sup
 		return errSupplierExchangeInvalid
 	}
 	result := tx.Exec(`INSERT INTO supply_supplier_reference_transmissions(
- tenant_id,id,order_id,connection_id,source_product,source_organization_id,source_location_id,
+ tenant_id,id,order_id,connection_id,connection_version,connection_sha256,source_product,source_organization_id,source_location_id,
  source_hospital_id,source_department_id,source_order_version,source_buyer_epoch,source_input_sha256,
  intent_sha256,actor_subject,actor_staff_id,body,recorded_at)
- VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?)`,
-		receipt.OwnerTenantID, receipt.ID, receipt.OrderID, receipt.Input.ConnectionID, receipt.SourceProduct,
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?)`,
+		receipt.OwnerTenantID, receipt.ID, receipt.OrderID, receipt.Input.ConnectionID, receipt.ConnectionVersion, receipt.ConnectionSha256, receipt.SourceProduct,
 		receipt.SourceOrganizationID, receipt.SourceLocationID, receipt.SourceHospitalID, receipt.SourceDepartmentID,
 		receipt.SourceOrderVersion, receipt.SourceBuyerEpoch, receipt.SourceInputSha256, receipt.IntentSha256,
 		receipt.ActorSubject, receipt.ActorStaffID, string(body), receipt.RecordedAt)
-	if result.Error != nil || result.RowsAffected != 1 {
+	if result.Error != nil {
+		var pg *pgconn.PgError
+		if errors.As(result.Error, &pg) && (pg.Code == "23505" || pg.Code == "23514") {
+			return errSupplierExchangeConflict
+		}
+		return errSupplierExchangeUnavailable
+	}
+	if result.RowsAffected != 1 {
 		return errSupplierExchangeUnavailable
 	}
 	return nil
@@ -86,7 +97,14 @@ func prepareOrRecoverReferenceTransmission(tx *gorm.DB, tenant uuid.UUID, scope 
 		}
 		return empty, false, errSupplierExchangeUnavailable
 	}
-	retained, err = prepareReferenceSupplierTransmission(tenant, scope, id, actor, input, source.Order, at)
+	if err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtextextended(?,0))`, tenant.String()+":supplier-reference-connection:"+input.ConnectionID.String()).Error; err != nil {
+		return empty, false, errSupplierExchangeUnavailable
+	}
+	connection, err := loadReferenceSupplierConnection(tx, tenant, scope, input.ConnectionID)
+	if err != nil {
+		return empty, false, err
+	}
+	retained, err = prepareReferenceSupplierTransmission(tenant, scope, id, actor, input, source.Order, connection, at)
 	if err != nil {
 		return empty, false, err
 	}

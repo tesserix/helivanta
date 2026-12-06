@@ -70,6 +70,9 @@ var eventPayloadPHIAllowlist = map[string]string{
 // are plain `string` fields, so the distinction is recorded here
 // instead of inferred.
 var eventPayloadReviewedNonPHI = map[string]string{
+	"supply.SupplierReferenceTransmissionInput.ExpectedConnectionVersion": "expected source-owned synthetic connection revision for concurrency; no patient, credential or clinical authority",
+	"supply.SupplierReferenceTransmission.ConnectionVersion":              "frozen source-owned connection revision; integrity metadata, not a patient or clinical state",
+	"supply.SupplierReferenceTransmission.ConnectionSha256":               "owner-local integrity commitment to the selected private connection configuration; no raw endpoint, credential, operator or rationale is disclosed to the supplier",
 	// #490 synthetic reference contracts: this classification registers no event or disclosure route.
 	"supply.ReferenceSupplierLine.ID":                                          "original commercial order-line reference in the loopback synthetic protocol; no patient, encounter or prescription identifier",
 	"supply.ReferenceSupplierLine.SupplierSku":                                 "synthetic TEST-prefixed source product UUID mapping; no patient master, clinical instructions or real distributor catalogue claim",

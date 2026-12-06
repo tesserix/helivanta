@@ -38,9 +38,10 @@ type ReferenceSupplierAcknowledgement struct {
 }
 
 type SupplierReferenceTransmissionInput struct {
-	ExpectedOrderVersion int64     `json:"expected_order_version"`
-	ConnectionID         uuid.UUID `json:"connection_id"`
-	Reason               string    `json:"reason"`
+	ExpectedOrderVersion      int64     `json:"expected_order_version"`
+	ConnectionID              uuid.UUID `json:"connection_id"`
+	ExpectedConnectionVersion int64     `json:"expected_connection_version"`
+	Reason                    string    `json:"reason"`
 }
 
 type SupplierReferenceTransmission struct {
@@ -52,6 +53,8 @@ type SupplierReferenceTransmission struct {
 	SourceHospitalID     *uuid.UUID                         `json:"source_hospital_id,omitempty"`
 	SourceDepartmentID   *uuid.UUID                         `json:"source_department_id,omitempty"`
 	OrderID              uuid.UUID                          `json:"order_id"`
+	ConnectionVersion    int64                              `json:"connection_version"`
+	ConnectionSha256     string                             `json:"connection_sha256"`
 	SourceOrderVersion   int64                              `json:"source_order_version"`
 	SourceBuyerEpoch     int64                              `json:"source_buyer_epoch"`
 	SourceInputSha256    string                             `json:"source_input_sha256"`

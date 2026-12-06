@@ -140,10 +140,20 @@ history; the latest disabled revision cannot be replaced by a stale edit. A
 minimal configuration audit commits atomically. Configuration supplies no buyer
 approval, pharmacy eligibility, professional authority or release availability.
 
-Binding each new transmission to a selected current connection revision/digest,
-checking effective status before any external effect, current configuration and
-transmission duties, private credential resolution and durable continuation are
-still required. The existing transport reference remains loopback-only; this
+Each new transmission now binds the selected current connection version and
+configuration digest to its immutable command fingerprint. A composite foreign
+key retains that exact connection revision. The owner and database check the
+entire source tuple, current revision, digest, active status and effective
+interval; connection changes and preparation share one transaction lock. A
+stale held snapshot is refused by SQL even after its application checks passed.
+Historical command recovery happens before current-connection eligibility and
+returns the original evidence without changing the latest connection state.
+The supplier document keeps its original order/connection/buyer-epoch identity;
+private endpoint, credential and configuration-operator details stay local.
+
+Checking current authority and eligibility again before an actual external
+effect, configuration/transmission duties, private credential resolution and
+durable attempt continuation remain required. The existing transport reference remains loopback-only; this
 configuration is not a production distributor adapter or a usable API.
 
 ## Owner persistence and commands still to implement

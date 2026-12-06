@@ -4,7 +4,8 @@ SET LOCAL statement_timeout='60s';
 CREATE FUNCTION supply_reference_transmission_scope(t uuid,oid uuid,product text,org uuid,location uuid,h uuid,d uuid,write_access boolean)RETURNS boolean LANGUAGE sql STABLE AS $$
  SELECT COALESCE(t=NULLIF(current_setting('app.tenant_id',true),'')::uuid
  AND current_setting('app.supply_order_mode',true)IN('seller_read','seller_write')
- AND(NOT write_access OR current_setting('app.supply_order_mode',true)='seller_write')
+ AND current_setting('app.supplier_exchange_mode',true)IN('transmission_read','transmission_write')
+ AND(NOT write_access OR(current_setting('app.supply_order_mode',true)='seller_write'AND current_setting('app.supplier_exchange_mode',true)='transmission_write'))
  AND product=current_setting('app.supply_order_product',true)
  AND org=NULLIF(current_setting('app.supply_order_organization',true),'')::uuid
  AND location=NULLIF(current_setting('app.supply_order_location',true),'')::uuid
@@ -19,6 +20,8 @@ $$;
 CREATE TABLE supply_supplier_reference_transmissions(
  tenant_id uuid NOT NULL,id uuid NOT NULL CHECK(substring(id::text,15,1)='7'AND substring(id::text,20,1)IN('8','9','a','b')),
  order_id uuid NOT NULL,connection_id uuid NOT NULL CHECK(substring(connection_id::text,15,1)IN('4','7')AND substring(connection_id::text,20,1)IN('8','9','a','b')),
+ connection_version bigint NOT NULL CHECK(connection_version BETWEEN 1 AND 9007199254740991),
+ connection_sha256 text NOT NULL CHECK(connection_sha256~'^[a-f0-9]{64}$'),
  source_product text NOT NULL CHECK(source_product IN('supply','pharmacy')),
  source_organization_id uuid NOT NULL,source_location_id uuid NOT NULL,
  source_hospital_id uuid,source_department_id uuid,
@@ -38,6 +41,9 @@ CREATE TABLE supply_supplier_reference_transmissions(
  CHECK(body->>'source_hospital_id'IS NOT DISTINCT FROM source_hospital_id::text AND body->>'source_department_id'IS NOT DISTINCT FROM source_department_id::text),
  CHECK(jsonb_typeof(body->'source_order_version')='number'AND body->>'source_order_version'IS NOT DISTINCT FROM source_order_version::text),
  CHECK(jsonb_typeof(body->'source_buyer_epoch')='number'AND body->>'source_buyer_epoch'IS NOT DISTINCT FROM source_buyer_epoch::text),
+ CHECK(jsonb_typeof(body->'connection_version')='number'AND body->>'connection_version'IS NOT DISTINCT FROM connection_version::text
+ AND body->>'connection_sha256'IS NOT DISTINCT FROM connection_sha256
+ AND jsonb_typeof(body#>'{input,expected_connection_version}')='number'AND body#>>'{input,expected_connection_version}'IS NOT DISTINCT FROM connection_version::text),
  CHECK(body->>'source_input_sha256'IS NOT DISTINCT FROM source_input_sha256 AND body->>'intent_sha256'IS NOT DISTINCT FROM intent_sha256),
  CHECK(body->>'actor_subject'IS NOT DISTINCT FROM actor_subject AND body->>'actor_staff_id'IS NOT DISTINCT FROM actor_staff_id::text),
  CHECK(jsonb_typeof(body->'recorded_at')='string'AND(body->>'recorded_at')::timestamptz IS NOT DISTINCT FROM recorded_at),

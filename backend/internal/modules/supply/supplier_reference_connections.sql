@@ -52,6 +52,7 @@ CREATE POLICY tenant_isolation ON supply_supplier_reference_connections USING(hm
 CREATE FUNCTION supply_reference_connection_validate()RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE prior record;
 BEGIN
+ PERFORM pg_advisory_xact_lock(hashtextextended(NEW.tenant_id::text||':supplier-reference-connection:'||NEW.id::text,0));
  IF NEW.recorded_at<transaction_timestamp()OR NEW.recorded_at>clock_timestamp()THEN RAISE EXCEPTION 'invalid supplier reference configuration observation' USING ERRCODE='23514';END IF;
  SELECT version,source_product,source_organization_id,source_location_id,source_hospital_id,source_department_id,recorded_at INTO prior
  FROM supply_supplier_reference_connections WHERE tenant_id=NEW.tenant_id AND id=NEW.id ORDER BY version DESC LIMIT 1 FOR UPDATE;

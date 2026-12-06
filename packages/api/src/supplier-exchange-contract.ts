@@ -78,6 +78,7 @@ export const SupplierReferenceTransmissionInputContract = z
   .object({
     expected_order_version: z.number().int().min(1).max(9007199254740991),
     connection_id: identifier,
+    expected_connection_version: z.number().int().min(1).max(9007199254740991),
     reason: z
       .string()
       .min(1)
@@ -107,6 +108,11 @@ export const SupplierReferenceTransmissionContract = z
     source_hospital_id: identifier.optional(),
     source_department_id: identifier.optional(),
     order_id: identifier,
+    connection_version: z.number().int().min(1).max(9007199254740991),
+    connection_sha256: z
+      .string()
+      .regex(new RegExp("^[a-f0-9]{64}$", "u"), "Use a valid identifier.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     source_order_version: z.number().int().min(1).max(9007199254740991),
     source_buyer_epoch: z.number().int().min(1).max(9007199254740991),
     source_input_sha256: z

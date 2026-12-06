@@ -13,6 +13,7 @@ on:
       - backend/internal/modules/supply/supplier_acknowledgement*.go
       - backend/internal/modules/supply/supplier_reference_acknowledgements.sql
       - backend/internal/modules/supply/supplier_reference_transmissions.sql
+      - backend/internal/modules/supply/supplier_reference_transmission_connections.sql
       - backend/internal/modules/supply/module.go
       - backend/internal/archtest/event_payload_test.go
       - backend/internal/modules/supply/contract/supplier_exchange_types_generated.go
@@ -59,4 +60,6 @@ jobs:
         working-directory: backend
         run: |
           go test -race -count=1 -timeout=2m -run '^(TestReferenceSupplier|TestSupplierTransmission|TestSupplierReferenceTransmissionStorage|TestSupplierReferenceConnection)' ./internal/modules/supply
-          go test -race -count=1 -timeout=2m -run '^TestEventPayloadPHI' ./internal/archtest
+      - name: Architecture, schema ownership and payload privacy
+        working-directory: backend
+        run: go test -count=1 -timeout=5m ./internal/archtest

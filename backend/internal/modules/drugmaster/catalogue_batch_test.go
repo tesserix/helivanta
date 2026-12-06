@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -56,14 +58,38 @@ func TestOutletCatalogueBatchKeepsAll100AnchorsInOrderOnOneConnection(t *testing
 	_, ids := catalogueBatchFixture(t, s, 100, "template-batch-100")
 	slices.Reverse(ids)
 	before := slices.Clone(ids)
+	var holds, reads atomic.Int64
+	var reader string
+	var superuser, bypass bool
+	var readerErr error
+	var hooks *gorm.DB
+	const hook = "test:template-batch-source"
 	require.NoError(t, s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
+		hooks = tx
 		pool, err := tx.DB()
-		if err == nil {
-			pool.SetMaxOpenConns(1)
-			pool.SetMaxIdleConns(1)
+		if err != nil {
+			return err
 		}
-		return err
+		pool.SetMaxOpenConns(1)
+		pool.SetMaxIdleConns(1)
+		if err := tx.Callback().Raw().Before("gorm:raw").Register(hook, func(query *gorm.DB) {
+			if !query.DryRun && strings.Contains(query.Statement.SQL.String(), "pg_advisory_xact_lock_shared") {
+				holds.Add(1)
+			}
+		}); err != nil {
+			return err
+		}
+		return tx.Callback().Row().Before("gorm:row").Register(hook, func(query *gorm.DB) {
+			if !query.DryRun && strings.HasPrefix(query.Statement.SQL.String(), "SELECT p.product_id,p.version_id,p.formulation_id,") {
+				reads.Add(1)
+				readerErr = query.Statement.ConnPool.QueryRowContext(query.Statement.Context, `SELECT current_user,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user`).Scan(&reader, &superuser, &bypass)
+			}
+		})
 	}))
+	t.Cleanup(func() {
+		require.NoError(t, hooks.Callback().Raw().Remove(hook))
+		require.NoError(t, hooks.Callback().Row().Remove(hook))
+	})
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	called := 0
@@ -74,7 +100,7 @@ func TestOutletCatalogueBatchKeepsAll100AnchorsInOrderOnOneConnection(t *testing
 		for i, row := range rows {
 			require.Equal(t, ids[i], row.VersionID)
 			require.Equal(t, "template-batch-100", row.SourceVersion)
-			require.Equal(t, int64(10), row.PackSize)
+			require.Equal(t, 10, row.PackSize)
 			require.Equal(t, "capsule", row.UnitOfIssue)
 			require.Len(t, row.Ingredients, 1)
 			require.Equal(t, "mg", row.Ingredients[0].StrengthUnit)
@@ -85,7 +111,33 @@ func TestOutletCatalogueBatchKeepsAll100AnchorsInOrderOnOneConnection(t *testing
 	})
 	require.NoError(t, err)
 	require.Equal(t, 1, called)
+	require.Equal(t, int64(1), holds.Load(), "one hold protects the whole source snapshot")
+	require.Equal(t, int64(1), reads.Load(), "resolve the source batch as a set rather than a per-anchor loop")
+	require.NoError(t, readerErr)
+	require.Equal(t, "hms_app", reader)
+	require.False(t, superuser)
+	require.False(t, bypass)
 	require.Equal(t, before, ids, "resolving a batch must not reorder the caller's intent")
+}
+
+func TestOutletCatalogueBatchBoundsDoNotDependOnSourceReadAvailability(t *testing.T) {
+	s := newStack(t)
+	source := catalogueBatch(t, s)
+	var database string
+	require.NoError(t, s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
+		return tx.Raw(`SELECT current_database()`).Scan(&database).Error
+	}))
+	testinfra.RevokeDrugCatalogueRead(t, database)
+	ids := make([]uuid.UUID, 101)
+	for i := range ids {
+		ids[i] = uuid.Must(uuid.NewV7())
+	}
+	consumer := func(context.Context, []stockproduct.CatalogueProduct) error {
+		t.Fatal("an unavailable source reached the consumer")
+		return nil
+	}
+	require.ErrorIs(t, source.WithCatalogueProducts(t.Context(), ids, consumer), stockproduct.ErrIneligible)
+	require.ErrorIs(t, source.WithCatalogueProducts(t.Context(), ids[:100], consumer), stockproduct.ErrUnavailable)
 }
 
 func TestOutletCatalogueBatchRejectsInvalidBoundsAndAnyMissingAnchor(t *testing.T) {
@@ -183,4 +235,48 @@ func TestOutletCatalogueBatchSourceFailureDoesNotProduceAnEmptySuccess(t *testin
 		t.Fatal("unavailable source data reached the consumer")
 		return nil
 	}), stockproduct.ErrUnavailable)
+}
+
+func TestOutletCatalogueBatchRejectsStagedAndCurrentRecalledVersions(t *testing.T) {
+	s := newStack(t)
+	source := catalogueBatch(t, s)
+	file, _ := catalogueBatchFixture(t, s, 2, "template-batch-active")
+	file.Source.Version = "template-batch-staged"
+	file.Products[0].ValidFrom = todayIST(t)
+	file.Products[0].BrandName = "TEST staged active version"
+	data := raw(t, file)
+	release, err := drugmaster.Stage(t.Context(), s.stager, data, "TEST batch stager")
+	require.NoError(t, err)
+	var versions []struct{ ID uuid.UUID }
+	require.NoError(t, s.stager.WithSystem(t.Context(), func(tx *gorm.DB) error {
+		return tx.Raw(`SELECT id FROM drugmaster_product_versions WHERE release_id=?`, release).Scan(&versions).Error
+	}))
+	require.Len(t, versions, 1)
+	input := []uuid.UUID{versions[0].ID}
+	consumer := func(context.Context, []stockproduct.CatalogueProduct) error {
+		t.Fatal("a staged anchor reached the consumer")
+		return nil
+	}
+	require.ErrorIs(t, source.WithCatalogueProducts(t.Context(), input, consumer), stockproduct.ErrIneligible)
+	require.NoError(t, drugmaster.Decide(t.Context(), s.approver, release, data, "TEST batch approver", true, "TEST active publication"))
+	called := false
+	require.NoError(t, source.WithCatalogueProducts(t.Context(), input, func(_ context.Context, rows []stockproduct.CatalogueProduct) error {
+		called = true
+		require.Len(t, rows, 1)
+		require.Equal(t, versions[0].ID, rows[0].VersionID)
+		return nil
+	}))
+	require.True(t, called, "the exact active version becomes eligible only after publication")
+	file.Source.Version = "template-batch-recalled"
+	file.Products[0].Status = "recalled"
+	recalled := s.publish(t, file)
+	versions = nil
+	require.NoError(t, s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
+		return tx.Raw(`SELECT id FROM drugmaster_product_versions WHERE release_id=?`, recalled).Scan(&versions).Error
+	}))
+	require.Len(t, versions, 1)
+	require.ErrorIs(t, source.WithCatalogueProducts(t.Context(), []uuid.UUID{versions[0].ID}, func(context.Context, []stockproduct.CatalogueProduct) error {
+		t.Fatal("a current recalled anchor reached the consumer")
+		return nil
+	}), stockproduct.ErrIneligible)
 }

@@ -247,3 +247,33 @@ picker. A formulation-only publication invalidates a new add command made from
 an older selection, even when the product version is unchanged. A retained
 receipt replays only when both originally submitted versions, price and effective
 local code match.
+
+### Internal multi-product source contract (in progress)
+
+`stockproduct.CatalogueBatchSource` is an optional additive owner port for
+1–100 distinct UUIDv7 pack-version IDs. Its provider is being developed in
+PR #2080; the interface declaration alone is not implemented or runtime-accepted
+template functionality. The existing single-product/search port remains intact.
+
+The batch callback receives every current active published pack in the caller's
+input order, or is not called. Empty, oversized, duplicate, missing, stale,
+staged or inactive selections fail as ineligible. Source infrastructure failure
+is unavailable, never an empty successful result. Consumer errors are preserved.
+Resolve the set under one source transaction/publication hold and keep that hold
+until the consuming owner has committed; nesting one source connection per line
+is not an implementation of this contract.
+
+The caller must authorize its own scope before lookup, then reauthorize and
+verify its pinned local product and formulation versions through its commit.
+This source port grants no outlet, Staff, professional, stock or clinical
+authority. Generic intent must remain unresolved until deliberate valid product
+selection; similar names never justify substitution.
+
+Acceptance includes all 100 anchors with the source pool capped at one
+connection, actual non-bypass `hms_app` reads, a staged-active → published →
+recalled transition, complete-batch refusal, cancellation/consumer failure,
+and actual publisher exclusion/release. A fifth runtime-reader plan covers
+100 anchors among 100,000 synthetic packs with the existing 1,000 large-node
+visit ceiling; the four established search-plan gates remain unchanged.
+These are hosted acceptance requirements, not claims of licensed-source rights,
+production latency, implemented template persistence or completed bulk import.

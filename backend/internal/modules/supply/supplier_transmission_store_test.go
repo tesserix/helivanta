@@ -304,6 +304,53 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 		}))
 	})
 
+	t.Run("changing connections cannot duplicate the same buyer approval", func(t *testing.T) {
+		connection := newConnection(t)
+		err := db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				var at time.Time
+				if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
+					return err
+				}
+				_, _, err := supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, uuid.Must(uuid.NewV7()), actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version + 1, ConnectionID: connection.ID, ExpectedConnectionVersion: connection.Version, Reason: "TEST replacement connection is not a new approval"}, at)
+				return err
+			})
+		})
+		require.ErrorIs(t, err, supplierorder.ErrConflict)
+		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				var count int64
+				require.NoError(t, tx.Table("supply_supplier_reference_transmissions").Where("tenant_id=? AND order_id=? AND source_buyer_epoch=?", source.OwnerTenantID, source.ID, retained.SourceBuyerEpoch).Count(&count).Error)
+				require.Equal(t, int64(1), count)
+				original, err := supply.TestLoadReferenceTransmission(tx, source.OwnerTenantID, scope, retained.ID)
+				require.Equal(t, retained, original)
+				return err
+			})
+		}))
+	})
+
+	t.Run("database rejects the same buyer approval through another connection", func(t *testing.T) {
+		connection := newConnection(t)
+		err := db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				current, err := supply.TestLoadPurchaseOrder(tx, source.OwnerTenantID.String(), source.ID)
+				if err != nil {
+					return err
+				}
+				var at time.Time
+				if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
+					return err
+				}
+				candidate, err := supply.TestPrepareReferenceTransmission(source.OwnerTenantID, scope, uuid.Must(uuid.NewV7()), actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: current.Order.Version, ConnectionID: connection.ID, ExpectedConnectionVersion: connection.Version, Reason: "TEST bypass owner duplicate check"}, current.Order, connection, at)
+				if err != nil {
+					return err
+				}
+				return supply.TestInsertReferenceTransmission(tx, candidate)
+			})
+		})
+		require.ErrorIs(t, err, supply.TestReferenceConnectionConflict)
+	})
+
 	for _, sameCommand := range []bool{true, false} {
 		name := "concurrent duplicate business order"
 		if sameCommand {

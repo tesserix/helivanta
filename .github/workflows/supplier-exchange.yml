@@ -15,6 +15,7 @@ on:
       - backend/internal/modules/iam/module.go
       - backend/internal/globalapi/supplier_reference_choices_test.go
       - backend/internal/modules/supply/supplier_reference_choices*.go
+      - backend/internal/modules/supply/supplier_reference_configuration*.go
       - backend/internal/modules/supply/supplier_reference_permissions.go
       - backend/internal/modules/supply/supplier_reference_authority*.go
       - backend/internal/modules/supply/supplier_exchange_*.go
@@ -79,7 +80,7 @@ jobs:
       - name: Go transport, owner persistence and actual Node interoperability
         working-directory: backend
         run: |
-          go test -race -count=1 -timeout=2m -run '^(TestReferenceSupplier|TestSupplierTransmission|TestSupplierReferenceTransmissionStorage|TestSupplierReferenceConnection|TestSupplierReferenceAdmission|TestSupplierReferenceChoice)' ./internal/modules/supply
+          go test -race -count=1 -timeout=2m -run '^(TestReferenceSupplier|TestSupplierTransmission|TestSupplierReferenceTransmissionStorage|TestSupplierReferenceConnection|TestSupplierReferenceAdmission|TestSupplierReferenceChoice|TestSupplierReferenceConfiguration)' ./internal/modules/supply
       - name: Architecture, schema ownership and payload privacy
         working-directory: backend
         run: go test -count=1 -timeout=5m ./internal/archtest
@@ -88,7 +89,7 @@ jobs:
         run: go test -count=1 -timeout=3m -run '^(TestSupplierReferenceTemplateMigration|TestOperatingTemplateRelease)' ./internal/modules/iam
       - name: Connection choices through Global API and reviewed operating duty
         working-directory: backend
-        run: go test -race -count=1 -timeout=3m -run '^TestSupplierReferenceChoiceAPIUsesReviewedOperatingDuty$' ./internal/globalapi
+        run: go test -race -count=1 -timeout=3m -run '^(TestSupplierReferenceChoiceAPIUsesReviewedOperatingDuty|TestSupplierReferenceConfigurationAPIUsesSeparateCurrentDuty)$' ./internal/globalapi
       - name: Connection choice SDK and existing source order clients
         run: |
           pnpm --filter @helivanta/api exec vitest run src/supplier-reference-connections.test.ts src/supplier-orders.test.ts src/supplier-fulfilment.test.ts

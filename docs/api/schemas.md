@@ -12,8 +12,8 @@ See the [transmission design](../superpowers/specs/2026-12-06-supplier-transmiss
 Private reference-connection revisions are owned by Supply's
 [`supplier_reference_connections.sql`](../../backend/internal/modules/supply/supplier_reference_connections.sql).
 The internal persistence record is not a wire model; endpoint and tenant-bound
-test credential references must stay private. The choice projection excludes those fields; configuration and transmission
-command APIs remain unimplemented.
+test credential references must stay private. The choice projection excludes those fields; the canonical private configuration input/response is separately guarded by
+current read/configure duties. Transmission command APIs remain unimplemented.
 
 
 The unreleased IAM manual-person identity contracts are owned by

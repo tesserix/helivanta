@@ -1,0 +1,157 @@
+package supply_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+	"github.com/tesserix/helivanta/internal/modules/supply"                         //nolint:depguard // Own module API acceptance.
+	supplycontract "github.com/tesserix/helivanta/internal/modules/supply/contract" //nolint:depguard // Own canonical configuration contract.
+	"github.com/tesserix/helivanta/internal/platform"
+	"github.com/tesserix/helivanta/internal/testutil"
+	"github.com/tesserix/helivanta/pkg/authz"
+	"github.com/tesserix/helivanta/pkg/tenantdb"
+	"gorm.io/gorm"
+)
+
+func TestSupplierReferenceConfigurationAPIKeepsPrivateHistoryAndDutySeparation(t *testing.T) {
+	for _, product := range []string{"supply", "pharmacy"} {
+		t.Run(product, func(t *testing.T) { testReferenceConfigurationAPI(t, product) })
+	}
+}
+
+func testReferenceConfigurationAPI(t *testing.T, product string) {
+	t.Helper()
+	organization, location, id := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	staff, link, duty := uuid.New(), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	kind := "supplier"
+	if product == "pharmacy" {
+		kind = "pharmacy"
+	}
+	down := false
+	engine, db, _, _ := testutil.NewHarness(t, testutil.HarnessOptions{Tokens: map[string]string{"configurator": testutil.TenantA, "other": testutil.TenantA, "reader": testutil.TenantA, "sender": testutil.TenantA, "foreign": testutil.TenantB}, Modules: []platform.Module{supply.New()}, OperatingAuthorizer: func(db *tenantdb.DB) authz.OperatingScopeAuthorizer {
+		return referenceRowAuthority(func(ctx context.Context, request authz.OperatingScopeRequest, action func(context.Context, authz.OperatingScopeGrant) error) error {
+			if down {
+				return authz.ErrScopedAuthorizationUnavailable
+			}
+			if request.Principal.TenantID != testutil.TenantA || request.EmployerKind != kind || request.EmployerID != organization || request.LocationID != location {
+				return authz.ErrScopedCommandDenied
+			}
+			if request.Principal.Subject != "user-configurator" && request.Principal.Subject != "user-other" && request.Permission != supply.PermSupplierConnectionSelect {
+				return authz.ErrScopedCommandDenied
+			}
+			return db.WithGuardedTenantCommand(ctx, testutil.TenantA, time.Now().Add(5*time.Second), func(*gorm.DB) error { return nil }, func(current context.Context) error {
+				return action(current, authz.OperatingScopeGrant{Scope: authz.OperatingLocationScope{TenantID: testutil.TenantA, EmployerKind: kind, EmployerID: organization, LocationID: location}, Permission: request.Permission, DutyID: duty, SnapshotVersion: 2, AuthorityEpoch: 1, Identity: authz.IndependentStaffReference{StaffID: staff, LinkID: link, StaffVersion: 1, LinkVersion: 2}})
+			})
+		})
+	}})
+	collection := "/v1/supply/stock-owners/" + product + "/organizations/" + organization.String() + "/locations/" + location.String() + "/supplier-reference-connections"
+	root := collection + "/" + id.String()
+	call := func(method, path, token string, body any, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		var raw []byte
+		if body != nil {
+			var err error
+			raw, err = json.Marshal(body)
+			require.NoError(t, err)
+		}
+		request := httptest.NewRequest(method, path, bytes.NewReader(raw))
+		request.Header.Set("Authorization", "Bearer "+token)
+		request.Header.Set("Content-Type", "application/json")
+		tenant := testutil.TenantA
+		if token == "foreign" {
+			tenant = testutil.TenantB
+		}
+		request.Header.Set("X-Helivanta-Expected-Tenant", tenant)
+		request.Header.Set("X-Helivanta-Expected-Subject", "user-"+token)
+		response := httptest.NewRecorder()
+		engine.ServeHTTP(response, request)
+		require.Equal(t, status, response.Code, response.Body.String())
+		return response
+	}
+	at := time.Now().UTC().Truncate(time.Microsecond)
+	input := supplycontract.SupplierReferenceConnectionInput{Synthetic: true, ExpectedVersion: 0, Name: "TEST private configuration", Endpoint: "http://127.0.0.1:12345", Status: "active", Reason: "TEST separately reviewed operator configuration", ValidFrom: at.Add(-time.Minute), ExpiresAt: at.Add(time.Hour)}
+	read := func(response *httptest.ResponseRecorder) supplycontract.SupplierReferenceConnectionConfiguration {
+		t.Helper()
+		require.Equal(t, "no-store", response.Header().Get("Cache-Control"))
+		var value supplycontract.SupplierReferenceConnectionConfiguration
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &value))
+		require.Equal(t, id, value.ID)
+		require.True(t, value.Synthetic)
+		require.Equal(t, input.Endpoint, value.Endpoint)
+		for _, private := range []string{"credential_reference", "synthetic-test/", "actor_subject", "actor_staff_id", "configuration_sha256", input.Reason, "user-configurator", staff.String()} {
+			require.NotContains(t, response.Body.String(), private)
+		}
+		return value
+	}
+	original := read(call(http.MethodPut, root, "configurator", input, 201))
+	require.Equal(t, int64(1), original.Version)
+	require.Equal(t, "active", original.Status)
+	require.Equal(t, original, read(call(http.MethodGet, root, "configurator", nil, 200)))
+	require.Equal(t, original, read(call(http.MethodGet, root+"/revisions/1", "configurator", nil, 200)))
+	require.Equal(t, original, read(call(http.MethodPut, root, "configurator", input, 200)))
+	changed := input
+	changed.Endpoint = "http://127.0.0.1:12346"
+	call(http.MethodPut, root, "configurator", changed, 409)
+	call(http.MethodPut, root, "other", input, 409)
+	disabled := input
+	disabled.ExpectedVersion = 1
+	disabled.Status = "disabled"
+	latest := read(call(http.MethodPut, root, "configurator", disabled, 201))
+	require.Equal(t, int64(2), latest.Version)
+	require.Equal(t, "disabled", latest.Status)
+	require.Equal(t, original, read(call(http.MethodPut, root, "configurator", input, 200)))
+	require.Equal(t, latest, read(call(http.MethodGet, root, "configurator", nil, 200)))
+	choices := call(http.MethodGet, collection, "reader", nil, 200)
+	require.JSONEq(t, `{"data":[],"page":{"has_more":false,"next_cursor":null}}`, choices.Body.String())
+	for _, actor := range []string{"reader", "sender", "foreign"} {
+		call(http.MethodGet, root, actor, nil, 404)
+		call(http.MethodGet, root+"/revisions/1", actor, nil, 404)
+		call(http.MethodPut, root, actor, input, 404)
+	}
+	call(http.MethodGet, collection+"/"+uuid.Must(uuid.NewV7()).String(), "configurator", nil, 404)
+	for _, revision := range []string{"0", "01", "-1", "9007199254740992", "x"} {
+		call(http.MethodGet, root+"/revisions/"+revision, "configurator", nil, 404)
+	}
+	call(http.MethodGet, root+"?unknown=value", "configurator", nil, 400)
+	encoded, err := json.Marshal(input)
+	require.NoError(t, err)
+	for _, missing := range []bool{true, false} {
+		var fields map[string]any
+		require.NoError(t, json.Unmarshal(encoded, &fields))
+		if missing {
+			delete(fields, "expected_version")
+		} else {
+			fields["expected_version"] = nil
+		}
+		call(http.MethodPut, root, "configurator", fields, 400)
+	}
+	malformed := map[string]any{"synthetic": true, "expected_version": 0, "credential_reference": "synthetic-test/foreign"}
+	call(http.MethodPut, root, "configurator", malformed, 400)
+	down = true
+	failed := call(http.MethodGet, root, "configurator", nil, 503)
+	require.NotContains(t, failed.Body.String(), input.Endpoint)
+	down = false
+	require.NoError(t, db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_reference_configuration_write_audit_refusal", SQL: `ALTER TABLE audit_events ADD CONSTRAINT test_reference_configuration_write_audit_refusal CHECK(action<>'supplier_reference_connection_configured') NOT VALID`}}))
+	next := input
+	next.ExpectedVersion = 2
+	call(http.MethodPut, root, "configurator", next, 503)
+	require.Equal(t, latest, read(call(http.MethodGet, root, "configurator", nil, 200)))
+	call(http.MethodGet, root+"/revisions/3", "configurator", nil, 404)
+	require.NoError(t, db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_reference_configuration_read_audit_refusal", SQL: `ALTER TABLE audit_events ADD CONSTRAINT test_reference_configuration_read_audit_refusal CHECK(action<>'supplier_reference_connection_read') NOT VALID`}}))
+	for _, method := range []string{http.MethodGet, http.MethodPut} {
+		var body any
+		if method == http.MethodPut {
+			body = input
+		}
+		failed = call(method, root, "configurator", body, 503)
+		require.NotContains(t, failed.Body.String(), input.Endpoint)
+		require.NotContains(t, failed.Body.String(), "credential_reference")
+	}
+}

@@ -68,7 +68,7 @@ The synthetic SKU is deliberately `TEST-` plus the uppercase original product UU
 It is a fixture mapping, not an approved distributor mapping or pack conversion.
 The internal preparation helper binds evidence; it does not establish current
 actor, trading-consent or configuration authority. The safe connection-choice GET is now registered (see the
-[HTTP contract](../../api/supplier-exchange.md)); configuration/transmission
+[HTTP contract](../../api/supplier-exchange.md)); private configuration now has guarded GET/PUT/revision routes; transmission
 command APIs, worker and transmission UI remain unimplemented. Attempt/continuation/restart recovery remains unfinished. This checkpoint
 must not be merged as a working end-to-end supplier integration.
 
@@ -164,8 +164,8 @@ reference reader, sender and configurator duties for supplier premises and
 independent pharmacy outlets. Each uses the existing current Staff/employer,
 exact operating-location, independent review and acknowledged assignment model.
 No existing duty gains these permissions and no assignment is created by the
-template migration. Hospital-owned pharmacy department templates and configuration/transmission
-HTTP handlers remain unfinished.
+template migration. Hospital-owned pharmacy department templates and transmission HTTP handlers
+remain unfinished; private configuration handlers now use the distinct duties.
 
 | Duty         | Permitted purpose                                                          | Explicitly excluded                                                     |
 | ------------ | -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -178,7 +178,8 @@ and `.configure`, and `supply.supplier_transmission.read` and `.prepare`.
 The existing platform reconciler also declares coarse tenant-admin permission
 tuples; those tuples must never replace current exact-source duty admission.
 The safe connection-choice GET now uses the select permission through current
-exact-source operating duty admission. Other reference routes remain unfinished.
+exact-source operating duty admission. Private configuration GET/PUT/revision routes now use read/configure permissions;
+transmission routes remain unfinished.
 
 All six new duty templates are classified under the existing release-locked
 `supplier_collaboration` capability. Its value and release eligibility are
@@ -227,8 +228,8 @@ hosted validation work; its controlled adapter does not establish native IAM,
 Staff onboarding or real caller revocation acceptance.
 
 The safe connection-choice GET calls this boundary and commits its source read
-audit before disclosure. No configuration/transmission command route or worker
-calls it yet. Current trading consent, licence/product eligibility, release
+audit before disclosure. Private configuration GET/PUT/revision routes also call it; no transmission
+command route or worker calls it yet. Current trading consent, licence/product eligibility, release
 policy and the final dispatch boundary remain separate obligations. A private connection read must use the
 configuration projection; a connection-choice response must exclude its private
 fields. Durable continuation must not reuse an expired browser principal.
@@ -308,3 +309,39 @@ A real distributor later needs its reviewed schema, identity/credential and
 egress configuration, signature/replay controls and provider conformance tests.
 The loopback reference client's URL restriction is deliberate; loosening it or
 changing the URL alone cannot create a production adapter.
+
+## Private configuration HTTP slice
+
+The next guarded slice extends the exact independent-source connection family:
+`PUT .../supplier-reference-connections/{connection}`, `GET` of that resource,
+and `GET .../{connection}/revisions/{version}`. Connection IDs are UUIDv7;
+revision paths are canonical positive safe integers. Queries are refused.
+PUT requires the current configure duty; both GETs require private read duty.
+The configurator already has both; readers/senders with only select permission
+cannot disclose configuration. Hospital scopes remain refused.
+
+Canonical input requires explicit synthetic mode, expected version (zero for
+creation), TEST-labelled name, loopback endpoint, active/disabled status,
+effective interval and operator reason. The server derives the tenant/connection
+credential reference; clients cannot supply tokens, credential references,
+source/actor IDs or fingerprints. The configuration response includes ID,
+synthetic mode, fixed profile, name, version, status, endpoint and effective/
+recorded times. It excludes credential reference, reason, actor and fingerprint.
+This private response is never reused for ordinary connection choices.
+
+The immutable command key is verified tenant + exact source + connection ID +
+expected version. Its existing owner fingerprint binds the next revision,
+normalized endpoint/input and current actor/Staff; recording time is excluded.
+An identical PUT returns the original revision with 200, including after later
+disablement; a new revision returns 201. Changed input/actor or stale edits
+return 409 without changing history. Exact revision GET permits inspection;
+only replaying the identical PUT establishes its original command outcome.
+A revision GET is not proof that another actor's command was yours.
+
+Current admission and RLS precede every lookup/write. Insertion's existing
+configuration audit is atomic; every disclosed response additionally commits a
+minimal configuration read audit. Audit/authority/storage/corrupt evidence fails
+closed with 503, source/duty denial is opaque404, and invalid input is400. Safe
+errors disclose no endpoint/credential/provider detail. Reads are no-store.
+Configuration performs no network call or credential resolution, grants no
+transmission/order approval authority and leaves release availability unchanged.

@@ -20,6 +20,9 @@ const referenceConnectionChoicesPath = "/stock-owners/:product/organizations/:or
 func referenceSupplierRoutes(r *platform.Router, deps platform.Deps) {
 	h := &purchaseOrderHandlers{db: deps.DB, operating: deps.OperatingAuthorizer}
 	platform.ResourceListRoute(r, referenceConnectionChoicesPath, authz.Public, 50, h.listReferenceConnectionChoices)
+	r.PUT(referenceConnectionChoicesPath+"/:connection", authz.Public, h.configureReferenceConnection)
+	r.GET(referenceConnectionChoicesPath+"/:connection", authz.Public, h.getReferenceConnectionConfiguration)
+	r.GET(referenceConnectionChoicesPath+"/:connection/revisions/:revision", authz.Public, h.getReferenceConnectionConfiguration)
 }
 
 func (h *purchaseOrderHandlers) listReferenceConnectionChoices(c *gin.Context, page pagination.Params) ([]referenceConnectionChoice, error) {
@@ -94,6 +97,8 @@ func referenceSupplierReadError(c *gin.Context, err error) {
 		respond.Error(c, 401, "credential_revoked", "Sign in again before accessing supplier connections.")
 	case errors.Is(err, gorm.ErrRecordNotFound), errors.Is(err, supplierorder.ErrIneligible):
 		respond.NotFound(c, "supplier source")
+	case errors.Is(err, errSupplierExchangeConflict):
+		respond.Error(c, 409, "supplier_reference_changed", "The connection, operator or configuration revision changed. Refresh the workspace and recover the original input.")
 	case errors.Is(err, errSupplierExchangeInvalid):
 		respond.BadRequest(c, errSupplierExchangeInvalid)
 	case errors.Is(err, authz.ErrScopedCommandDenied):

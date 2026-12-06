@@ -4,7 +4,7 @@ Supply owns synthetic connection revisions, transmission intent and retained
 acknowledgement evidence. This candidate implements a loopback reference
 protocol, not a named distributor contract. It does not complete #490 or activate
 `supplier_collaboration`. The [transmission design](../superpowers/specs/2026-12-06-supplier-transmission.md)
-records the remaining configuration, command, dispatch, durable recovery and UI work.
+records the remaining transmission command, dispatch, durable recovery and UI work.
 
 ## Safe connection choices
 
@@ -85,7 +85,65 @@ These hosted tests must pass on the exact proposed head before relying on them.
 Synthetic token fixtures and controlled owner tests do not establish browser
 Staff sign-in, production vendor compatibility or the complete workflow.
 
-Private configuration APIs, transmission preparation/read APIs, current dispatch
+Configuration API consumer/UI acceptance, transmission preparation/read APIs, current dispatch
 eligibility, private credential resolution, durable attempts/restart recovery,
 hospital duties and UI remain unfinished. Acknowledgement never approves an
 order, moves stock, creates receiving evidence or completes finance.
+
+## Private connection configuration
+
+The exact independent-source family above additionally registers:
+
+- `PUT .../supplier-reference-connections/{connection}`: current `supply.supplier_connection.configure` duty.
+- `GET .../supplier-reference-connections/{connection}`: latest retained revision, current `supply.supplier_connection.read` duty.
+- `GET .../supplier-reference-connections/{connection}/revisions/{revision}`: exact retained revision, same private read duty.
+
+Connection IDs are canonical UUIDv7. Revision paths are canonical positive
+integers up to 9,007,199,254,740,991. Query strings are refused. Both source models
+use exact current IAM admission; ordinary reader/sender selection permission
+cannot read the endpoint or configure a connection. Hospital scope remains
+refused. All three routes retain `supplier_collaboration` release classification
+without activating it.
+
+`SupplierReferenceConnectionInput` is canonical in `supplier-exchange.json`:
+`synthetic:true`, `expected_version` (0 for creation, maximum
+9,007,199,254,740,990), TEST-labelled `name`, `endpoint`, `status` (`active` or
+`disabled`), `reason`, `valid_from` and `expires_at`. Name is 6–100 characters,
+reason 1–500; surrounding whitespace/control characters are refused. The endpoint
+accepts only normalized HTTP loopback IP with explicit port (1–65535), no
+hostname, URL credentials, path, query, fragment or redirect. Effective instants
+are RFC3339, retained at UTC microsecond precision; expiry must follow start.
+A new active revision must not already be expired. No network call occurs.
+
+The server derives the credential reference from verified tenant and connection
+ID. Unknown/duplicate fields, client-supplied credentials/actor/scope and bodies
+over 64 KiB are refused. The configuration response is a separate ten-field
+`SupplierReferenceConnectionConfiguration`: `id`, `synthetic`, `profile`, `name`,
+`version`, `status`, `endpoint`, `valid_from`, `expires_at`, `recorded_at`.
+Credential reference, operator, reason and fingerprint are absent. This private
+response must never replace the safe connection-choice projection.
+
+The durable command key is verified tenant + source + connection ID + expected
+version. Its fingerprint binds normalized next-revision input and current
+subject/Staff, excluding recording time. A new revision returns201. An identical
+PUT recovers the original revision with200, even after a later disablement;
+it does not change the latest revision. Changed input/actor or stale expected
+version returns409 `supplier_reference_changed`. Exact revision GET allows
+inspection but does not establish that another actor's command was yours;
+replay the original PUT to recover its outcome.
+
+Insertion's configuration audit is atomic. Every successful read or PUT response
+additionally commits a minimal `supplier_reference_connection_read` audit before
+disclosing the endpoint. Audit failure rolls back a new revision and returns503;
+no retained record or private fields are returned. Dependency failure likewise
+fails closed. Missing/invisible source or private duty returns404, invalid body/
+query400, missing/revoked authentication401, expected account mismatch409.
+Responses are no-store. Configuration supplies no transmission, order, stock,
+receiving or financial authority.
+
+New hosted tests cover both owner source frames, immutable replay after
+disablement, source/duty privacy, and audit rollback. The Global API native-owner
+test covers supplier configurator review, authority outage/revocation and denied
+private access after replacing it with a reader duty. Until those tests pass on
+the exact head, these scenarios are unverified. Pharmacy native duty/browser,
+SDK/UI, dispatch and recovery acceptance remain open.

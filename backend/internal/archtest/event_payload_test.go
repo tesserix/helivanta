@@ -24,6 +24,7 @@ import (
 // an entry is therefore a diff a reviewer sees and must justify, not a
 // pattern match that can silently start admitting a new field.
 var eventPayloadPHIAllowlist = map[string]string{
+	"supply.SupplierReferenceConnectionInput.Reason":               "bounded operator rationale required for attributable synthetic configuration; private owner command/history only, never returned in configuration or choice responses, supplier documents, events or logs",
 	"supply.SupplierReferenceTransmissionInput.Reason":             "bounded local procurement rehearsal rationale needed for attributable preparation; protected owner-local storage/proposed HTTP only, never a supplier document, event or log",
 	"supply.SupplierReferenceTransmission.Input":                   "retained command input includes protected local rationale; exact source-authorized owner storage/proposed HTTP only, never a supplier document, event or log",
 	"supply.SupplierReferenceTransmission.ActorSubject":            "authenticated preparer identity needed for accountable command recovery; protected owner-local storage/proposed HTTP only, never a supplier document, event or log",
@@ -70,6 +71,23 @@ var eventPayloadPHIAllowlist = map[string]string{
 // are plain `string` fields, so the distinction is recorded here
 // instead of inferred.
 var eventPayloadReviewedNonPHI = map[string]string{
+	"supply.SupplierReferenceConnectionInput.Synthetic":                   "required explicit synthetic-mode marker; no person or clinical data; no event is registered",
+	"supply.SupplierReferenceConnectionInput.ExpectedVersion":             "optimistic configuration revision; no clinical or credential content; no event is registered",
+	"supply.SupplierReferenceConnectionInput.Name":                        "TEST-labelled synthetic commercial configuration name; no patient or Staff name requested; no event is registered",
+	"supply.SupplierReferenceConnectionInput.Endpoint":                    "bounded loopback IP/port only, URL credentials refused; private configuration purpose, never ordinary choices or supplier wire; no event is registered",
+	"supply.SupplierReferenceConnectionInput.Status":                      "closed active/disabled configuration state; not approval or trading eligibility; no event is registered",
+	"supply.SupplierReferenceConnectionInput.ValidFrom":                   "configuration effective instant; not clinical data; no event is registered",
+	"supply.SupplierReferenceConnectionInput.ExpiresAt":                   "configuration expiry instant; not clinical data; no event is registered",
+	"supply.SupplierReferenceConnectionConfiguration.ID":                  "opaque source connection UUID; no patient linkage; no event is registered",
+	"supply.SupplierReferenceConnectionConfiguration.Synthetic":           "explicit synthetic-mode marker; no person or clinical data; no event is registered",
+	"supply.SupplierReferenceConnectionConfiguration.Profile":             "fixed synthetic protocol; no real vendor claim; no event is registered",
+	"supply.SupplierReferenceConnectionConfiguration.Name":                "TEST-labelled synthetic commercial configuration name; no patient or Staff name requested; no event is registered",
+	"supply.SupplierReferenceConnectionConfiguration.Version":             "immutable configuration revision; not an authority grant; no event is registered",
+	"supply.SupplierReferenceConnectionConfiguration.Status":              "closed active/disabled configuration state; no order acceptance; no event is registered",
+	"supply.SupplierReferenceConnectionConfiguration.Endpoint":            "validated loopback IP/port without credentials, disclosed only under current exact-source private read/configure duty and committed audit; absent from choices and supplier wire; no event is registered",
+	"supply.SupplierReferenceConnectionConfiguration.ValidFrom":           "configuration effective instant; not clinical data; no event is registered",
+	"supply.SupplierReferenceConnectionConfiguration.ExpiresAt":           "configuration expiry instant; not clinical data; no event is registered",
+	"supply.SupplierReferenceConnectionConfiguration.RecordedAt":          "configuration recording instant; not clinical data; no event is registered",
 	"supply.SupplierReferenceConnectionChoice.ObservedAt":                 "server observation of source configuration eligibility; not a clinical timestamp; current source duty and read audit remain required; no event is registered",
 	"supply.SupplierReferenceConnectionChoice.ID":                         "opaque synthetic source connection identifier; no person or clinical state; the source-scoped choice API requires current duty and read audit; no event is registered",
 	"supply.SupplierReferenceConnectionChoice.Synthetic":                  "required synthetic-mode marker; no person or clinical data; the source-scoped choice API requires current duty and read audit; no event is registered",
@@ -1246,6 +1264,7 @@ func TestEventPayloadPHIFieldsAreAllowlisted(t *testing.T) {
 // thing a reviewer's eye lands on.
 func TestEventPayloadPHIAllowlistIsPinnedExactly(t *testing.T) {
 	require.Equal(t, map[string]string{
+		"supply.SupplierReferenceConnectionInput.Reason":               "bounded operator rationale required for attributable synthetic configuration; private owner command/history only, never returned in configuration or choice responses, supplier documents, events or logs",
 		"supply.SupplierReferenceTransmissionInput.Reason":             "bounded local procurement rehearsal rationale needed for attributable preparation; protected owner-local storage/proposed HTTP only, never a supplier document, event or log",
 		"supply.SupplierReferenceTransmission.Input":                   "retained command input includes protected local rationale; exact source-authorized owner storage/proposed HTTP only, never a supplier document, event or log",
 		"supply.SupplierReferenceTransmission.ActorSubject":            "authenticated preparer identity needed for accountable command recovery; protected owner-local storage/proposed HTTP only, never a supplier document, event or log",

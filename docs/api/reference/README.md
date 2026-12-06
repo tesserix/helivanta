@@ -1269,6 +1269,9 @@ Source: [backend/internal/modules/supply/module.go](../../../backend/internal/mo
 | GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/shipments` | `public` | true | false |
 | GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order` | `public` | false | false |
 | GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders` | `public` | true | false |
+| GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection/revisions/:revision` | `public` | false | false |
+| GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection` | `public` | false | false |
+| PUT | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection` | `public` | false | false |
 | GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections` | `public` | true | false |
 | GET | `/v1/supply/supplier-orders/:order/commands/:command` | `public` | false | false |
 | PUT | `/v1/supply/supplier-orders/:order/commands/:command` | `public` | false | false |

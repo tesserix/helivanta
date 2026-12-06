@@ -156,11 +156,7 @@ func writeReferenceSupplierConnection(tx *gorm.DB, tenant uuid.UUID, s sellerOrd
 	}
 	result := tx.Exec(`INSERT INTO supply_supplier_reference_connections(`+referenceConnectionColumns+`)VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, candidate.TenantID, candidate.ID, candidate.Version, candidate.SourceProduct, candidate.SourceOrganizationID, candidate.SourceLocationID, candidate.SourceHospitalID, candidate.SourceDepartmentID, candidate.Name, candidate.Profile, candidate.Endpoint, candidate.CredentialReference, candidate.Status, candidate.Reason, candidate.ValidFrom, candidate.ExpiresAt, candidate.RecordedAt, candidate.ActorSubject, candidate.ActorStaffID, candidate.ConfigurationSha256)
 	if result.Error != nil {
-		var pg *pgconn.PgError
-		if errors.As(result.Error, &pg) && (pg.Code == "23505" || pg.Code == "23514") {
-			return empty, false, errSupplierExchangeConflict
-		}
-		return empty, false, errSupplierExchangeUnavailable
+		return empty, false, referenceConnectionInsertError(result.Error)
 	}
 	if result.RowsAffected != 1 {
 		return empty, false, errSupplierExchangeUnavailable
@@ -195,4 +191,12 @@ func validReferenceSupplierConnectionRecord(c referenceSupplierConnection) bool 
 	}
 	fingerprint, err := referenceConnectionFingerprint(c)
 	return err == nil && fingerprint == c.ConfigurationSha256
+}
+
+func referenceConnectionInsertError(err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && (pg.TableName == "" || pg.TableName == "supply_supplier_reference_connections") && (pg.Code == "23505" || pg.Code == "23514") {
+		return errSupplierExchangeConflict
+	}
+	return errSupplierExchangeUnavailable
 }

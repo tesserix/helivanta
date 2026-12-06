@@ -11,6 +11,7 @@ import {
   useApiQuery,
   useApiPagedQuery,
   usePermissions,
+  useWorkspaceContext,
   useReleaseCapabilities,
   pharmacyKey,
   pharmacyRoot,
@@ -136,6 +137,7 @@ function rememberPharmacySelection(storageKey: string, value: z.infer<typeof sel
 
 function TenantPharmacy({ identity, view }: { identity: PharmacyIdentity; view: PharmacyView }) {
   const { can } = usePermissions();
+  const workspace = useWorkspaceContext();
   const storageKey = `helivanta:pharmacy:scope:${identity.tenant_id}`;
   // Read as it is now, not once at mount: a rail link back to this same
   // page drops the address's scope and must land on the latest choice.
@@ -266,8 +268,7 @@ function TenantPharmacy({ identity, view }: { identity: PharmacyIdentity; view: 
           </div>
         }
       />
-      {/* Hospital-wide, so it shows whatever the outlet state is (#576 D2). */}
-      {view === "overview" && can("pharmacy.dispense.read") && (
+      {view === "overview" && workspace.kind === "hospital" && can("pharmacy.dispense.read") && (
         <div className="mb-4">
           <WaitingTile />
         </div>

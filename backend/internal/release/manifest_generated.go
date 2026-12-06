@@ -1350,7 +1350,11 @@ var routeCapabilities = map[string]string{"POST /v1/workforce/hospitals/:hospita
 	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch":                                                                 "unreleased",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch":                                                                 "baseline",
 	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source":                                                          "unreleased",
-	"POST /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source/retry/:attempt":                                          "unreleased"}
+	"POST /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source/retry/:attempt":                                          "unreleased",
+	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview":                                               "unreleased",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview":                                               "baseline",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows":                                          "baseline",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source/columns":                                                  "unreleased"}
 var internalRouteCapabilities = map[string]string{"POST /v1/supply/internal/trading-source/check": "baseline",
 	"POST /v1/supply/internal/relationship/check": "baseline",
 	"POST /internal/v1/mediconnect/current-claim": "baseline",

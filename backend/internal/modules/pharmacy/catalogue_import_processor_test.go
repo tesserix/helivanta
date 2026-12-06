@@ -17,6 +17,7 @@ import (
 	"github.com/tesserix/helivanta/internal/testinfra"
 	"github.com/tesserix/helivanta/internal/testutil"
 	"github.com/tesserix/helivanta/pkg/attachments"
+	"github.com/tesserix/helivanta/pkg/authz"
 	"github.com/tesserix/helivanta/pkg/tenantdb"
 )
 
@@ -31,7 +32,11 @@ type catalogueSourceScenario struct {
 
 func newCatalogueSourceScenario(t *testing.T) catalogueSourceScenario {
 	t.Helper()
-	r, db, cloud := catalogueImportSourceHarness(t)
+	return newCatalogueSourceScenarioWithResolver(t, nil)
+}
+func newCatalogueSourceScenarioWithResolver(t *testing.T, resolver authz.Resolver) catalogueSourceScenario {
+	t.Helper()
+	r, db, cloud := catalogueImportSourceHarnessWithResolver(t, resolver)
 	path, batch, file, _ := createCatalogueSource(t, r, catalogueSourceCSV, "text/csv")
 	result := uploadCatalogueSource(r, path, "editor", "text/csv", catalogueSourceCSV)
 	require.Equal(t, 202, result.Code, result.Body.String())

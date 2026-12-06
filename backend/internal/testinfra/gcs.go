@@ -214,6 +214,7 @@ func (p *GCSProtocol) serve(t *testing.T, w http.ResponseWriter, r *http.Request
 		if bucket == p.Released && hook != nil {
 			hook()
 		}
+		w.Header().Set("Content-Length", strconv.Itoa(len(object.bytes)))
 		w.Header().Set("X-Goog-Generation", strconv.FormatInt(object.generation, 10))
 		w.Header().Set("X-Goog-Metageneration", "1")
 		w.Header().Set("X-Goog-Hash", "crc32c="+object.attrs(bucket, key)["crc32c"].(string))

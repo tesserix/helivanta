@@ -1,0 +1,218 @@
+# Retained catalogue preview candidate
+
+This development stack builds on source candidate PR #2098. The candidate adds
+retained preview routes and append-only migration 0085. Neither migration 0084
+nor 0085 is approved for production; no importer availability is enabled.
+
+The canonical additions in `contracts/pharmacy.json` define source-versioned
+column bindings, an immutable staged receipt and paginated row payloads. Raw
+cell text/kind, physical source-row number, parser issues and mapping concerns
+are separate from clinical identity, professional review and stock commands.
+The receipt only permits `staged`; it cannot advertise approval or stock readiness.
+Rows retain invalid local-code candidates up to the parser's cell bound so that
+rejected values are not silently truncated or invented. Source input remains
+bounded to 64 columns, 10,000 rows and the existing 5 MiB admission.
+
+Hosted run 47695063219 proved the missing route: expected 201, actual 404. The
+new SDK contract tests failed before generation, then all 20 preview/existing
+import contract tests and API no-emit typecheck passed after canonical generation.
+Hosted run 47696828846 reproduced permissive Go decoding of duplicate/unknown
+properties, absent/null expected revisions, missing local-code binding, unsafe
+revision, controls and oversized input. All strict decoder cases pass in 47697322226 on 8cd76629; the overall owner job
+retains the expected 404 for the still-missing preview handler. The first fixture-only attempts failed
+to compile; corrected them before using the actual 404 as behavioral red evidence.
+
+Persistence must read the admitted released generation through existing
+`attachments.GCS.ReadReleased`, check size/hash/inspector version, stage with the
+catalogue owner's parser/mapping rules, then reauthorize and check source version
+again before atomic admission. Retain actor-bound command input/receipt and every
+row; duplicates recover the original outcome, while changed body/actor, stale
+preview/source version and lost grants fail closed. Rows use the standard scoped
+cursor page envelope. Preserve original source receipts and all older previews.
+No medicine, formulary, stock or financial records may change in this stage.
+
+Hosted run 47700361945 on 464c0410 proves the first real owner/database happy
+path: clean released-source provenance, immutable retained receipt, recovery and
+bounded rows, with the original source revision unchanged. The run failed only
+generated documentation parity; copied the exact hosted artifact and regenerated
+release capability outputs. CSV retains an empty sheet selector; XLSX requires an
+exact scanned worksheet name. Parser date cells and malformed unmapped-row
+concerns are preserved without an invented empty-cell kind.
+
+Run 47701595644 on 68fbab9a reproduced a live IAM withdrawal during the released
+file read: expected 403, actual 201. Candidate 5fcefd53 refreshes the original
+credential/current membership and catalogue-write permission after parsing and
+before the final transaction. The database transaction still checks current
+outlet access and source version. Test-only successor 7d5c7de1 adds simultaneous
+identical commands, replay after a newer preview, changed intent and stale version.
+Focused run 47702517931 is fully green: contracts, lint, generated documentation,
+real owner/Global API tests, event privacy, bounded routes and existing authority
+seals all pass.
+The cancelled predecessor 47702431763 was superseded by the same fix plus those
+additional assertions; it is not recorded as passing validation.
+
+Candidate 7e4c38a1 adds private-read scope refusal, audit outage rollback/recovery,
+10,000-row near-limit CSV persistence and bounded cursor pages, and a controlled
+cross-batch command-ID race. Expanded run 47703058350 on 92e5e9d6 passes private-read denials and audit outage
+rollback/recovery, but exposes three failures: same-command replay returned 409,
+cross-batch command-ID reuse returned 503, and near-limit source processing failed
+before staging. The first two are command races: the initial prior lookup and
+source-version lookup could straddle a concurrent commit, and different batches
+did not serialize their shared command ID. Candidate ccc55ee1 locks the scoped
+command ID in both short transactions and checks the original receipt before
+source state. The latter failure is test-server metadata: the GCS protocol omitted
+Content-Length for large responses, causing the vendor reader to reject an
+unknown-size object. The fixture now supplies the exact length, preserving all
+production read-integrity checks and the unchanged 10,000-row assertion.
+
+Hosted run 47703618160 on ccc55ee1 is fully green, including both unchanged race
+assertions, direct SQL bare/foreign tenant reads, immutable parent/rows, forbidden
+later row append and deferred incomplete-parent rollback. The 5,120,011-byte CSV
+persisted all 10,000 rows in 17.838654699 seconds; the complete maximum-input test
+(including setup and two bounded cursor pages) took 22.23 seconds. This is one
+hosted fixture measurement, not a production capacity/SLO claim. Setup logs prove
+successful Go cache restoration; no cache change was needed.
+
+The next test adds current outlet-grant withdrawal during the released-source
+read, restoration/retry of the original command, a distinct authorized actor's
+replay conflict and reader-write refusal. Hosted run 47704304570 on 47c6a4eb passes the full focused suite, including this
+case. The
+cross-batch test now drains all concurrent responses before asserting outcomes,
+so failure cannot race fixture teardown; business assertions are unchanged.
+The migration keeps immutable parent/row history, same-transaction row admission,
+forced outlet RLS and deferred exact row/blocking counts. Existing purpose and
+hospital authority seals must continue passing.
+
+SDK recording/recovery/bounded-row functions now use the existing account-bound
+Global API helper, verify exact command/receipt bindings and preserve uncertain
+failures without retries. Initial module resolution failed; executable stubs then
+reproduced three behavioral failures before implementation. All 40 focused SDK
+contract/client tests, SDK no-emit typecheck and scoped ESLint pass locally. Hosted
+SDK checks are included in run 47703618160; no local Go test/build/runtime ran.
+
+Mapping reuse, UI, matching/proposals, independent qualified
+review and row commit/reconciliation remain unfinished. No medicine, formulary,
+stock or financial effect is claimed by staged receipts. A new production preview
+migration needs its own concrete review and named approval; approval of source
+migration 0084 would not authorize 0085. Import duties and independent qualified
+review authority remain IAM-owned acceptance gates.
+
+
+Broader PR web/pack-selection checks on 47c6a4eb failed the existing source-review
+fingerprint, not their business assertions. The module.go diff only embeds and
+registers candidate migration 0085; the two purchase-tax source classifications
+still pin unchanged permission declarations/handlers. Re-reviewed those two
+records, retaining all remaining authority/runtime obligations and leaving new
+preview/import duties unclassified. Regenerate the bounded source ledger after
+this narrow update; its check must pass before broader checks resume.
+
+
+The next source SDK continuation adds original intent recording, authorized
+progress recovery, exact-media Blob upload and explicit scan-attempt retry. A
+binary request test first reproduced an omitted body in the JSON-only account
+helper; four source-client behavioral assertions also failed before implementation.
+All 24 source-client and four transport cases now pass, and the entire SDK suite
+passes 2,274 tests. Current-account headers, transition cancellation, unchanged JSON
+encoding and uncertain-error propagation are retained. Client metadata is not
+source authority: the owner still verifies actual size/hash and passive content.
+The SDK never creates a replacement command or automatically repeats private bytes.
+Hosted exact-head checks remain required; no local build/runtime was started.
+
+The human-readable PharmaConnect contract now distinguishes implemented retained
+preview routes/receipts/errors from the still-proposed matching/review/commit
+stages. Source/header selection, mapping profiles and complete importer UI remain
+unfinished; a source file's availability never implies medicine approval.
+
+
+The mapping UI needs authorized column choices before creating a preview. Its
+next candidate boundary is a source-version-pinned `GET .../source/columns` with
+explicit `source_version` and `sheet_name`. Pharmacy owns parsing: read the exact
+admitted released generation, return only up to 64 normalized header names with
+physical column positions, bind batch/outlet/file/hash/parser version and the
+selected sheet, then refresh current read authority/outlet scope and audit before
+release. CSV uses an empty sheet name; XLSX requires its explicit scanned name.
+Do not send sample cell contents, storage URLs or a guessed mapping. The projection
+is computed from the immutable source; no copied source master or new migration
+is needed. This endpoint is not implemented or classified by this checkpoint.
+The first real owner HTTP assertion is now prepared; hosted red evidence must
+precede implementation. Future UI/header selection remains unverified.
+
+
+Hosted source-SDK continuation 47706135289 on de431799 is fully green, including
+source/preview/Global API regressions, generated contracts and existing authority
+seals. The new column projection's real HTTP assertion in 47706807027 on 687d3795
+reproduces expected 200/actual 404. Candidate implementation reuses available-source
+and private-byte validation with staging, refreshes current read authority after
+I/O, rechecks source/outlet scope and audits before disclosure. No migration is
+added. The descriptor/selection contracts are canonical-generated; two schema
+assertions and two SDK happy paths first failed before implementation. All 42
+focused source/transport/column-schema/client cases pass, along with no-emit
+TypeScript and scoped ESLint. Exact-head owner validation, generated route inventory
+and unreleased classification remain pending; column discovery is not yet accepted.
+
+
+Source inspection caught that the first read-helper refactor (4518c8f9) omitted
+the existing binding conversion before staging. Restore that conversion unchanged
+before relying on hosted results. The full SDK suite now passes 2,288 tests; Go
+owner validation remains hosted-only and pending on the corrected head.
+
+
+The header candidate's hosted SDK job on bf89313d rejected three generated
+negative control-character regexes under no-control-regex. Express the same
+permitted characters with positive printable/Unicode ranges in the canonical
+input and regenerate, rather than disabling lint or editing generated code.
+The corrected owner run remains live; no Go test result is inferred from this
+SDK lint finding. Generated-file lint is now part of the local scoped check.
+
+
+Hosted owner job 146273486391 in 47710056211 on bf89313d passes source-column
+reading and all existing source/preview/Global API/authority-seal gates. Its
+contractdocs artifact supplies the exact new route inventory; generated parity
+was the expected failure until those outputs were retained. The new read is
+explicitly unreleased, and the source ledger retains 1,397 surfaces with 1,233
+unclassified. No new import-duty or professional classification is inferred.
+The printable-range canonical correction passes generated-file lint and the 14
+column schema/client tests. New owner cases for malformed/pending/stale selectors,
+foreign and second authorized outlet isolation, read-permission and grant loss,
+post-read audit outage, unavailable/same-size-changed released bytes and exact
+Unicode worksheet selection are prepared for the next focused run. They have not
+yet executed; storage corruption uses the same byte length and unchanged headers
+so the test exercises whole-file SHA provenance rather than only a size mismatch.
+
+
+The expanded source-column candidate 2314d839 did not execute owner assertions:
+run 47712070136's owner, template-input, template-revision and lint jobs all
+reported the same compile error at catalogue_import_columns_test.go:88. JSON
+progress exposes `source_version` as `any`; subtracting one needs its decoded
+float64 assertion. This true one-line test correction leaves all selectors,
+expected statuses and production source unchanged. Hosted logs are the red
+evidence; no local Go compilation/test/build or runtime was started. Retrying
+the focused catalogue-import-owner workflow is required before accepting these
+new denial/race/storage assertions. Existing uncommitted SDK edits were preserved
+and excluded from this correction.
+
+
+## Refreshed stacked review
+
+Merged parent494f4070/current main354f74ea into child789257dd in a separate
+clean review checkout without conflicts. The original preview checkout's two
+uncommitted SDK files remain untouched and are not part of this integration.
+Reviewed retained source/preview routes, immutable source and preview schemas,
+worker scope/expiry/outbox boundaries and source/header reauthorization. Hosted
+owner run47715140415 on789257dd passed, including actual private storage, current
+IAM/outlet withdrawal, audit rollback, replay/races, bounded rows and Global API.
+The stack still needs the new upload-IAM regression/fix: current source admission
+checks outlet authority after storage but lacks IAM refresh. Parent hosted
+run47717326640 is exercising that red regression. Neither migration0084 nor0085
+has production approval, and this review neither enables import mutations nor
+completes mapping reuse, matching, independent review/sign-off or row commit.
+
+
+Inherited parent6594e2e2 after hosted red47717326640 proved upload admission
+returned202 when current IAM required403/503. The parent now refreshes session and
+write permission after private storage; the recovery regression continues counting
+physical writes after restoration. Only the API prose conflicted: retained the
+entire preview contract and placed the source reauthorization paragraph in the
+source-upload section. No source/input/event/schema was manually regenerated,
+and the underlying migration bytes remain unchanged. Focused hosted owner checks
+on this integrated child are the required green evidence before accepting the fix.

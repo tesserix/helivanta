@@ -105,3 +105,20 @@ still pin unchanged permission declarations/handlers. Re-reviewed those two
 records, retaining all remaining authority/runtime obligations and leaving new
 preview/import duties unclassified. Regenerate the bounded source ledger after
 this narrow update; its check must pass before broader checks resume.
+
+
+The next source SDK continuation adds original intent recording, authorized
+progress recovery, exact-media Blob upload and explicit scan-attempt retry. A
+binary request test first reproduced an omitted body in the JSON-only account
+helper; four source-client behavioral assertions also failed before implementation.
+All 24 source-client and four transport cases now pass, and the entire SDK suite
+passes 2,274 tests. Current-account headers, transition cancellation, unchanged JSON
+encoding and uncertain-error propagation are retained. Client metadata is not
+source authority: the owner still verifies actual size/hash and passive content.
+The SDK never creates a replacement command or automatically repeats private bytes.
+Hosted exact-head checks remain required; no local build/runtime was started.
+
+The human-readable PharmaConnect contract now distinguishes implemented retained
+preview routes/receipts/errors from the still-proposed matching/review/commit
+stages. Source/header selection, mapping profiles and complete importer UI remain
+unfinished; a source file's availability never implies medicine approval.

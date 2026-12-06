@@ -2698,5 +2698,81 @@ Hosted candidate `6cb52512` passed worker/retry, Global API, existing authority-
 lint and SDK contract checks; generated docs were retrieved from that run and
 committed. The expiry regression first reproduced a late available result on
 `b0020258`; the database-clock fence, storage-crossing expiry and six-request duplicate retry race passed in hosted run `47691607672` on `aef7e37a`.
-Actual worker deployment, real scanner service acceptance and all further import
-stages remain open. This remains an off-main candidate, not an enabled import.
+Actual worker deployment and real scanner-service acceptance remain open. The
+next retained preview candidate is described below; this source stack remains
+off main and does not enable import availability.
+
+
+## Retained catalogue previews — development candidate (#619, #2099)
+
+The preview stack builds on the admitted scan-clean source above. It registers
+`PUT` and `GET` at `.../catalogue/imports/:batch/previews/:preview`, plus the
+standard bounded cursor collection `GET .../previews/:preview/rows`. Business
+clients use Global API. PUT is `unreleased`; historical reads are `baseline`
+availability and still require current identity, catalogue-read permission,
+verified tenant and exact outlet access. Existing catalogue-write/editor checks
+prepare a staging preview; they do not establish accepted IAM import duties or
+independent qualified medicine-review authority.
+
+Canonical `CatalogueImportPreviewInput` in `contracts/pharmacy.json` requires
+`source_version`, `expected_preview_version`, `sheet_name` and `columns`.
+Bindings retain exact parser-normalized source header text and a unique mapped field, including
+one `local_code` binding. CSV uses the empty sheet name; XLSX requires an exact
+worksheet name recorded by the clean source scan. The body is bounded to 64 KiB
+and 64 bindings. Unknown/duplicate properties, null or missing versions, unsafe
+integers, duplicate bindings and control characters fail strict validation.
+The source remains bounded to 5 MiB, 64 columns and 10,000 data rows.
+
+Before staging, Pharmacy checks the available source version, inspector version,
+immutable generation, released generation, size and SHA-256. It reads the exact
+released bytes through the existing private storage boundary and uses the owner's
+CSV/XLSX parser and mapping rules. After that I/O it refreshes the original
+credential/current membership and current IAM catalogue-write permission. The
+final transaction holds current outlet-grant scope, serializes the tenant/outlet/
+preview command identity, recovers an existing original receipt first, locks
+source state and checks the unchanged provenance and latest preview version.
+It atomically inserts the original receipt, all rows and attributable audit.
+There are no medicine, formulary, stock or financial effects.
+
+A new command returns 201; identical actor/body/batch replay returns 200 with the
+same immutable `CatalogueImportPreview`. Recovery precedes checking today's
+latest preview version, so a later preview cannot invalidate an original receipt.
+Changed actor/body or batch under the same command ID, stale source/preview
+versions and competing new commands at one version conflict with 409
+`catalogue_import_conflict`. Missing narrower scope is hidden with 404; current
+IAM/identity denial or unavailability fails closed. Invalid mappings return 400
+`invalid_catalogue_mapping`. Storage, provenance or audit unavailability returns
+503 `catalogue_import_unavailable`, without private raw values or partial success.
+Read/audit failure must not disclose even an already-retained receipt or row page.
+
+The receipt retains source file/version/hash, parser/staging/mapping versions,
+original actor/time, preview version, selected sheet/bindings and row/blank/blocking
+counts. Its only status is `staged`. Paginated `CatalogueImportPreviewRow` payloads
+retain physical source-row numbers, local-code candidates, bounded raw mapped
+cell text/kinds, parser issues and mapping concerns. Text is not silently coerced
+into numeric units or clinical identity. Cells may retain the parser's `date`
+kind; there is no invented empty-cell kind. A malformed row may have no mapped
+fields while retaining its source issues. Preserve all older previews and the
+original source receipt/version.
+
+Candidate migration `0085_pharmacy_catalogue_import_previews` adds two append-only
+forced-RLS tables. Rows must be admitted in their parent's original transaction,
+with matching actor/time; later row append, update/delete/truncate and incomplete
+parent commits are rejected. Deferred checks enforce exact row/blocking counts.
+The migration verifies and preserves existing operating/hospital authority seals
+before extending their purpose inventory. It has not been approved or applied in
+production. Migration 0084 approval would not implicitly approve 0085.
+
+Hosted run 47704304570 on 47c6a4eb verifies current IAM and outlet-grant withdrawal,
+original-command recovery and races, cross-scope read denial, audit rollback,
+direct SQL isolation/immutability/completeness and 10,000-row persistence. This
+is candidate fixture evidence, not production capacity or full importer acceptance.
+See [the retained evidence record](../../qa/2026-12-07-catalogue-import-preview.md).
+Source SDK functions provide intent/recovery, exact-media binary upload and
+explicit actor-bound retry commands through the account-scoped request boundary.
+They bind original metadata and response identities, preserve uncertain errors
+without automatic replay and discard late responses after account transitions.
+The owner still validates the actual uploaded hash/content; client metadata is
+not source authority. The importer UI, selectable header discovery and reusable mapping persistence,
+matching/proposals, independent qualified review/sign-off and resumable row effects
+remain unfinished. No availability or professional-policy activation is implied.

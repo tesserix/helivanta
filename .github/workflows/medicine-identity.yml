@@ -36,6 +36,8 @@ on:
       - "backend/internal/globalapi/catalogue_import*"
       - "packages/api/src/pharmacy-catalogue-import*"
       - "packages/api/src/pharmacy-catalogue-preview*"
+      - "packages/api/src/pharmacy-catalogue-source*"
+      - "packages/api/src/account-scoped-request*"
       - "backend/pkg/attachments/**"
       - "packages/api/src/stock-product-contract*"
       - "packages/api/package.json"
@@ -92,7 +94,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Source intent and progress wire boundaries
-        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-catalogue-import-contract.test.ts src/pharmacy-catalogue-import-preview.test.ts src/pharmacy-catalogue-preview-client.test.ts
+        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-catalogue-import-contract.test.ts src/pharmacy-catalogue-import-preview.test.ts src/pharmacy-catalogue-preview-client.test.ts src/pharmacy-catalogue-source-client.test.ts src/account-scoped-request.test.ts
       - name: Canonical contract parity and SDK static checks
         run: |
           node scripts/generate-pharmacy-contract.mjs --check

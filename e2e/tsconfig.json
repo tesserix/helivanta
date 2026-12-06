@@ -13,6 +13,7 @@
     "playwright.local-readiness.config.ts",
     "playwright.local-registry.config.ts",
     "playwright.local-reviewer.config.ts",
+    "playwright.local-licence-recovery.config.ts",
     "local-qa/**/*.ts",
     "playwright.emergency.config.ts",
     "emergency-intake/**/*.ts",

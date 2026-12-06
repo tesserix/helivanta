@@ -572,7 +572,8 @@ function OutletPharmacy({
         />
       ) : view === "catalogue" ? (
         <CataloguePanel
-          scope={scope}
+          key={subject}
+          scope={{ ...scope, subject }}
           timeZone={outlet.timezone}
           defaultCurrency={countryProfile(outlet.country_code)?.currency ?? ""}
           writable={

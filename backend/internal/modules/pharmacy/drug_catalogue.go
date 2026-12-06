@@ -56,7 +56,7 @@ func (h *catalogueHandlers) searchDrugCatalogue(c *gin.Context) {
 }
 
 func (h *catalogueHandlers) importDrugProduct(c *gin.Context) {
-	p, outlet, ok := catalogueScope(c)
+	p, outlet, ok := stockCommandScope(c)
 	if !ok {
 		return
 	}

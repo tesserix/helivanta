@@ -194,14 +194,40 @@ not complete Indian branded pack/safety catalogues. See the
 ## Outlet catalogue consumer
 
 Outlet-scoped `GET /v1/pharmacy/pharmacies/{pharmacy}/outlets/{outlet}/catalogue/drugmaster?q=…`
-returns up to 20 current active packs by brand/ingredient prefix or exact GTIN.
+returns up to 20 current active packs by default brand/ingredient prefix,
+explicit `matching=similar` or exact GTIN. Exact canonical `form`,
+`strength_value`/`strength_unit` and `per_value`/`per_unit` filters run before
+the result limit and match one ingredient without unit conversion. The response
+reports actual `matching` and `truncated`; a valid GTIN remains exact in every
+mode. Similar spelling does not establish clinical equivalence.
 It requires `pharmacy.catalogue.read` and current outlet access. The corresponding
 `PUT …/catalogue/products/{uuidv7}/from-drugmaster` requires
 `pharmacy.catalogue.write` and editor access and accepts only
-`{version_id,formulation_version_id,currency:"INR",mrp_minor}`. The selected version is revalidated under
+`{version_id,formulation_version_id,currency:"INR",mrp_minor,sku?}`. The selected version is revalidated under
 the publication lock until the outlet transaction commits. The same product ID
 and payload replay the saved result; a second outlet product ID for the same
 master product/formulation versions conflicts. Unknown client identity fields are rejected.
+
+Optional local `sku` is trimmed, uppercased and checked against the canonical
+40-character ASCII item-code grammar. Omitted/null requests use `DM-` plus the
+uppercase local resource ID. The immutable first receipt binds the effective
+code; normalized replay succeeds, while a changed code or omitted custom code
+conflicts. Local code uniqueness remains scoped to the outlet.
+
+The actor-bound picker freezes the request path, body and expected tenant/subject
+before submission. Provided `X-Helivanta-Expected-Tenant` and
+`X-Helivanta-Expected-Subject` values must each be single and match verified
+authentication; a mismatch, empty value or repeated assertion returns 409
+`session_changed` without adoption. Matching headers confer no permission, and
+headerless legacy callers retain their existing contract. The owner reuses its
+existing actor-expectation guard before editor authorization and source lookup.
+
+Pending or uncertain additions lock all command fields. Explicit retry sends
+the original command; even a later refusal retains an earlier uncertain result.
+A definite first refusal permits correction. Actor/tenant/pharmacy/outlet changes
+clear the mounted form and suppress stale completion navigation. Leaving does
+not cancel a possible server effect. Durable restart/bulk recovery remains open;
+see [recovery scope and evidence](qa/2026-12-06-medicine-adoption-recovery.md).
 
 Outlet products retain `drug_master` with exact source product/formulation
 versions, release, provenance, ingredients, pack, schedule and HSN. These are
@@ -213,10 +239,11 @@ Live recall propagation and automatic migration of existing outlet identity to a
 new vendor version are not implemented by this catalogue-add command.
 
 A newer approved source product or formulation version can be added as a new
-outlet record with a new generated local SKU. Existing source links and physical
+outlet record with a new automatic or explicit local SKU. Existing source links and physical
 stock bases remain unchanged; importing a version never transfers stock.
 
 The import command pins both the product and formulation version chosen in the
 picker. A formulation-only publication invalidates a new add command made from
 an older selection, even when the product version is unchanged. A retained
-receipt replays only when both originally submitted versions and price match.
+receipt replays only when both originally submitted versions, price and effective
+local code match.

@@ -1,4 +1,5 @@
 export { ApiError, POLL_INTERVAL_MS, apiFetch } from "./client";
+export { pharmacyActorHeaders, type PharmacyActorScope } from "./pharmacy-actor";
 export * from "./enrollment";
 export * from "./account";
 export * from "./documents";

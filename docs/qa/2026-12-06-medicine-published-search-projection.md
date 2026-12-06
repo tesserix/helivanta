@@ -1,9 +1,12 @@
 # Published medicine search keys
 
-Status: implemented in draft #2062, with acceptance tests in #2065/#1990.
-Boundary, backfill and bounded-reader cases passed with current-version query
-correction `b2fc99f7`, including integrated head `c773bbd1`. Required merge checks
-remain pending after the test-fixture correction described below. Not deployed.
+Status: merged with native stack #2060 into main `64f07008`. Final heads
+`27af34a5`, `af2dbcd1` and `9c158a82` passed focused and all five required
+hosted checks after both fixture corrections. Actual source, migration,
+contract-generation/no-drift, UI, browser and Go/coverage logs were inspected.
+The integrated browser suite passed 137 main cases plus idle/renewal phases;
+one opt-in live-issuer security-key case was skipped. Main's final tree matched
+the validated stack exactly. No production migration or rollout was performed.
 The measured failure and unchanged acceptance bound are recorded in the
 [runtime-reader baseline](2026-12-06-medicine-catalogue-plan-baseline.md).
 
@@ -132,5 +135,8 @@ the fixed table-privilege revocation into isolated container test infrastructure
 restricted to harness database names. The real application reader still proves
 SELECT is absent, reports unavailable and restores the same pooled session's
 threshold. The guard and its allowlists are unchanged, and both privileged-pool
-guards now also run in focused acceptance. Fresh exact-head checks are required
-before merge; the earlier green suites do not establish the fixture fix.
+guards now also run in focused acceptance. Fresh exact-head acceptance subsequently passed in runs 47551154902,
+47552764003 and 47552805269, including both unchanged privileged-pool guards
+and all strict reader bounds. Broad aggregate jobs 145797282716, 145797388248
+and 145797600606 also passed with the unchanged 70% owner coverage floor.
+Earlier green suites alone did not establish these fixture corrections.

@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { z } from "@/lib/csp-zod";
 import { Button, Input } from "@tesserix/web";
 import {
+  ApiError,
   apiFetch,
   pharmacyRoot,
+  pharmacyActorHeaders,
   pharmacyKey,
   newPharmacyId,
   useApiMutation,
@@ -18,7 +20,7 @@ import {
   type CatalogueSearch,
   type CatalogueProduct,
   type PharmacyProduct,
-  type PharmacyScope,
+  type PharmacyActorScope,
 } from "@helivanta/api";
 import { Field, FormSelectField, Panel, useZodForm } from "@helivanta/ui";
 import { useReportState, type FormState } from "@/lib/use-list-detail";
@@ -109,15 +111,31 @@ const localCodeSchema = z.object({
     }),
 });
 
-export function DrugCataloguePicker({
-  scope,
-  onSaved,
-  onStateChange,
-}: {
-  scope: PharmacyScope;
+type DrugCataloguePickerProps = {
+  scope: PharmacyActorScope;
   onSaved: (product: PharmacyProduct) => void;
   onStateChange?: FormState;
-}) {
+};
+
+type AdoptionAttempt = {
+  readonly path: string;
+  readonly body: string;
+  readonly headers: Readonly<ReturnType<typeof pharmacyActorHeaders>>;
+  uncertain: boolean;
+  inFlight: boolean;
+};
+
+export function DrugCataloguePicker(props: DrugCataloguePickerProps) {
+  const { tenantId, subject, pharmacyId, outletId } = props.scope;
+  return (
+    <ScopedDrugCataloguePicker
+      key={JSON.stringify([tenantId, subject, pharmacyId, outletId])}
+      {...props}
+    />
+  );
+}
+
+function ScopedDrugCataloguePicker({ scope, onSaved, onStateChange }: DrugCataloguePickerProps) {
   const form = useZodForm(searchSchema, {
     q: "",
     matching: "prefix",
@@ -139,7 +157,15 @@ export function DrugCataloguePicker({
   }, [setFocus]);
   const [selection, setSelection] = useState<CatalogueProduct | null>(null);
   const [price, setPrice] = useState(0);
-  const [id] = useState(() => newPharmacyId());
+  const attempt = useRef<AdoptionAttempt | null>(null);
+  const active = useRef(true);
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
   const search = useApiMutation(
     async (input: CatalogueSearch) => {
       const params = new URLSearchParams();
@@ -156,26 +182,70 @@ export function DrugCataloguePicker({
     { suppressErrorToast: true },
   );
   const add = useApiMutation(
-    async (input: z.output<typeof localCodeSchema>) => {
-      if (!selection) throw new Error("Choose a medicine first.");
-      return apiFetch<PharmacyProduct>(
-        `${pharmacyRoot(scope)}/catalogue/products/${id}/from-drugmaster`,
-        {
+    async () => {
+      const command = attempt.current;
+      if (!command) throw new Error("Choose a medicine first.");
+      try {
+        return await apiFetch<PharmacyProduct>(command.path, {
           method: "PUT",
-          body: JSON.stringify(
-            CatalogueImportContract.parse({
-              version_id: selection.version_id,
-              formulation_version_id: selection.formulation_version_id,
-              currency: "INR",
-              mrp_minor: price,
-              ...(input.sku ? { sku: input.sku } : {}),
-            }),
-          ),
-        },
-      );
+          body: command.body,
+          headers: command.headers,
+        });
+      } catch (error) {
+        const refused =
+          error instanceof ApiError &&
+          [400, 401, 403, 404, 409, 413, 415, 422].includes(error.status);
+        if (!command.uncertain && refused) {
+          attempt.current = null;
+        } else {
+          command.uncertain = true;
+          if (active.current) setUnconfirmed(true);
+        }
+        throw error;
+      } finally {
+        command.inFlight = false;
+      }
     },
-    { suppressErrorToast: true, invalidate: [pharmacyKey(scope, "catalogue")], onSuccess: onSaved },
+    {
+      suppressErrorToast: true,
+      networkMode: "always",
+      gcTime: 0,
+      invalidate: [pharmacyKey(scope, "catalogue")],
+      onSuccess: (product) => {
+        attempt.current = null;
+        if (!active.current) return;
+        setUnconfirmed(false);
+        onSaved(product);
+      },
+    },
   );
+  const frozen = add.isPending || unconfirmed;
+  const run = () => {
+    const command = attempt.current;
+    if (!command || command.inFlight) return;
+    command.inFlight = true;
+    add.mutate();
+  };
+  const start = () =>
+    codeForm.handleSubmit((input) => {
+      if (frozen || attempt.current || !selection) return;
+      attempt.current = {
+        path: `${pharmacyRoot(scope)}/catalogue/products/${newPharmacyId()}/from-drugmaster`,
+        body: JSON.stringify(
+          CatalogueImportContract.parse({
+            version_id: selection.version_id,
+            formulation_version_id: selection.formulation_version_id,
+            currency: "INR",
+            mrp_minor: price,
+            ...(input.sku ? { sku: input.sku } : {}),
+          }),
+        ),
+        headers: Object.freeze(pharmacyActorHeaders(scope)),
+        uncertain: false,
+        inFlight: false,
+      };
+      run();
+    })();
   const current = searchSchema.safeParse(draft);
   const matchesSearch =
     current.success && JSON.stringify(current.data) === JSON.stringify(search.variables);
@@ -186,7 +256,7 @@ export function DrugCataloguePicker({
       <form
         noValidate
         onSubmit={form.handleSubmit((input) => {
-          if (tooLong) return;
+          if (tooLong || frozen) return;
           setSelection(null);
           search.reset();
           add.reset();
@@ -200,7 +270,7 @@ export function DrugCataloguePicker({
             label="Medicine name, composition or barcode"
             error={tooLong ? "At most 200 characters" : form.formState.errors.q?.message}
           >
-            <Input id="master-query" disabled={add.isPending} {...form.register("q")} />
+            <Input id="master-query" disabled={frozen} {...form.register("q")} />
           </Field>
           <FormSelectField
             control={form.control}
@@ -208,7 +278,7 @@ export function DrugCataloguePicker({
             id="master-form"
             label="Dose form"
             options={formOptions}
-            disabled={add.isPending}
+            disabled={frozen}
           />
         </div>
         <FormSelectField
@@ -220,7 +290,7 @@ export function DrugCataloguePicker({
             { value: "prefix", label: "Starts with the name" },
             { value: "similar", label: "Include similar spellings" },
           ]}
-          disabled={add.isPending}
+          disabled={frozen}
         />
         {draft.matching === "similar" && (
           <p className="text-sm text-muted-foreground">
@@ -228,7 +298,7 @@ export function DrugCataloguePicker({
             every ingredient, strength, form and pack before choosing. Barcodes stay exact.
           </p>
         )}
-        <fieldset disabled={add.isPending} className="space-y-3">
+        <fieldset disabled={frozen} className="space-y-3">
           <legend className="text-sm font-medium">Exact ingredient strength (optional)</legend>
           <p className="text-sm text-muted-foreground">
             Use the declared strength and, for a concentration, its per quantity and unit. Values
@@ -252,7 +322,7 @@ export function DrugCataloguePicker({
               id="master-strength-unit"
               label="Strength unit"
               options={strengthOptions}
-              disabled={add.isPending}
+              disabled={frozen}
             />
             <Field
               id="master-per"
@@ -267,14 +337,11 @@ export function DrugCataloguePicker({
               id="master-per-unit"
               label="Per unit"
               options={perOptions}
-              disabled={add.isPending}
+              disabled={frozen}
             />
           </div>
         </fieldset>
-        <Button
-          type="submit"
-          disabled={query.trim().length < 2 || search.isPending || add.isPending}
-        >
+        <Button type="submit" disabled={query.trim().length < 2 || search.isPending || frozen}>
           Search medicines
         </Button>
       </form>
@@ -297,10 +364,11 @@ export function DrugCataloguePicker({
               <Button
                 type="button"
                 variant="outline"
-                disabled={add.isPending || search.isPending}
+                disabled={frozen || search.isPending}
                 className="h-auto max-w-full whitespace-normal text-left"
                 aria-describedby={`${identityId}-${row.version_id}`}
                 onClick={() => {
+                  if (frozen) return;
                   setSelection(row);
                   add.reset();
                 }}
@@ -347,6 +415,7 @@ export function DrugCataloguePicker({
             label="Pack MRP"
             currency="INR"
             initialMinor={0}
+            disabled={frozen}
             onChange={setPrice}
           />
           <Field
@@ -356,7 +425,7 @@ export function DrugCataloguePicker({
           >
             <Input
               id="master-local-code"
-              disabled={add.isPending}
+              disabled={frozen}
               aria-describedby="master-local-code-help"
               {...codeForm.register("sku")}
             />
@@ -365,19 +434,30 @@ export function DrugCataloguePicker({
             Leave blank for an automatic code. Codes are saved in uppercase and identify this
             outlet's item, not the medicine master.
           </p>
-          {add.isError && <p role="alert">{add.error.message}</p>}
+          {add.isError && (
+            <p role="alert">
+              {unconfirmed &&
+                "The addition's outcome is unconfirmed. Retry the original addition to recover its result. Leaving this form does not cancel it. "}
+              {add.error.message}
+            </p>
+          )}
           <Button
             type="button"
             disabled={
               add.isPending ||
               search.isPending ||
-              !Number.isSafeInteger(price) ||
-              price < 0 ||
-              price > 1_000_000_000_000
+              (!unconfirmed &&
+                (!Number.isSafeInteger(price) || price < 0 || price > 1_000_000_000_000))
             }
-            onClick={codeForm.handleSubmit((input) => add.mutate(input))}
+            onClick={unconfirmed ? run : start}
           >
-            {add.isPending ? "Adding…" : "Add selected medicine"}
+            {add.isPending
+              ? unconfirmed
+                ? "Retrying…"
+                : "Adding…"
+              : unconfirmed
+                ? "Retry original addition"
+                : "Add selected medicine"}
           </Button>
         </div>
       )}

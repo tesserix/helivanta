@@ -709,7 +709,7 @@ Excelize, with no public endpoint or persistence. Preserve numeric lexemes,
 leading-zero text, original source positions, exact file digest and explicit sheet
 selection when a workbook has more than one sheet. Never evaluate formulas or
 adopt cached formula results. Formula cells remain row concerns; formula-derived
-headers are invalid. Invalid control text and spreadsheet error values remain
+headers and empty/unresolved formula expressions are invalid. Invalid control text and spreadsheet error values remain
 explicit concerns. No medicine identity, unit, price or schedule is inferred.
 
 Apply the existing 5 MiB original-file, 10,000 data-row, 64-column, 256-byte header

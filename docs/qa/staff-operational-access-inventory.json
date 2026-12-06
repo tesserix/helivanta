@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "registry_sha256": "ac41a44eb41005ac0a80c9c5734b02a77fc254ea102d485a99b7bd8a1ba6eab6",
+  "registry_sha256": "2f80f47c47032aa22981f688062daf6e1e0da2c0c88f230e90a72675d596fe0d",
   "scope": "Registered HTTP routes, unauthenticated allowlist entries, async consumers and broadcasts only. This is a source-review ledger, not proof of runtime cutoff or a complete inventory of timers, external integrations and unregistered background work.",
   "summary": {
     "total": 1383,

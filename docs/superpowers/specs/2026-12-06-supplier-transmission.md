@@ -54,6 +54,28 @@ the Node simulator, including response loss after acceptance, original-receipt
 recovery, cross-profile replay and changed-intent conflict. These are protocol
 tests, not database, actor, deployed UI or restart acceptance.
 
+## Internal preparation storage checkpoint
+
+The candidate now freezes original buyer-approved seller order evidence into an
+append-only, forced-RLS Supply record with exact source, actor/Staff and immutable
+command input. A source lock checks the original version, buyer epoch, digest,
+expiry, line identities and exact units before insertion. Unique tenant/order/
+connection identity prevents duplicate transmissions through new command UUIDs.
+Preparation and a minimal opaque-resource audit commit or roll back together.
+No supplier HTTP request occurs in this transaction.
+
+The synthetic SKU is deliberately `TEST-` plus the uppercase original product UUID.
+It is a fixture mapping, not an approved distributor mapping or pack conversion.
+The internal preparation helper binds evidence; it does not establish current
+actor, trading-consent or configuration authority. There is no registered API,
+worker, transmission UI or retained receipt/restart recovery yet. This checkpoint
+must not be merged as a working end-to-end supplier integration.
+
+Focused real-Postgres/NATS race tests cover source/actor preservation, wrong tenant
+and source frames, altered lines/digests/versions, duplicate business identity,
+immutable history, generated JSON-null rejection and atomic audit rollback.
+They leave the source order incoming and do not change approval, receiving or stock.
+
 ## Owner persistence and commands still to implement
 
 Supply remains the transmission/document owner. Proposed owner-local records:

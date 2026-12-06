@@ -73,3 +73,67 @@ export const ReferenceSupplierAcknowledgementContract = z
 export type ReferenceSupplierAcknowledgement = z.infer<
   typeof ReferenceSupplierAcknowledgementContract
 >;
+
+export const SupplierReferenceTransmissionInputContract = z
+  .object({
+    expected_order_version: z.number().int().min(1).max(9007199254740991),
+    connection_id: identifier,
+    reason: z
+      .string()
+      .min(1)
+      .max(500, "Use at most 500 characters.")
+      .refine(
+        (value) =>
+          [...value].every((char) => {
+            const code = char.charCodeAt(0);
+            return code >= 32 && code !== 127;
+          }),
+        "Remove control characters.",
+      )
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+  })
+  .strict();
+export type SupplierReferenceTransmissionInput = z.infer<
+  typeof SupplierReferenceTransmissionInputContract
+>;
+
+export const SupplierReferenceTransmissionContract = z
+  .object({
+    id: identifier,
+    owner_tenant_id: identifier,
+    source_product: z.enum(["pharmacy", "supply"]),
+    source_organization_id: identifier,
+    source_location_id: identifier,
+    source_hospital_id: identifier.optional(),
+    source_department_id: identifier.optional(),
+    order_id: identifier,
+    source_order_version: z.number().int().min(1).max(9007199254740991),
+    source_buyer_epoch: z.number().int().min(1).max(9007199254740991),
+    source_input_sha256: z
+      .string()
+      .regex(new RegExp("^[a-f0-9]{64}$", "u"), "Use a valid identifier.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    intent_sha256: z
+      .string()
+      .regex(new RegExp("^[a-f0-9]{64}$", "u"), "Use a valid identifier.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    input: SupplierReferenceTransmissionInputContract,
+    document: ReferenceSupplierDocumentContract,
+    actor_subject: z
+      .string()
+      .min(1)
+      .max(200, "Use at most 200 characters.")
+      .refine(
+        (value) =>
+          [...value].every((char) => {
+            const code = char.charCodeAt(0);
+            return code >= 32 && code !== 127;
+          }),
+        "Remove control characters.",
+      )
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    actor_staff_id: identifier,
+    recorded_at: z.string().datetime({ offset: true }),
+  })
+  .strict();
+export type SupplierReferenceTransmission = z.infer<typeof SupplierReferenceTransmissionContract>;

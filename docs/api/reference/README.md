@@ -1332,6 +1332,7 @@ Migration table declarations:
 - `0016_supply_supplier_fulfilment`: `supply_supplier_allocations`, `supply_supplier_holds`, `supply_supplier_commands`, `supply_supplier_allocation_history`, `supply_stock_fulfilment_balances`, `supply_stock_dispatches`, `supply_supplier_shipments`, `supply_supplier_dispatched_shipments`, `supply_supplier_receiving_updates`, `supply_supplier_discrepancy_responses`.
 - `0017_supply_supplier_response_exchange`: `supply_supplier_received_responses`.
 - `0020_supply_partner_shipment_order_index`: concurrent index `supply_partner_shipment_order_page` on `supply_purchase_orders (tenant_id, relationship_id, created_at DESC, id DESC)`.
+- `0022_supply_reference_transmissions`: `supply_supplier_reference_transmissions`.
 
 ## lab
 

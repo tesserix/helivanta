@@ -1,0 +1,5 @@
+package supply
+
+var TestReferenceSourceOrderAt = referenceApprovedSourceOrderAt
+var TestPrepareReferenceTransmission = prepareReferenceSupplierTransmission
+var TestInsertReferenceTransmission = insertReferenceSupplierTransmission

@@ -259,3 +259,24 @@ Story #2058 stays open until its remaining acceptance gates are satisfied.
 Signup #2071 case A passes; B–F and the wider #2011/Domain 01 matrix remain open.
 Synthetic scanner/storage/native infrastructure is not statutory verification or
 production integration evidence. Domain 02 migration 0084 remains unapproved.
+
+## Native email-proof response-loss candidate (#2071 B)
+
+The next case independently drops the real successful `/verify-email` response,
+including its rotated receipt and parked setup session. It checks the unchanged
+original browser receipt, then uses ordinary unscoped `/login`, the applicant's
+known native password and personal MFA enrollment. It does not install intercepted
+cookies, session state or a consumed code. The legitimate original delivery's
+owner ID is retained only for comparison with current IAM/workspace and the
+normal UI-created outlet/readiness result, never passed as browser authority.
+Exactly one initial signup/proof and zero `/new` requests are required.
+
+The existing personal MFA/business profile/outlet helper is shared after proof
+completion. Existing callers still verify their actual ready signup receipt;
+the response-loss case compares ordinary current IAM plus pharmacy workspace
+context against the original owner binding. Product authorization is unchanged.
+
+`pnpm --dir e2e exec tsc --noEmit` and `pnpm --dir e2e lint` pass. Native B has
+not executed at this checkpoint; no application fix is claimed. The forthcoming
+hosted run must regress both reviewers, licence race/restart and signup A alongside
+B with zero case retries. Cases C–F and the whole-domain matrix remain open.

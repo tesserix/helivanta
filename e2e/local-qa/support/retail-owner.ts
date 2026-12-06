@@ -86,6 +86,14 @@ export async function completeNativeRetailOutlet(
   );
   await page.getByRole("button", { name: "Set password", exact: true }).click();
   expect((await proof).status()).toBe(200);
+  return finishNativeRetailOutlet(page, { email, password });
+}
+
+export async function finishNativeRetailOutlet(
+  page: Page,
+  { email, password }: { email: string; password: string },
+  expectedTenant?: string,
+) {
   await page
     .getByRole("button", { name: "Authenticator app", exact: true })
     .click({ timeout: 120_000 });
@@ -97,10 +105,14 @@ export async function completeNativeRetailOutlet(
   const enrolledCounter = Math.floor(Date.now() / 30_000);
   await enterCode(page, "Confirmation code", secret);
   await expect(page).toHaveURL(/\/dashboard$/, { timeout: 60_000 });
-  const ready = await (await page.request.get("/api/v1/auth/signup")).json();
-  expect(ready.state).toBe("ready");
-  expect(ready.kind).toBe("pharmacy");
-  await assertRetailSession(page, ready.tenantId);
+  let tenant = expectedTenant;
+  if (tenant === undefined) {
+    const ready = await (await page.request.get("/api/v1/auth/signup")).json();
+    expect(ready.state).toBe("ready");
+    expect(ready.kind).toBe("pharmacy");
+    tenant = ready.tenantId as string;
+  }
+  await assertRetailSession(page, tenant);
   await expect(page.getByRole("link", { name: "Hospital overview", exact: true })).toHaveCount(0);
 
   await page.getByRole("link").filter({ hasText: "Add details" }).click();
@@ -144,8 +156,8 @@ export async function completeNativeRetailOutlet(
   expect(createdOutlet.status()).toBe(200);
   const readinessPath = new URL(createdOutlet.url()).pathname + "/operating-readiness";
   const expectedAccount = {
-    "X-Helivanta-Expected-Tenant": ready.tenantId,
-    "X-Helivanta-Expected-Subject": `owner-${ready.tenantId}`,
+    "X-Helivanta-Expected-Tenant": tenant,
+    "X-Helivanta-Expected-Subject": `owner-${tenant}`,
   };
   expect((await page.request.get(readinessPath, { headers: expectedAccount })).status()).toBe(404);
   await expect(page.getByText("TEST-MAIN · India", { exact: true })).toBeVisible();
@@ -167,7 +179,7 @@ export async function completeNativeRetailOutlet(
   const readinessResponse = await page.request.get(readinessPath, { headers: expectedAccount });
   expect(readinessResponse.status()).toBe(200);
   const readiness = await readinessResponse.json();
-  expect(readiness.tenant_id).toBe(ready.tenantId);
+  expect(readiness.tenant_id).toBe(tenant);
   expect(readiness.business_profile_version).toBe(1);
   expect(readiness.checks).toEqual([
     { code: "business_setup", status: "ready", reason: "business_profile_recorded" },
@@ -194,8 +206,8 @@ export async function completeNativeRetailOutlet(
 
   return {
     scope: {
-      tenant: ready.tenantId as string,
-      subject: `owner-${ready.tenantId}`,
+      tenant: tenant as string,
+      subject: `owner-${tenant}`,
       outletPath: new URL(createdOutlet.url()).pathname,
     },
     email,
@@ -268,7 +280,7 @@ async function assertRetailSession(page: Page, tenant: string) {
   });
 }
 
-async function localVerificationLink(page: Page, email: string) {
+export async function localVerificationLink(page: Page, email: string) {
   let link: string | undefined;
   await expect
     .poll(

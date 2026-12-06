@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import {
   completeNativeRetailOutlet,
+  finishNativeRetailOutlet,
+  localVerificationLink,
   prepareNativeRetailSignup,
   startNativeRetailSignup,
 } from "./support/retail-owner";
@@ -99,4 +101,103 @@ test("RET01-02A: a lost committed signup response recovers the original retail w
   expect(signupPosts).toBe(1);
   expect(newReceipts).toBe(0);
   await page.screenshot({ path: testInfo.outputPath("original-pharmacy-and-outlet.png") });
+});
+
+test("RET01-02B: a lost committed email proof recovers through ordinary native sign-in", async ({
+  page,
+}, testInfo) => {
+  await startNativeRetailSignup(page);
+  const applicant = await prepareNativeRetailSignup(page);
+  let newReceipts = 0;
+  let signupPosts = 0;
+  let proofPosts = 0;
+  page.on("request", (request) => {
+    if (request.method() !== "POST") return;
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/auth/signup/new") newReceipts++;
+    if (path === "/api/v1/auth/signup") signupPosts++;
+    if (path === "/api/v1/auth/signup/verify-email") proofPosts++;
+  });
+  const started = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/api/v1/auth/signup",
+  );
+  await page.getByRole("button", { name: "Create workspace", exact: true }).click();
+  expect((await started).status()).toBe(202);
+  await expect(page.getByRole("heading", { name: "Check your email", exact: true })).toBeVisible();
+  const originalBinding = await receiptBinding(page);
+  expect(originalBinding).not.toBeNull();
+  const link = await localVerificationLink(page, applicant.email);
+  const owner = new URLSearchParams(new URL(link).hash.slice(1)).get("userId");
+  if (!owner || !/^owner-[a-f0-9-]{36}$/.test(owner))
+    throw new Error("Synthetic signup delivery did not identify its original native owner");
+  const originalTenant = owner.slice("owner-".length);
+  await page.goto(link).catch(() => {
+    throw new Error("Local verification navigation failed");
+  });
+  await expect(page.getByRole("heading", { name: "Set your password", exact: true })).toBeVisible();
+  await page.getByLabel("New password", { exact: true }).fill(applicant.password);
+  await page.getByLabel("Confirm password", { exact: true }).fill(applicant.password);
+  let committed!: (status: number) => void;
+  let failed!: (error: Error) => void;
+  const outcome = new Promise<number>((resolve, reject) => {
+    committed = resolve;
+    failed = reject;
+  });
+  const loseProof = async (route: Route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    try {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.origin !== origin || url.pathname !== "/api/v1/auth/signup/verify-email")
+        throw new Error("Proof response escaped the isolated signup boundary");
+      const response = await fetch(url, {
+        method: "POST",
+        headers: await request.allHeaders(),
+        body: request.postData(),
+        redirect: "manual",
+        signal: AbortSignal.timeout(45_000),
+      });
+      const hasRotatedReceipt = response.headers
+        .get("set-cookie")
+        ?.includes("__Host-helivanta-signup=");
+      await response.arrayBuffer();
+      await route.abort("connectionreset");
+      if (!hasRotatedReceipt) throw new Error("Committed proof did not rotate its browser receipt");
+      committed(response.status);
+    } catch {
+      failed(new Error("Could not observe and drop the committed isolated email-proof response"));
+      await route.abort("failed").catch(() => undefined);
+    }
+  };
+  await page.route("**/api/v1/auth/signup/verify-email", loseProof);
+  try {
+    const dropped = page.waitForEvent(
+      "requestfailed",
+      (request) =>
+        request.method() === "POST" &&
+        new URL(request.url()).pathname === "/api/v1/auth/signup/verify-email",
+    );
+    await page.getByRole("button", { name: "Set password", exact: true }).click();
+    expect(await outcome).toBe(200);
+    await dropped;
+    expect(await receiptBinding(page)).toBe(originalBinding);
+  } finally {
+    await page.unroute("**/api/v1/auth/signup/verify-email", loseProof);
+  }
+  // The browser receives neither the rotated receipt nor any parked setup session.
+  await page.goto("/login");
+  await page.getByLabel("Email or username", { exact: true }).fill(applicant.email);
+  await page.getByLabel("Password", { exact: true }).fill(applicant.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const { scope } = await finishNativeRetailOutlet(page, applicant, originalTenant);
+  expect(scope.tenant).toBe(originalTenant);
+  expect(scope.subject).toBe(owner);
+  expect(signupPosts).toBe(1);
+  expect(newReceipts).toBe(0);
+  expect(proofPosts).toBe(1);
+  await page.screenshot({
+    path: testInfo.outputPath("original-workspace-after-lost-email-proof.png"),
+  });
 });

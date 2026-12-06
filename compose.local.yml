@@ -21,30 +21,12 @@ services:
 
   identity-origin:
     image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-    command:
-      [
-        "caddy",
-        "reverse-proxy",
-        "--from",
-        ":20080",
-        "--to",
-        "zitadel-proxy:8080",
-      ]
+    command: ["caddy", "reverse-proxy", "--from", ":20080", "--to", "zitadel-proxy:8080"]
     networks:
       default:
         aliases: [auth.tesserix.localhost]
     healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "-q",
-          "-T",
-          "2",
-          "-O",
-          "/dev/null",
-          "http://zitadel:8080/debug/ready",
-        ]
+      test: ["CMD", "wget", "-q", "-T", "2", "-O", "/dev/null", "http://zitadel:8080/debug/ready"]
       interval: 3s
       timeout: 3s
       retries: 40
@@ -139,7 +121,7 @@ services:
       ZITADEL_ISSUER_URL: http://auth.tesserix.localhost:20080
     volumes:
       - ./dev/zitadel/secrets/identity-fixture.json:/secrets/identity-fixture.json:ro
-      - ./dev/zitadel/secrets/helivanta-seed.pat:/secrets/helivanta-seed.pat:ro
+      - ./dev/zitadel/secrets/native-staff-setup.pat:/secrets/helivanta-seed.pat:ro
       - ./dev/zitadel/secrets/password-recovery-mailbox:/secrets/password-recovery-mailbox
       - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/onboarding-api:/local/onboarding-api:ro
       - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/onboarding-api.kubeconfig:/local/onboarding-api.kubeconfig:ro
@@ -223,17 +205,7 @@ services:
     ports: ["127.0.0.1:4301:4301"]
     volumes: ["./dev/local/Caddyfile:/etc/caddy/Caddyfile:ro"]
     healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "-q",
-          "-T",
-          "2",
-          "-O",
-          "/dev/null",
-          "http://global-api:8081/readyz",
-        ]
+      test: ["CMD", "wget", "-q", "-T", "2", "-O", "/dev/null", "http://global-api:8081/readyz"]
       interval: 3s
       timeout: 3s
       retries: 40
@@ -285,7 +257,7 @@ services:
       ZITADEL_ISSUER_URL: http://auth.tesserix.localhost:20080
     volumes:
       - ./dev/zitadel/secrets/identity-fixture.json:/secrets/identity-fixture.json:ro
-      - ./dev/zitadel/secrets/helivanta-seed.pat:/secrets/helivanta-seed.pat:ro
+      - ./dev/zitadel/secrets/native-staff-setup.pat:/secrets/helivanta-seed.pat:ro
       - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/identity-operator:/local/identity-operator:ro
       - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/identity-operator.kubeconfig:/local/identity-operator.kubeconfig:ro
       - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/ca.crt:/local/ca.crt:ro

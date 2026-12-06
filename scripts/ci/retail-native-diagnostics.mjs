@@ -6,6 +6,7 @@ import {
   mkdirSync,
   openSync,
   readSync,
+  readFileSync,
   realpathSync,
   writeFileSync,
 } from "node:fs";
@@ -14,6 +15,7 @@ import { isHostedRetailCheckout } from "../lib/local-hosted-runtime.mjs";
 import {
   diagnosticServices,
   publicContainerState,
+  publicProcessDiagnostics,
   summarizeBootstrap,
 } from "./retail-bootstrap-diagnostics.mjs";
 
@@ -63,7 +65,8 @@ if (existsSync(".local-qa/compose-workspace")) {
           timeout: 10_000,
         }),
       );
-      report.containers.push(publicContainerState(service, state));
+      const publicState = publicContainerState(service, state);
+      report.containers.push(publicState);
       if (!["api", "identity-owner", "identity-provisioner"].includes(service)) continue;
       const file = path.resolve(`.local-qa/hosted-private-diagnostics/${service}.log`);
       const descriptor = openSync(file, "w", 0o600);
@@ -75,6 +78,9 @@ if (existsSync(".local-qa/compose-workspace")) {
       } finally {
         closeSync(descriptor);
       }
+      const processLog = readFileSync(file);
+      if (processLog.length <= 2 * 1024 * 1024)
+        publicState.process = publicProcessDiagnostics(processLog.toString("utf8"));
       console.log(JSON.stringify({ nativeDiagnosticService: service }));
       execFileSync(process.execPath, ["scripts/ci/recovery-owner-diagnostics.mjs", file], {
         timeout: 10_000,

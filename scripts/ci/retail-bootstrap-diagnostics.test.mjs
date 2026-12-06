@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { publicContainerState, summarizeBootstrap } from "./retail-bootstrap-diagnostics.mjs";
+import {
+  publicContainerState,
+  summarizeBootstrap,
+  publicProcessDiagnostics,
+} from "./retail-bootstrap-diagnostics.mjs";
 
 test("classify bootstrap stage/status without publishing credentials or response bodies", () => {
   const result = summarizeBootstrap(
@@ -147,4 +151,25 @@ test("the actual owner-fixture shell setup command is an identity-owner stage", 
     ).stage,
     "identity_owner_setup",
   );
+});
+
+test("retain allowlisted Go panic frames without arguments, messages or private paths", () => {
+  const result = publicProcessDiagnostics(`panic: PRIVATE-PANIC-CONTENT
+ goroutine 1 [running]:
+main.runOperator({0x1, 0x2})
+ /PRIVATE-PATH/operator.go:79 +0x123
+runtime.gopanic({0x5, 0x6})
+github.com/tesserix/devai-sandbox-operator/operators/zitadel/internal/zitadelproject.(*Reconciler).Reconcile(0x1, PRIVATE-ARGUMENT)
+ /PRIVATE-PATH/controller.go:112 +0x456
+main.PRIVATE(PRIVATE)
+PRIVATE-FAKE-PACKAGE.withSecret(PRIVATE)
+`);
+  assert.ok(result.signals.includes("go_panic"));
+  assert.deepEqual(result.panicFrames, [
+    "main.runOperator",
+    "runtime.gopanic",
+    "github.com/tesserix/devai-sandbox-operator/operators/zitadel/internal/zitadelproject.(*Reconciler).Reconcile",
+  ]);
+  assert.equal(JSON.stringify(result).includes("PRIVATE"), false);
+  assert.deepEqual(publicProcessDiagnostics("unrecognized PRIVATE-ERROR").panicFrames, []);
 });

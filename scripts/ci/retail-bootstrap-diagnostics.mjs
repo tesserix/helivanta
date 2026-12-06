@@ -28,6 +28,11 @@ const runtimePhases = new Set([
   "signup_readiness",
 ]);
 const signalPatterns = [
+  ["go_panic", /^panic: /m],
+  ["nil_pointer", /panic: runtime error: invalid memory address or nil pointer dereference/],
+  ["runtime_thread_limit", /runtime: failed to create new OS thread/],
+  ["readonly_filesystem", /read-only file system/],
+  ["native_credential_unavailable", /local native credential unavailable/],
   ["filesystem_permission", /EACCES|permission denied/i],
   ["connection_refused", /ECONNREFUSED|connection refused/i],
   ["unhealthy_container", /container .*unhealthy|service .*unhealthy/i],
@@ -152,4 +157,26 @@ export function publicContainerState(service, state) {
         .join("\n"),
     ).signals,
   };
+}
+
+const panicSymbols = [
+  "main.runOperator",
+  "main.main",
+  "runtime.gopanic",
+  "runtime.panicmem",
+  "runtime.sigpanic",
+  "github.com/tesserix/devai-sandbox-operator/operators/zitadel/internal/zitadelproject.(*Reconciler).Reconcile",
+  "github.com/tesserix/devai-sandbox-operator/operators/zitadel/internal/zitadelorganization.(*Reconciler).Reconcile",
+];
+export function publicProcessDiagnostics(log = "") {
+  const text = typeof log === "string" ? log.slice(-2 * 1024 * 1024) : "";
+  const frames = [];
+  if (/^panic: /m.test(text)) {
+    for (const line of text.split("\n")) {
+      for (const symbol of panicSymbols) {
+        if (line.startsWith(`${symbol}(`) && !frames.includes(symbol)) frames.push(symbol);
+      }
+    }
+  }
+  return { ...summarizeBootstrap(text), panicFrames: frames };
 }

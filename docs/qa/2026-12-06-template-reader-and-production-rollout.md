@@ -86,3 +86,43 @@ manual target, retaining real PostgreSQL/race owner cases and the existing reord
 and hospital-integrity regressions while skipping unrelated jobs for that manual
 run only. Ordinary PR/full validation is unchanged. No expectation or timeout is
 weakened; the original populated-upgrade failure stays in its run history.
+
+## 6 December continuation: XLSX and native startup
+
+`f157b65e` contains the bounded internal XLSX source extractor. Focused hosted
+[47659430829](https://github.com/tesserix/helivanta/actions/runs/47659430829)
+passed the catalogue-import race tests, rejected-CSV allocation benchmark and CSV
+fuzzing. The separate branch validation
+[47659391026](https://github.com/tesserix/helivanta/actions/runs/47659391026)
+also passed. Regressions first reproduced unsupported external relationships,
+formula-derived headers, parent-directory ZIP names, control text, duplicate cell
+references and empty expressions with cached values. Sparse maximum-row input
+allocated 84,089,696 bytes before the preflight correction; the corrected input
+passes a 16 MiB rejection budget. Extraction has no upload, mapping, review,
+commit, formulary or clinical effect and does not close #619/#2012.
+
+Release [47658489969](https://github.com/tesserix/helivanta/actions/runs/47658489969)
+advanced `release/prod` to `bcdf1e8c`. Promotion
+`prod.01m95v45py7xtwjyswp3k1301y.b8b89c4` succeeded; the application migration job
+completed and the API, Global API, Shell and worker deployments each subsequently
+reported two available replicas. This release predates the XLSX commits. A
+successful rollout does not establish the pending Domain01 browser journeys.
+
+Native run [47657699108](https://github.com/tesserix/helivanta/actions/runs/47657699108)
+passed onboarding preparation and reached `application_start`. Infrastructure,
+identity-origin, local Kubernetes API and identity-owner were healthy.
+`identity-provisioner` exited 2 before application startup; neither browser suite
+ran. Retain its allowlisted bootstrap/result artifacts as failure evidence.
+Both identity runtime containers still mounted the provider-owned seed PAT,
+although preparation had correctly changed to the runner-owned retained copy.
+Align those read-only mounts; do not chmod or alter the provider-managed file.
+This concrete credential correction does not yet explain exit 2. The next retry
+adds allowlisted process failure categories and known Go panic function names,
+without publishing panic messages, arguments, paths, credentials or raw logs.
+
+Local `node --test scripts/ci/retail-bootstrap-diagnostics.test.mjs` passed 11
+checks after its new missing-export regression failed. Local Compose-config tests
+could not execute because Docker is absent (`ENOENT`); the hosted runtime-policy
+job now executes them before starting the isolated runtime. No local app,
+database, container runtime or build was started. Domain01 and Domain02 remain
+open for their complete supported-model and recovery acceptance matrices.

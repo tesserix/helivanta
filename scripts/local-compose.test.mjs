@@ -166,6 +166,16 @@ test("local signup runs its real provisioner and keeps workload credentials sepa
   assert.equal(services["local-kube-api"].privileged, undefined);
   assert.equal(services["identity-provisioner"].ports, undefined);
   assert.equal(services["identity-provisioner"].network_mode, "service:app-network");
+  const nativeCredential = services["identity-provisioner"].volumes.find(
+    (volume) => volume.target === "/secrets/helivanta-seed.pat",
+  );
+  assert.ok(nativeCredential.source.endsWith("/dev/zitadel/secrets/native-staff-setup.pat"));
+  assert.equal(nativeCredential.read_only, true);
+  const ownerCredential = services["identity-owner"].volumes.find(
+    (volume) => volume.target === "/secrets/helivanta-seed.pat",
+  );
+  assert.equal(ownerCredential.source, nativeCredential.source);
+  assert.equal(ownerCredential.read_only, true);
   assert.equal(services.mailpit.ports[0].host_ip, "127.0.0.1");
   assert.equal(services.mailpit.ports[0].published, "4304");
   assert.ok(

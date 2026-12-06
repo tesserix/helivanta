@@ -6314,7 +6314,7 @@
         },
         {
           "path": "backend/go.mod",
-          "sha256": "894e23c134afb082bedaa5c337d1418209e3d4fe2f8b4a0a331cd1d1895f543d",
+          "sha256": "7f7682dd237e73980e0a3b74a69a9d5bfd517cb3afceac3aa337d365a4d11ad1",
           "symbol": "github.com/tesserix/onboarding-service/api"
         }
       ],
@@ -6353,7 +6353,7 @@
         },
         {
           "path": "backend/go.mod",
-          "sha256": "894e23c134afb082bedaa5c337d1418209e3d4fe2f8b4a0a331cd1d1895f543d",
+          "sha256": "7f7682dd237e73980e0a3b74a69a9d5bfd517cb3afceac3aa337d365a4d11ad1",
           "symbol": "github.com/tesserix/onboarding-service/api"
         }
       ],
@@ -6392,7 +6392,7 @@
         },
         {
           "path": "backend/go.mod",
-          "sha256": "894e23c134afb082bedaa5c337d1418209e3d4fe2f8b4a0a331cd1d1895f543d",
+          "sha256": "7f7682dd237e73980e0a3b74a69a9d5bfd517cb3afceac3aa337d365a4d11ad1",
           "symbol": "github.com/tesserix/onboarding-service/api"
         }
       ],
@@ -6431,7 +6431,7 @@
         },
         {
           "path": "backend/go.mod",
-          "sha256": "894e23c134afb082bedaa5c337d1418209e3d4fe2f8b4a0a331cd1d1895f543d",
+          "sha256": "7f7682dd237e73980e0a3b74a69a9d5bfd517cb3afceac3aa337d365a4d11ad1",
           "symbol": "github.com/tesserix/onboarding-service/api"
         }
       ],
@@ -6470,7 +6470,7 @@
         },
         {
           "path": "backend/go.mod",
-          "sha256": "894e23c134afb082bedaa5c337d1418209e3d4fe2f8b4a0a331cd1d1895f543d",
+          "sha256": "7f7682dd237e73980e0a3b74a69a9d5bfd517cb3afceac3aa337d365a4d11ad1",
           "symbol": "github.com/tesserix/onboarding-service/api"
         }
       ],
@@ -6509,7 +6509,7 @@
         },
         {
           "path": "backend/go.mod",
-          "sha256": "894e23c134afb082bedaa5c337d1418209e3d4fe2f8b4a0a331cd1d1895f543d",
+          "sha256": "7f7682dd237e73980e0a3b74a69a9d5bfd517cb3afceac3aa337d365a4d11ad1",
           "symbol": "github.com/tesserix/onboarding-service/api"
         }
       ],
@@ -6548,7 +6548,7 @@
         },
         {
           "path": "backend/go.mod",
-          "sha256": "894e23c134afb082bedaa5c337d1418209e3d4fe2f8b4a0a331cd1d1895f543d",
+          "sha256": "7f7682dd237e73980e0a3b74a69a9d5bfd517cb3afceac3aa337d365a4d11ad1",
           "symbol": "github.com/tesserix/onboarding-service/api"
         }
       ],
@@ -6587,7 +6587,7 @@
         },
         {
           "path": "backend/go.mod",
-          "sha256": "894e23c134afb082bedaa5c337d1418209e3d4fe2f8b4a0a331cd1d1895f543d",
+          "sha256": "7f7682dd237e73980e0a3b74a69a9d5bfd517cb3afceac3aa337d365a4d11ad1",
           "symbol": "github.com/tesserix/onboarding-service/api"
         }
       ],
@@ -6626,7 +6626,7 @@
         },
         {
           "path": "backend/go.mod",
-          "sha256": "894e23c134afb082bedaa5c337d1418209e3d4fe2f8b4a0a331cd1d1895f543d",
+          "sha256": "7f7682dd237e73980e0a3b74a69a9d5bfd517cb3afceac3aa337d365a4d11ad1",
           "symbol": "github.com/tesserix/onboarding-service/api"
         }
       ],

@@ -206,3 +206,13 @@ checks outlet authority after storage but lacks IAM refresh. Parent hosted
 run47717326640 is exercising that red regression. Neither migration0084 nor0085
 has production approval, and this review neither enables import mutations nor
 completes mapping reuse, matching, independent review/sign-off or row commit.
+
+
+Inherited parent6594e2e2 after hosted red47717326640 proved upload admission
+returned202 when current IAM required403/503. The parent now refreshes session and
+write permission after private storage; the recovery regression continues counting
+physical writes after restoration. Only the API prose conflicted: retained the
+entire preview contract and placed the source reauthorization paragraph in the
+source-upload section. No source/input/event/schema was manually regenerated,
+and the underlying migration bytes remain unchanged. Focused hosted owner checks
+on this integrated child are the required green evidence before accepting the fix.

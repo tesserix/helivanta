@@ -421,3 +421,17 @@ scan outbox admission and retained upload-pending state; restoration retries the
 same private object once and creates one original admission. No IAM bypass,
 production policy, SQL migration or scanner verdict changes accompany this red
 regression. Hosted execution is required; no local Go build/test/runtime ran.
+
+
+Hosted red47717326640/job146296570612 on494f4070 reproduced both upload-IAM
+failures: expected403/503, actual202 after quarantine write. The owner step
+compiled and reached the actual tests; this is not a cache or loader failure.
+Added the existing authn/authz refresh pattern after storage and before the scan
+admission transaction. The outlet grant remains rechecked under its existing
+lock. A refused request leaves the source upload-pending and the private object
+recoverable; no scan admission or fabricated release is returned. The recovery
+test keeps counting quarantine writes after authority restoration, so an extra
+physical upload cannot be hidden by disabling the injection callback.
+No migration/input/event/API schema or professional rule changed. Only gofmt and
+diff checks ran locally; hosted validation on the refreshed child includes the
+source and preview paths.

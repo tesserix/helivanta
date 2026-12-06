@@ -2673,6 +2673,13 @@ The source version is bounded/monotonic; worksheet names remain unavailable unti
 scan-clean progress. Actor conflicts, concurrent upload, queue rollback, withdrawal
 during storage and normal multi-sheet workbooks have hosted protocol/DB tests.
 
+After quarantine storage and before admitting a scan request, upload refreshes
+the session and current `pharmacy.catalogue.write` permission. Withdrawal returns
+403 and an unavailable authority returns 503; the existing locked transaction also
+rechecks outlet authority. Refusal leaves no scan admission and does not release
+private bytes. After authority is restored, retry the same intent/upload to recover
+the original object; do not create a replacement batch for an uncertain result.
+
 `helivanta.in.pharmacy.catalogue_source_scan_requested.v1` carries only outlet,
 batch/file references and scan attempt; its data-only canonical Go type is in the
 owning module's contract package. No filename, rows, checksum or storage path is
@@ -2812,3 +2819,4 @@ The first real HTTP assertion in run 47706807027 failed with expected 200/actual
 preview/source/Global API/authority-seal regressions. Its generated registry
 artifact is retained and the new read is explicitly unreleased. Expanded private
 read denial, selector, audit and storage-failure cases remain pending.
+

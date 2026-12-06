@@ -68,13 +68,21 @@ The synthetic SKU is deliberately `TEST-` plus the uppercase original product UU
 It is a fixture mapping, not an approved distributor mapping or pack conversion.
 The internal preparation helper binds evidence; it does not establish current
 actor, trading-consent or configuration authority. There is no registered API,
-worker, transmission UI or retained receipt/restart recovery yet. This checkpoint
+worker, transmission UI or retained remote-acknowledgement/restart recovery yet. This checkpoint
 must not be merged as a working end-to-end supplier integration.
 
 Focused real-Postgres/NATS race tests cover source/actor preservation, wrong tenant
 and source frames, altered lines/digests/versions, duplicate business identity,
 immutable history, generated JSON-null rejection and atomic audit rollback.
-They leave the source order incoming and do not change approval, receiving or stock.
+A historical decoder verifies the complete original fingerprint and exact source
+scope. Transaction-local command preparation serializes by original order and
+recovers matching original input/actor evidence before checking a later order
+version. Changed actor or intent conflicts; a fresh command UUID cannot duplicate
+the same order/connection. Tests include simultaneous identical commands and
+simultaneous different commands for that business identity, plus recovery after
+an independent seller acceptance. Only the explicit seller-decision test changes
+the source order; transmission preparation/recovery does not approve, receive or
+move stock. Disclosure audit and current authorization remain API obligations.
 
 ## Owner persistence and commands still to implement
 

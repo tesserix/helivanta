@@ -3,3 +3,7 @@ package supply
 var TestReferenceSourceOrderAt = referenceApprovedSourceOrderAt
 var TestPrepareReferenceTransmission = prepareReferenceSupplierTransmission
 var TestInsertReferenceTransmission = insertReferenceSupplierTransmission
+
+var TestLoadReferenceTransmission = loadReferenceSupplierTransmission
+
+var TestPrepareOrRecoverReferenceTransmission = prepareOrRecoverReferenceTransmission

@@ -45,11 +45,10 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 			if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
 				return err
 			}
-			retained, err = supply.TestPrepareReferenceTransmission(source.OwnerTenantID, scope, uuid.Must(uuid.NewV7()), actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version, ConnectionID: uuid.New(), Reason: "TEST protocol storage"}, source, at)
-			if err != nil {
-				return err
-			}
-			return supply.TestInsertReferenceTransmission(tx, retained)
+			var replayed bool
+			retained, replayed, err = supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, uuid.Must(uuid.NewV7()), actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version, ConnectionID: uuid.New(), Reason: "TEST protocol storage"}, at)
+			require.False(t, replayed)
+			return err
 		})
 	}))
 	require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
@@ -59,6 +58,9 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 				return err
 			}
 			require.Equal(t, int64(1), count)
+			recovered, err := supply.TestLoadReferenceTransmission(tx, source.OwnerTenantID, scope, retained.ID)
+			require.NoError(t, err)
+			require.Equal(t, retained, recovered)
 			current, err := supply.TestLoadPurchaseOrder(tx, source.OwnerTenantID.String(), source.ID)
 			if err != nil {
 				return err
@@ -89,6 +91,8 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 					var count int64
 					err := tx.Table("supply_supplier_reference_transmissions").Where("tenant_id=? AND id=?", source.OwnerTenantID, retained.ID).Count(&count).Error
 					require.Zero(t, count)
+					_, loadErr := supply.TestLoadReferenceTransmission(tx, source.OwnerTenantID, scope, retained.ID)
+					require.ErrorIs(t, loadErr, gorm.ErrRecordNotFound)
 					return err
 				})
 			}))
@@ -205,5 +209,130 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 			})
 		}))
 	})
+
+	t.Run("recover original evidence after seller acceptance", func(t *testing.T) {
+		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				var at time.Time
+				require.NoError(t, tx.Raw("SELECT clock_timestamp()").Scan(&at).Error)
+				accepted, _, err := supplierorder.Decide(source, supplierorder.SupplierOrderDecisionInput{ExpectedVersion: source.Version, Decision: "approve", Reason: "TEST independent seller acceptance"}, actor, at)
+				require.NoError(t, err)
+				if err := supply.TestSavePurchaseOrder(tx, supply.TestLocalPurchaseOrder{Order: accepted}, actor.Subject, &actor.StaffID, nil); err != nil {
+					return err
+				}
+				return nil
+			})
+		}))
+		readFrame := make(map[string]string, len(frame))
+		for k, v := range frame {
+			readFrame[k] = v
+		}
+		readFrame["app.supply_order_mode"] = "seller_read"
+		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, readFrame, func() error {
+				recovered, err := supply.TestLoadReferenceTransmission(tx, source.OwnerTenantID, scope, retained.ID)
+				require.NoError(t, err)
+				require.Equal(t, retained, recovered)
+				current, err := supply.TestLoadPurchaseOrder(tx, source.OwnerTenantID.String(), source.ID)
+				require.NoError(t, err)
+				require.Equal(t, "accepted", current.Order.Status)
+				require.Greater(t, current.Order.Version, recovered.SourceOrderVersion)
+				_, err = supply.TestLoadReferenceTransmission(tx, source.OwnerTenantID, scope, uuid.Must(uuid.NewV7()))
+				require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+				return nil
+			})
+		}))
+	})
+
+	t.Run("command recovery precedes current version checks", func(t *testing.T) {
+		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				recovered, replayed, err := supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, retained.ID, actor, retained.Input, time.Now().UTC())
+				require.NoError(t, err)
+				require.True(t, replayed)
+				require.Equal(t, retained, recovered)
+				changed := retained.Input
+				changed.Reason = "TEST changed replay"
+				_, _, err = supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, retained.ID, actor, changed, time.Now().UTC())
+				require.ErrorIs(t, err, supplierorder.ErrConflict)
+				foreignActor := actor
+				foreignActor.StaffID = uuid.New()
+				_, _, err = supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, retained.ID, foreignActor, retained.Input, time.Now().UTC())
+				require.ErrorIs(t, err, supplierorder.ErrConflict)
+				_, _, err = supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, uuid.Must(uuid.NewV7()), actor, retained.Input, time.Now().UTC())
+				require.ErrorIs(t, err, supplierorder.ErrConflict)
+				return nil
+			})
+		}))
+	})
+
+	for _, sameCommand := range []bool{true, false} {
+		name := "concurrent duplicate business order"
+		if sameCommand {
+			name = "concurrent original command"
+		}
+		t.Run(name, func(t *testing.T) {
+			connection := uuid.New()
+			command := uuid.Must(uuid.NewV7())
+			type outcome struct {
+				receipt  supplycontract.SupplierReferenceTransmission
+				replayed bool
+				err      error
+			}
+			results := make(chan outcome, 2)
+			start := make(chan struct{})
+			for i := 0; i < 2; i++ {
+				candidate := command
+				if !sameCommand && i == 1 {
+					candidate = uuid.Must(uuid.NewV7())
+				}
+				go func() {
+					<-start
+					var result outcome
+					result.err = db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+						return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+							var at time.Time
+							if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
+								return err
+							}
+							var err error
+							result.receipt, result.replayed, err = supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, candidate, actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version + 1, ConnectionID: connection, Reason: "TEST concurrent command"}, at)
+							return err
+						})
+					})
+					results <- result
+				}()
+			}
+			close(start)
+			created, replayed, conflicts := 0, 0, 0
+			var original uuid.UUID
+			for i := 0; i < 2; i++ {
+				result := <-results
+				if result.err != nil {
+					require.ErrorIs(t, result.err, supplierorder.ErrConflict)
+					conflicts++
+					continue
+				}
+				if result.replayed {
+					replayed++
+				} else {
+					created++
+				}
+				if original == uuid.Nil {
+					original = result.receipt.ID
+				} else {
+					require.Equal(t, original, result.receipt.ID)
+				}
+			}
+			require.Equal(t, 1, created)
+			if sameCommand {
+				require.Equal(t, 1, replayed)
+				require.Zero(t, conflicts)
+			} else {
+				require.Zero(t, replayed)
+				require.Equal(t, 1, conflicts)
+			}
+		})
+	}
 
 }

@@ -45,11 +45,53 @@ func prepareReferenceSupplierTransmission(tenant uuid.UUID, scope sellerOrderSco
 	if scope.hospital != uuid.Nil {
 		retained.SourceHospitalID, retained.SourceDepartmentID = &scope.hospital, &scope.department
 	}
-	intent, err := json.Marshal([]any{tenant, scope.product, scope.organization, scope.location, retained.SourceHospitalID, retained.SourceDepartmentID, order.ID, order.Version, order.RemoteEpoch, order.InputSha256, input, document, actor.Subject, actor.StaffID})
+	digest, err := referenceSupplierTransmissionFingerprint(retained)
 	if err != nil {
 		return empty, errSupplierExchangeInvalid
 	}
-	digest := sha256.Sum256(append([]byte("helivanta.supplier-reference-transmission.v1\x00"), intent...))
-	retained.IntentSha256 = hex.EncodeToString(digest[:])
+	retained.IntentSha256 = digest
 	return retained, nil
+}
+
+func referenceSupplierTransmissionFingerprint(r supplycontract.SupplierReferenceTransmission) (string, error) {
+	intent, err := json.Marshal([]any{r.OwnerTenantID, r.SourceProduct, r.SourceOrganizationID, r.SourceLocationID, r.SourceHospitalID, r.SourceDepartmentID, r.OrderID, r.SourceOrderVersion, r.SourceBuyerEpoch, r.SourceInputSha256, r.Input, r.Document, r.ActorSubject, r.ActorStaffID})
+	if err != nil {
+		return "", errSupplierExchangeInvalid
+	}
+	digest := sha256.Sum256(append([]byte("helivanta.supplier-reference-transmission.v1\x00"), intent...))
+	return hex.EncodeToString(digest[:]), nil
+}
+
+// decodeReferenceSupplierTransmission validates historical evidence without re-evaluating a later live order.
+func decodeReferenceSupplierTransmission(raw []byte, tenant uuid.UUID, scope sellerOrderScope, id uuid.UUID) (supplycontract.SupplierReferenceTransmission, error) {
+	var r supplycontract.SupplierReferenceTransmission
+	empty := supplycontract.SupplierReferenceTransmission{}
+	if suppliertrade.DecodeBoundedObject(raw, &r, supplycontract.ReferenceSupplierMaximumBytes) != nil {
+		return empty, errSupplierExchangeUnavailable
+	}
+	if tenant == uuid.Nil || r.OwnerTenantID != tenant || r.ID != id || id.Version() != 7 || id.Variant() != uuid.RFC4122 ||
+		r.OrderID != scope.order || r.SourceProduct != scope.product || (r.SourceProduct != "supply" && r.SourceProduct != "pharmacy") ||
+		r.SourceOrganizationID != scope.organization || r.SourceLocationID != scope.location || scope.organization == uuid.Nil || scope.location == uuid.Nil ||
+		!suppliertrade.Text(r.ActorSubject, 200) || r.ActorStaffID == uuid.Nil || r.ActorStaffID.Variant() != uuid.RFC4122 ||
+		r.RecordedAt.IsZero() || r.SourceOrderVersion < 1 || r.SourceOrderVersion > 9007199254740991 || r.SourceBuyerEpoch < 1 || r.SourceBuyerEpoch > 9007199254740991 ||
+		r.Input.ExpectedOrderVersion != r.SourceOrderVersion || !suppliertrade.Text(r.Input.Reason, 500) ||
+		!validReferenceSupplierDocument(r.Document) || r.Document.OrderID != r.OrderID || r.Document.ConnectionID != r.Input.ConnectionID || r.Document.Revision != r.SourceBuyerEpoch {
+		return empty, errSupplierExchangeUnavailable
+	}
+	if scope.hospital == uuid.Nil {
+		if scope.department != uuid.Nil || r.SourceHospitalID != nil || r.SourceDepartmentID != nil {
+			return empty, errSupplierExchangeUnavailable
+		}
+	} else if scope.product != "pharmacy" || scope.department == uuid.Nil || r.SourceHospitalID == nil || r.SourceDepartmentID == nil || *r.SourceHospitalID != scope.hospital || *r.SourceDepartmentID != scope.department {
+		return empty, errSupplierExchangeUnavailable
+	}
+	sourceDigest, err := hex.DecodeString(r.SourceInputSha256)
+	if err != nil || len(sourceDigest) != sha256.Size || hex.EncodeToString(sourceDigest) != r.SourceInputSha256 {
+		return empty, errSupplierExchangeUnavailable
+	}
+	fingerprint, err := referenceSupplierTransmissionFingerprint(r)
+	if err != nil || fingerprint != r.IntentSha256 {
+		return empty, errSupplierExchangeUnavailable
+	}
+	return r, nil
 }

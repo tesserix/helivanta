@@ -167,3 +167,50 @@ func TestSupplierTransmissionRemoteIdentityDoesNotChangeAfterLocalSellerAcceptan
 	require.Equal(t, original.SourceBuyerEpoch, retained.SourceBuyerEpoch)
 	require.NotEqual(t, original.IntentSha256, retained.IntentSha256)
 }
+
+func TestSupplierTransmissionRetainedDecoderBindsTheOriginalScopeAndFingerprint(t *testing.T) {
+	fixture := newReferenceTransmissionFixture(t)
+	retained, err := fixture.prepare()
+	require.NoError(t, err)
+	raw, err := json.Marshal(retained)
+	require.NoError(t, err)
+	recovered, err := decodeReferenceSupplierTransmission(raw, fixture.tenant, fixture.scope, fixture.id)
+	require.NoError(t, err)
+	require.Equal(t, retained, recovered)
+	for _, test := range []struct {
+		name   string
+		change func(*supplycontract.SupplierReferenceTransmission)
+	}{
+		{"wrong actor", func(r *supplycontract.SupplierReferenceTransmission) { r.ActorSubject = "TEST-changed-actor" }},
+		{"wrong reason", func(r *supplycontract.SupplierReferenceTransmission) { r.Input.Reason = "TEST-changed-reason" }},
+		{"wrong units", func(r *supplycontract.SupplierReferenceTransmission) { r.Document.Lines[0].Units = "999" }},
+		{"wrong original digest", func(r *supplycontract.SupplierReferenceTransmission) { r.SourceInputSha256 = strings.Repeat("0", 64) }},
+		{"wrong revision", func(r *supplycontract.SupplierReferenceTransmission) { r.Document.Revision++ }},
+		{"wrong connection", func(r *supplycontract.SupplierReferenceTransmission) { r.Document.ConnectionID = uuid.New() }},
+		{"wrong command", func(r *supplycontract.SupplierReferenceTransmission) { r.ID = uuid.Must(uuid.NewV7()) }},
+		{"missing timestamp", func(r *supplycontract.SupplierReferenceTransmission) { r.RecordedAt = time.Time{} }},
+		{"broken source scope", func(r *supplycontract.SupplierReferenceTransmission) { r.SourceLocationID = uuid.Must(uuid.NewV7()) }},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var changed supplycontract.SupplierReferenceTransmission
+			require.NoError(t, json.Unmarshal(raw, &changed))
+			test.change(&changed)
+			body, err := json.Marshal(changed)
+			require.NoError(t, err)
+			result, err := decodeReferenceSupplierTransmission(body, fixture.tenant, fixture.scope, fixture.id)
+			require.ErrorIs(t, err, errSupplierExchangeUnavailable)
+			require.Zero(t, result.ID)
+		})
+	}
+	for _, body := range [][]byte{[]byte(`{}`), []byte(`null`), append(raw, []byte(` {}`)...), []byte(`{"id":null,"id":null}`), []byte(`{"unknown":true}`), []byte(strings.Repeat(" ", 65537))} {
+		result, err := decodeReferenceSupplierTransmission(body, fixture.tenant, fixture.scope, fixture.id)
+		require.ErrorIs(t, err, errSupplierExchangeUnavailable)
+		require.Zero(t, result.ID)
+	}
+	foreign := fixture.scope
+	foreign.department = uuid.Must(uuid.NewV7())
+	_, err = decodeReferenceSupplierTransmission(raw, fixture.tenant, foreign, fixture.id)
+	require.ErrorIs(t, err, errSupplierExchangeUnavailable)
+	_, err = decodeReferenceSupplierTransmission(raw, uuid.New(), fixture.scope, fixture.id)
+	require.ErrorIs(t, err, errSupplierExchangeUnavailable)
+}

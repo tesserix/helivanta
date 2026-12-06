@@ -3,7 +3,12 @@ package supply
 import (
 	_ "embed"
 	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
 	supplycontract "github.com/tesserix/helivanta/internal/modules/supply/contract" //nolint:depguard // Own module's generated data-only wire models.
+	"github.com/tesserix/helivanta/pkg/supplierorder"
 	"gorm.io/gorm"
 )
 
@@ -31,4 +36,62 @@ func insertReferenceSupplierTransmission(tx *gorm.DB, receipt supplycontract.Sup
 		return errSupplierExchangeUnavailable
 	}
 	return nil
+}
+
+func loadReferenceSupplierTransmission(tx *gorm.DB, tenant uuid.UUID, scope sellerOrderScope, id uuid.UUID) (supplycontract.SupplierReferenceTransmission, error) {
+	var row struct{ Body json.RawMessage }
+	query := tx.Table("supply_supplier_reference_transmissions").Select("body").Where("tenant_id=? AND id=? AND order_id=? AND source_product=? AND source_organization_id=? AND source_location_id=?", tenant, id, scope.order, scope.product, scope.organization, scope.location)
+	if scope.hospital == uuid.Nil {
+		query = query.Where("source_hospital_id IS NULL AND source_department_id IS NULL")
+	} else {
+		query = query.Where("source_hospital_id=? AND source_department_id=?", scope.hospital, scope.department)
+	}
+	if err := query.Take(&row).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return supplycontract.SupplierReferenceTransmission{}, gorm.ErrRecordNotFound
+		}
+		return supplycontract.SupplierReferenceTransmission{}, errSupplierExchangeUnavailable
+	}
+	return decodeReferenceSupplierTransmission(row.Body, tenant, scope, id)
+}
+
+// prepareOrRecoverReferenceTransmission is transaction-local; callers must first admit the current source actor.
+func prepareOrRecoverReferenceTransmission(tx *gorm.DB, tenant uuid.UUID, scope sellerOrderScope, id uuid.UUID, actor supplierorder.Actor, input supplycontract.SupplierReferenceTransmissionInput, at time.Time) (supplycontract.SupplierReferenceTransmission, bool, error) {
+	empty := supplycontract.SupplierReferenceTransmission{}
+	if err := purchaseOrderLock(tx, tenant.String(), scope.order); err != nil {
+		return empty, false, errSupplierExchangeUnavailable
+	}
+	retained, err := loadReferenceSupplierTransmission(tx, tenant, scope, id)
+	if err == nil {
+		if retained.Input != input || retained.ActorSubject != actor.Subject || retained.ActorStaffID != actor.StaffID {
+			return empty, false, supplierorder.ErrConflict
+		}
+		return retained, true, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return empty, false, err
+	}
+	var existing struct{ ID uuid.UUID }
+	err = tx.Table("supply_supplier_reference_transmissions").Select("id").Where("tenant_id=? AND order_id=? AND connection_id=?", tenant, scope.order, input.ConnectionID).Take(&existing).Error
+	if err == nil {
+		return empty, false, supplierorder.ErrConflict
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return empty, false, errSupplierExchangeUnavailable
+	}
+	source, err := loadPurchaseOrder(tx, tenant.String(), scope.order)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return empty, false, gorm.ErrRecordNotFound
+		}
+		return empty, false, errSupplierExchangeUnavailable
+	}
+	retained, err = prepareReferenceSupplierTransmission(tenant, scope, id, actor, input, source.Order, at)
+	if err != nil {
+		return empty, false, err
+	}
+	if err := insertReferenceSupplierTransmission(tx, retained); err != nil {
+		return empty, false, err
+	}
+	return retained, false, nil
 }

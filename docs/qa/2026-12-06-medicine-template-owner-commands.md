@@ -76,6 +76,22 @@ Actual logs confirm successful Node and Go cache restoration. No cache changes,
 assertion weakening or production changes were used. Local validation is limited
 to generation/check, gofmt and diff checking; corrected hosted results are pending.
 
+## Corrected owner and integrity evidence
+
+At rebased head `2db585f3`, run 47634034094 / job 146032954464 passed
+all four owner cases plus the existing reorder concurrency/history test and
+hospital integrity tamper/restoration matrix. Actual logs and successful Go
+cache restoration were inspected. Pack-selection, contract and full catalogue
+source jobs also passed; broader protected checks were still pending.
+
+Contractdocs generation and `-check` succeeded in job 146032954544, then the
+committed-output comparison found only migration 0082's changed SQL checksum.
+The generated `inventory.json` was copied from that run's artifact
+15980584833 (medicine-contractdocs-e37e5247d330cea38d02e11d3cdbff63a95630a0),
+then the dependent Staff inventory regenerated and checked. No generated hash
+was manually calculated or substituted. This metadata correction needs its
+own current-head checks; earlier green does not prove later revisions.
+
 ## Calendar guard regression — test-first, not yet accepted
 
 The specification requires an actual outlet calendar date and refusal of new
@@ -85,5 +101,8 @@ when the seeded Asia/Kolkata outlet is already on December 7. It requires a
 December 6 command to return 400 with no revision or insertion audit, permits
 December 7, and recovers that exact committed result after advancing the clock
 while refusing a new backdated command. This administrative history protection
-confers no publication, dispensing or professional authority. Hosted red is
-required before implementation; no local test/runtime was run.
+confers no publication, dispensing or professional authority. The owner requested immediate merge/deployment and CI monitoring afterward.
+The fix now compares new revisions against outletLocalDate inside the guarded
+command, after original-command recovery and before any new insert. The pending
+red run was not awaited; no local test/runtime was run and hosted acceptance
+remains required.

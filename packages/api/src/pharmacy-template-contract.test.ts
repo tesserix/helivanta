@@ -70,14 +70,58 @@ describe("outlet template command contract", () => {
     },
   );
 
-  it("represents a generic intent with a pinned anchor, never a free-text medicine", () => {
-    const value = input();
-    value.lines[0].kind = "generic";
+  it("represents a generic formulation without adopting a branded local item", () => {
+    const value = {
+      ...input(),
+      lines: [
+        {
+          kind: "generic",
+          formulation_id: "0199e000-0000-7000-8000-000000000002",
+          formulation_version_id: "0199e000-0000-7000-8000-000000000003",
+          quantity_units: 2,
+          unit_of_issue: "capsule",
+        },
+      ],
+    };
     expect(pharmacyCatalogueTemplateInputSchema.parse(value)).toEqual(value);
     expect(
       pharmacyCatalogueTemplateInputSchema.safeParse({
         ...value,
         lines: [{ kind: "generic", generic_name: "unverified", quantity_units: 1 }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("requires the exact identity variant and rejects a branded shortcut for a generic", () => {
+    expect(
+      pharmacyCatalogueTemplateInputSchema.safeParse({
+        ...input(),
+        lines: [{ ...input().lines[0], kind: "generic" }],
+      }).success,
+    ).toBe(false);
+    expect(
+      pharmacyCatalogueTemplateInputSchema.safeParse({
+        ...input(),
+        lines: [
+          {
+            ...input().lines[0],
+            formulation_id: "0199e000-0000-7000-8000-000000000002",
+            formulation_version_id: "0199e000-0000-7000-8000-000000000003",
+          },
+        ],
+      }).success,
+    ).toBe(false);
+    expect(
+      pharmacyCatalogueTemplateInputSchema.safeParse({
+        ...input(),
+        lines: [
+          {
+            kind: "generic",
+            formulation_id: "0199e000-0000-7000-8000-000000000002",
+            quantity_units: 2,
+            unit_of_issue: "capsule",
+          },
+        ],
       }).success,
     ).toBe(false);
   });

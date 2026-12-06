@@ -22,7 +22,8 @@ func TestCatalogueTemplateHTTPInput(t *testing.T) {
 		status int
 	}{
 		{"explicit zero and false", "", "", 200},
-		{"generic intent", `"kind":"product"`, `"kind":"generic"`, 200},
+		{"generic is not a local branded shortcut", `"kind":"product"`, `"kind":"generic"`, 400},
+		{"generic canonical formulation without a local item", `"kind":"product","product_id":"0199e000-0000-7000-8000-000000000001","product_version":1`, `"kind":"generic","formulation_id":"0199e000-0000-7000-8000-000000000002","formulation_version_id":"0199e000-0000-7000-8000-000000000003"`, 200},
 		{"missing expected revision", `"expected_version":0,`, "", 400},
 		{"missing kit choice", `"surgery_kit":false,`, "", 400},
 		{"null kit choice", `"surgery_kit":false`, `"surgery_kit":null`, 400},

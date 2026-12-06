@@ -117,7 +117,7 @@ func TestSupplierReferenceAdmissionStorageUsesOnlyTheAdmittedPurpose(t *testing.
 				require.Equal(t, actor, admitted)
 				var frame struct {
 					Mode, Purpose, Hospital, Department, Partner string
-					PID                                          int
+					PID                                          int `gorm:"column:pid"`
 				}
 				if err := tx.Raw(`SELECT current_setting('app.supply_order_mode') mode,current_setting('app.supplier_exchange_mode') purpose,current_setting('app.supply_order_hospital') hospital,current_setting('app.supply_order_department') department,current_setting('app.supply_partner_shipments') partner,pg_backend_pid() pid`).Scan(&frame).Error; err != nil {
 					return err

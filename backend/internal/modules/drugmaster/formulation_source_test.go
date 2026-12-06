@@ -2,6 +2,7 @@ package drugmaster_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
@@ -82,7 +83,7 @@ func TestOutletCatalogueFormulationAccepts100IndependentGenericVersions(t *testi
 		item.Code = fmt.Sprintf("TEST-GENERIC-%03d", i)
 		item.Label = fmt.Sprintf("TEST synthetic formulation %03d", i)
 		item.Ingredients = slices.Clone(base.Ingredients)
-		item.Ingredients[0].StrengthValue = strconv.Itoa(i + 1)
+		item.Ingredients[0].StrengthValue = json.Number(strconv.Itoa(i + 1))
 		file.Formulations = append(file.Formulations, item)
 	}
 	release := s.publish(t, file)

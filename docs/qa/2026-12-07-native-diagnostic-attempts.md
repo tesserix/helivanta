@@ -288,7 +288,7 @@ B with zero case retries. Cases C–F and the whole-domain matrix remain open.
 on `fb33de9bfc12a52bbd3be55545a838fdfe012783` passes runtime setup, both
 native reviewer regressions and licence race/committed-loss/restart. Candidate
 revision labels match across all four services; licence responses remain 200/409
-and retain the approved original decision. Signup recovery fails with two browser
+and retain the original decision (rejected in this run). Signup recovery fails with two browser
 assertion timeouts. The public artifact contains coordinates/error classes, not
 controls/page state sufficient to establish a product cause. Neither signup A nor
 new B is accepted on this run; earlier 744974c6 A evidence remains recorded above.
@@ -302,3 +302,11 @@ bounded across repeated polling. Both source-match failure and earlier failed
 phases survive later checkpoints. The two new sanitizer tests first failed on
 missing metadata before implementation. The next native run is diagnostic evidence,
 not a claim of signup recovery success or a preemptive application fix.
+
+
+A direct protocol test caught that the first diagnostic selector recognized the
+old `RET01-02:` prefix instead of actual case `RET01-02A:`. It reproduced null
+instead of signup_loss, then passes after correcting that prefix. Case B selection
+is unchanged. The already-running 47709457739 remains live; its B checkpoints can
+still be used. Do not restart that process solely to obtain A diagnostics. The
+next necessary native candidate will include both corrected case selectors.

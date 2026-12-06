@@ -22,13 +22,15 @@ type Phase =
   | "ordinary_credentials_submitted"
   | "failed";
 const origin = "http://helivanta.localhost:4301";
-function currentCase(): CaseName | null {
-  const title = test.info().title;
+export function nativeSignupCase(title: string): CaseName | null {
   return title.startsWith("RET01-02B:")
     ? "email_proof_loss"
-    : title.startsWith("RET01-02:")
+    : title.startsWith("RET01-02A:")
       ? "signup_loss"
       : null;
+}
+function currentCase() {
+  return nativeSignupCase(test.info().title);
 }
 function emit(value: object) {
   process.stdout.write(`HELIVANTA_SIGNUP_RECOVERY ${JSON.stringify(value)}\n`);

@@ -319,3 +319,21 @@ test("signup diagnostics do not hide a source mismatch or grow with repeated pol
   ]);
   assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
 });
+
+test("both actual native signup story titles select their own diagnostic case", async () => {
+  const { nativeSignupCase } =
+    await import("../../e2e/local-qa/support/native-signup-diagnostic.ts");
+  assert.equal(
+    nativeSignupCase(
+      "RET01-02A: a lost committed signup response recovers the original retail workspace",
+    ),
+    "signup_loss",
+  );
+  assert.equal(
+    nativeSignupCase(
+      "RET01-02B: a lost committed email proof recovers through ordinary native sign-in",
+    ),
+    "email_proof_loss",
+  );
+  assert.equal(nativeSignupCase("PRIVATE unrelated journey"), null);
+});

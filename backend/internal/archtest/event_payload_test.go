@@ -24,6 +24,7 @@ import (
 // an entry is therefore a diff a reviewer sees and must justify, not a
 // pattern match that can silently start admitting a new field.
 var eventPayloadPHIAllowlist = map[string]string{
+	"supply.SupplierReferencePreparationInput.Intent":              "bounded original synthetic preparation input contains protected operator rationale; current exact-source prepare duty and owner-local retention only, never receipt, supplier document, event or log",
 	"supply.SupplierReferenceConnectionInput.Reason":               "bounded operator rationale required for attributable synthetic configuration; private owner command/history only, never returned in configuration or choice responses, supplier documents, events or logs",
 	"supply.SupplierReferenceTransmissionInput.Reason":             "bounded local procurement rehearsal rationale needed for attributable preparation; protected owner-local storage/proposed HTTP only, never a supplier document, event or log",
 	"supply.SupplierReferenceTransmission.Input":                   "retained command input includes protected local rationale; exact source-authorized owner storage/proposed HTTP only, never a supplier document, event or log",
@@ -110,6 +111,13 @@ var eventPayloadReviewedNonPHI = map[string]string{
 	"supply.SupplierReferenceTransmissionInput.ExpectedConnectionVersion": "expected source-owned synthetic connection revision for concurrency; no patient, credential or clinical authority",
 	"supply.SupplierReferenceTransmission.ConnectionVersion":              "frozen source-owned connection revision; integrity metadata, not a patient or clinical state",
 	"supply.SupplierReferenceTransmission.ConnectionSha256":               "owner-local integrity commitment to the selected private connection configuration; no raw endpoint, credential, operator or rationale is disclosed to the supplier",
+	"supply.SupplierReferencePreparationInput.Synthetic":                  "explicit synthetic-preparation opt-in; no person or clinical data; no event registered",
+	"supply.SupplierReferencePreparationReceipt.ID":                       "opaque original synthetic preparation command UUID; exact-source read duty and committed disclosure audit; no patient linkage or registered event",
+	"supply.SupplierReferencePreparationReceipt.Synthetic":                "required synthetic intent marker; no dispatch or acknowledgement claim; no personal data or registered event",
+	"supply.SupplierReferencePreparationReceipt.SourceOrderVersion":       "immutable original commercial order concurrency version; no patient or clinical state; no event registered",
+	"supply.SupplierReferencePreparationReceipt.ConnectionVersion":        "immutable original synthetic configuration revision; no endpoint or credential; no event registered",
+	"supply.SupplierReferencePreparationReceipt.Document":                 "bounded synthetic commercial lines and original connection/order/buyer epoch only; no operator, Staff, rationale, patient or credential data; current exact-source read audit required; no event registered",
+	"supply.SupplierReferencePreparationReceipt.RecordedAt":               "original owner-local intent recording instant; no clinical observation or person identity; no event registered",
 	// #490 synthetic reference contracts: this classification registers no event or disclosure route.
 	"supply.ReferenceSupplierLine.ID":                                          "original commercial order-line reference in the loopback synthetic protocol; no patient, encounter or prescription identifier",
 	"supply.ReferenceSupplierLine.SupplierSku":                                 "synthetic TEST-prefixed source product UUID mapping; no patient master, clinical instructions or real distributor catalogue claim",
@@ -1274,6 +1282,7 @@ func TestEventPayloadPHIFieldsAreAllowlisted(t *testing.T) {
 // thing a reviewer's eye lands on.
 func TestEventPayloadPHIAllowlistIsPinnedExactly(t *testing.T) {
 	require.Equal(t, map[string]string{
+		"supply.SupplierReferencePreparationInput.Intent":              "bounded original synthetic preparation input contains protected operator rationale; current exact-source prepare duty and owner-local retention only, never receipt, supplier document, event or log",
 		"supply.SupplierReferenceConnectionInput.Reason":               "bounded operator rationale required for attributable synthetic configuration; private owner command/history only, never returned in configuration or choice responses, supplier documents, events or logs",
 		"supply.SupplierReferenceTransmissionInput.Reason":             "bounded local procurement rehearsal rationale needed for attributable preparation; protected owner-local storage/proposed HTTP only, never a supplier document, event or log",
 		"supply.SupplierReferenceTransmission.Input":                   "retained command input includes protected local rationale; exact source-authorized owner storage/proposed HTTP only, never a supplier document, event or log",

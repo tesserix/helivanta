@@ -4,7 +4,9 @@ on:
   pull_request:
     paths:
       - backend/internal/modules/drugmaster/catalogue*
+      - backend/internal/modules/drugmaster/formulation_source*
       - backend/pkg/stockproduct/**
+      - contracts/stock-products.json
       - .github/workflows/medicine-template-source.yml
 permissions:
   contents: read
@@ -23,4 +25,4 @@ jobs:
           cache-dependency-path: backend/go.sum
       - name: Bounded batch, one source connection and real publication exclusion
         working-directory: backend
-        run: go test -race -v -count=1 -timeout 25m ./internal/modules/drugmaster -run '^TestOutletCatalogueBatch'
+        run: go test -race -v -count=1 -timeout 25m ./internal/modules/drugmaster -run '^TestOutletCatalogue(Batch|Formulation)'

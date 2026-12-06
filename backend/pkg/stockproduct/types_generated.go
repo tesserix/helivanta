@@ -28,6 +28,18 @@ type CatalogueIngredient struct {
 	PerUnit       *string   `json:"per_unit"`
 }
 
+type CatalogueFormulation struct {
+	FormulationID   uuid.UUID             `json:"formulation_id"`
+	VersionID       uuid.UUID             `json:"version_id"`
+	ValidFrom       string                `json:"valid_from"`
+	Label           string                `json:"label"`
+	DoseForm        string                `json:"dose_form"`
+	Route           string                `json:"route"`
+	RegulatoryClass string                `json:"regulatory_class"`
+	Ndps            bool                  `json:"ndps"`
+	Ingredients     []CatalogueIngredient `json:"ingredients" gorm:"-"`
+}
+
 type CatalogueProduct struct {
 	ProductID            uuid.UUID             `json:"product_id"`
 	VersionID            uuid.UUID             `json:"version_id"`

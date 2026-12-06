@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+	pharmacy "github.com/tesserix/helivanta/internal/modules/pharmacy"
 	"gorm.io/gorm"
 )
 
@@ -37,20 +38,21 @@ func TestCatalogueImportPreviewRetainsCleanSourceLineageAndMappedRows(t *testing
 	rows := do(reader, "GET", path+"/rows", "reader", "")
 	require.Equal(t, 200, rows.Code, rows.Body.String())
 	var page struct {
-		Rows []struct {
-			SourceRow int                                    `json:"source_row"`
-			LocalCode string                                 `json:"local_code"`
-			Fields    map[string]struct{ Kind, Text string } `json:"fields"`
-		} `json:"rows"`
-		NextSourceRow *int `json:"next_source_row"`
+		Data []pharmacy.CatalogueImportPreviewRow `json:"data"`
+		Page struct {
+			NextCursor *string `json:"next_cursor"`
+			HasMore    bool    `json:"has_more"`
+		} `json:"page"`
 	}
 	require.NoError(t, json.Unmarshal(rows.Body.Bytes(), &page))
-	require.Len(t, page.Rows, 1)
-	require.Equal(t, 2, page.Rows[0].SourceRow)
-	require.Equal(t, "TEST-001", page.Rows[0].LocalCode)
-	require.Equal(t, "text", page.Rows[0].Fields["brand_name"].Kind)
-	require.Equal(t, "TEST private item", page.Rows[0].Fields["brand_name"].Text)
-	require.Nil(t, page.NextSourceRow)
+	require.Len(t, page.Data, 1)
+	require.Equal(t, 2, page.Data[0].SourceRow)
+	require.Equal(t, "TEST-001", page.Data[0].LocalCode)
+	require.Contains(t, page.Data[0].Fields, pharmacy.CatalogueImportMappedCell{Field: "brand_name", Kind: "text", Text: "TEST private item"})
+	require.Empty(t, page.Data[0].SourceIssues)
+	require.Empty(t, page.Data[0].Concerns)
+	require.Nil(t, page.Page.NextCursor)
+	require.False(t, page.Page.HasMore)
 	require.NoError(t, catalogueTx(t, s.db, func(tx *gorm.DB) error {
 		var count int64
 		if err := tx.Table("pharmacy_catalogue_import_previews").Where("id=?", id).Count(&count).Error; err != nil {

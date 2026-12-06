@@ -988,3 +988,63 @@ type CatalogueImportBatchSource struct {
 	SourceVersion int64     `json:"source_version" binding:"min=1,max=9007199254740991"`
 	SheetNames    *[]string `json:"sheet_names" binding:"omitempty,max=16,dive"`
 }
+
+type CatalogueImportColumnBinding struct {
+	Header string `json:"header" binding:"required,min=1,max=256"`
+	Field  string `json:"field" binding:"required,min=1,max=64"`
+}
+
+type CatalogueImportPreviewInput struct {
+	SourceVersion          int64                          `json:"source_version" binding:"min=1,max=9007199254740991"`
+	ExpectedPreviewVersion int64                          `json:"expected_preview_version" binding:"min=0,max=9007199254740990"`
+	SheetName              string                         `json:"sheet_name" binding:"required,min=1,max=256"`
+	Columns                []CatalogueImportColumnBinding `json:"columns" binding:"required,min=1,max=64,dive"`
+}
+
+type CatalogueImportPreview struct {
+	ID               uuid.UUID                      `json:"id" binding:"required"`
+	BatchID          uuid.UUID                      `json:"batch_id" binding:"required"`
+	OutletID         uuid.UUID                      `json:"outlet_id" binding:"required"`
+	FileID           uuid.UUID                      `json:"file_id" binding:"required"`
+	ActorSubject     string                         `json:"actor_subject" binding:"required,min=1,max=200"`
+	SourceVersion    int64                          `json:"source_version" binding:"min=1,max=9007199254740991"`
+	SourceSha256     string                         `json:"source_sha256"`
+	ParserVersion    string                         `json:"parser_version" binding:"required,oneof=catalogue-source-v1"`
+	StagingVersion   string                         `json:"staging_version" binding:"required,oneof=catalogue-staging-v1"`
+	MappingSha256    string                         `json:"mapping_sha256"`
+	PreviewVersion   int64                          `json:"preview_version" binding:"min=1,max=9007199254740991"`
+	SheetName        string                         `json:"sheet_name" binding:"required,min=1,max=256"`
+	Columns          []CatalogueImportColumnBinding `json:"columns" binding:"required,min=1,max=64,dive"`
+	RowCount         int                            `json:"row_count" binding:"min=0,max=10000"`
+	IgnoredBlankRows int                            `json:"ignored_blank_rows" binding:"min=0,max=10000"`
+	BlockingRowCount int                            `json:"blocking_row_count" binding:"min=0,max=10000"`
+	Status           string                         `json:"status" binding:"required,oneof=staged"`
+	CreatedAt        string                         `json:"created_at"`
+}
+
+type CatalogueImportMappedCell struct {
+	Field string `json:"field" binding:"required,min=1,max=64"`
+	Kind  string `json:"kind" binding:"required,oneof=empty text number boolean formula error"`
+	Text  string `json:"text" binding:"max=4096"`
+}
+
+type CatalogueImportSourceIssue struct {
+	Code   string `json:"code" binding:"required,min=1,max=64"`
+	Column int    `json:"column" binding:"min=0,max=64"`
+}
+
+type CatalogueImportRowConcern struct {
+	Code  string `json:"code" binding:"required,min=1,max=64"`
+	Field string `json:"field" binding:"max=64"`
+}
+
+type CatalogueImportPreviewRow struct {
+	ID           uuid.UUID                    `json:"id" binding:"required"`
+	PreviewID    uuid.UUID                    `json:"preview_id" binding:"required"`
+	SourceRow    int                          `json:"source_row" binding:"min=2,max=1048576"`
+	LocalCode    string                       `json:"local_code" binding:"max=4096"`
+	Fields       []CatalogueImportMappedCell  `json:"fields" binding:"required,min=1,max=64,dive"`
+	SourceIssues []CatalogueImportSourceIssue `json:"source_issues" binding:"required,max=256,dive"`
+	Concerns     []CatalogueImportRowConcern  `json:"concerns" binding:"required,max=64,dive"`
+	CreatedAt    string                       `json:"created_at"`
+}

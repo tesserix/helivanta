@@ -1594,3 +1594,81 @@ export const pharmacyCatalogueImportBatchSourceSchema = z
     sheet_names: z.array(z.string()).max(16).nullable(),
   })
   .strict();
+
+export const pharmacyCatalogueImportColumnBindingSchema = z
+  .object({
+    header: z.string().min(1).max(256, "Use at most 256 characters."),
+    field: z.string().min(1).max(64, "Use at most 64 characters."),
+  })
+  .strict();
+
+export const pharmacyCatalogueImportPreviewInputSchema = z
+  .object({
+    source_version: z.number().int().min(1).max(9007199254740991),
+    expected_preview_version: z.number().int().min(0).max(9007199254740990),
+    sheet_name: z.string().min(1).max(256, "Use at most 256 characters."),
+    columns: z.array(pharmacyCatalogueImportColumnBindingSchema).min(1).max(64),
+  })
+  .strict();
+
+export const pharmacyCatalogueImportPreviewSchema = z
+  .object({
+    id: identifier,
+    batch_id: identifier,
+    outlet_id: identifier,
+    file_id: identifier,
+    actor_subject: z.string().min(1).max(200, "Use at most 200 characters."),
+    source_version: z.number().int().min(1).max(9007199254740991),
+    source_sha256: z.string().regex(new RegExp("^[a-f0-9]{64}$"), "Use the required format."),
+    parser_version: z.enum(["catalogue-source-v1"]),
+    staging_version: z.enum(["catalogue-staging-v1"]),
+    mapping_sha256: z.string().regex(new RegExp("^[a-f0-9]{64}$"), "Use the required format."),
+    preview_version: z.number().int().min(1).max(9007199254740991),
+    sheet_name: z.string().min(1).max(256, "Use at most 256 characters."),
+    columns: z.array(pharmacyCatalogueImportColumnBindingSchema).min(1).max(64),
+    row_count: z.number().int().min(0).max(10000),
+    ignored_blank_rows: z.number().int().min(0).max(10000),
+    blocking_row_count: z.number().int().min(0).max(10000),
+    status: z.enum(["staged"]),
+    created_at: z
+      .string()
+      .datetime({ offset: true, message: "Use a valid date and time with a timezone." }),
+  })
+  .strict();
+
+export const pharmacyCatalogueImportMappedCellSchema = z
+  .object({
+    field: z.string().min(1).max(64, "Use at most 64 characters."),
+    kind: z.enum(["empty", "text", "number", "boolean", "formula", "error"]),
+    text: z.string().max(4096, "Use at most 4096 characters."),
+  })
+  .strict();
+
+export const pharmacyCatalogueImportSourceIssueSchema = z
+  .object({
+    code: z.string().min(1).max(64, "Use at most 64 characters."),
+    column: z.number().int().min(0).max(64),
+  })
+  .strict();
+
+export const pharmacyCatalogueImportRowConcernSchema = z
+  .object({
+    code: z.string().min(1).max(64, "Use at most 64 characters."),
+    field: z.string().max(64, "Use at most 64 characters."),
+  })
+  .strict();
+
+export const pharmacyCatalogueImportPreviewRowSchema = z
+  .object({
+    id: identifier,
+    preview_id: identifier,
+    source_row: z.number().int().min(2).max(1048576),
+    local_code: z.string().max(4096, "Use at most 4096 characters."),
+    fields: z.array(pharmacyCatalogueImportMappedCellSchema).min(1).max(64),
+    source_issues: z.array(pharmacyCatalogueImportSourceIssueSchema).max(256),
+    concerns: z.array(pharmacyCatalogueImportRowConcernSchema).max(64),
+    created_at: z
+      .string()
+      .datetime({ offset: true, message: "Use a valid date and time with a timezone." }),
+  })
+  .strict();

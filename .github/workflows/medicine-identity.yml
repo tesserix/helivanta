@@ -32,6 +32,18 @@ concurrency:
   group: medicine-identity-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  template-revisions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Actual owner HTTP persistence, replay, scope and concurrency
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueTemplate(Revision|Concurrent|GenericSource)'
   template-owner-input:
     runs-on: ubuntu-latest
     timeout-minutes: 20

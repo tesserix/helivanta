@@ -74,9 +74,24 @@ Each successful read, command response and replay commits a minimal
 `supplier_reference_transmission_read` audit. Insert/disclosure audit failure
 returns 503 and rolls back a new intent or withdraws an existing response;
 absence/denied scope is opaque 404 and unavailable current authority is 503.
-The SDK and native Global API/Staff/browser acceptance for these new routes are
-not established by component or schema checks. External send/recovery commands,
+Native Global API/Staff/browser acceptance for these new routes is not
+established by SDK, component or schema checks. External send/recovery commands,
 attempt history and durable continuation remain separate unfinished work.
+
+The API package exports `prepareSupplierReferenceTransmission` and
+`getSupplierReferencePreparation`. Both use the Global API with expected-account
+headers, no-store and cancellation. They validate canonical, strict six-field
+receipts and the requested command/order identity, refuse duplicate line IDs and
+unsupported evidence UUIDs, and withhold malformed/private response bodies.
+PUT additionally requires the original source/connection versions and connection
+ID in the returned receipt. The document revision is the buyer-approval epoch,
+not the source-order version. GET reads retained evidence; it does not verify that
+the current caller originally prepared it or that a supplied intent was committed.
+Only identical original PUT replay recovers that command under the server's
+current actor/Staff checks. There are no automatic retries or generated replacement
+command IDs. Cancellation, malformed success and response loss can leave the
+outcome uncertain; callers must retain the original command/input for explicit
+recovery. These SDK tests use synthetic HTTP responses, not deployed admission.
 
 ## Safe connection choices
 
@@ -157,10 +172,10 @@ These hosted tests must pass on the exact proposed head before relying on them.
 Synthetic token fixtures and controlled owner tests do not establish browser
 Staff sign-in, production vendor compatibility or the complete workflow.
 
-Configuration browser acceptance, transmission preparation/read APIs, current dispatch
-eligibility, private credential resolution, durable attempts/restart recovery,
-hospital duties and UI remain unfinished. Acknowledgement never approves an
-order, moves stock, creates receiving evidence or completes finance.
+Configuration browser acceptance, native acceptance of preparation/read APIs,
+current dispatch eligibility, private credential resolution, durable attempts/restart
+recovery, hospital duties and the sender UI remain unfinished. Acknowledgement
+never approves an order, moves stock, creates receiving evidence or completes finance.
 
 ## Private connection configuration
 

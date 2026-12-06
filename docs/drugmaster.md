@@ -303,5 +303,8 @@ tenant/outlet authority and records its own immutable intent/history. A declared
 generic issue unit must match a deliberately chosen pack before application;
 this source projection does not infer a pack or quantity conversion.
 
-The source provider and hosted acceptance are in progress. These declarations
-register no template endpoint or clinical capability.
+The source provider is implemented in PR #2084. Hosted run 47615903529 at
+247785e9 passed all four formulation cases and eight existing batch cases, with
+cache restoration confirmed in the logs. Required full CI remains pending.
+This source port registers no endpoint or clinical capability; the separate
+draft owner-command work in #2085 does not establish template availability.

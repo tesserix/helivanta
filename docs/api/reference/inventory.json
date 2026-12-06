@@ -5795,6 +5795,24 @@
           "counted": false
         },
         {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command",
+          "permission": "pharmacy.catalogue.write",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
           "method": "POST",
           "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/counter-payments/:id/cancel",
           "permission": "pharmacy.sale.create",
@@ -8184,6 +8202,13 @@
           "id": "0081_pharmacy_retail_licence_revocation",
           "sql_sha256": "9745e2584595a6d3e649e94d8896a7f72cc8fea3e09a2fbd5e3c6d78e8ab4fba",
           "creates_tables": []
+        },
+        {
+          "id": "0082_pharmacy_catalogue_templates",
+          "sql_sha256": "27050a68239d0f70bc73e9a7199732f4f52394dd44c30915602d319f66ce65dd",
+          "creates_tables": [
+            "pharmacy_catalogue_template_revisions"
+          ]
         }
       ]
     },

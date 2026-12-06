@@ -83,7 +83,7 @@ func TestCatalogueTemplateHistoryRejectsChangedAccountBeforeReadsOrWrites(t *tes
 	require.Equal(t, 200, do(r, "PUT", original, "editor", catalogueTemplateBody(product, 0)).Code)
 	for _, expected := range [][]string{{"user-reader"}, {""}, {"user-editor", "user-reader"}, {"user-editor,user-reader"}} {
 		for _, endpoint := range []struct{ method, path, body string }{
-			{"GET", original, ""}, {"GET", history, ""}, {"GET", templateCollection(), ""}, {"PUT", history + "/" + uuid.Must(uuid.NewV7()).String(), catalogueTemplateBody(product, 1)},
+			{"GET", original, ""}, {"GET", original + "/sources", ""}, {"GET", history, ""}, {"GET", templateCollection(), ""}, {"PUT", history + "/" + uuid.Must(uuid.NewV7()).String(), catalogueTemplateBody(product, 1)},
 		} {
 			request := httptest.NewRequest(endpoint.method, endpoint.path, strings.NewReader(endpoint.body))
 			request.Header.Set("Authorization", "Bearer editor")

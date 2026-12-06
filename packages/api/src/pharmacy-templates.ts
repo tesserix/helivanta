@@ -4,12 +4,14 @@ import { pharmacyRoot, type PharmacyScope } from "./pharmacy";
 import {
   pharmacyCatalogueTemplateInputSchema,
   pharmacyCatalogueTemplateRevisionSchema,
+  pharmacyCatalogueTemplateSnapshotSchema,
 } from "./pharmacy-contract";
 import type { Page } from "./paged";
 
 export type PharmacyTemplateScope = PharmacyScope & AccountRequestScope;
 export type PharmacyTemplateInput = z.infer<typeof pharmacyCatalogueTemplateInputSchema>;
 export type PharmacyTemplateRevision = z.infer<typeof pharmacyCatalogueTemplateRevisionSchema>;
+export type PharmacyTemplateSnapshot = z.infer<typeof pharmacyCatalogueTemplateSnapshotSchema>;
 const identifier = pharmacyCatalogueTemplateRevisionSchema.shape.id;
 const cursorSchema = z.string().min(1).max(4096);
 const historyPage = z
@@ -159,8 +161,41 @@ export async function readPharmacyTemplateList(
   );
 }
 
+export async function readPharmacyTemplateSnapshot(
+  scope: PharmacyTemplateScope,
+  revision: PharmacyTemplateRevision,
+  signal?: AbortSignal,
+): Promise<PharmacyTemplateSnapshot> {
+  const receipt = checked(scope, revision.template_id, revision.id, revision);
+  const snapshot = pharmacyCatalogueTemplateSnapshotSchema.parse(
+    await accountScopedRequest(
+      scope,
+      `${root(scope, receipt.template_id)}/${id(receipt.id)}/sources`,
+      requestSignal(signal),
+    ),
+  );
+  if (
+    id(snapshot.revision_id) !== id(receipt.id) ||
+    id(snapshot.template_id) !== id(receipt.template_id) ||
+    id(snapshot.outlet_id) !== scope.outletId.toLowerCase()
+  )
+    return mismatch();
+  const base = pharmacyCatalogueTemplateInputSchema
+    .strip()
+    .parse({ ...receipt, expected_version: receipt.version - 1 });
+  const wanted = normalizedInput(base).lines;
+  const observed = normalizedInput({
+    ...base,
+    lines: snapshot.items.map((item) => item.requirement),
+  }).lines;
+  if (JSON.stringify(wanted) !== JSON.stringify(observed)) return mismatch();
+  return snapshot;
+}
+
 export {
   pharmacyCatalogueTemplateInputSchema,
   pharmacyCatalogueTemplateLineInputSchema,
+  pharmacyCatalogueTemplateLineSnapshotSchema,
+  pharmacyCatalogueTemplateSnapshotSchema,
   pharmacyCatalogueTemplateRevisionSchema,
 } from "./pharmacy-contract";

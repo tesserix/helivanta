@@ -184,3 +184,30 @@ route and migration 0083 still need current-main generated artifacts; this is
 not a final registry-parity or owner-behavior pass. The new migration tests also
 require rejection of preexisting source-policy drift without creating the head
 table or any backfill grant.
+
+## Original requirement descriptions
+
+The retained-description endpoint/SDK now supplies readable evidence from the
+original command's stored sources, without reloading changed current items.
+The two canonical generated output models minimize display facts and retain
+exact requirement identity/versions/quantity/issue unit. Prices, private licence
+fields and staff/contact fields are excluded. Generic strength/denominator
+strings are retained literally; no brand or dose conversion is inferred.
+
+Seven SDK cases first failed on the absent reader, then all 51 SDK/contract
+cases passed with implementation. Scoped ESLint and SDK tsc --noEmit passed.
+Added owner HTTP evidence for original labels after later withdrawal, scope and
+revocation denial, plus pure Go source projection cases for data minimization,
+exact generic precision/denominator and version/malformed-source refusal. Those
+Go cases are pending hosted execution. No local applications, databases,
+containers or application builds were started. Current main native diagnostics
+and signed-image publication remain separately monitored.
+
+Inspected contractdocs job 146054381323: generation/check succeeded and the
+committed-output comparison found the new discovery/migration metadata. Copied
+its generated inventory/README from artifact 15984371611, run 47640760226.
+Dependent inventory generation/check now reports 1387 surfaces/1223 unclassified.
+The new source route/output models still need current-head generated inventory;
+no final registry or backend acceptance is claimed. Existing source pins were
+rechecked against append-only read DTOs and one additional unreleased read route.
+This is not full template UI, clinical/operating review or domain completion.

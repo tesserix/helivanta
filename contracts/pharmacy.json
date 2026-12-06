@@ -4089,6 +4089,69 @@
           "format": "datetime"
         }
       ]
+    },
+    {
+      "name": "CatalogueTemplateLineSnapshot",
+      "schema": "pharmacyCatalogueTemplateLineSnapshotSchema",
+      "fields": [
+        {
+          "name": "requirement",
+          "type": "CatalogueTemplateLineInput"
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "min": 1,
+          "max": 500
+        },
+        {
+          "name": "local_code",
+          "type": "string",
+          "nullable": true,
+          "min": 1,
+          "max": 40,
+          "pattern": "^[A-Z0-9][A-Z0-9._-]{0,39}$"
+        },
+        {
+          "name": "dose_form",
+          "type": "string",
+          "max": 500
+        },
+        {
+          "name": "route",
+          "type": "string",
+          "max": 500
+        },
+        {
+          "name": "composition",
+          "type": "string",
+          "max": 10000
+        }
+      ]
+    },
+    {
+      "name": "CatalogueTemplateSnapshot",
+      "schema": "pharmacyCatalogueTemplateSnapshotSchema",
+      "fields": [
+        {
+          "name": "revision_id",
+          "type": "uuid"
+        },
+        {
+          "name": "template_id",
+          "type": "uuid"
+        },
+        {
+          "name": "outlet_id",
+          "type": "uuid"
+        },
+        {
+          "name": "items",
+          "type": "[]CatalogueTemplateLineSnapshot",
+          "min": 1,
+          "max": 100
+        }
+      ]
     }
   ]
 }

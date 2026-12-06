@@ -758,6 +758,7 @@ Source: [backend/internal/modules/pharmacy/module.go](../../../backend/internal/
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command` | `pharmacy.catalogue.read` | false | false |
 | PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command` | `pharmacy.catalogue.write` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions` | `pharmacy.catalogue.read` | true | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates` | `pharmacy.catalogue.read` | true | false |
 | POST | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/counter-payments/:id/cancel` | `pharmacy.sale.create` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/counter-payments/:id/refund` | `pharmacy.sale.return` | false | false |
 | PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/counter-payments/:id/refund` | `pharmacy.sale.return` | false | false |
@@ -999,6 +1000,7 @@ Migration table declarations:
 - `0078_pharmacy_business_profiles`: `pharmacy_business_profiles`.
 - `0080_pharmacy_ward_indents`: `pharmacy_ward_indents`, `pharmacy_ward_indent_lines`, `pharmacy_ward_indent_issues`.
 - `0082_pharmacy_catalogue_templates`: `pharmacy_catalogue_template_revisions`.
+- `0083_pharmacy_catalogue_template_heads`: `pharmacy_catalogue_template_heads`.
 
 ## payments
 

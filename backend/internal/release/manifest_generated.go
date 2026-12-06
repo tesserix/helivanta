@@ -504,6 +504,7 @@ var routeCapabilities = map[string]string{"POST /v1/workforce/hospitals/:hospita
 	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/barcodes/:gtin":                                                 "pharmacy_catalogue",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates":                                                      "unreleased",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions":                                  "unreleased",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command/sources":                 "unreleased",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command":                         "unreleased",
 	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command":                         "unreleased",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/products":                                                       "pharmacy_catalogue",

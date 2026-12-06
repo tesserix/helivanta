@@ -572,3 +572,29 @@ hosted PostgreSQL results and measured large-list plans remain pending. SDK test
 cover discovery without manual IDs and refusal of duplicate/misbound templates.
 The feature remains unreleased; publication/effective-policy review and complete
 UI/consumer/supported-model acceptance remain open.
+
+### Original requirement descriptions
+
+`GET O/catalogue/templates/{template}/revisions/{command}/sources` returns a
+canonical `CatalogueTemplateSnapshot`. It holds the exact recorded revision,
+template/outlet and up to 100 ordered `CatalogueTemplateLineSnapshot` entries.
+Each entry pairs the unchanged canonical requirement with its original label,
+local item code (nullable for generic requirements), dose form, route and literal
+composition display. Quantity and issue unit remain the requested inventory
+units; displaying a formulation does not convert them into clinical dose units.
+
+PharmaConnect projects only the source JSON retained by the original command.
+It does not resolve today's master, select a brand, expose source prices,
+private licence fields, contacts or staff fields, or change the stored receipt.
+Current account and exact tenant/pharmacy/outlet/object read authority are checked
+for every disclosure. A source count/reference/version/unit mismatch, malformed
+source or incomplete strength denominator fails unavailable without partial facts.
+Unknown/foreign objects remain indistinguishable and revoked scope is denied.
+The SDK checks canonical schemas, exact target IDs, ordered requirement equality
+and account transitions before a caller can display the descriptions.
+
+This separate additive endpoint preserves original receipt recovery and history
+wire contracts. Canonical Go/Zod source models are generated from pharmacy.json.
+Its classification is unreleased. Human-readable historical evidence is not
+current medicine eligibility, therapeutic substitution or clinical approval;
+source licence/retention rights and qualified operating review remain open.

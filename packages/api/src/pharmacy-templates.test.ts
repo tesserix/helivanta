@@ -6,6 +6,7 @@ import {
   recordPharmacyTemplateRevision,
   readPharmacyTemplateHistory,
   readPharmacyTemplateList,
+  readPharmacyTemplateSnapshot,
 } from "./pharmacy-templates";
 vi.mock("./client", async (original) => ({
   ...(await original<typeof import("./client")>()),
@@ -210,4 +211,42 @@ it("rejects duplicate templates or another outlet in a discovery page", async ()
     });
     await expect(readPharmacyTemplateList(scope)).rejects.toThrow();
   }
+});
+
+const retainedSnapshot = () => ({
+  revision_id: command,
+  template_id: template,
+  outlet_id: scope.outletId,
+  items: [
+    {
+      requirement: input().lines[0]!,
+      label: "TEST original label",
+      local_code: "TEST-OLD",
+      dose_form: "tablet",
+      route: "oral",
+      composition: "TEST ingredient 500 mg",
+    },
+  ],
+});
+it("reads the original descriptions bound to a canonical receipt", async () => {
+  vi.mocked(apiFetch).mockResolvedValue(retainedSnapshot());
+  expect(await readPharmacyTemplateSnapshot(scope, receipt())).toEqual(retainedSnapshot());
+  expect(vi.mocked(apiFetch).mock.calls[0]![0]).toBe(
+    `/pharmacy/pharmacies/${scope.pharmacyId}/outlets/${scope.outletId}/catalogue/templates/${template}/revisions/${command}/sources`,
+  );
+});
+it.each([
+  { revision_id: template },
+  { template_id: command },
+  { outlet_id: template },
+  { items: [] },
+  {
+    items: [
+      { ...retainedSnapshot().items[0]!, requirement: { ...input().lines[0]!, quantity_units: 3 } },
+    ],
+  },
+  { items: [{ ...retainedSnapshot().items[0]!, mrp_minor: 99999 }] },
+])("rejects a misbound, altered or over-disclosed source snapshot", async (changed) => {
+  vi.mocked(apiFetch).mockResolvedValue({ ...retainedSnapshot(), ...changed });
+  await expect(readPharmacyTemplateSnapshot(scope, receipt())).rejects.toThrow();
 });

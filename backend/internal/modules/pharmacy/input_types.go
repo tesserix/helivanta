@@ -944,3 +944,19 @@ type CatalogueTemplateRevision struct {
 	ActorSubject  string                       `json:"actor_subject" binding:"required,min=1,max=200"`
 	CreatedAt     string                       `json:"created_at"`
 }
+
+type CatalogueTemplateLineSnapshot struct {
+	Requirement CatalogueTemplateLineInput `json:"requirement"`
+	Label       string                     `json:"label" binding:"required,min=1,max=500"`
+	LocalCode   *string                    `json:"local_code" binding:"omitempty,min=1,max=40"`
+	DoseForm    string                     `json:"dose_form" binding:"max=500"`
+	Route       string                     `json:"route" binding:"max=500"`
+	Composition string                     `json:"composition" binding:"max=10000"`
+}
+
+type CatalogueTemplateSnapshot struct {
+	RevisionID uuid.UUID                       `json:"revision_id" binding:"required"`
+	TemplateID uuid.UUID                       `json:"template_id" binding:"required"`
+	OutletID   uuid.UUID                       `json:"outlet_id" binding:"required"`
+	Items      []CatalogueTemplateLineSnapshot `json:"items" binding:"required,min=1,max=100,dive"`
+}

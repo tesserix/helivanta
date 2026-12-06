@@ -1483,3 +1483,28 @@ export const pharmacyCatalogueTemplateRevisionSchema = z
       .datetime({ offset: true, message: "Use a valid date and time with a timezone." }),
   })
   .strict();
+
+export const pharmacyCatalogueTemplateLineSnapshotSchema = z
+  .object({
+    requirement: pharmacyCatalogueTemplateLineInputSchema,
+    label: z.string().min(1).max(500, "Use at most 500 characters."),
+    local_code: z
+      .string()
+      .min(1)
+      .max(40, "Use at most 40 characters.")
+      .regex(new RegExp("^[A-Z0-9][A-Z0-9._-]{0,39}$"), "Use the required format.")
+      .nullable(),
+    dose_form: z.string().max(500, "Use at most 500 characters."),
+    route: z.string().max(500, "Use at most 500 characters."),
+    composition: z.string().max(10000, "Use at most 10000 characters."),
+  })
+  .strict();
+
+export const pharmacyCatalogueTemplateSnapshotSchema = z
+  .object({
+    revision_id: identifier,
+    template_id: identifier,
+    outlet_id: identifier,
+    items: z.array(pharmacyCatalogueTemplateLineSnapshotSchema).min(1).max(100),
+  })
+  .strict();

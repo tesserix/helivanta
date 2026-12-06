@@ -31,7 +31,7 @@ export async function startNativeRetailSignup(page: Page) {
   ).toBe(200);
 }
 
-export async function signupRetailOutlet(page: Page) {
+export async function prepareNativeRetailSignup(page: Page) {
   const email = `qa-retail-${randomUUID()}@helivanta.invalid`;
   const password = `${randomBytes(24).toString("base64url")}!Aa42`;
   await expect(page.getByRole("heading", { name: "Your organisation", exact: true })).toBeVisible();
@@ -46,6 +46,11 @@ export async function signupRetailOutlet(page: Page) {
   await page.getByLabel("Given name", { exact: true }).fill("TEST");
   await page.getByLabel("Family name", { exact: true }).fill("Retail owner");
   await page.getByLabel("Owner email", { exact: true }).fill(email);
+  return { email, password };
+}
+
+export async function signupRetailOutlet(page: Page) {
+  const applicant = await prepareNativeRetailSignup(page);
   const submitted = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === "/api/v1/auth/signup" &&
@@ -60,6 +65,13 @@ export async function signupRetailOutlet(page: Page) {
   const receipt = (await response.json()) as { state: string };
   expect(["provisioning", "email_action_required"]).toContain(receipt.state);
   await expect(page.getByRole("heading", { name: "Check your email", exact: true })).toBeVisible();
+  return completeNativeRetailOutlet(page, applicant);
+}
+
+export async function completeNativeRetailOutlet(
+  page: Page,
+  { email, password }: { email: string; password: string },
+) {
   const verificationLink = await localVerificationLink(page, email);
   await page.goto(verificationLink).catch(() => {
     throw new Error("Local verification navigation failed");

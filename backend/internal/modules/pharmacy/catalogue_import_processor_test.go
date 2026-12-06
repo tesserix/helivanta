@@ -2,6 +2,7 @@ package pharmacy_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 	"time"
 
@@ -61,6 +62,20 @@ func (s catalogueSourceScenario) progress(t *testing.T) map[string]any {
 	var body map[string]any
 	require.NoError(t, json.Unmarshal(got.Body.Bytes(), &body))
 	return body
+}
+
+func (s catalogueSourceScenario) expireAdmission(t *testing.T) {
+	t.Helper()
+	// Use the existing scoped editor; forced RLS must remain enabled in the fixture.
+	sql := fmt.Sprintf(`SELECT set_config('app.tenant_id','%s',true),set_config('app.pharmacy_subject','user-editor',true),set_config('app.pharmacy_outlet','%s',true),set_config('app.pharmacy_id','%s',true);
+ ALTER TABLE pharmacy_catalogue_import_scan_admissions DISABLE TRIGGER pharmacy_catalogue_source_admission_immutable;
+ DO $$DECLARE changed integer;BEGIN
+ UPDATE pharmacy_catalogue_import_scan_admissions SET created_at=created_at-interval '46 minutes' WHERE tenant_id='%s' AND batch_id='%s';
+ GET DIAGNOSTICS changed=ROW_COUNT;
+ IF changed<>1 THEN RAISE EXCEPTION 'test admission age was not advanced';END IF;
+ END $$;
+ ALTER TABLE pharmacy_catalogue_import_scan_admissions ENABLE TRIGGER pharmacy_catalogue_source_admission_immutable;`, testutil.TenantA, pharmaOutlet, pharmaOrganization, testutil.TenantA, s.input.BatchID)
+	require.NoError(t, s.db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_catalogue_source_expiry", SQL: sql}}))
 }
 
 func TestCatalogueImportWorkerReleasesOnlyTheAdmittedSourceAndRecoversCompletion(t *testing.T) {
@@ -183,7 +198,7 @@ func TestCatalogueImportExpiredPendingAttemptCannotReleaseAndCanBeRetried(t *tes
 	s := newCatalogueSourceScenario(t)
 	require.Equal(t, 409, do(s.r, "POST", s.path+"/source/retry/2", "editor", "").Code)
 	// Advance only this isolated fixture's admission age without sleeping 45 minutes.
-	require.NoError(t, s.db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_catalogue_source_expiry", SQL: `ALTER TABLE pharmacy_catalogue_import_scan_admissions DISABLE TRIGGER pharmacy_catalogue_source_admission_immutable; UPDATE pharmacy_catalogue_import_scan_admissions SET created_at=created_at-interval '46 minutes'; ALTER TABLE pharmacy_catalogue_import_scan_admissions ENABLE TRIGGER pharmacy_catalogue_source_admission_immutable;`}}))
+	s.expireAdmission(t)
 	processor := s.processor(t, "stream: OK\x00")
 	status, err := processor.Process(t.Context(), s.input)
 	require.NoError(t, err)
@@ -202,7 +217,7 @@ func TestCatalogueImportExpiredPendingAttemptCannotReleaseAndCanBeRetried(t *tes
 func TestCatalogueImportExpiryDuringStorageCannotPublishAvailability(t *testing.T) {
 	s := newCatalogueSourceScenario(t)
 	s.cloud.AfterCopy(func() {
-		require.NoError(t, s.db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_catalogue_source_copy_expiry", SQL: `ALTER TABLE pharmacy_catalogue_import_scan_admissions DISABLE TRIGGER pharmacy_catalogue_source_admission_immutable; UPDATE pharmacy_catalogue_import_scan_admissions SET created_at=created_at-interval '46 minutes'; ALTER TABLE pharmacy_catalogue_import_scan_admissions ENABLE TRIGGER pharmacy_catalogue_source_admission_immutable;`}}))
+		s.expireAdmission(t)
 	})
 	processor := s.processor(t, "stream: OK\x00")
 	status, err := processor.Process(t.Context(), s.input)

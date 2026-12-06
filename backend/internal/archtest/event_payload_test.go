@@ -300,6 +300,7 @@ var eventPayloadReviewedNonPHI = map[string]string{
 	"pharmacy.CatalogueSourceScanInput.BatchID":                            "opaque immutable source intent reference",
 	"pharmacy.CatalogueSourceScanInput.FileID":                             "opaque immutable file reference, not a path or bytes",
 	"pharmacy.CatalogueSourceScanInput.ScanAttempt":                        "bounded admitted attempt, not successful import rows",
+	"pharmacy.CatalogueSourceChangedData.CatalogueSourceScanRequestedData": "embedded reviewed catalogue outlet/batch/file references and numeric attempt; no patient identifier, file content, filename, storage location or clinical result",
 	"pharmacy.CatalogueSourceChangedData.SourceVersion":                    "monotonic source progress fence, not row effects",
 	"pharmacy.CatalogueSourceChangedData.Status":                           "bounded technical source lifecycle, not clinical approval",
 	"pharmacy.CatalogueSourceScanRequestedData.OutletID":                   "opaque outlet scope; source metadata and bytes require current owner authorization",

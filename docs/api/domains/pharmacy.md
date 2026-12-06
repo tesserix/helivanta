@@ -1323,6 +1323,13 @@ List rows identify the product by `id`, with outlet, SKU, brand, unit, minimum,
 exact integer-string available units, observed instant, outlet-local date and
 timezone. UI labels use names and SKUs. No patient or Staff profile is disclosed.
 
+The SDK verifies that each list row's `local_date` equals the calendar date of
+`observed_at` in its supplied `time_zone`, as it does for the overview. An
+inconsistent observation rejects the page; the UI withholds the evidence and
+offers its existing load recovery rather than showing a contradictory date or
+an empty/zero result. This consistency check does not establish input freshness
+for forecasting or authorize a replenishment order (#1144).
+
 Configuration history is append-only and audited in its write transaction.
 Migration 0052 also installs the standard restrictive operating-choice policies
 on this table and extends the integrity fingerprint only after the existing

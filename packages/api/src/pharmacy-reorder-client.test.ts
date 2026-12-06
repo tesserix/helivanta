@@ -127,3 +127,46 @@ it("rejects unsafe quantities before displaying a low-stock page", async () => {
   );
   await expect(fetchLowStockPage(scope, null)).rejects.toThrow();
 });
+
+it("rejects a low-stock observation whose date disagrees with its outlet timezone", async () => {
+  const row = {
+    id: product,
+    outlet_id: scope.outletId,
+    sku: "TEST",
+    brand_name: "TEST Product",
+    unit_of_issue: "tablet",
+    minimum_units: 10,
+    available_units: "4",
+    observed_at: "2026-11-20T20:00:00Z",
+    local_date: "2026-11-20",
+    time_zone: "Asia/Kolkata",
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(json({ data: [row], page: { has_more: false, next_cursor: null } })),
+  );
+  await expect(fetchLowStockPage(scope, null)).rejects.toThrow(/observation date/i);
+});
+
+it.each([
+  ["2026-11-20T20:00:00Z", "2026-11-21", "Asia/Kolkata"],
+  ["2026-11-20T02:00:00Z", "2026-11-19", "America/New_York"],
+])("accepts the actual outlet date at %s", async (observed_at, local_date, time_zone) => {
+  const row = {
+    id: product,
+    outlet_id: scope.outletId,
+    sku: "TEST",
+    brand_name: "TEST Product",
+    unit_of_issue: "tablet",
+    minimum_units: 10,
+    available_units: "0",
+    observed_at,
+    local_date,
+    time_zone,
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(json({ data: [row], page: { has_more: false, next_cursor: null } })),
+  );
+  expect((await fetchLowStockPage(scope, null)).data).toEqual([row]);
+});

@@ -97,8 +97,20 @@ it does not prove restart durability. Real owner/outbox/inbox/Temporal persisten
 must remain real in integration/restart tests. An acknowledgement is not evidence
 of approval, source dispatch, physical delivery, GRN, stock release or payment.
 
-Next, connect the test counterparty to the actual approved-order transmission
-boundary, preserving owner authorization and retained command/version references.
+The internal candidate now has a combined real-PostgreSQL/Node test: commit the
+original buyer-approved source transmission, send CSV outside transactions, lose
+the accepted response, reload the original document, GET the same receipt and
+persist separate immutable acknowledgement/audit evidence. It also checks
+concurrent identical receipts, conflicting content, source/tenant denial,
+observer Staff mismatch, direct SQL line/quantity rejection and atomic rollback.
+Run `go test -race -run '^(TestReferenceSupplier|TestSupplierTransmission|TestSupplierReferenceTransmissionStorage)' ./internal/modules/supply`
+from `backend/` with real test dependencies. No application build is required.
+The focused hosted workflow runs that suite and the contract privacy gate.
+
+Current source/Staff/connection admission, durable attempts/continuation and
+process restart, the Global API and the UI remain unfinished. These internal
+storage helpers do not authorize their caller or accept external client-posted
+acknowledgements. The combined test is not native sign-in or full-domain proof.
 Extend the reference scenarios for reviewed catalogue mappings, ASN and invoice/
 return documents as those end-to-end vertical flows are implemented. Product
 wire models remain owned by canonical `contracts/` inputs, not this fixture.

@@ -63,6 +63,18 @@ type SupplierReferenceTransmission struct {
 	RecordedAt           time.Time                          `json:"recorded_at"`
 }
 
+type SupplierReferenceAcknowledgementEvidence struct {
+	ID                       uuid.UUID                        `json:"id"`
+	OwnerTenantID            uuid.UUID                        `json:"owner_tenant_id"`
+	TransmissionID           uuid.UUID                        `json:"transmission_id"`
+	TransmissionIntentSha256 string                           `json:"transmission_intent_sha256"`
+	Acknowledgement          ReferenceSupplierAcknowledgement `json:"acknowledgement"`
+	EvidenceSha256           string                           `json:"evidence_sha256"`
+	ActorSubject             string                           `json:"actor_subject"`
+	ActorStaffID             uuid.UUID                        `json:"actor_staff_id"`
+	RecordedAt               time.Time                        `json:"recorded_at"`
+}
+
 const ReferenceSupplierProfile = "helivanta-synthetic-supplier.v1"
 const ReferenceSupplierMaximumBytes = 65536
 const ReferenceSupplierMaximumLines = 100

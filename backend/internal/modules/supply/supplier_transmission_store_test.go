@@ -3,11 +3,13 @@ package supply_test
 import (
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/require"
 	"github.com/tesserix/helivanta/internal/modules/supply"                         //nolint:depguard // Own module external storage test.
 	supplycontract "github.com/tesserix/helivanta/internal/modules/supply/contract" //nolint:depguard // Own module's generated data-only wire models.
@@ -210,19 +212,19 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 		}))
 	})
 
+	require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+		return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+			var at time.Time
+			require.NoError(t, tx.Raw("SELECT clock_timestamp()").Scan(&at).Error)
+			accepted, _, err := supplierorder.Decide(source, supplierorder.SupplierOrderDecisionInput{ExpectedVersion: source.Version, Decision: "approve", Reason: "TEST independent seller acceptance"}, actor, at)
+			require.NoError(t, err)
+			if err := supply.TestSavePurchaseOrder(tx, supply.TestLocalPurchaseOrder{Order: accepted}, actor.Subject, &actor.StaffID, nil); err != nil {
+				return err
+			}
+			return nil
+		})
+	}))
 	t.Run("recover original evidence after seller acceptance", func(t *testing.T) {
-		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
-			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
-				var at time.Time
-				require.NoError(t, tx.Raw("SELECT clock_timestamp()").Scan(&at).Error)
-				accepted, _, err := supplierorder.Decide(source, supplierorder.SupplierOrderDecisionInput{ExpectedVersion: source.Version, Decision: "approve", Reason: "TEST independent seller acceptance"}, actor, at)
-				require.NoError(t, err)
-				if err := supply.TestSavePurchaseOrder(tx, supply.TestLocalPurchaseOrder{Order: accepted}, actor.Subject, &actor.StaffID, nil); err != nil {
-					return err
-				}
-				return nil
-			})
-		}))
 		readFrame := make(map[string]string, len(frame))
 		for k, v := range frame {
 			readFrame[k] = v
@@ -334,5 +336,313 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 			}
 		})
 	}
+
+	t.Run("retain acknowledgement separately from source acceptance", func(t *testing.T) {
+		ack := supplycontract.ReferenceSupplierAcknowledgement{Synthetic: true, Profile: retained.Document.Profile, ConnectionID: retained.Document.ConnectionID, OrderID: retained.Document.OrderID, Revision: retained.Document.Revision}
+		for _, line := range retained.Document.Lines {
+			ack.Lines = append(ack.Lines, supplycontract.ReferenceSupplierAcknowledgementLine{LineID: line.ID, AcceptedUnits: line.Units, BackorderedUnits: "0", RejectedUnits: "0"})
+		}
+		var evidence supplycontract.SupplierReferenceAcknowledgementEvidence
+		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				var at time.Time
+				require.NoError(t, tx.Raw("SELECT clock_timestamp()").Scan(&at).Error)
+				var replayed bool
+				var err error
+				evidence, replayed, err = supply.TestRecordReferenceAcknowledgement(tx, source.OwnerTenantID, scope, retained.ID, uuid.Must(uuid.NewV7()), actor, ack, at)
+				require.False(t, replayed)
+				return err
+			})
+		}))
+		require.Equal(t, ack, evidence.Acknowledgement)
+		require.Equal(t, retained.IntentSha256, evidence.TransmissionIntentSha256)
+		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				recovered, replayed, err := supply.TestRecordReferenceAcknowledgement(tx, source.OwnerTenantID, scope, retained.ID, uuid.Must(uuid.NewV7()), actor, ack, time.Now().UTC())
+				require.NoError(t, err)
+				require.True(t, replayed)
+				require.Equal(t, evidence, recovered)
+				current, err := supply.TestLoadPurchaseOrder(tx, source.OwnerTenantID.String(), source.ID)
+				require.NoError(t, err)
+				require.Equal(t, "accepted", current.Order.Status)
+				require.Equal(t, source.Version+1, current.Order.Version)
+				return nil
+			})
+		}))
+		t.Run("conflicting conserved receipt does not replace history", func(t *testing.T) {
+			changed := ack
+			changed.Lines = append([]supplycontract.ReferenceSupplierAcknowledgementLine(nil), ack.Lines...)
+			changed.Lines[0].AcceptedUnits = "0"
+			changed.Lines[0].BackorderedUnits = retained.Document.Lines[0].Units
+			require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+				return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+					_, _, err := supply.TestRecordReferenceAcknowledgement(tx, source.OwnerTenantID, scope, retained.ID, uuid.Must(uuid.NewV7()), actor, changed, time.Now().UTC())
+					require.Error(t, err)
+					original, replayed, err := supply.TestRecordReferenceAcknowledgement(tx, source.OwnerTenantID, scope, retained.ID, uuid.Must(uuid.NewV7()), actor, ack, time.Now().UTC())
+					require.NoError(t, err)
+					require.True(t, replayed)
+					require.Equal(t, evidence, original)
+					return nil
+				})
+			}))
+		})
+		for _, test := range []struct{ name, setting, value string }{
+			{"wrong source", "app.supply_order_location", uuid.NewString()},
+			{"wrong mode", "app.supply_order_mode", "exchange"},
+		} {
+			t.Run(test.name, func(t *testing.T) {
+				denied := make(map[string]string, len(frame))
+				for k, v := range frame {
+					denied[k] = v
+				}
+				denied[test.setting] = test.value
+				require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+					return supply.TestPurchaseOrderFrame(tx, denied, func() error {
+						var count int64
+						if err := tx.Table("supply_supplier_reference_acknowledgements").Where("transmission_id=?", retained.ID).Count(&count).Error; err != nil {
+							return err
+						}
+						require.Zero(t, count)
+						return nil
+					})
+				}))
+			})
+		}
+		t.Run("foreign tenant cannot read acknowledgement", func(t *testing.T) {
+			require.NoError(t, db.WithTenant(ctx, uuid.NewString(), func(tx *gorm.DB) error {
+				return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+					var count int64
+					if err := tx.Table("supply_supplier_reference_acknowledgements").Where("id=?", evidence.ID).Count(&count).Error; err != nil {
+						return err
+					}
+					require.Zero(t, count)
+					return nil
+				})
+			}))
+		})
+		for _, statement := range []string{
+			"UPDATE supply_supplier_reference_acknowledgements SET evidence_sha256=evidence_sha256 WHERE id=?",
+			"DELETE FROM supply_supplier_reference_acknowledgements WHERE id=?",
+		} {
+			t.Run("immutable "+statement[:6], func(t *testing.T) {
+				require.Error(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+					return supply.TestPurchaseOrderFrame(tx, frame, func() error { return tx.Exec(statement, evidence.ID).Error })
+				}))
+			})
+		}
+
+		t.Run("database rejects observer Staff mismatch", func(t *testing.T) {
+			denied := make(map[string]string, len(frame))
+			for k, v := range frame {
+				denied[k] = v
+			}
+			denied["app.supply_order_actor_staff"] = uuid.NewString()
+			err := db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+				return supply.TestPurchaseOrderFrame(tx, denied, func() error {
+					candidate := evidence
+					candidate.ID = uuid.Must(uuid.NewV7())
+					if err := tx.Raw("SELECT clock_timestamp()").Scan(&candidate.RecordedAt).Error; err != nil {
+						return err
+					}
+					body, err := json.Marshal(candidate)
+					if err != nil {
+						return err
+					}
+					return tx.Exec(`INSERT INTO supply_supplier_reference_acknowledgements(tenant_id,id,transmission_id,transmission_intent_sha256,evidence_sha256,actor_subject,actor_staff_id,body,recorded_at)VALUES(?,?,?,?,?,?,?,?::jsonb,?)`, candidate.OwnerTenantID, candidate.ID, candidate.TransmissionID, candidate.TransmissionIntentSha256, candidate.EvidenceSha256, candidate.ActorSubject, candidate.ActorStaffID, string(body), candidate.RecordedAt).Error
+				})
+			})
+			var pg *pgconn.PgError
+			require.ErrorAs(t, err, &pg)
+			require.Equal(t, "42501", pg.Code)
+		})
+		for _, test := range []struct{ path, value string }{
+			{"{acknowledgement,synthetic}", "false"},
+			{"{acknowledgement,revision}", "99"},
+			{"{acknowledgement,revision}", strconv.FormatInt(retained.Document.Revision, 10) + ".0"},
+			{"{acknowledgement,lines,0,accepted_units}", `"11"`},
+			{"{acknowledgement,lines,0,line_id}", `"` + uuid.NewString() + `"`},
+			{"{acknowledgement,lines,0,backordered_units}", "null"},
+			{"{acknowledgement,lines}", "[]"},
+		} {
+			t.Run("database rejects "+test.path, func(t *testing.T) {
+				err := db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+					return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+						return tx.Exec(`INSERT INTO supply_supplier_reference_acknowledgements(tenant_id,id,transmission_id,transmission_intent_sha256,evidence_sha256,actor_subject,actor_staff_id,body,recorded_at)
+            SELECT tenant_id,?,transmission_id,transmission_intent_sha256,evidence_sha256,actor_subject,actor_staff_id,
+            jsonb_set(body,?::text[],?::jsonb),clock_timestamp() FROM supply_supplier_reference_acknowledgements WHERE tenant_id=? AND id=?`, uuid.Must(uuid.NewV7()), test.path, test.value, source.OwnerTenantID, evidence.ID).Error
+					})
+				})
+				var pg *pgconn.PgError
+				require.ErrorAs(t, err, &pg)
+				require.Equal(t, "23514", pg.Code)
+				require.Equal(t, "invalid supplier reference acknowledgement evidence", pg.Message)
+			})
+		}
+		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				var count int64
+				if err := tx.Table("audit_events").Where("resource_id=? AND action=?", evidence.ID, "supplier_reference_acknowledgement_recorded").Count(&count).Error; err != nil {
+					return err
+				}
+				require.Equal(t, int64(1), count)
+				if err := tx.Table("supply_supplier_reference_acknowledgements").Where("transmission_id=?", retained.ID).Count(&count).Error; err != nil {
+					return err
+				}
+				require.Equal(t, int64(1), count)
+				return nil
+			})
+		}))
+
+	})
+
+	t.Run("actual supplier response loss recovers persisted original evidence", func(t *testing.T) {
+		var transmission supplycontract.SupplierReferenceTransmission
+		input := supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version + 1, ConnectionID: uuid.New(), Reason: "TEST actual supplier bridge"}
+		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				var at time.Time
+				if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
+					return err
+				}
+				var err error
+				transmission, _, err = supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, uuid.Must(uuid.NewV7()), actor, input, at)
+				return err
+			})
+		}))
+		peer := supply.TestStartReferenceSupplier(t, transmission.Document, true)
+		// Transport is outside every database transaction and authorization row lock.
+		_, err := supply.TestTransmitReferenceSupplier(peer, t.Context(), transmission.Document, "csv")
+		require.Error(t, err)
+		command := transmission.ID
+		transmission = supplycontract.SupplierReferenceTransmission{}
+		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				var err error
+				transmission, err = supply.TestLoadReferenceTransmission(tx, source.OwnerTenantID, scope, command)
+				return err
+			})
+		}))
+		receipt, err := supply.TestRecoverReferenceSupplier(peer, t.Context(), transmission.Document)
+		require.NoError(t, err)
+		require.True(t, receipt.Synthetic)
+		var evidence supplycontract.SupplierReferenceAcknowledgementEvidence
+		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				var at time.Time
+				if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
+					return err
+				}
+				var err error
+				evidence, _, err = supply.TestRecordReferenceAcknowledgement(tx, source.OwnerTenantID, scope, command, uuid.Must(uuid.NewV7()), actor, receipt, at)
+				return err
+			})
+		}))
+		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				recovered, replayed, err := supply.TestRecordReferenceAcknowledgement(tx, source.OwnerTenantID, scope, command, uuid.Must(uuid.NewV7()), actor, receipt, time.Now().UTC())
+				require.NoError(t, err)
+				require.True(t, replayed)
+				require.Equal(t, evidence, recovered)
+				current, err := supply.TestLoadPurchaseOrder(tx, source.OwnerTenantID.String(), source.ID)
+				require.NoError(t, err)
+				require.Equal(t, "accepted", current.Order.Status)
+				require.Equal(t, source.Version+1, current.Order.Version)
+				return nil
+			})
+		}))
+	})
+
+	t.Run("acknowledgement and audit roll back together", func(t *testing.T) {
+		command, evidenceID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+		sentinel := errors.New("TEST acknowledgement transaction rollback")
+		err := db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				var at time.Time
+				require.NoError(t, tx.Raw("SELECT clock_timestamp()").Scan(&at).Error)
+				parent, _, err := supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, command, actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version + 1, ConnectionID: uuid.New(), Reason: "TEST acknowledgement rollback"}, at)
+				require.NoError(t, err)
+				ack := supplycontract.ReferenceSupplierAcknowledgement{Synthetic: true, Profile: parent.Document.Profile, ConnectionID: parent.Document.ConnectionID, OrderID: parent.Document.OrderID, Revision: parent.Document.Revision}
+				for _, line := range parent.Document.Lines {
+					ack.Lines = append(ack.Lines, supplycontract.ReferenceSupplierAcknowledgementLine{LineID: line.ID, AcceptedUnits: line.Units, BackorderedUnits: "0", RejectedUnits: "0"})
+				}
+				require.NoError(t, tx.Raw("SELECT clock_timestamp()").Scan(&at).Error)
+				_, replayed, err := supply.TestRecordReferenceAcknowledgement(tx, source.OwnerTenantID, scope, parent.ID, evidenceID, actor, ack, at)
+				require.NoError(t, err)
+				require.False(t, replayed)
+				var count int64
+				require.NoError(t, tx.Table("audit_events").Where("resource_id=? AND action=?", evidenceID, "supplier_reference_acknowledgement_recorded").Count(&count).Error)
+				require.Equal(t, int64(1), count)
+				return sentinel
+			})
+		})
+		require.ErrorIs(t, err, sentinel)
+		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				for _, test := range []struct {
+					table, key string
+					id         uuid.UUID
+				}{
+					{"supply_supplier_reference_transmissions", "id", command},
+					{"supply_supplier_reference_acknowledgements", "id", evidenceID},
+					{"audit_events", "resource_id", evidenceID},
+				} {
+					var count int64
+					require.NoError(t, tx.Table(test.table).Where(test.key+"=?", test.id).Count(&count).Error)
+					require.Zero(t, count)
+				}
+				return nil
+			})
+		}))
+	})
+
+	t.Run("concurrent identical acknowledgements retain one evidence record", func(t *testing.T) {
+		var parent supplycontract.SupplierReferenceTransmission
+		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				var at time.Time
+				if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
+					return err
+				}
+				var err error
+				parent, _, err = supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, uuid.Must(uuid.NewV7()), actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version + 1, ConnectionID: uuid.New(), Reason: "TEST concurrent acknowledgement"}, at)
+				return err
+			})
+		}))
+		ack := supplycontract.ReferenceSupplierAcknowledgement{Synthetic: true, Profile: parent.Document.Profile, ConnectionID: parent.Document.ConnectionID, OrderID: parent.Document.OrderID, Revision: parent.Document.Revision}
+		for _, line := range parent.Document.Lines {
+			ack.Lines = append(ack.Lines, supplycontract.ReferenceSupplierAcknowledgementLine{LineID: line.ID, AcceptedUnits: line.Units, BackorderedUnits: "0", RejectedUnits: "0"})
+		}
+		type outcome struct {
+			receipt  supplycontract.SupplierReferenceAcknowledgementEvidence
+			replayed bool
+			err      error
+		}
+		results := make(chan outcome, 2)
+		start := make(chan struct{})
+		for i := 0; i < 2; i++ {
+			go func() {
+				<-start
+				var result outcome
+				result.err = db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
+					return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+						var at time.Time
+						if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
+							return err
+						}
+						var err error
+						result.receipt, result.replayed, err = supply.TestRecordReferenceAcknowledgement(tx, source.OwnerTenantID, scope, parent.ID, uuid.Must(uuid.NewV7()), actor, ack, at)
+						return err
+					})
+				})
+				results <- result
+			}()
+		}
+		close(start)
+		one, two := <-results, <-results
+		require.NoError(t, one.err)
+		require.NoError(t, two.err)
+		require.NotEqual(t, one.replayed, two.replayed)
+		require.Equal(t, one.receipt, two.receipt)
+	})
 
 }

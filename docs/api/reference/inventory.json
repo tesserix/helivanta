@@ -10888,9 +10888,16 @@
         },
         {
           "id": "0022_supply_reference_transmissions",
-          "sql_sha256": "b3cd87e8f028372f44e064e09f21668ddcd24739adf5153a373474cfa3f0480c",
+          "sql_sha256": "80a9815e3b4bb778600ac002e4c6db3612eaac759a89afeae0eba1dc37bcfcca",
           "creates_tables": [
             "supply_supplier_reference_transmissions"
+          ]
+        },
+        {
+          "id": "0023_supply_reference_acknowledgements",
+          "sql_sha256": "ed2eed5b82fe6056ff6c555b047bbcb99d05efbe7601732cae054e0c34ff7846",
+          "creates_tables": [
+            "supply_supplier_reference_acknowledgements"
           ]
         }
       ]

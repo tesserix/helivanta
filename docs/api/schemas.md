@@ -3,7 +3,7 @@
 The candidate synthetic supplier transport wire models are owned by
 [`contracts/supplier-exchange.json`](../../contracts/supplier-exchange.json).
 Run `node scripts/generate-supplier-exchange.mjs` (or `--check`) for the Supply
-Go and shared Zod outputs plus the reference-transmission SQL shape bounds. The reference simulator reads the same profile,
+Go and shared Zod outputs plus the reference-transmission SQL shape and acknowledgement-conservation bounds. The reference simulator reads the same profile,
 field sets and bounds. The sender is under development; these types do not
 register a route, authorize disclosure or implement a real vendor protocol.
 See the [transmission design](../superpowers/specs/2026-12-06-supplier-transmission.md).

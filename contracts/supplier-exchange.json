@@ -213,6 +213,49 @@
         "name": "recorded_at",
         "type": "time"
       }
+    ],
+    "SupplierReferenceAcknowledgementEvidence": [
+      {
+        "name": "id",
+        "type": "uuid"
+      },
+      {
+        "name": "owner_tenant_id",
+        "type": "uuid"
+      },
+      {
+        "name": "transmission_id",
+        "type": "uuid"
+      },
+      {
+        "name": "transmission_intent_sha256",
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      {
+        "name": "acknowledgement",
+        "type": "ReferenceSupplierAcknowledgement"
+      },
+      {
+        "name": "evidence_sha256",
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      {
+        "name": "actor_subject",
+        "type": "string",
+        "min": 1,
+        "max": 200,
+        "no_ascii_controls": true
+      },
+      {
+        "name": "actor_staff_id",
+        "type": "uuid"
+      },
+      {
+        "name": "recorded_at",
+        "type": "time"
+      }
     ]
   }
 }

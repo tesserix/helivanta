@@ -68,7 +68,7 @@ The synthetic SKU is deliberately `TEST-` plus the uppercase original product UU
 It is a fixture mapping, not an approved distributor mapping or pack conversion.
 The internal preparation helper binds evidence; it does not establish current
 actor, trading-consent or configuration authority. There is no registered API,
-worker, transmission UI or retained remote-acknowledgement/restart recovery yet. This checkpoint
+worker or transmission UI yet. Attempt/continuation/restart recovery remains unfinished. This checkpoint
 must not be merged as a working end-to-end supplier integration.
 
 Focused real-Postgres/NATS race tests cover source/actor preservation, wrong tenant
@@ -83,6 +83,37 @@ simultaneous different commands for that business identity, plus recovery after
 an independent seller acceptance. Only the explicit seller-decision test changes
 the source order; transmission preparation/recovery does not approve, receive or
 move stock. Disclosure audit and current authorization remain API obligations.
+
+## Internal acknowledgement evidence checkpoint
+
+The candidate retains the first canonical synthetic acknowledgement separately
+from the source order in an append-only Supply table, with a composite reference
+to the original transmission, its intent digest, current observer subject/Staff,
+observation time and evidence digest. Read scope derives from the parent source
+under forced RLS. The database validates the complete remote identity, every
+original line exactly once and exact conservation of accepted/backordered/rejected
+units. It writes a minimal opaque-resource audit atomically with the evidence.
+
+Canonical normalization orders receipt lines by the original frozen document;
+it does not change quantities or mutate the received response. Identical receipts
+recover the first retained evidence. Different conserved content conflicts and
+leaves the first evidence intact; an invalid, partial or foreign receipt is not
+stored. No source approval, stock, receiving or financial command is performed.
+
+Real-Postgres tests cover isolation, observer Staff mismatch, concurrent identical receipts,
+atomic audit rollback, immutable history and direct SQL rejection
+of foreign lines, wrong revision, missing synthetic mode, JSON nulls and invalid
+units. A combined real Node supplier + PostgreSQL test prepares and commits an
+original transmission, sends CSV outside transactions, loses the accepted
+response, reloads the transmission in another transaction, recovers via GET and
+retains the original acknowledgement/audit in a separate transaction. It does
+not establish process restart, durable attempt/continuation authority or UI/API
+acceptance. No external client is permitted to submit arbitrary acknowledgements;
+only an owner-admitted adapter response may enter this internal storage helper.
+The contract privacy ledger explicitly classifies each reference field. Local
+operator subject and rationale stay protected and absent from the supplier
+payload; Staff references remain private owner metadata. No event publication
+or additional disclosure route is registered by those classifications.
 
 ## Owner persistence and commands still to implement
 

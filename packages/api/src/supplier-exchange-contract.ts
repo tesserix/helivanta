@@ -137,3 +137,38 @@ export const SupplierReferenceTransmissionContract = z
   })
   .strict();
 export type SupplierReferenceTransmission = z.infer<typeof SupplierReferenceTransmissionContract>;
+
+export const SupplierReferenceAcknowledgementEvidenceContract = z
+  .object({
+    id: identifier,
+    owner_tenant_id: identifier,
+    transmission_id: identifier,
+    transmission_intent_sha256: z
+      .string()
+      .regex(new RegExp("^[a-f0-9]{64}$", "u"), "Use a valid identifier.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    acknowledgement: ReferenceSupplierAcknowledgementContract,
+    evidence_sha256: z
+      .string()
+      .regex(new RegExp("^[a-f0-9]{64}$", "u"), "Use a valid identifier.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    actor_subject: z
+      .string()
+      .min(1)
+      .max(200, "Use at most 200 characters.")
+      .refine(
+        (value) =>
+          [...value].every((char) => {
+            const code = char.charCodeAt(0);
+            return code >= 32 && code !== 127;
+          }),
+        "Remove control characters.",
+      )
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    actor_staff_id: identifier,
+    recorded_at: z.string().datetime({ offset: true }),
+  })
+  .strict();
+export type SupplierReferenceAcknowledgementEvidence = z.infer<
+  typeof SupplierReferenceAcknowledgementEvidenceContract
+>;

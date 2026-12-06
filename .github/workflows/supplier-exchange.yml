@@ -6,8 +6,11 @@ on:
       - contracts/supplier-exchange.json
       - backend/internal/modules/supply/supplier_exchange_*.go
       - backend/internal/modules/supply/supplier_transmission*.go
+      - backend/internal/modules/supply/supplier_acknowledgement*.go
+      - backend/internal/modules/supply/supplier_reference_acknowledgements.sql
       - backend/internal/modules/supply/supplier_reference_transmissions.sql
       - backend/internal/modules/supply/module.go
+      - backend/internal/archtest/event_payload_test.go
       - backend/internal/modules/supply/contract/supplier_exchange_types_generated.go
       - packages/api/src/supplier-exchange-contract.ts
       - scripts/generate-supplier-exchange.mjs
@@ -48,6 +51,8 @@ jobs:
           pnpm --filter @helivanta/scripts exec eslint generate-supplier-exchange.mjs lib/supplier-simulator.mjs fixtures/run-supplier-simulator.mjs
       - name: Both remote test profiles and failure controls
         run: node --test --test-timeout=10000 scripts/lib/supplier-simulator.test.mjs
-      - name: Go sender, response validation and actual Node interoperability
+      - name: Go transport, owner persistence and actual Node interoperability
         working-directory: backend
-        run: go test -race -count=1 -timeout=2m -run '^(TestReferenceSupplier|TestSupplierTransmission|TestSupplierReferenceTransmissionStorage)' ./internal/modules/supply
+        run: |
+          go test -race -count=1 -timeout=2m -run '^(TestReferenceSupplier|TestSupplierTransmission|TestSupplierReferenceTransmissionStorage)' ./internal/modules/supply
+          go test -race -count=1 -timeout=2m -run '^TestEventPayloadPHI' ./internal/archtest

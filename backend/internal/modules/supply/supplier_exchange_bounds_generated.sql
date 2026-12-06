@@ -20,6 +20,32 @@ BEGIN
  END LOOP;
  RETURN true;
 END $$;
+CREATE FUNCTION supply_reference_acknowledgement_valid(document jsonb,receipt jsonb)RETURNS boolean LANGUAGE plpgsql IMMUTABLE AS $$
+DECLARE line jsonb;original jsonb;seen text[]:=ARRAY[]::text[];field text;units bigint;total bigint;
+BEGIN
+ IF NOT COALESCE(supply_reference_document_valid(document),false) OR NOT COALESCE(supply_reference_keys_valid(receipt,ARRAY['synthetic','profile','connection_id','order_id','revision','lines']::text[],ARRAY['synthetic','profile','connection_id','order_id','revision','lines']::text[]),false) THEN RETURN false;END IF;
+ IF receipt->'synthetic' IS DISTINCT FROM 'true'::jsonb OR receipt->'profile' IS DISTINCT FROM document->'profile'
+ OR receipt->'connection_id' IS DISTINCT FROM document->'connection_id' OR receipt->'order_id' IS DISTINCT FROM document->'order_id'
+ OR jsonb_typeof(receipt->'revision') IS DISTINCT FROM 'number' OR receipt->>'revision' IS DISTINCT FROM document->>'revision' OR jsonb_typeof(receipt->'lines') IS DISTINCT FROM 'array' THEN RETURN false;END IF;
+ IF jsonb_array_length(receipt->'lines')<>jsonb_array_length(document->'lines') THEN RETURN false;END IF;
+ FOR line IN SELECT value FROM jsonb_array_elements(receipt->'lines') LOOP
+  IF NOT COALESCE(supply_reference_keys_valid(line,ARRAY['line_id','accepted_units','backordered_units','rejected_units']::text[],ARRAY['line_id','accepted_units','backordered_units','rejected_units']::text[]),false)
+  OR jsonb_typeof(line->'line_id') IS DISTINCT FROM 'string' OR (line->>'line_id')=ANY(seen) THEN RETURN false;END IF;
+  SELECT value INTO original FROM jsonb_array_elements(document->'lines') WHERE value->>'id'=line->>'line_id';
+  IF NOT FOUND THEN RETURN false;END IF;
+  total:=0;
+  FOREACH field IN ARRAY ARRAY['accepted_units','backordered_units','rejected_units'] LOOP
+   IF jsonb_typeof(line->field) IS DISTINCT FROM 'string' OR (line->>field)!~(CASE field WHEN 'accepted_units' THEN '^(?:0|[1-9][0-9]{0,8}|1000000000)$' WHEN 'backordered_units' THEN '^(?:0|[1-9][0-9]{0,8}|1000000000)$' WHEN 'rejected_units' THEN '^(?:0|[1-9][0-9]{0,8}|1000000000)$' END) THEN RETURN false;END IF;
+   units:=(line->>field)::bigint;total:=total+units;
+  END LOOP;
+  IF total<>(original->>'units')::bigint THEN RETURN false;END IF;
+  seen:=array_append(seen,line->>'line_id');
+ END LOOP;
+ RETURN true;
+END $$;
+CREATE FUNCTION supply_reference_acknowledgement_evidence_shape(value jsonb)RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
+ SELECT supply_reference_keys_valid(value,ARRAY['id','owner_tenant_id','transmission_id','transmission_intent_sha256','acknowledgement','evidence_sha256','actor_subject','actor_staff_id','recorded_at']::text[],ARRAY['id','owner_tenant_id','transmission_id','transmission_intent_sha256','acknowledgement','evidence_sha256','actor_subject','actor_staff_id','recorded_at']::text[])
+$$;
 CREATE FUNCTION supply_reference_transmission_shape(value jsonb)RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
  SELECT supply_reference_keys_valid(value,ARRAY['id','owner_tenant_id','source_product','source_organization_id','source_location_id','source_hospital_id','source_department_id','order_id','source_order_version','source_buyer_epoch','source_input_sha256','intent_sha256','input','document','actor_subject','actor_staff_id','recorded_at']::text[],ARRAY['id','owner_tenant_id','source_product','source_organization_id','source_location_id','order_id','source_order_version','source_buyer_epoch','source_input_sha256','intent_sha256','input','document','actor_subject','actor_staff_id','recorded_at']::text[])
  AND supply_reference_keys_valid(value->'input',ARRAY['expected_order_version','connection_id','reason']::text[],ARRAY['expected_order_version','connection_id','reason']::text[])

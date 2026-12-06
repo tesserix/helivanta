@@ -233,31 +233,9 @@ func TestReferenceSupplierInteroperatesWithActualNodeSimulatorAcrossProfiles(t *
 	for _, format := range []string{"json", "csv"} {
 		t.Run(format, func(t *testing.T) {
 			document := referenceDocument()
-			token := uuid.NewString()
-			settings, err := json.Marshal(map[string]any{"connectionId": document.ConnectionID.String(), "token": token, "dropFirstResponse": true})
-			require.NoError(t, err)
-			_, file, _, ok := runtime.Caller(0)
-			require.True(t, ok)
-			fixture := filepath.Join(filepath.Dir(file), "../../../../scripts/fixtures/run-supplier-simulator.mjs")
-			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-			command := exec.CommandContext(ctx, "node", fixture, "--synthetic-test")
-			command.Env = []string{}
-			command.Stdin = bytes.NewReader(settings)
-			output, err := command.StdoutPipe()
-			require.NoError(t, err)
-			require.NoError(t, command.Start())
-			t.Cleanup(func() { cancel(); _ = command.Wait() }) // The process-owned loopback fixture is terminated after the test.
-			ready, err := bufio.NewReader(output).ReadBytes('\n')
-			require.NoError(t, err, "synthetic supplier did not become ready")
-			var address struct {
-				Synthetic bool `json:"synthetic"`
-				Port      int  `json:"port"`
-			}
-			require.NoError(t, json.Unmarshal(ready, &address))
-			require.True(t, address.Synthetic)
-			require.Positive(t, address.Port)
-			client, err := newReferenceSupplierClient(document.ConnectionID, "http://127.0.0.1:"+strconv.Itoa(address.Port), func(context.Context) ([]byte, error) { return []byte(token), nil }, nil)
-			require.NoError(t, err)
+			client := startReferenceSupplierSimulator(t, document, true)
+			ctx := t.Context()
+			var err error
 			_, err = client.transmit(ctx, document, format)
 			require.ErrorIs(t, err, errSupplierExchangeUnavailable)
 			retained, err := client.recover(ctx, document)
@@ -277,4 +255,34 @@ func TestReferenceSupplierInteroperatesWithActualNodeSimulatorAcrossProfiles(t *
 			require.ErrorIs(t, err, errSupplierExchangeConflict)
 		})
 	}
+}
+
+func startReferenceSupplierSimulator(t *testing.T, document supplycontract.ReferenceSupplierDocument, dropFirstResponse bool) *referenceSupplierClient {
+	t.Helper()
+	token := uuid.NewString()
+	settings, err := json.Marshal(map[string]any{"connectionId": document.ConnectionID.String(), "token": token, "dropFirstResponse": dropFirstResponse})
+	require.NoError(t, err)
+	_, file, _, ok := runtime.Caller(0)
+	require.True(t, ok)
+	fixture := filepath.Join(filepath.Dir(file), "../../../../scripts/fixtures/run-supplier-simulator.mjs")
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	command := exec.CommandContext(ctx, "node", fixture, "--synthetic-test")
+	command.Env = []string{}
+	command.Stdin = bytes.NewReader(settings)
+	output, err := command.StdoutPipe()
+	require.NoError(t, err)
+	require.NoError(t, command.Start())
+	t.Cleanup(func() { cancel(); _ = command.Wait() }) // The process-owned loopback fixture is terminated after the test.
+	ready, err := bufio.NewReader(output).ReadBytes('\n')
+	require.NoError(t, err, "synthetic supplier did not become ready")
+	var address struct {
+		Synthetic bool `json:"synthetic"`
+		Port      int  `json:"port"`
+	}
+	require.NoError(t, json.Unmarshal(ready, &address))
+	require.True(t, address.Synthetic)
+	require.Positive(t, address.Port)
+	client, err := newReferenceSupplierClient(document.ConnectionID, "http://127.0.0.1:"+strconv.Itoa(address.Port), func(context.Context) ([]byte, error) { return []byte(token), nil }, nil)
+	require.NoError(t, err)
+	return client
 }

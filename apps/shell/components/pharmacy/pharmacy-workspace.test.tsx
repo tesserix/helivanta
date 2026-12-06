@@ -111,6 +111,14 @@ function mockPharmacy(
           ],
         }),
       );
+    if (url.endsWith("/workforce/workspace-context"))
+      return new Response(
+        JSON.stringify({
+          tenant_id: "11111111-1111-1111-1111-111111111111",
+          subject: "TEST-editor",
+          kind: "pharmacy",
+        }),
+      );
     if (url.endsWith("/pharmacy/pharmacies"))
       return new Response(
         JSON.stringify(
@@ -971,6 +979,36 @@ describe("lists open filtered from the overview", () => {
 // Review: Patients waiting is hospital-wide, so it shows even when there is
 // no outlet to show (none registered, no grant) — exactly when the overview
 // has nothing else to say.
+it.each(["pharmacy", "unavailable", "wrong-account", "loading"])(
+  "does not query or show hospital waiting patients for %s workspace context",
+  async (kind) => {
+    const base = mockPharmacy("editor", 0, "IN", ["pharmacy.dispense.read"]);
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/workforce/workspace-context")) {
+        if (kind === "loading") return new Promise<Response>(() => {});
+        if (kind === "unavailable") return new Response("{}", { status: 503 });
+        return new Response(
+          JSON.stringify({
+            tenant_id: "11111111-1111-1111-1111-111111111111",
+            subject: kind === "wrong-account" ? "TEST-other" : "TEST-editor",
+            kind: kind === "wrong-account" ? "hospital" : kind,
+          }),
+        );
+      }
+      if (url.endsWith("/pharmacy/pharmacies")) return new Response(JSON.stringify(page([])));
+      return base(url, init);
+    });
+    vi.stubGlobal("fetch", fetcher);
+    renderWorkspace("overview");
+    await screen.findByText("No pharmacies available");
+
+    expect(screen.queryByRole("region", { name: "Patients waiting" })).toBeNull();
+    expect(fetcher.mock.calls.filter(([url]) => url.includes("/dispenses/waiting"))).toHaveLength(
+      0,
+    );
+  },
+);
+
 it("shows the hospital-wide waiting count with no pharmacy registered", async () => {
   vi.stubGlobal(
     "fetch",
@@ -981,6 +1019,14 @@ it("shows the hospital-wide waiting count with no pharmacy registered", async ()
             tenant_id: "11111111-1111-1111-1111-111111111111",
             subject: "TEST-pharmacist",
             data: ["pharmacy.catalogue.read", "pharmacy.dispense.read"],
+          }),
+        );
+      if (url.endsWith("/workforce/workspace-context"))
+        return new Response(
+          JSON.stringify({
+            tenant_id: "11111111-1111-1111-1111-111111111111",
+            subject: "TEST-pharmacist",
+            kind: "hospital",
           }),
         );
       if (url.includes("/dispenses/waiting"))

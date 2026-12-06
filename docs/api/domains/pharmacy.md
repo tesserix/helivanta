@@ -2700,3 +2700,10 @@ committed. The expiry regression first reproduced a late available result on
 `b0020258`; the database-clock fence, storage-crossing expiry and six-request duplicate retry race passed in hosted run `47691607672` on `aef7e37a`.
 Actual worker deployment, real scanner service acceptance and all further import
 stages remain open. This remains an off-main candidate, not an enabled import.
+
+After quarantine storage and before admitting a scan request, upload refreshes
+the session and current `pharmacy.catalogue.write` permission. Withdrawal returns
+403 and an unavailable authority returns503; the existing locked transaction also
+rechecks outlet authority. Refusal leaves no scan admission and does not release
+private bytes. After authority is restored, retry the same intent/upload to recover
+the original object; do not create a replacement batch for an uncertain result.

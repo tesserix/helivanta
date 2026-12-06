@@ -274,7 +274,7 @@ func TestCatalogueImportUploadRechecksIAMBeforeAdmittingStoredBytes(t *testing.T
 			require.NoError(t, json.Unmarshal(progress.Body.Bytes(), &state))
 			require.Equal(t, "upload_pending", state["source_status"])
 			require.Nil(t, state["uploaded_at"])
-			cloud.AfterQuarantineWrite(nil)
+			cloud.AfterQuarantineWrite(func() { writes.Add(1) })
 			authority.withdrawn.Store(false)
 			recovered := uploadCatalogueSource(r, path, "editor", "text/csv", catalogueSourceCSV)
 			require.Equal(t, 202, recovered.Code, recovered.Body.String())

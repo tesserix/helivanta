@@ -19,6 +19,7 @@ import (
 	"github.com/tesserix/helivanta/internal/platform/respond"
 	"github.com/tesserix/helivanta/pkg/attachments"
 	"github.com/tesserix/helivanta/pkg/authn"
+	"github.com/tesserix/helivanta/pkg/authz"
 	"github.com/tesserix/helivanta/pkg/events"
 )
 
@@ -263,6 +264,9 @@ func (h *catalogueImportHandlers) uploadSource(c *gin.Context) {
 	object, err := h.files.EnsureQuarantine(c.Request.Context(), scope, data)
 	if err != nil || object.Generation < 1 || object.Size != origin.Size || object.SHA256 != origin.SHA256 {
 		catalogueImportError(c, errCatalogueImportUnavailable)
+		return
+	}
+	if !authn.Refresh(c) || !authz.Refresh(c, PermCatalogueWrite) {
 		return
 	}
 	created := false

@@ -37,11 +37,25 @@ type ReferenceSupplierAcknowledgement struct {
 	Lines        []ReferenceSupplierAcknowledgementLine `json:"lines"`
 }
 
+type SupplierReferencePreparationReceipt struct {
+	ID                 uuid.UUID                 `json:"id"`
+	Synthetic          bool                      `json:"synthetic"`
+	SourceOrderVersion int64                     `json:"source_order_version"`
+	ConnectionVersion  int64                     `json:"connection_version"`
+	Document           ReferenceSupplierDocument `json:"document"`
+	RecordedAt         time.Time                 `json:"recorded_at"`
+}
+
 type SupplierReferenceTransmissionInput struct {
 	ExpectedOrderVersion      int64     `json:"expected_order_version"`
 	ConnectionID              uuid.UUID `json:"connection_id"`
 	ExpectedConnectionVersion int64     `json:"expected_connection_version"`
 	Reason                    string    `json:"reason"`
+}
+
+type SupplierReferencePreparationInput struct {
+	Synthetic bool                               `json:"synthetic"`
+	Intent    SupplierReferenceTransmissionInput `json:"intent"`
 }
 
 type SupplierReferenceTransmission struct {

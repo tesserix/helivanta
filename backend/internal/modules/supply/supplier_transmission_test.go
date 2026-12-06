@@ -19,17 +19,29 @@ func referenceApprovedSourceOrder(t *testing.T) (supplierorder.SupplierOrder, se
 }
 
 func referenceApprovedSourceOrderAt(t *testing.T, at time.Time) (supplierorder.SupplierOrder, sellerOrderScope, time.Time) {
+	return referenceApprovedProductOrderAt(t, "supply", at)
+}
+
+func referenceApprovedProductOrderAt(t *testing.T, product string, at time.Time) (supplierorder.SupplierOrder, sellerOrderScope, time.Time) {
 	t.Helper()
 	version, registration, binding, hospital, department := uuid.New(), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.New(), uuid.Must(uuid.NewV7())
 	one := int64(1)
-	seller := suppliertrade.Endpoint{TenantID: uuid.New(), Product: "supply", OrganizationID: uuid.Must(uuid.NewV7()), LocationID: uuid.Must(uuid.NewV7()), OrganizationVersion: 1, LocationVersion: 1, LicenceID: uuid.Must(uuid.NewV7()), LicenceVersion: 1, Jurisdiction: "IN-MH"}
+	seller := suppliertrade.Endpoint{TenantID: uuid.New(), Product: product, OrganizationID: uuid.Must(uuid.NewV7()), LocationID: uuid.Must(uuid.NewV7()), OrganizationVersion: 1, LocationVersion: 1, LicenceID: uuid.Must(uuid.NewV7()), LicenceVersion: 1, Jurisdiction: "IN-MH"}
+	if product == "pharmacy" {
+		sellerRegistration := uuid.Must(uuid.NewV7())
+		seller.RegistrationID, seller.RegistrationVersion = &sellerRegistration, &one
+	}
 	buyer := suppliertrade.Endpoint{TenantID: uuid.New(), Product: "pharmacy", OrganizationID: uuid.Must(uuid.NewV7()), LocationID: uuid.Must(uuid.NewV7()), OrganizationVersion: 1, LocationVersion: 1, LicenceID: uuid.Must(uuid.NewV7()), LicenceVersion: 1, Jurisdiction: "IN-OD", RegistrationID: &registration, RegistrationVersion: &one, HospitalID: &hospital, BindingID: &binding, BindingVersion: &one}
 	terms := suppliertrade.Terms{Seller: seller, Buyer: buyer, Category: "prescription", Currency: "INR", ValidFrom: at.Add(-time.Hour), ExpiresAt: at.Add(48 * time.Hour), TermsReference: "TEST retained terms"}
 	hash, err := suppliertrade.TermsDigest(terms)
 	require.NoError(t, err)
 	buyerSigner, sellerSigner := "TEST-buyer-relationship-reviewer", "TEST-source-relationship-reviewer"
 	relationship := suppliertrade.Relationship{ID: uuid.Must(uuid.NewV7()), OwnerTenantID: buyer.TenantID, Side: "buyer", Terms: terms, TermsSha256: hash, Status: "active", Version: 3, AuthorityEpoch: 2, RemoteEpoch: 2, SignedBy: &buyerSigner, RemoteSignedBy: &sellerSigner}
-	input := supplierorder.SupplierOrderInput{RelationshipID: relationship.ID, TermsSha256: hash, PurchaseOrderReference: "TEST-PO-REFERENCE", QuoteReference: "TEST quote revision", ExpiresAt: at.Add(24 * time.Hour), Reason: "TEST buyer reason never sent to supplier fixture", Lines: []supplierorder.SupplierOrderLine{{ID: uuid.Must(uuid.NewV7()), Product: supplierorder.SupplierOrderProduct{Owner: "supply", ProductID: uuid.New(), VersionID: &version}, QuantityUnits: 10, UnitCode: "capsule"}}}
+	productReference := supplierorder.SupplierOrderProduct{Owner: product, ProductID: uuid.New(), VersionID: &version}
+	if product == "pharmacy" {
+		productReference.ProductID, productReference.VersionID, productReference.Version = uuid.Must(uuid.NewV7()), nil, &one
+	}
+	input := supplierorder.SupplierOrderInput{RelationshipID: relationship.ID, TermsSha256: hash, PurchaseOrderReference: "TEST-PO-REFERENCE", QuoteReference: "TEST quote revision", ExpiresAt: at.Add(24 * time.Hour), Reason: "TEST buyer reason never sent to supplier fixture", Lines: []supplierorder.SupplierOrderLine{{ID: uuid.Must(uuid.NewV7()), Product: productReference, QuantityUnits: 10, UnitCode: "capsule"}}}
 	order, err := supplierorder.Prepare(uuid.Must(uuid.NewV7()), relationship, input, supplierorder.Actor{Subject: "TEST-buyer-maker", StaffID: uuid.New()}, at)
 	require.NoError(t, err)
 	order.BuyerDepartmentID = &department

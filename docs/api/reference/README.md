@@ -1267,6 +1267,8 @@ Source: [backend/internal/modules/supply/module.go](../../../backend/internal/mo
 | GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/shipments/:shipment/receiving/responses` | `public` | true | false |
 | GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/shipments/:shipment/receiving` | `public` | false | false |
 | GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/shipments` | `public` | true | false |
+| GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmissions/:transmission` | `public` | false | false |
+| PUT | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmissions/:transmission` | `public` | false | false |
 | GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order` | `public` | false | false |
 | GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders` | `public` | true | false |
 | GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-configurations` | `public` | true | false |

@@ -70,8 +70,9 @@ The synthetic SKU is deliberately `TEST-` plus the uppercase original product UU
 It is a fixture mapping, not an approved distributor mapping or pack conversion.
 The internal preparation helper binds evidence; it does not establish current
 actor, trading-consent or configuration authority. The safe connection-choice GET is now registered (see the
-[HTTP contract](../../api/supplier-exchange.md)); private configuration now has guarded GET/PUT/revision routes; transmission
-command APIs, worker and transmission UI remain unimplemented. Attempt/continuation/restart recovery remains unfinished. This checkpoint
+[HTTP contract](../../api/supplier-exchange.md)); private configuration has guarded GET/PUT/revision routes.
+Guarded preparation PUT/original-receipt GET are now implemented in source; dispatch
+commands, worker and sender UI remain unfinished. Attempt/continuation/restart recovery remains unfinished. This checkpoint
 must not be merged as a working end-to-end supplier integration.
 
 Focused real-Postgres/NATS race tests cover source/actor preservation, wrong tenant
@@ -209,7 +210,8 @@ The existing platform reconciler also declares coarse tenant-admin permission
 tuples; those tuples must never replace current exact-source duty admission.
 The safe connection-choice GET now uses the select permission through current
 exact-source operating duty admission. Private configuration GET/PUT/revision routes now use read/configure permissions;
-transmission routes remain unfinished.
+preparation PUT and original-receipt GET now use prepare/read duties respectively.
+Dispatch and attempt/acknowledgement views remain unfinished.
 
 All six new duty templates are classified under the existing release-locked
 `supplier_collaboration` capability. Its value and release eligibility are
@@ -258,15 +260,48 @@ hosted validation work; its controlled adapter does not establish native IAM,
 Staff onboarding or real caller revocation acceptance.
 
 The safe connection-choice GET calls this boundary and commits its source read
-audit before disclosure. Private configuration GET/PUT/revision routes also call it; no transmission
-command route or worker calls it yet. Current trading consent, licence/product eligibility, release
+audit before disclosure. Private configuration GET/PUT/revision and preparation
+PUT/original-receipt GET also call it; no dispatch command or worker does yet. Current trading consent, licence/product eligibility, release
 policy and the final dispatch boundary remain separate obligations. A private connection read must use the
 configuration projection; a connection-choice response must exclude its private
 fields. Durable continuation must not reuse an expired browser principal.
 
-## Owner persistence and commands still to implement
+## Guarded preparation API implementation
 
-Supply remains the transmission/document owner. Proposed owner-local records:
+The exact independent-source order family now registers
+`PUT .../supplier-orders/{order}/transmissions/{command}` and `GET` of that resource.
+They refresh the authenticated session, verify expected account headers and use
+current prepare/read duties inside the existing owner transaction boundary.
+Canonical resource IDs are UUIDv7; no query parameters or hospital routes are
+accepted by this slice. Release classification remains locked `supplier_collaboration`.
+
+`SupplierReferencePreparationInput` requires explicit synthetic opt-in around the
+unchanged canonical immutable intent. The server derives Staff and clock values,
+retains the original order/connection/actor/input identity and commits opaque
+preparation and disclosure audits. New intent returns 201; matching original
+intent returns 200 even after later disablement or source acceptance. Another
+command for the same buyer approval or changed original intent returns 409.
+
+The six-field `SupplierReferencePreparationReceipt` discloses only command ID,
+synthetic marker, frozen source/connection versions, original canonical document
+and recorded time. It excludes operator/Staff, local reason, endpoint, credentials
+and internal hashes. It contains no current dispatch or acknowledgement status.
+The retained validator is shared with storage decoding; source/fingerprint failure
+withdraws the projection. Audit write/read refusal returns unavailable and rolls
+back a new command or withholds existing data.
+
+Hermetic route/input/projection tests are separate from PostgreSQL owner tests.
+The owner HTTP scenarios cover supplier and independent-pharmacy source models,
+current duties, stale input, changed/duplicate commands, historical replay,
+foreign scope, revocation, outage and write/read-audit rollback using controlled
+current-authority adapters. These fixtures do not establish native Staff or
+Global API/browser acceptance. SDK/sender UI, actual dispatch and durable attempts
+remain required; preparation does not schedule or perform an external effect.
+
+## Owner persistence and remaining commands
+
+Supply remains the transmission/document owner. Existing candidate records and
+remaining owner-local work retain these invariants:
 
 | Record                   | Retained authority and invariant                                                                                                                                          |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -282,11 +317,11 @@ prevent a new UUID from duplicating an order transmission. Never expire the
 deduplication key before its supported replay lifetime. Retention and approved
 replay windows remain an explicit activation decision.
 
-Proposed resource paths extend the current exact source workplace order family,
-with `.../supplier-orders/{order}/transmissions/{command}` for preparation/read
-and a bounded retained-attempt/receipt view. Finalize the canonical HTTP input,
-current source-scoped transmission/read/configuration duties and release
-classification before registering these routes. Do not reuse broad directory
+Preparation paths extend the current exact source workplace order family,
+with `.../supplier-orders/{order}/transmissions/{command}` for preparation/read.
+A bounded retained-attempt/acknowledgement view remains proposed. Canonical HTTP
+input, current source-scoped duties and release classifications must remain
+aligned as those commands are added. Do not reuse broad directory
 ownership, supplier acceptance or a client-supplied tenant as export authority.
 Assignments use existing reviewed Staff/operating mechanisms; new permissions do
 not imply an automatic assignment or new statutory/financial power.

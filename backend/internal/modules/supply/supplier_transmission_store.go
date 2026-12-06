@@ -40,16 +40,20 @@ func insertReferenceSupplierTransmission(tx *gorm.DB, receipt supplycontract.Sup
 		receipt.SourceOrderVersion, receipt.SourceBuyerEpoch, receipt.SourceInputSha256, receipt.IntentSha256,
 		receipt.ActorSubject, receipt.ActorStaffID, string(body), receipt.RecordedAt)
 	if result.Error != nil {
-		var pg *pgconn.PgError
-		if errors.As(result.Error, &pg) && (pg.Code == "23505" || pg.Code == "23514") {
-			return errSupplierExchangeConflict
-		}
-		return errSupplierExchangeUnavailable
+		return referenceTransmissionInsertError(result.Error)
 	}
 	if result.RowsAffected != 1 {
 		return errSupplierExchangeUnavailable
 	}
 	return nil
+}
+
+func referenceTransmissionInsertError(err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && (pg.TableName == "" || pg.TableName == "supply_supplier_reference_transmissions") && (pg.Code == "23505" || pg.Code == "23514") {
+		return errSupplierExchangeConflict
+	}
+	return errSupplierExchangeUnavailable
 }
 
 func loadReferenceSupplierTransmission(tx *gorm.DB, tenant uuid.UUID, scope sellerOrderScope, id uuid.UUID) (supplycontract.SupplierReferenceTransmission, error) {

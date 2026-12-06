@@ -74,6 +74,25 @@ export type ReferenceSupplierAcknowledgement = z.infer<
   typeof ReferenceSupplierAcknowledgementContract
 >;
 
+export const SupplierReferencePreparationReceiptContract = z
+  .object({
+    id: identifier,
+    synthetic: z
+      .boolean()
+      .refine(
+        (value) => value === true,
+        "Preparation is synthetic intent, not supplier dispatch or acknowledgement.",
+      ),
+    source_order_version: z.number().int().min(1).max(9007199254740991),
+    connection_version: z.number().int().min(1).max(9007199254740991),
+    document: ReferenceSupplierDocumentContract,
+    recorded_at: z.string().datetime({ offset: true }),
+  })
+  .strict();
+export type SupplierReferencePreparationReceipt = z.infer<
+  typeof SupplierReferencePreparationReceiptContract
+>;
+
 export const SupplierReferenceTransmissionInputContract = z
   .object({
     expected_order_version: z.number().int().min(1).max(9007199254740991),
@@ -96,6 +115,21 @@ export const SupplierReferenceTransmissionInputContract = z
   .strict();
 export type SupplierReferenceTransmissionInput = z.infer<
   typeof SupplierReferenceTransmissionInputContract
+>;
+
+export const SupplierReferencePreparationInputContract = z
+  .object({
+    synthetic: z
+      .boolean()
+      .refine(
+        (value) => value === true,
+        "Explicitly confirm synthetic preparation; no external supplier is contacted.",
+      ),
+    intent: SupplierReferenceTransmissionInputContract,
+  })
+  .strict();
+export type SupplierReferencePreparationInput = z.infer<
+  typeof SupplierReferencePreparationInputContract
 >;
 
 export const SupplierReferenceTransmissionContract = z

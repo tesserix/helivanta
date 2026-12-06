@@ -4,11 +4,11 @@ Supply owns synthetic connection revisions, transmission intent and retained
 acknowledgement evidence. This candidate implements a loopback reference
 protocol, not a named distributor contract. It does not complete #490 or activate
 `supplier_collaboration`. The [transmission design](../superpowers/specs/2026-12-06-supplier-transmission.md)
-records the remaining transmission command, dispatch, durable recovery and UI work.
+records the remaining dispatch command, durable recovery and sender UI work.
 
 ## Internal transmission approval identity
 
-Transmission preparation is still an internal operation. Its business key is
+Transmission preparation records intent without contacting a supplier. Its business key is
 verified tenant + owner order + buyer-approval epoch, independently of the chosen
 connection or command UUID. The retained connection revision and digest still
 bind the private transport configuration. A matching original command/actor/input
@@ -18,8 +18,65 @@ for the same approval conflicts even through another connection.
 Migration 0026 adds the same unique key in Supply's database without rewriting
 existing evidence. Conflicting legacy rows refuse the migration and preserve
 history for explicit review. This constraint does not authorize another buyer
-epoch, approve an amendment or dispatch to a supplier. Guarded transmission
-HTTP commands, dispatch authority and durable continuation remain unfinished.
+epoch, approve an amendment or dispatch to a supplier. External transmission
+commands, dispatch authority and durable continuation remain unfinished.
+
+## Preparation command and original receipt
+
+`PUT /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmissions/:transmission`
+records synthetic intent under current exact-source
+`supply.supplier_transmission.prepare` duty. `GET` of the same resource requires
+current `supply.supplier_transmission.read` duty. Both authenticate and verify the
+expected account before path/body processing, require canonical UUIDv7 resource
+IDs and reject query parameters. Hospital routes are not exposed by this slice.
+Both routes retain locked `supplier_collaboration`; no release value is enabled.
+
+Canonical input `SupplierReferencePreparationInput` explicitly opts into synthetic
+preparation and reuses the immutable `SupplierReferenceTransmissionInput`:
+
+```json
+{
+  "synthetic": true,
+  "intent": {
+    "expected_order_version": 1,
+    "connection_id": "019a55c0-1111-7111-8111-111111111114",
+    "expected_connection_version": 1,
+    "reason": "TEST review original supplier intent"
+  }
+}
+```
+
+Unknown/duplicate fields, null or missing input, false synthetic mode, invalid
+versions, unbounded/control-containing rationale and caller-supplied actor,
+endpoint or credential fields are rejected. The persisted v1 intent format is
+unchanged. Actor/Staff and current time come from the guarded server transaction
+and database clock. The owner locks the order and connection, checks the original
+approved version/epoch/lines and selected connection, then commits immutable intent
+and opaque audit evidence. No HTTP, worker dispatch or source-order acceptance
+occurs in that transaction.
+
+New intent returns 201. Matching original ID/actor/input returns the same receipt
+with 200 before later order/connection eligibility checks; it never reactivates a
+connection or changes the order. Changed actor/intent, stale source/connection or
+another command for the same buyer approval returns 409
+`supplier_reference_transmission_changed`. A later disablement or seller acceptance
+does not erase the original receipt. `GET` may disclose that historical intent
+under current read authority without implying current eligibility or an attempt.
+
+`SupplierReferencePreparationReceipt` contains only `id`, explicit `synthetic`,
+`source_order_version`, `connection_version`, the canonical original `document`
+and `recorded_at`. The document retains profile, connection/order/buyer epoch and
+exact synthetic line SKU/units. Operator/Staff, rationale, private configuration,
+credentials and internal hashes are excluded. There is no current dispatch or
+acknowledgement status in this immutable receipt.
+
+Each successful read, command response and replay commits a minimal
+`supplier_reference_transmission_read` audit. Insert/disclosure audit failure
+returns 503 and rolls back a new intent or withdraws an existing response;
+absence/denied scope is opaque 404 and unavailable current authority is 503.
+The SDK and native Global API/Staff/browser acceptance for these new routes are
+not established by component or schema checks. External send/recovery commands,
+attempt history and durable continuation remain separate unfinished work.
 
 ## Safe connection choices
 

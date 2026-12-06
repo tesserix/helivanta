@@ -113,6 +113,37 @@
         "max": 100
       }
     ],
+    "SupplierReferencePreparationReceipt": [
+      {
+        "name": "id",
+        "type": "uuid"
+      },
+      {
+        "name": "synthetic",
+        "type": "bool",
+        "required_true": "Preparation is synthetic intent, not supplier dispatch or acknowledgement."
+      },
+      {
+        "name": "source_order_version",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "connection_version",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "document",
+        "type": "ReferenceSupplierDocument"
+      },
+      {
+        "name": "recorded_at",
+        "type": "time"
+      }
+    ],
     "SupplierReferenceTransmissionInput": [
       {
         "name": "expected_order_version",
@@ -136,6 +167,17 @@
         "min": 1,
         "max": 500,
         "no_ascii_controls": true
+      }
+    ],
+    "SupplierReferencePreparationInput": [
+      {
+        "name": "synthetic",
+        "type": "bool",
+        "required_true": "Explicitly confirm synthetic preparation; no external supplier is contacted."
+      },
+      {
+        "name": "intent",
+        "type": "SupplierReferenceTransmissionInput"
       }
     ],
     "SupplierReferenceTransmission": [

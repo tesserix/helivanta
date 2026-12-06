@@ -78,6 +78,11 @@ func decodeReferenceSupplierTransmission(raw []byte, tenant uuid.UUID, scope sel
 	if suppliertrade.DecodeBoundedObject(raw, &r, supplycontract.ReferenceSupplierMaximumBytes) != nil {
 		return empty, errSupplierExchangeUnavailable
 	}
+	return validateReferenceSupplierTransmission(r, tenant, scope, id)
+}
+
+func validateReferenceSupplierTransmission(r supplycontract.SupplierReferenceTransmission, tenant uuid.UUID, scope sellerOrderScope, id uuid.UUID) (supplycontract.SupplierReferenceTransmission, error) {
+	empty := supplycontract.SupplierReferenceTransmission{}
 	if tenant == uuid.Nil || r.OwnerTenantID != tenant || r.ID != id || id.Version() != 7 || id.Variant() != uuid.RFC4122 ||
 		r.OrderID != scope.order || r.SourceProduct != scope.product || (r.SourceProduct != "supply" && r.SourceProduct != "pharmacy") ||
 		r.SourceOrganizationID != scope.organization || r.SourceLocationID != scope.location || scope.organization == uuid.Nil || scope.location == uuid.Nil ||

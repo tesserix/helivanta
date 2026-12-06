@@ -6771,6 +6771,16 @@
       "method": "GET",
       "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-workplace",
       "capability": "supplier_collaboration"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmissions/:transmission",
+      "capability": "supplier_collaboration"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmissions/:transmission",
+      "capability": "supplier_collaboration"
     }
   ],
   "pages": [

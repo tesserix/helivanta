@@ -110,7 +110,7 @@ jobs:
       - name: Go transport, owner persistence and actual Node interoperability
         working-directory: backend
         run: |
-          go test -race -count=1 -timeout=2m -run '^(TestReferenceSupplier|TestSupplierTransmission|TestSupplierReferenceTransmissionStorage|TestSupplierReferenceConnection|TestSupplierReferenceAdmission|TestSupplierReferenceChoice|TestSupplierReferenceConfiguration|TestSupplierReferenceWorkplace)' ./internal/modules/supply
+          go test -race -count=1 -timeout=2m -run '^(TestReferenceSupplier|TestSupplierTransmission|TestSupplierReferenceTransmissionStorage|TestSupplierReferenceApproval|TestSupplierReferencePreparation|TestSupplierReferenceConnection|TestSupplierReferenceAdmission|TestSupplierReferenceChoice|TestSupplierReferenceConfiguration|TestSupplierReferenceWorkplace)' ./internal/modules/supply
       - name: Architecture, schema ownership and payload privacy
         working-directory: backend
         run: go test -count=1 -timeout=5m ./internal/archtest

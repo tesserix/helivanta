@@ -731,6 +731,9 @@ Source: [backend/internal/modules/pharmacy/module.go](../../../backend/internal/
 | PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/categories/:id` | `pharmacy.category.declare` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/categories` | `pharmacy.catalogue.read` | true | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/drugmaster` | `pharmacy.catalogue.read` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows` | `pharmacy.catalogue.read` | true | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview` | `pharmacy.catalogue.read` | false | false |
+| PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview` | `pharmacy.catalogue.write` | false | false |
 | POST | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source/retry/:attempt` | `pharmacy.catalogue.write` | false | false |
 | PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source` | `pharmacy.catalogue.write` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch` | `pharmacy.catalogue.read` | false | false |
@@ -1010,6 +1013,7 @@ Migration table declarations:
 - `0082_pharmacy_catalogue_templates`: `pharmacy_catalogue_template_revisions`.
 - `0083_pharmacy_catalogue_template_heads`: `pharmacy_catalogue_template_heads`.
 - `0084_pharmacy_catalogue_import_batches`: `pharmacy_catalogue_import_batches`, `pharmacy_catalogue_import_source_state`, `pharmacy_catalogue_import_source_history`, `pharmacy_catalogue_import_scan_admissions`.
+- `0085_pharmacy_catalogue_import_previews`: `pharmacy_catalogue_import_previews`, `pharmacy_catalogue_import_preview_rows`.
 
 ## payments
 

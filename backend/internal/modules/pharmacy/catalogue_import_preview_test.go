@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
-	pharmacy "github.com/tesserix/helivanta/internal/modules/pharmacy"
+	pharmacy "github.com/tesserix/helivanta/internal/modules/pharmacy" //nolint:depguard // own module public input and receipt models under test
 	"gorm.io/gorm"
 )
 

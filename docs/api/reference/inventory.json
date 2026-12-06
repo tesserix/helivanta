@@ -5579,6 +5579,33 @@
           "counted": false
         },
         {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview",
+          "permission": "pharmacy.catalogue.write",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
           "method": "POST",
           "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source/retry/:attempt",
           "permission": "pharmacy.catalogue.write",
@@ -8295,6 +8322,14 @@
             "pharmacy_catalogue_import_source_state",
             "pharmacy_catalogue_import_source_history",
             "pharmacy_catalogue_import_scan_admissions"
+          ]
+        },
+        {
+          "id": "0085_pharmacy_catalogue_import_previews",
+          "sql_sha256": "ddcd73ad1961055d28c89e8b06ce7f02de8081919f9383f222d7616208642fdf",
+          "creates_tables": [
+            "pharmacy_catalogue_import_previews",
+            "pharmacy_catalogue_import_preview_rows"
           ]
         }
       ]

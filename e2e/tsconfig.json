@@ -1,10 +1,7 @@
 {
   "extends": "@helivanta/config/tsconfig.base.json",
   "compilerOptions": {
-    "types": [
-      "@playwright/test",
-      "node"
-    ],
+    "types": ["@playwright/test", "node"],
     "allowImportingTsExtensions": true
   },
   "include": [
@@ -24,7 +21,5 @@
     "oidc-spike/**/*.ts",
     "unit/**/*.ts"
   ],
-  "exclude": [
-    "node_modules"
-  ]
+  "exclude": ["node_modules"]
 }

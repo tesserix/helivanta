@@ -75,7 +75,8 @@ successful Go cache restoration; no cache change was needed.
 
 The next test adds current outlet-grant withdrawal during the released-source
 read, restoration/retry of the original command, a distinct authorized actor's
-replay conflict and reader-write refusal. Its execution remains pending. The
+replay conflict and reader-write refusal. Hosted run 47704304570 on 47c6a4eb passes the full focused suite, including this
+case. The
 cross-batch test now drains all concurrent responses before asserting outcomes,
 so failure cannot race fixture teardown; business assertions are unchanged.
 The migration keeps immutable parent/row history, same-transaction row admission,
@@ -95,3 +96,12 @@ stock or financial effect is claimed by staged receipts. A new production previe
 migration needs its own concrete review and named approval; approval of source
 migration 0084 would not authorize 0085. Import duties and independent qualified
 review authority remain IAM-owned acceptance gates.
+
+
+Broader PR web/pack-selection checks on 47c6a4eb failed the existing source-review
+fingerprint, not their business assertions. The module.go diff only embeds and
+registers candidate migration 0085; the two purchase-tax source classifications
+still pin unchanged permission declarations/handlers. Re-reviewed those two
+records, retaining all remaining authority/runtime obligations and leaving new
+preview/import duties unclassified. Regenerate the bounded source ledger after
+this narrow update; its check must pass before broader checks resume.

@@ -116,7 +116,7 @@ jobs:
         run: go test -count=1 -timeout=5m ./internal/archtest
       - name: Append-only supplier duty migration and release classification
         working-directory: backend
-        run: go test -count=1 -timeout=3m -run '^(TestSupplierReferenceTemplateMigration|TestOperatingTemplateRelease)' ./internal/modules/iam
+        run: go test -count=1 -timeout=3m -run '^(TestMigrationIDIsPhaseScoped|TestSupplierReferenceTemplateMigration|TestOperatingTemplateRelease)' ./internal/modules/iam
       - name: Connection choices through Global API and reviewed operating duty
         working-directory: backend
         run: go test -race -count=1 -timeout=3m -run '^(TestSupplierReferenceChoiceAPIUsesReviewedOperatingDuty|TestSupplierReferenceConfigurationAPIUsesSeparateCurrentDuty)$' ./internal/globalapi

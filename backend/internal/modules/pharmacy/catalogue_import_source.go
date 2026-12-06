@@ -1,7 +1,6 @@
 package pharmacy
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -130,11 +129,11 @@ func catalogueSourceAdmission(tx *gorm.DB, p authn.Principal, outlet, id uuid.UU
 
 func inspectCatalogueSource(data []byte, contentType string) ([]string, error) {
 	if contentType == "text/csv" {
-		_, err := catalogueimport.ParseCSV(bytes.NewReader(data))
+		_, err := catalogueimport.ParseCSV(data)
 		return []string{}, err
 	}
 	if contentType == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" {
-		return catalogueimport.XLSXSheetNames(bytes.NewReader(data))
+		return catalogueimport.XLSXSheetNames(data)
 	}
 	return nil, errCatalogueImportInput
 }

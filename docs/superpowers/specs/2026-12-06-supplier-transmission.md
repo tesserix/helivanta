@@ -1,0 +1,131 @@
+# Supplier transmission and retained acknowledgement
+
+Candidate implementation under #490 / #1991 / #2013, 6 December 2026. Depends on
+the [synthetic supplier profile](../../qa/pharmacy03-supplier-simulator.md) and
+the [full procurement design](2026-12-06-pharmacy-procurement.md). No production
+activation or full-domain completion is implied by this design.
+
+## Current source and first integration boundary
+
+`supplierorder.Decide` records independent buyer approval as `offered` and sends
+an `approved` directed exchange. The seller owner receives it as `incoming`.
+Its own independently attributable decision changes that state to `accepted`.
+`order_authority.go` requires the exact source product, organization, location
+and current operating duty, or hospital/department Staff authority. The current
+model represents platform-linked bilateral parties. It must not be coerced into
+a non-platform supplier, retail buyer or implicit financial authorization.
+
+The first reference-profile bridge will transmit that already buyer-approved
+source document to a synthetic supplier back-office counterparty and retain its
+acknowledgement for the supplier operator's review. The original buyer source
+epoch, input digest, exact product versions, line IDs and units remain bound.
+A remote acknowledgement does not impersonate a seller Staff member, call
+`supplierorder.Apply` with a fabricated signatory, accept an order, dispatch
+stock or change the buyer's commitment. Supplier review and physical/financial
+commands retain their existing owners and current authority checks.
+
+Independent retail buyer scope, externally registered vendors without a platform
+identity, full priced quotes/requisitions, amendments/backorders and supplier
+catalogue/ASN/invoice/return documents remain required by the complete Domain 03
+plan. This first supported source boundary does not remove that scope.
+
+## Canonical reference protocol and sender
+
+`contracts/supplier-exchange.json` owns the candidate reference JSON/CSV order
+document and acknowledgement models. Its profile, field sets and bounds are also
+read by the simulator; generated Go/Zod outputs are not edited independently.
+The current sender supports only the synthetic protocol at an explicit loopback
+IP and port. It rejects hostnames, non-loopback destinations, URL credentials,
+paths, queries/fragments and redirects. It obtains the test credential through
+an injected source on each operation, bounds request/response work to five
+seconds and 64 KiB, and reuses the strict bounded trade decoder.
+
+Both JSON and CSV retain one original order/connection/revision/line identity.
+Every response must identify itself as synthetic, match the entire original
+scope and revision, contain each line exactly once and conserve its exact units
+across accepted, backordered and rejected quantities. Unknown/duplicate JSON
+keys, malformed/unbounded values and partial/foreign receipts are refused. A
+PUT's unavailable response remains uncertain; the client performs no automatic
+resubmission. GET recovery distinguishes an absent receipt from unavailable or
+conflicting evidence. This client does not claim to authorize its caller.
+
+The Go sender tests exercise both wire formats and actual interoperability with
+the Node simulator, including response loss after acceptance, original-receipt
+recovery, cross-profile replay and changed-intent conflict. These are protocol
+tests, not database, actor, deployed UI or restart acceptance.
+
+## Owner persistence and commands still to implement
+
+Supply remains the transmission/document owner. Proposed owner-local records:
+
+| Record                   | Retained authority and invariant                                                                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connection revisions     | Exact source tuple, reference profile, approved configuration identity and private credential reference; no user-supplied arbitrary URL                                   |
+| Mapping revisions        | Exact canonical source product/version and issue unit to reviewed supplier SKU; no source master creation or inferred pack conversion                                     |
+| Transmission command     | UUIDv7 and actor/Staff, connection/mapping revisions, original buyer-approved order identity/epoch/digest, immutable normalized external document and command fingerprint |
+| Attempt history          | Original transmission identity, bounded attempt number, started/completed observations and safe outcome; no token or raw transport error                                  |
+| Acknowledgement evidence | Exact retained canonical receipt and observation, bound to the original transmission; incompatible later evidence is held for review                                      |
+
+Use composite source/tenant keys and forced RLS on every new owner table, scoped
+read audits, immutable command/attempt evidence and unique business identity to
+prevent a new UUID from duplicating an order transmission. Never expire the
+deduplication key before its supported replay lifetime. Retention and approved
+replay windows remain an explicit activation decision.
+
+Proposed resource paths extend the current exact source workplace order family,
+with `.../supplier-orders/{order}/transmissions/{command}` for preparation/read
+and a bounded retained-attempt/receipt view. Finalize the canonical HTTP input,
+current source-scoped transmission/read/configuration duties and release
+classification before registering these routes. Do not reuse broad directory
+ownership, supplier acceptance or a client-supplied tenant as export authority.
+Assignments use existing reviewed Staff/operating mechanisms; new permissions do
+not imply an automatic assignment or new statutory/financial power.
+
+In one short transaction, authorize the exact current actor/source, lock the
+order and selected connection/mapping revisions, reject an ineligible or changed
+order, persist the immutable transmission/audit/outbox and return its durable
+receipt. HTTP must occur after that transaction. Existing identical commands
+recover their original input/receipt under current read authority; changed actor,
+scope or intent conflicts. Do not hold a database or authorization row lock while
+calling the supplier.
+
+## Recovery and visible workflow still to implement
+
+| State              | Meaning and permitted recovery                                                                        |
+| ------------------ | ----------------------------------------------------------------------------------------------------- |
+| Prepared / pending | Durable accepted transmission intent; remote effect is not established                                |
+| Sending            | Bounded attempt against the frozen identity; unavailable is not a rejection                           |
+| Uncertain          | Response may have been lost after acceptance; recover original remote identity before another send    |
+| Acknowledged       | Exact receipt retained; supplier Staff review still required for the existing order command           |
+| Needs review       | Conflicting receipt, stale scope/mapping/order or definitive invalid response; no silent substitution |
+| Suspended          | Current source, actor or connection authority unavailable/revoked; do not send anew                   |
+
+The durable workflow must carry opaque owner record references in Temporal
+history and load private payloads in activities. Current continuation authority
+must be explicit; a stored expired browser principal is not a service credential.
+Recheck eligibility before a new external effect. A cancellation/revocation after
+dispatch begins cannot erase that effect; retain uncertainty and reconcile or
+compensate through the appropriate command. Bound retries/waits, expose stuck
+age and owner-controlled replay, and retain the same business identity after
+restart. No automatic retry from a fresh random external order identity.
+
+The real UI will show named source/connection/product, original order/version,
+explicit synthetic mode, pending/uncertain/unavailable/acknowledged states and
+separate per-line quantities. Recovery uses the same command; editing scope or
+switching account clears evidence. Keyboard/focus/mobile behavior and empty,
+denied and failed loads require tests through the Global API and owner database.
+
+## Hazard and validation boundary
+
+The main hazard is treating an external test receipt as business approval or
+physical/financial completion. Separate receipt evidence, current human/owner
+commands and exact source-line references prevent that. Foreign tenant/source,
+revoked actor, changed mapping, concurrent preparation, lost response, restart,
+duplicate/out-of-order reply, audit/authority outage and credential failure need
+real owner integration tests. Do not mark #490, any full-domain matrix case or
+this vertical integration complete from the passing protocol subset.
+
+A real distributor later needs its reviewed schema, identity/credential and
+egress configuration, signature/replay controls and provider conformance tests.
+The loopback reference client's URL restriction is deliberate; loosening it or
+changing the URL alone cannot create a production adapter.

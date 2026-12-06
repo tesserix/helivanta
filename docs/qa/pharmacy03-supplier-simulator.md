@@ -23,6 +23,12 @@ in an application server or put real orders, identities or credentials into it.
 
 ## Reference protocol
 
+The candidate wire source is now `contracts/supplier-exchange.json`; the
+simulator reads its profile, model field sets and bounds. Generate/check the
+Supply Go and shared Zod models with `node scripts/generate-supplier-exchange.mjs`
+and `--check`. The [draft sender and owner bridge](../superpowers/specs/2026-12-06-supplier-transmission.md)
+must not be mistaken for an already exposed product endpoint.
+
 `PUT /synthetic/v1/orders/{order_id}` submits one immutable test document.
 `GET` on the same path recovers its retained acknowledgement. Both require the
 per-instance test bearer credential. The configured connection is authoritative

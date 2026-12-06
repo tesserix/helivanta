@@ -1,5 +1,13 @@
 # Schema sources, ownership and data dictionary
 
+The candidate synthetic supplier transport wire models are owned by
+[`contracts/supplier-exchange.json`](../../contracts/supplier-exchange.json).
+Run `node scripts/generate-supplier-exchange.mjs` (or `--check`) for the Supply
+Go and shared Zod outputs. The reference simulator reads the same profile,
+field sets and bounds. The sender is under development; these types do not
+register a route, authorize disclosure or implement a real vendor protocol.
+See the [transmission design](../superpowers/specs/2026-12-06-supplier-transmission.md).
+
 The unreleased IAM manual-person identity contracts are owned by
 [`contracts/manual-person-identity.json`](../../contracts/manual-person-identity.json).
 Generate with `node scripts/generate-manual-person-identity.mjs`; append `--check`

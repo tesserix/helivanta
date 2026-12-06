@@ -1,9 +1,16 @@
 import { timingSafeEqual } from "node:crypto";
+import { readFileSync } from "node:fs";
 
-export const supplierSimulatorProfile = "helivanta-synthetic-supplier.v1";
-const identifier = /^[0-9a-f]{8}-[0-9a-f]{4}-[47][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const quantity = /^(?:[1-9][0-9]{0,8}|1000000000)$/;
-const maximumBytes = 64 * 1024;
+const contract = JSON.parse(
+  readFileSync(new URL("../../contracts/supplier-exchange.json", import.meta.url), "utf8"),
+);
+const reference = contract.reference;
+export const supplierSimulatorProfile = reference.profile;
+const identifier = new RegExp(reference.identifier_pattern, "u");
+const quantity = new RegExp(reference.quantity_pattern, "u");
+const sku = new RegExp(reference.sku_pattern, "u");
+const unit = new RegExp(reference.unit_pattern, "u");
+const maximumBytes = reference.maximum_bytes;
 
 function exactFields(value, fields) {
   return (
@@ -17,7 +24,10 @@ function exactFields(value, fields) {
 
 function validDocument(document) {
   if (
-    !exactFields(document, ["profile", "connection_id", "order_id", "revision", "lines"]) ||
+    !exactFields(
+      document,
+      contract.models.ReferenceSupplierDocument.map((field) => field.name),
+    ) ||
     document.profile !== supplierSimulatorProfile ||
     !identifier.test(document.connection_id) ||
     !identifier.test(document.order_id) ||
@@ -25,21 +35,24 @@ function validDocument(document) {
     document.revision < 1 ||
     !Array.isArray(document.lines) ||
     document.lines.length < 1 ||
-    document.lines.length > 100
+    document.lines.length > reference.maximum_lines
   )
     return false;
   const seen = new Set();
   return document.lines.every((line) => {
     if (
-      !exactFields(line, ["id", "supplier_sku", "units", "unit_code"]) ||
+      !exactFields(
+        line,
+        contract.models.ReferenceSupplierLine.map((field) => field.name),
+      ) ||
       !identifier.test(line.id) ||
       seen.has(line.id) ||
       typeof line.units !== "string" ||
       !quantity.test(line.units) ||
       typeof line.supplier_sku !== "string" ||
-      !/^[A-Z0-9][A-Z0-9._-]{0,99}$/.test(line.supplier_sku) ||
+      !sku.test(line.supplier_sku) ||
       typeof line.unit_code !== "string" ||
-      !/^[a-z][a-z0-9_-]{0,31}$/.test(line.unit_code)
+      !unit.test(line.unit_code)
     )
       return false;
     seen.add(line.id);
@@ -68,7 +81,7 @@ function decodeCSV(text) {
     rows.shift() !==
       "profile,connection_id,order_id,revision,line_id,supplier_sku,units,unit_code" ||
     rows.length < 1 ||
-    rows.length > 100
+    rows.length > reference.maximum_lines
   ) {
     throw new Error("Invalid synthetic CSV");
   }

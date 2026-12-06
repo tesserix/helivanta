@@ -128,13 +128,7 @@ func TestCatalogueImportWorkerPreservesMalwareAndUnavailableOutcomes(t *testing.
 
 func TestCatalogueImportWorkerDetectsChangedQuarantineBytes(t *testing.T) {
 	s := newCatalogueSourceScenario(t)
-	var started time.Time
-	require.NoError(t, catalogueTx(t, s.db, func(tx *gorm.DB) error {
-		return tx.Raw("SELECT upload_started_at FROM pharmacy_catalogue_import_source_state WHERE batch_id=?", s.input.BatchID).Scan(&started).Error
-	}))
-	key, err := attachments.ObjectKey(attachments.ObjectScope{TenantID: uuid.MustParse(s.input.TenantID), OwnerKind: "pharmacy_outlet", OwnerID: uuid.MustParse(s.input.OutletID), RecordKind: "catalogue_import", RecordID: uuid.MustParse(s.input.BatchID), FileID: uuid.MustParse(s.input.FileID), Version: 1, UploadedAt: started})
-	require.NoError(t, err)
-	s.cloud.CorruptQuarantine(key, []byte("Code,Label\nTEST-001,TEST changed item\n"))
+	s.cloud.CorruptQuarantine([]byte("Code,Label\nTEST-001,TEST changed item\n"))
 	status, err := s.processor(t, "stream: OK\x00").Process(t.Context(), s.input)
 	require.NoError(t, err)
 	require.Equal(t, "rejected", status)

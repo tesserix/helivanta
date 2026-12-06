@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/xml"
+	"io"
 	"io/fs"
 	"path"
 	"strings"
@@ -33,7 +35,7 @@ func openWorkbook(input []byte) (*excelize.File, error) {
 	for _, entry := range archive.File {
 		name := strings.TrimSuffix(entry.Name, "/")
 		key := strings.ToLower(entry.Name)
-		if names[key] || name == "" || path.IsAbs(name) || path.Clean(name) != name || strings.Contains(name, "\\") || strings.ContainsFunc(name, unicode.IsControl) || entry.Mode()&fs.ModeSymlink != 0 || entry.Flags&1 != 0 {
+		if names[key] || name == "" || path.IsAbs(name) || path.Clean(name) != name || name == ".." || strings.HasPrefix(name, "../") || strings.Contains(name, "\\") || strings.ContainsFunc(name, unicode.IsControl) || entry.Mode()&fs.ModeSymlink != 0 || entry.Flags&1 != 0 {
 			return nil, ErrInvalidSource
 		}
 		names[key] = true
@@ -43,6 +45,13 @@ func openWorkbook(input []byte) (*excelize.File, error) {
 		expanded += entry.UncompressedSize64
 		if strings.HasSuffix(key, ".bin") || strings.Contains(key, "/externallinks/") || strings.Contains(key, "/embeddings/") || strings.Contains(key, "/activex/") {
 			return nil, ErrInvalidSource
+		}
+	}
+	for _, entry := range archive.File {
+		if strings.HasSuffix(strings.ToLower(entry.Name), ".rels") {
+			if err := checkWorkbookRelationships(entry); err != nil {
+				return nil, err
+			}
 		}
 	}
 	file, err := excelize.OpenReader(bytes.NewReader(input), excelize.Options{RawCellValue: true, UnzipSizeLimit: maxWorkbookExpandedBytes, UnzipXMLSizeLimit: maxWorkbookExpandedBytes})
@@ -148,6 +157,16 @@ func ParseXLSX(input []byte, sheetName string) (source Source, err error) {
 			return Source{}, ErrSourceLimit
 		}
 		if position == 1 {
+			for column := range values {
+				reference, err := excelize.CoordinatesToCellName(column+1, position)
+				if err != nil {
+					return Source{}, ErrInvalidSource
+				}
+				formula, err := file.GetCellFormula(sheetName, reference)
+				if err != nil || formula != "" {
+					return Source{}, ErrInvalidSource
+				}
+			}
 			source.Headers, err = normalizeHeaders(values)
 			if err != nil {
 				return Source{}, err
@@ -183,6 +202,9 @@ func ParseXLSX(input []byte, sheetName string) (source Source, err error) {
 			if err != nil {
 				return Source{}, ErrInvalidSource
 			}
+			if strings.ContainsFunc(value, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t' }) {
+				row.Issues = append(row.Issues, Issue{Code: "invalid_text", Column: column + 1})
+			}
 			cell := Cell{Text: value, Kind: "text"}
 			if formula != "" || cellType == excelize.CellTypeFormula {
 				if len(formula) > maxCellBytes {
@@ -213,4 +235,45 @@ func ParseXLSX(input []byte, sheetName string) (source Source, err error) {
 		return Source{}, ErrInvalidSource
 	}
 	return source, nil
+}
+
+func checkWorkbookRelationships(entry *zip.File) (err error) {
+	reader, err := entry.Open()
+	if err != nil {
+		return ErrInvalidSource
+	}
+	defer func() {
+		if reader.Close() != nil {
+			err = ErrInvalidSource
+		}
+	}()
+	decoder := xml.NewDecoder(io.LimitReader(reader, maxWorkbookExpandedBytes+1))
+	depth := 0
+	for {
+		token, err := decoder.Token()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return ErrInvalidSource
+		}
+		switch value := token.(type) {
+		case xml.StartElement:
+			depth++
+			if depth > 32 {
+				return ErrSourceLimit
+			}
+			if value.Name.Local == "Relationship" {
+				for _, attribute := range value.Attr {
+					if attribute.Name.Local == "TargetMode" && !strings.EqualFold(attribute.Value, "Internal") {
+						return ErrInvalidSource
+					}
+				}
+			}
+		case xml.EndElement:
+			depth--
+		case xml.Directive:
+			return ErrInvalidSource
+		}
+	}
 }

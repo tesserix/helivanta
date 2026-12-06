@@ -122,3 +122,17 @@ The human-readable PharmaConnect contract now distinguishes implemented retained
 preview routes/receipts/errors from the still-proposed matching/review/commit
 stages. Source/header selection, mapping profiles and complete importer UI remain
 unfinished; a source file's availability never implies medicine approval.
+
+
+The mapping UI needs authorized column choices before creating a preview. Its
+next candidate boundary is a source-version-pinned `GET .../source/columns` with
+explicit `source_version` and `sheet_name`. Pharmacy owns parsing: read the exact
+admitted released generation, return only up to 64 normalized header names with
+physical column positions, bind batch/outlet/file/hash/parser version and the
+selected sheet, then refresh current read authority/outlet scope and audit before
+release. CSV uses an empty sheet name; XLSX requires its explicit scanned name.
+Do not send sample cell contents, storage URLs or a guessed mapping. The projection
+is computed from the immutable source; no copied source master or new migration
+is needed. This endpoint is not implemented or classified by this checkpoint.
+The first real owner HTTP assertion is now prepared; hosted red evidence must
+precede implementation. Future UI/header selection remains unverified.

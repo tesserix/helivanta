@@ -7,6 +7,12 @@ Go and shared Zod outputs plus the reference-transmission SQL shape and acknowle
 field sets and bounds. The sender is under development; these types do not
 register a route, authorize disclosure or implement a real vendor protocol.
 See the [transmission design](../superpowers/specs/2026-12-06-supplier-transmission.md).
+Private reference-connection revisions are owned by Supply's
+[`supplier_reference_connections.sql`](../../backend/internal/modules/supply/supplier_reference_connections.sql).
+The internal persistence record is not a wire model; endpoint and tenant-bound
+test credential references must stay private. Any public choice/input projection
+needs a canonical contract before route registration.
+
 
 The unreleased IAM manual-person identity contracts are owned by
 [`contracts/manual-person-identity.json`](../../contracts/manual-person-identity.json).

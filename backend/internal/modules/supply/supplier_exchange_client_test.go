@@ -286,3 +286,15 @@ func startReferenceSupplierSimulator(t *testing.T, document supplycontract.Refer
 	require.NoError(t, err)
 	return client
 }
+
+func TestReferenceSupplierCanonicalizesLoopbackDestinations(t *testing.T) {
+	for _, test := range []struct{ input, expected string }{
+		{"http://127.0.0.1:012345/", "http://127.0.0.1:12345"},
+		{"http://[0:0:0:0:0:0:0:1]:12345/", "http://[::1]:12345"},
+		{"http://[::ffff:127.0.0.1]:12345/", "http://127.0.0.1:12345"},
+	} {
+		endpoint, err := referenceSupplierEndpoint(test.input)
+		require.NoError(t, err)
+		require.Equal(t, test.expected, endpoint)
+	}
+}

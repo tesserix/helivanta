@@ -6,6 +6,10 @@ on:
       - contracts/supplier-exchange.json
       - backend/internal/modules/supply/supplier_exchange_*.go
       - backend/internal/modules/supply/supplier_transmission*.go
+      - backend/internal/modules/supply/supplier_connection*.go
+      - backend/internal/modules/supply/supplier_reference_connections.sql
+      - backend/internal/modules/supply/order_authority.go
+      - backend/internal/modules/supply/supplier_exchange_*.sql
       - backend/internal/modules/supply/supplier_acknowledgement*.go
       - backend/internal/modules/supply/supplier_reference_acknowledgements.sql
       - backend/internal/modules/supply/supplier_reference_transmissions.sql
@@ -54,5 +58,5 @@ jobs:
       - name: Go transport, owner persistence and actual Node interoperability
         working-directory: backend
         run: |
-          go test -race -count=1 -timeout=2m -run '^(TestReferenceSupplier|TestSupplierTransmission|TestSupplierReferenceTransmissionStorage)' ./internal/modules/supply
+          go test -race -count=1 -timeout=2m -run '^(TestReferenceSupplier|TestSupplierTransmission|TestSupplierReferenceTransmissionStorage|TestSupplierReferenceConnection)' ./internal/modules/supply
           go test -race -count=1 -timeout=2m -run '^TestEventPayloadPHI' ./internal/archtest

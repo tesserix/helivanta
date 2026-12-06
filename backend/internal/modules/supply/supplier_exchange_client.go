@@ -13,7 +13,6 @@ import (
 	"net/url"
 	"regexp"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -39,13 +38,8 @@ type referenceSupplierClient struct {
 }
 
 func newReferenceSupplierClient(connection uuid.UUID, endpoint string, token func(context.Context) ([]byte, error), client *http.Client) (*referenceSupplierClient, error) {
-	u, err := url.Parse(endpoint)
-	if err != nil || u.Scheme != "http" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawPath != "" || (u.Path != "" && u.Path != "/") || u.Opaque != "" || !referenceSupplierID(connection) || token == nil {
-		return nil, errSupplierExchangeInvalid
-	}
-	ip, port := net.ParseIP(u.Hostname()), u.Port()
-	number, err := strconv.Atoi(port)
-	if ip == nil || !ip.IsLoopback() || err != nil || number < 1 || number > 65535 {
+	normalized, err := referenceSupplierEndpoint(endpoint)
+	if err != nil || !referenceSupplierID(connection) || token == nil {
 		return nil, errSupplierExchangeInvalid
 	}
 	copyClient := http.Client{}
@@ -57,7 +51,7 @@ func newReferenceSupplierClient(connection uuid.UUID, endpoint string, token fun
 	}
 	copyClient.Jar = nil
 	copyClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return &referenceSupplierClient{connection: connection, endpoint: strings.TrimSuffix(u.String(), "/"), token: token, http: &copyClient}, nil
+	return &referenceSupplierClient{connection: connection, endpoint: normalized, token: token, http: &copyClient}, nil
 }
 
 func referenceSupplierID(id uuid.UUID) bool {
@@ -180,4 +174,17 @@ func (c *referenceSupplierClient) recover(ctx context.Context, document supplyco
 		return supplycontract.ReferenceSupplierAcknowledgement{}, errSupplierExchangeInvalid
 	}
 	return c.request(ctx, document, http.MethodGet, nil, "")
+}
+
+func referenceSupplierEndpoint(endpoint string) (string, error) {
+	u, err := url.Parse(endpoint)
+	if err != nil || u.Scheme != "http" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawPath != "" || (u.Path != "" && u.Path != "/") || u.Opaque != "" {
+		return "", errSupplierExchangeInvalid
+	}
+	ip, port := net.ParseIP(u.Hostname()), u.Port()
+	number, err := strconv.Atoi(port)
+	if ip == nil || !ip.IsLoopback() || err != nil || number < 1 || number > 65535 {
+		return "", errSupplierExchangeInvalid
+	}
+	return "http://" + net.JoinHostPort(ip.String(), strconv.Itoa(number)), nil
 }

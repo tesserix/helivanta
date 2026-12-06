@@ -10899,6 +10899,13 @@
           "creates_tables": [
             "supply_supplier_reference_acknowledgements"
           ]
+        },
+        {
+          "id": "0024_supply_reference_connections",
+          "sql_sha256": "edf51f3765fd90c82d3d94e00265376af2700e9121e312c4d4e687509ba21e93",
+          "creates_tables": [
+            "supply_supplier_reference_connections"
+          ]
         }
       ]
     },

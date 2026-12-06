@@ -115,6 +115,37 @@ operator subject and rationale stay protected and absent from the supplier
 payload; Staff references remain private owner metadata. No event publication
 or additional disclosure route is registered by those classifications.
 
+## Candidate private connection configuration
+
+Supply's append-only `supply_supplier_reference_connections` revisions bind a
+synthetic connection ID to the exact tenant, source product/organization/location
+and optional hospital/department. Configuration reads and writes require a
+separate server-side exchange-purpose frame in addition to the source frame;
+an ordinary order context does not disclose these private rows. Transmission
+purpose cannot append connection revisions. This database frame is not evidence
+of current Staff admission; an owner route must establish that independently.
+
+A revision retains its TEST-labelled name, synthetic profile, normalized loopback
+IP/port, tenant/connection-bound `synthetic-test/{tenant}/{connection}` credential
+reference, effective interval, status, operator and rationale. It stores no token
+and opens no listener or external connection. Endpoint, credential reference,
+rationale, operator and fingerprint are excluded from incidental JSON encoding;
+public connection choices must use a separate canonical projection.
+
+Identical revision commands recover their original evidence before checking a
+later configuration state; recovery of an earlier active receipt does not undo a
+later disabled revision. Operative reads always select the latest revision.
+Changed intent or stale edits conflict. New revisions preserve immutable source identity and
+history; the latest disabled revision cannot be replaced by a stale edit. A
+minimal configuration audit commits atomically. Configuration supplies no buyer
+approval, pharmacy eligibility, professional authority or release availability.
+
+Binding each new transmission to a selected current connection revision/digest,
+checking effective status before any external effect, current configuration and
+transmission duties, private credential resolution and durable continuation are
+still required. The existing transport reference remains loopback-only; this
+configuration is not a production distributor adapter or a usable API.
+
 ## Owner persistence and commands still to implement
 
 Supply remains the transmission/document owner. Proposed owner-local records:

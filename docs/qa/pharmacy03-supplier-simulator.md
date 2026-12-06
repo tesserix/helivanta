@@ -103,9 +103,15 @@ the accepted response, reload the original document, GET the same receipt and
 persist separate immutable acknowledgement/audit evidence. It also checks
 concurrent identical receipts, conflicting content, source/tenant denial,
 observer Staff mismatch, direct SQL line/quantity rejection and atomic rollback.
-Run `go test -race -run '^(TestReferenceSupplier|TestSupplierTransmission|TestSupplierReferenceTransmissionStorage)' ./internal/modules/supply`
+Run `go test -race -run '^(TestReferenceSupplier|TestSupplierTransmission|TestSupplierReferenceTransmissionStorage|TestSupplierReferenceConnection)' ./internal/modules/supply`
 from `backend/` with real test dependencies. No application build is required.
 The focused hosted workflow runs that suite and the contract privacy gate.
+Private connection-revision tests additionally verify exact tenant/source and
+hospital/department isolation, dedicated configuration-purpose restrictions,
+protected-field JSON exclusion, canonical loopback destinations, tenant-bound
+credential references, historical replay without undoing later disablement,
+concurrent identical/conflicting edits and atomic configuration/audit rollback.
+These are row-scope tests, not current operating/Staff admission or live sending.
 
 Current source/Staff/connection admission, durable attempts/continuation and
 process restart, the Global API and the UI remain unfinished. These internal

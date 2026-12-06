@@ -21,7 +21,8 @@ CREATE POLICY tenant_isolation ON supply_supplier_reference_acknowledgements USI
  hms_tenant_visible(tenant_id) AND tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid
  AND EXISTS(SELECT 1 FROM supply_supplier_reference_transmissions p WHERE p.tenant_id=supply_supplier_reference_acknowledgements.tenant_id AND p.id=transmission_id))
  WITH CHECK(tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid
- AND current_setting('app.supply_order_mode',true)='seller_write'
+ AND current_setting('app.supply_order_mode',true)IN('seller_read','seller_write')
+ AND current_setting('app.supplier_exchange_mode',true)='transmission_write'
  AND actor_subject=current_setting('app.actor_subject',true)AND actor_staff_id=NULLIF(current_setting('app.supply_order_actor_staff',true),'')::uuid
  AND EXISTS(SELECT 1 FROM supply_supplier_reference_transmissions p WHERE p.tenant_id=supply_supplier_reference_acknowledgements.tenant_id AND p.id=transmission_id));
 CREATE FUNCTION supply_reference_acknowledgement_validate()RETURNS trigger LANGUAGE plpgsql AS $$

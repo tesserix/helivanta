@@ -15,9 +15,9 @@ CREATE FUNCTION supply_reference_connection_scope(t uuid,product text,org uuid,l
  AND product=current_setting('app.supply_order_product',true)
  AND org=NULLIF(current_setting('app.supply_order_organization',true),'')::uuid
  AND location=NULLIF(current_setting('app.supply_order_location',true),'')::uuid
- AND current_setting('app.supply_order_mode',true)IN('seller_read','seller_write')
+ AND current_setting('app.supply_order_mode',true)IN('seller_read','seller_write','reference_connection')
  AND current_setting('app.supplier_exchange_mode',true)IN('connection_read','connection_write','transmission_read','transmission_write')
- AND(NOT write_access OR(current_setting('app.supply_order_mode',true)='seller_write'AND current_setting('app.supplier_exchange_mode',true)='connection_write'))
+ AND(NOT write_access OR current_setting('app.supplier_exchange_mode',true)='connection_write')
  AND((h IS NULL AND d IS NULL AND COALESCE(current_setting('app.supply_order_hospital',true),'')=''AND COALESCE(current_setting('app.supply_order_department',true),'')='')
  OR(product='pharmacy'AND h IS NOT NULL AND d IS NOT NULL
  AND h=NULLIF(current_setting('app.supply_order_hospital',true),'')::uuid

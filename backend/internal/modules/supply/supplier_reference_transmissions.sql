@@ -5,7 +5,7 @@ CREATE FUNCTION supply_reference_transmission_scope(t uuid,oid uuid,product text
  SELECT COALESCE(t=NULLIF(current_setting('app.tenant_id',true),'')::uuid
  AND current_setting('app.supply_order_mode',true)IN('seller_read','seller_write')
  AND current_setting('app.supplier_exchange_mode',true)IN('transmission_read','transmission_write')
- AND(NOT write_access OR(current_setting('app.supply_order_mode',true)='seller_write'AND current_setting('app.supplier_exchange_mode',true)='transmission_write'))
+ AND(NOT write_access OR current_setting('app.supplier_exchange_mode',true)='transmission_write')
  AND product=current_setting('app.supply_order_product',true)
  AND org=NULLIF(current_setting('app.supply_order_organization',true),'')::uuid
  AND location=NULLIF(current_setting('app.supply_order_location',true),'')::uuid

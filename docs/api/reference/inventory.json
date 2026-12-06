@@ -10913,21 +10913,21 @@
         },
         {
           "id": "0022_supply_reference_transmissions",
-          "sql_sha256": "b9d23fffbfb774dc7f950e63fe9ecf5fb401f932dc88e97b12522f87e560c533",
+          "sql_sha256": "0a17f837514c1ef83b6610b027fe51dbf717fca92c1061b3d424033ac1ee824b",
           "creates_tables": [
             "supply_supplier_reference_transmissions"
           ]
         },
         {
           "id": "0023_supply_reference_acknowledgements",
-          "sql_sha256": "ed2eed5b82fe6056ff6c555b047bbcb99d05efbe7601732cae054e0c34ff7846",
+          "sql_sha256": "16a5b980c6c7a5f112965ff88c619502cf762682568f8f9a6fd052d094729442",
           "creates_tables": [
             "supply_supplier_reference_acknowledgements"
           ]
         },
         {
           "id": "0024_supply_reference_connections",
-          "sql_sha256": "7b5f13bd368d9ddbf671e347eefa526cef2ad294cd6779ca46fe8b7d6b3bf24c",
+          "sql_sha256": "da446c090addc7ca91e78c58d0c6b8cfee3cd6b899aa677a9bfc521e6056107d",
           "creates_tables": [
             "supply_supplier_reference_connections"
           ]

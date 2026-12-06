@@ -191,6 +191,45 @@ definitions. Catalogue tests verify duty separation and no inherited acceptance;
 real migration/integrity tests are required in hosted validation. These checks
 do not establish native Staff assignment, revocation or usable UI/API acceptance.
 
+## Candidate independent-source operation admission
+
+The internal `referenceSupplier` boundary now requests the specific reference
+permission from the existing IAM operating authorizer for the verified principal,
+employer kind, organization and exact premise/outlet. Ordinary order/stock
+permissions are refused. Hospital/department scopes are refused until their
+distinct department templates and binding admission are implemented.
+
+The returned grant must match the complete requested source and permission and
+carry a valid duty, acknowledged snapshot/epoch and reviewed Staff/link reference.
+Owner work must consume the same still-active guarded transaction. A detached,
+expired or mismatched callback is refused before opening owner storage; an
+authorization denial/outage is propagated without executing the action.
+
+Connection operations enter a dedicated `reference_connection` source frame:
+private connection rows are purpose-scoped, while ordinary commercial orders are
+invisible. Transmission operations use `seller_read`, preserving the original
+source order without conferring acceptance or other order writes. Own connection,
+transmission and acknowledgement writes additionally require the exact exchange
+write purpose. The prospective reference migrations no longer require an ordinary
+seller-write frame for those independent evidence writes. All inherited order,
+hospital, exchange and partner frames are cleared for the callback and restored
+when it returns, including on a refused action.
+
+Hermetic admission tests reproduced the missing permission/scope boundary and a
+detached callback that attempted to open unguarded storage; both now pass with
+the race detector. The controlled-authorizer PostgreSQL test checks the actual
+RLS purpose, shared backend transaction, frame restoration, valid reference
+configuration/preparation/acknowledgement and refusal of a valid source-order
+acceptance. It also refuses foreign or incomplete returned grants. That test is
+hosted validation work; its controlled adapter does not establish native IAM,
+Staff onboarding or real caller revocation acceptance.
+
+No HTTP route or worker calls this boundary yet. Current trading consent,
+licence/product eligibility, release policy, read audit and the final dispatch
+boundary remain separate obligations. A private connection read must use the
+configuration projection; a connection-choice response must exclude its private
+fields. Durable continuation must not reuse an expired browser principal.
+
 ## Owner persistence and commands still to implement
 
 Supply remains the transmission/document owner. Proposed owner-local records:

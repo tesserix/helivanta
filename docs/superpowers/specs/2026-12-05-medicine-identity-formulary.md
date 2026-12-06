@@ -599,7 +599,6 @@ Its classification is unreleased. Human-readable historical evidence is not
 current medicine eligibility, therapeutic substitution or clinical approval;
 source licence/retention rights and qualified operating review remain open.
 
-
 ### Template editor recovery references
 
 The account-scoped SDK exposes a strict recovery reference containing only the
@@ -624,7 +623,6 @@ command. A replacement, if offered, retains the same template and original
 expected version so compare-and-swap protects against both attempts applying.
 These SDK checks do not themselves implement storage, the editor journey or
 browser acceptance.
-
 
 ### Unreleased template editor
 
@@ -701,7 +699,6 @@ mapping, staging, source matching, qualified review/sign-off, per-row commit,
 retry/recovery, private reports and downstream reconciliation remain required
 under the unchanged full #619 scope. No import availability is activated.
 
-
 ### XLSX source extraction continuation for #619
 
 The internal PharmaConnect parser now adds raw workbook extraction using pinned
@@ -734,3 +731,30 @@ This is source extraction only. Reusable mappings, private authorized uploads,
 staging/matching, qualified review, sign-off, per-row commit/recovery and a complete
 UI/Global API journey remain required under the unchanged #619 and MI-10–15 scope.
 A parser pass does not establish a licensed Indian dataset or domain completion.
+
+### Reusable column mapping continuation for #619
+
+The internal parser's next step binds exact normalized source header names to a
+closed set of import fields. A reusable mapping follows header names across
+column reordering and rejects missing/renamed headers, repeated headers or target
+fields, unknown targets and the absence of a local-code binding. Unmapped columns
+remain in the retained original source. Their parsing concerns cannot disappear
+when the operator omits a column from the mapped projection.
+
+Map original cell text and its explicit source kind without interpreting medicine
+identity, numeric precision, prices, schedules, tax or units. Keep original row
+positions, source file SHA-256, selected worksheet and ignored blank-row count.
+Copy row concerns so editing a mapped projection cannot mutate retained input.
+Hash sorted header/target bindings with an explicit format version; the binding
+hash is independent of file column order and is not a sign-off fingerprint. Any
+later sign-off must additionally bind exact original file/sheet/source release,
+reviewed normalized data and decisions. No tenant, actor, authority or canonical
+product identifier can be supplied through a mapping target.
+
+The mapping owner remains PharmaConnect. This pure in-memory step has no upload,
+private-file access, persistence, match, catalogue, stock, event or approval
+side effect. Its future caller must reauthorize the verified account and exact
+outlet and persist mapping versions under owner RLS/audit. Canonical wire models,
+staging/validation, private upload/report authorization and the complete mapping
+UI remain required before #619 can be accepted. Reject positional reuse because
+a reordered customer export would silently map a medicine code to another field.

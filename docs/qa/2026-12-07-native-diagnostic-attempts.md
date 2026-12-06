@@ -110,3 +110,23 @@ an older invitation could be selected, then all 29 focused tests passed. This
 strengthens the ordinary mail flow; it creates no proof, receipt, role or cookie.
 The next native run must establish whether this resolves the observed 404 or
 whether the owner lookup has another cause. No authentication assertion was removed.
+
+## Owner fixture route correction
+
+Run 47686621212 still returned 404 for valid, delivery-bound Staff links. Tracing
+both private clients proves they use the same local owner and database. The pinned
+owner's `localCustomerHandler` excludes all Staff recipient actions, and its
+fallback explicitly returns 404. The request never reaches the invitation lookup.
+
+The upstream #72 fix already defines the four exact recipient actions with the
+existing customer-workload verification, synthetic Staff contacts and local mail
+origin. The pinned branch had omitted those changes. Upstream regression run
+47690198547 reproduced `status returned 404 want 204` and the absent synthetic
+contact guard. Integrated those existing changes on top of the pinned fixture;
+owner revision `5d42f58382dc` is under hosted validation in 47690346755. Helivanta
+now pins that revision. No production schema or authority policy changes are part
+of this correction. Native reviewer/licence acceptance remains pending its rerun.
+
+Read-only rollout verification confirms main `0c396600` on API, Global API and
+Shell, each with 2 updated/ready/available replicas and observed generations equal
+to desired. Kargo reports Healthy/Ready/Verified. Repository visibility is PUBLIC.

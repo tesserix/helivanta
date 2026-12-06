@@ -320,6 +320,8 @@ github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWD
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 github.com/tesserix/onboarding-service/apps/api v0.0.0-20261206063550-6efe75c7cc57 h1:AXj87LkgbawVkoXRAGbI+qtdbU55aNvsELY0h/wITIU=
 github.com/tesserix/onboarding-service/apps/api v0.0.0-20261206063550-6efe75c7cc57/go.mod h1:WXCF3qSZyKTGVxOkSHcn1MhBKZoh43q84gUotUAIEgc=
+github.com/tesserix/onboarding-service/apps/api v0.0.0-20261206191545-5d42f58382dc h1:nz0f7Sei/raE3NyWWu3Vi6YXd5JR3CiyEGvZ4SFsNco=
+github.com/tesserix/onboarding-service/apps/api v0.0.0-20261206191545-5d42f58382dc/go.mod h1:WXCF3qSZyKTGVxOkSHcn1MhBKZoh43q84gUotUAIEgc=
 github.com/tesserix/tesserix-operators v0.0.0-20261205035003-adcce9072cfd h1:f41D+15l/Qjqja3ihhptr3NvuxJRCHiVWU5QWIlenhY=
 github.com/tesserix/tesserix-operators v0.0.0-20261205035003-adcce9072cfd/go.mod h1:RBAnrbc/MwNRz7Gl2yFw1lFrN3beRj+XZwkdk2ly+tg=
 github.com/testcontainers/testcontainers-go v0.45.0 h1:ss9Stm9KDX6JLgGL4jr2fC5dwpabTbCBsRcGadBPR9k=

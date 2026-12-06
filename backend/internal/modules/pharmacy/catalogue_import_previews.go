@@ -154,10 +154,14 @@ func (h *catalogueImportHandlers) putPreview(c *gin.Context) {
 	}
 	digest := sha256.Sum256(encoded)
 	hash := hex.EncodeToString(digest[:])
+	commandKey := "catalogue-import-preview:" + p.TenantID + ":" + outlet.String() + ":" + id.String()
 	var origin catalogueImportBatch
 	var saved catalogueImportSourceState
 	var receipt *CatalogueImportPreview
 	err = h.transaction(c.Request.Context(), p, outlet, true, func(tx *gorm.DB) error {
+		if err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtextextended(?,0))`, commandKey).Error; err != nil {
+			return err
+		}
 		var err error
 		receipt, err = cataloguePreviewPrior(tx, p, outlet, batch, id, hash)
 		if err != nil || receipt != nil {
@@ -216,23 +220,15 @@ func (h *catalogueImportHandlers) putPreview(c *gin.Context) {
 	}
 	created := false
 	err = h.transaction(c.Request.Context(), p, outlet, true, func(tx *gorm.DB) error {
-		currentOrigin, current, err := cataloguePreviewSource(tx, p, outlet, batch, input, true)
-		if err != nil {
-			// A concurrent identical command can have advanced the preview revision.
-			if errors.Is(err, errCatalogueImportConflict) {
-				prior, priorErr := cataloguePreviewPrior(tx, p, outlet, batch, id, hash)
-				if priorErr != nil {
-					return priorErr
-				}
-				if prior != nil {
-					receipt = prior
-					return nil
-				}
-			}
+		if err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtextextended(?,0))`, commandKey).Error; err != nil {
 			return err
 		}
 		receipt, err = cataloguePreviewPrior(tx, p, outlet, batch, id, hash)
 		if err != nil || receipt != nil {
+			return err
+		}
+		currentOrigin, current, err := cataloguePreviewSource(tx, p, outlet, batch, input, true)
+		if err != nil {
 			return err
 		}
 		if currentOrigin.SHA256 != origin.SHA256 || current.SourceGeneration == nil || *current.SourceGeneration != *saved.SourceGeneration || *current.ReleasedGeneration != *saved.ReleasedGeneration {

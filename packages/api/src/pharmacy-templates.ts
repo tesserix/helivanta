@@ -112,27 +112,51 @@ export async function recordPharmacyTemplateRevision(
     return mismatch();
   return receipt;
 }
-export async function readPharmacyTemplateHistory(
+async function readTemplatePage(
   scope: PharmacyTemplateScope,
-  template: string,
+  path: string,
+  template: string | null,
   cursor: string | null = null,
   signal?: AbortSignal,
 ): Promise<Page<PharmacyTemplateRevision>> {
   const query = new URLSearchParams({ limit: "10" });
   if (cursor !== null) query.set("cursor", cursorSchema.parse(cursor));
   const page = historyPage.parse(
-    await accountScopedRequest(scope, `${root(scope, template)}?${query}`, requestSignal(signal)),
+    await accountScopedRequest(scope, `${path}?${query}`, requestSignal(signal)),
   );
-  for (const row of page.data) checked(scope, template, null, row);
+  for (const row of page.data) checked(scope, template ?? row.template_id, null, row);
   if (
-    new Set(page.data.map((row) => id(row.id))).size !== page.data.length ||
-    new Set(page.data.map((row) => row.version)).size !== page.data.length ||
+    new Set(page.data.map((row) => id(template === null ? row.template_id : row.id))).size !==
+      page.data.length ||
+    (template !== null && new Set(page.data.map((row) => row.version)).size !== page.data.length) ||
     page.page.has_more !== Boolean(page.page.next_cursor) ||
     (page.page.has_more && page.data.length === 0) ||
     (cursor !== null && page.page.next_cursor === cursor)
   )
     return mismatch();
   return page;
+}
+
+export async function readPharmacyTemplateHistory(
+  scope: PharmacyTemplateScope,
+  template: string,
+  cursor: string | null = null,
+  signal?: AbortSignal,
+) {
+  return readTemplatePage(scope, root(scope, template), template, cursor, signal);
+}
+export async function readPharmacyTemplateList(
+  scope: PharmacyTemplateScope,
+  cursor: string | null = null,
+  signal?: AbortSignal,
+) {
+  return readTemplatePage(
+    scope,
+    `${pharmacyRoot(scope)}/catalogue/templates`,
+    null,
+    cursor,
+    signal,
+  );
 }
 
 export {

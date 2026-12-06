@@ -92,6 +92,7 @@ func catalogueRoutes(g *platform.Router, deps platform.Deps) {
 	s.PUT("/catalogue/templates/:template/revisions/:command", PermCatalogueWrite, h.putCatalogueTemplateRevision)
 	s.GET("/catalogue/templates/:template/revisions/:command", PermCatalogueRead, h.getCatalogueTemplateRevision)
 	platform.ResourceListRoute(s, "/catalogue/templates/:template/revisions", PermCatalogueRead, 10, h.listCatalogueTemplateRevisions)
+	platform.ResourceListRoute(s, "/catalogue/templates", PermCatalogueRead, 10, h.listCatalogueTemplates)
 	s.PUT("/catalogue/products/:id/from-drugmaster", PermCatalogueWrite, h.importDrugProduct)
 	s.GET("/access", PermCatalogueRead, h.getAccess)
 	s.GET("/overview", PermCatalogueRead, h.getOverview)

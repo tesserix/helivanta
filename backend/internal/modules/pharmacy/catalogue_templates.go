@@ -35,6 +35,7 @@ type catalogueTemplateRecord struct {
 func (catalogueTemplateRecord) TableName() string { return "pharmacy_catalogue_template_revisions" }
 
 var errCatalogueTemplateConflict = errors.New("catalogue template revision conflict")
+var errCatalogueTemplateUnavailable = errors.New("template projection is unavailable")
 var errCatalogueTemplateBackdated = errors.New("template effective date must not precede the outlet current date")
 
 func catalogueTemplateScope(c *gin.Context) (authn.Principal, uuid.UUID, bool) {
@@ -68,16 +69,17 @@ func catalogueTemplateIDs(c *gin.Context) (uuid.UUID, uuid.UUID, bool) {
 	return id, command, true
 }
 
-type catalogueTemplateHistoryRow struct {
+type catalogueTemplateReceiptRow struct {
 	CatalogueTemplateRevision
 	recordedAt time.Time
+	pageID     uuid.UUID
 }
 
-func (r catalogueTemplateHistoryRow) PageKey() (time.Time, uuid.UUID) {
-	return r.recordedAt, r.ID
+func (r catalogueTemplateReceiptRow) PageKey() (time.Time, uuid.UUID) {
+	return r.recordedAt, r.pageID
 }
 
-func (h *catalogueHandlers) listCatalogueTemplateRevisions(c *gin.Context, params pagination.Params) ([]catalogueTemplateHistoryRow, error) {
+func (h *catalogueHandlers) listCatalogueTemplateRevisions(c *gin.Context, params pagination.Params) ([]catalogueTemplateReceiptRow, error) {
 	p, outlet, ok := catalogueTemplateScope(c)
 	if !ok {
 		return nil, nil
@@ -87,7 +89,7 @@ func (h *catalogueHandlers) listCatalogueTemplateRevisions(c *gin.Context, param
 		respond.NotFound(c, "catalogue template")
 		return nil, nil
 	}
-	var out []catalogueTemplateHistoryRow
+	var out []catalogueTemplateReceiptRow
 	err = h.transaction(c.Request.Context(), p, outlet, false, func(tx *gorm.DB) error {
 		scope := func(q *gorm.DB) *gorm.DB {
 			return q.Table("pharmacy_catalogue_template_revisions").Where("tenant_id=? AND outlet_id=? AND template_id=?", p.TenantID, outlet, id)
@@ -104,12 +106,13 @@ func (h *catalogueHandlers) listCatalogueTemplateRevisions(c *gin.Context, param
 		if err := tenantdb.ApplyKeyset(scope(tx), params).Select("id,created_at,snapshot").Find(&rows).Error; err != nil {
 			return err
 		}
-		out = make([]catalogueTemplateHistoryRow, len(rows))
+		out = make([]catalogueTemplateReceiptRow, len(rows))
 		for i, row := range rows {
 			if err := json.Unmarshal(row.Snapshot, &out[i].CatalogueTemplateRevision); err != nil {
 				return err
 			}
 			out[i].recordedAt = row.CreatedAt
+			out[i].pageID = row.ID
 		}
 		return nil
 	})
@@ -120,6 +123,10 @@ func (h *catalogueHandlers) listCatalogueTemplateRevisions(c *gin.Context, param
 }
 
 func catalogueTemplateError(c *gin.Context, err error) {
+	if errors.Is(err, errCatalogueTemplateUnavailable) {
+		respond.Error(c, 503, "template_unavailable", "Template configuration is temporarily unavailable.")
+		return
+	}
 	if errors.Is(err, errCatalogueTemplateBackdated) {
 		respond.BadRequest(c, err)
 		return
@@ -326,4 +333,59 @@ func (h *catalogueHandlers) withCatalogueTemplateSources(ctx context.Context, tx
 		}
 		return verifyReferences(frame, 0)
 	})
+}
+
+func (h *catalogueHandlers) listCatalogueTemplates(c *gin.Context, params pagination.Params) ([]catalogueTemplateReceiptRow, error) {
+	p, outlet, ok := catalogueTemplateScope(c)
+	if !ok {
+		return nil, nil
+	}
+	var out []catalogueTemplateReceiptRow
+	err := h.transaction(c.Request.Context(), p, outlet, false, func(tx *gorm.DB) error {
+		var heads []struct {
+			ID        uuid.UUID
+			Version   int64
+			CreatedAt time.Time
+		}
+		q := tx.Table("pharmacy_catalogue_template_heads").Where("tenant_id=? AND outlet_id=?", p.TenantID, outlet)
+		if err := tenantdb.ApplyKeyset(q, params).Select("id,version,created_at").Find(&heads).Error; err != nil {
+			return err
+		}
+		out = make([]catalogueTemplateReceiptRow, len(heads))
+		if len(heads) == 0 {
+			return nil
+		}
+		pairs := make([][]any, len(heads))
+		for i, head := range heads {
+			pairs[i] = []any{head.ID, head.Version}
+		}
+		var rows []catalogueTemplateRecord
+		if err := tx.Select("template_id,version,snapshot").Where("tenant_id=? AND outlet_id=?", p.TenantID, outlet).
+			Where("(template_id,version) IN ?", pairs).Limit(len(heads)).Find(&rows).Error; err != nil {
+			return err
+		}
+		if len(rows) != len(heads) {
+			return errCatalogueTemplateUnavailable
+		}
+		byTemplate := make(map[uuid.UUID]catalogueTemplateRecord, len(rows))
+		for _, row := range rows {
+			byTemplate[row.TemplateID] = row
+		}
+		for i, head := range heads {
+			row, exists := byTemplate[head.ID]
+			if !exists || row.Version != head.Version {
+				return errCatalogueTemplateUnavailable
+			}
+			if err := json.Unmarshal(row.Snapshot, &out[i].CatalogueTemplateRevision); err != nil {
+				return err
+			}
+			out[i].recordedAt = head.CreatedAt
+			out[i].pageID = head.ID
+		}
+		return nil
+	})
+	if err != nil {
+		catalogueTemplateError(c, err)
+	}
+	return out, nil
 }

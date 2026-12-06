@@ -21,7 +21,7 @@ existing behavior. It detects an unintended workspace switch; it never selects
 or authorizes a tenant, replaces membership checks or grants hospital access.
 Workload-only current-claim checks retain their separate contract.
 
-Catalogue template commands, exact-receipt recovery and revision history also
+Catalogue template commands, exact-receipt recovery, discovery and revision history also
 enforce an optional `X-Helivanta-Expected-Subject` account precondition. Empty,
 repeated, comma-joined or nonmatching values return `409 session_changed` before
 owner reads/effects. Omitting it preserves existing callers. It asserts the

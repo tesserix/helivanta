@@ -507,7 +507,6 @@ UI input omits the code; invalid input is not truncated or silently regenerated.
 New-head API/component/browser passing evidence remains pending; this is not an
 available or activated release capability.
 
-
 ### Retained template history
 
 `GET O/catalogue/templates/{template}/revisions` returns the original
@@ -532,3 +531,44 @@ Synthetic owner tests cover paging, receipt equality, source withdrawal,
 foreign/sibling denial, changed actor/template/outlet, invalid limits and grant
 revocation between pages. Qualified medicine/source/clinical policy remains
 unresolved and inactive (IN-PH-01/02/06); no legal rule is introduced.
+
+### Bounded discovery of requested configurations
+
+`GET O/catalogue/templates` returns the latest recorded canonical receipt for
+each template in `{data,page}`, default/maximum 10. These are requested
+administrative configurations, including retired/future requests; this endpoint
+does not evaluate approved clinical/effective policy. The existing ResourceList
+cursor binds actor, pharmacy/outlet and query. Each page holds current outlet
+read authority and the expected-account assertion. Source withdrawal preserves
+original configuration evidence rather than silently selecting a replacement.
+
+PharmaConnect owns both immutable history and a derived latest-version pointer.
+Migration 0083 adds the pointer with an exact tenant/outlet/template/version FK,
+forced outlet RLS, the four existing restrictive purpose policies and a stable
+creation-time/ID index. An invoker trigger maintains it in the same transaction
+as the existing history insert/audit, including older application writers.
+Rollback leaves no receipt, pointer or insertion audit. The pointer cannot be
+deleted, moved across scope, moved backwards or have its creation anchor changed.
+List reads retrieve at most limit+1 pointers and matching indexed source rows;
+missing source rows fail unavailable, never partial/empty success. Edits retain
+the original creation anchor, so an edited unseen template does not jump above
+a saved discovery cursor. Refreshing sees newly created templates.
+
+The migration verifies predecessor seals, retains the existing lock/statement
+bounds, and backfills existing source history under temporary policies restricted
+to the actual schema migration role. FORCE RLS is retained; these policies are
+created/dropped inside the same DDL transaction and never exposed to runtime
+sessions. Original-source triggers serialize mixed-version writes with migration
+DDL; latest pointers reference original receipts without copying a second master.
+All original source/recovery seals are checked before changes and re-established
+after the migration-owned policies have been removed. Startup failure rolls the
+migration back; no live imperative migration or source-policy activation is run.
+
+Acceptance covers populated upgrade with the production schema-owner shape,
+idempotent migration, no surviving backfill authority, older-writer continuity,
+stable paging across an intervening revision, same/cross-scope denial, pointer
+immutability and projection-failure/audit rollback with exact retry. Actual
+hosted PostgreSQL results and measured large-list plans remain pending. SDK tests
+cover discovery without manual IDs and refusal of duplicate/misbound templates.
+The feature remains unreleased; publication/effective-policy review and complete
+UI/consumer/supported-model acceptance remain open.

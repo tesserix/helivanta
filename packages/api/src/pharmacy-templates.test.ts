@@ -5,6 +5,7 @@ import {
   readPharmacyTemplateRevision,
   recordPharmacyTemplateRevision,
   readPharmacyTemplateHistory,
+  readPharmacyTemplateList,
 } from "./pharmacy-templates";
 vi.mock("./client", async (original) => ({
   ...(await original<typeof import("./client")>()),
@@ -185,4 +186,28 @@ it("accepts canonical generic intent without requiring a branded product", async
   };
   vi.mocked(apiFetch).mockResolvedValue(owner);
   expect(await recordPharmacyTemplateRevision(scope, template, command, generic)).toEqual(owner);
+});
+
+it("discovers latest configurations without manual IDs or assuming different templates share a version sequence", async () => {
+  const page = {
+    data: [receipt(), { ...receipt(), id: template, template_id: command }],
+    page: { has_more: false, next_cursor: null },
+  };
+  vi.mocked(apiFetch).mockResolvedValue(page);
+  expect(await readPharmacyTemplateList(scope)).toEqual(page);
+  expect(vi.mocked(apiFetch).mock.calls[0]![0]).toBe(
+    `/pharmacy/pharmacies/${scope.pharmacyId}/outlets/${scope.outletId}/catalogue/templates?limit=10`,
+  );
+});
+it("rejects duplicate templates or another outlet in a discovery page", async () => {
+  for (const rows of [
+    [receipt(), { ...receipt(), id: template }],
+    [{ ...receipt(), outlet_id: template }],
+  ]) {
+    vi.mocked(apiFetch).mockResolvedValue({
+      data: rows,
+      page: { has_more: false, next_cursor: null },
+    });
+    await expect(readPharmacyTemplateList(scope)).rejects.toThrow();
+  }
 });

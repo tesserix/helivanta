@@ -155,3 +155,32 @@ case covers all three route forms and checks that refused commands retain only
 the original revision; execution is pending hosted validation. No authorization
 is inferred from headers. Publication, effective-policy/list UI, qualified
 source/operating review and full domain acceptance remain open and unreleased.
+
+## Bounded discovery and same-transaction projection
+
+The server and client now discover latest requested configurations without
+manual UUID entry. Migration 0083 derives one latest-version pointer per template
+from immutable receipts and maintains it through the source insert trigger, so
+older writers and audit/projection failures remain atomic. Cursor anchors retain
+original creation time/ID while replies return latest original receipts.
+
+44 SDK/contract cases and SDK tsc --noEmit passed. Added real owner cases for
+stable paging under an intervening edit, scope/limit/cursor denial, immutable
+pointers, populated production-owner upgrade/idempotence, transient policy
+removal and synthetic projection-failure rollback/retry. These PostgreSQL cases
+are not executed locally; current-main hosted execution is pending. Generation,
+source-pin review and diff evidence is recorded at commit. Existing registered
+inventory is already awaiting hosted generation for history; the new route and
+migration require a fresh generated inventory as well. No list performance,
+clinical authority, publication or full-domain acceptance is claimed.
+
+Generated history inventory reconciliation: inspected job 146042140347; generator
+and check succeeded, followed by the expected committed-output comparison.
+Downloaded artifact 15983427755 from run 47636917259 and copied its canonical
+inventory/README (no manual hash or route construction). Dependent Staff
+inventory regeneration/check passes at 1386 surfaces/1222 unclassified. Release
+--check now names only the new collection route as unregistered. The collection
+route and migration 0083 still need current-main generated artifacts; this is
+not a final registry-parity or owner-behavior pass. The new migration tests also
+require rejection of preexisting source-policy drift without creating the head
+table or any backfill grant.

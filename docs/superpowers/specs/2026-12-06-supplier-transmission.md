@@ -67,8 +67,9 @@ No supplier HTTP request occurs in this transaction.
 The synthetic SKU is deliberately `TEST-` plus the uppercase original product UUID.
 It is a fixture mapping, not an approved distributor mapping or pack conversion.
 The internal preparation helper binds evidence; it does not establish current
-actor, trading-consent or configuration authority. There is no registered API,
-worker or transmission UI yet. Attempt/continuation/restart recovery remains unfinished. This checkpoint
+actor, trading-consent or configuration authority. The safe connection-choice GET is now registered (see the
+[HTTP contract](../../api/supplier-exchange.md)); configuration/transmission
+command APIs, worker and transmission UI remain unimplemented. Attempt/continuation/restart recovery remains unfinished. This checkpoint
 must not be merged as a working end-to-end supplier integration.
 
 Focused real-Postgres/NATS race tests cover source/actor preservation, wrong tenant
@@ -152,9 +153,9 @@ The supplier document keeps its original order/connection/buyer-epoch identity;
 private endpoint, credential and configuration-operator details stay local.
 
 Checking current authority and eligibility again before an actual external
-effect, configuration/transmission duties, private credential resolution and
+effect, hospital configuration/transmission duties, private credential resolution and
 durable attempt continuation remain required. The existing transport reference remains loopback-only; this
-configuration is not a production distributor adapter or a usable API.
+configuration is not a production distributor adapter or an end-to-end exchange.
 
 ## Candidate independent-source duties
 
@@ -163,8 +164,8 @@ reference reader, sender and configurator duties for supplier premises and
 independent pharmacy outlets. Each uses the existing current Staff/employer,
 exact operating-location, independent review and acknowledged assignment model.
 No existing duty gains these permissions and no assignment is created by the
-template migration. Hospital-owned pharmacy department templates and the actual
-reference operation admission handlers remain unfinished.
+template migration. Hospital-owned pharmacy department templates and configuration/transmission
+HTTP handlers remain unfinished.
 
 | Duty         | Permitted purpose                                                          | Explicitly excluded                                                     |
 | ------------ | -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -176,7 +177,8 @@ The owning Supply module declares `supply.supplier_connection.select`, `.read`
 and `.configure`, and `supply.supplier_transmission.read` and `.prepare`.
 The existing platform reconciler also declares coarse tenant-admin permission
 tuples; those tuples must never replace current exact-source duty admission.
-No reference route is registered by this checkpoint.
+The safe connection-choice GET now uses the select permission through current
+exact-source operating duty admission. Other reference routes remain unfinished.
 
 All six new duty templates are classified under the existing release-locked
 `supplier_collaboration` capability. Its value and release eligibility are
@@ -224,9 +226,10 @@ acceptance. It also refuses foreign or incomplete returned grants. That test is
 hosted validation work; its controlled adapter does not establish native IAM,
 Staff onboarding or real caller revocation acceptance.
 
-No HTTP route or worker calls this boundary yet. Current trading consent,
-licence/product eligibility, release policy, read audit and the final dispatch
-boundary remain separate obligations. A private connection read must use the
+The safe connection-choice GET calls this boundary and commits its source read
+audit before disclosure. No configuration/transmission command route or worker
+calls it yet. Current trading consent, licence/product eligibility, release
+policy and the final dispatch boundary remain separate obligations. A private connection read must use the
 configuration projection; a connection-choice response must exclude its private
 fields. Durable continuation must not reuse an expired browser principal.
 

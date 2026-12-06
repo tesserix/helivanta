@@ -273,6 +273,49 @@
         "name": "recorded_at",
         "type": "time"
       }
+    ],
+    "SupplierReferenceConnectionChoice": [
+      {
+        "name": "id",
+        "type": "uuid"
+      },
+      {
+        "name": "synthetic",
+        "type": "bool",
+        "required_true": "Synthetic supplier connection choices must be explicitly labelled."
+      },
+      {
+        "name": "profile",
+        "type": "string",
+        "enum": ["helivanta-synthetic-supplier.v1"]
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "min": 6,
+        "max": 100,
+        "pattern": "^TEST .+",
+        "no_ascii_controls": true
+      },
+      {
+        "name": "version",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "valid_from",
+        "type": "time"
+      },
+      {
+        "name": "expires_at",
+        "type": "time"
+      },
+      {
+        "name": "recorded_at",
+        "type": "time"
+      },
+      { "name": "observed_at", "type": "time" }
     ]
   }
 }

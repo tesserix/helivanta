@@ -78,6 +78,18 @@ type SupplierReferenceAcknowledgementEvidence struct {
 	RecordedAt               time.Time                        `json:"recorded_at"`
 }
 
+type SupplierReferenceConnectionChoice struct {
+	ID         uuid.UUID `json:"id"`
+	Synthetic  bool      `json:"synthetic"`
+	Profile    string    `json:"profile"`
+	Name       string    `json:"name"`
+	Version    int64     `json:"version"`
+	ValidFrom  time.Time `json:"valid_from"`
+	ExpiresAt  time.Time `json:"expires_at"`
+	RecordedAt time.Time `json:"recorded_at"`
+	ObservedAt time.Time `json:"observed_at"`
+}
+
 const ReferenceSupplierProfile = "helivanta-synthetic-supplier.v1"
 const ReferenceSupplierMaximumBytes = 65536
 const ReferenceSupplierMaximumLines = 100

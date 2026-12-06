@@ -13,6 +13,8 @@ on:
       - backend/internal/modules/iam/operating_templates_*.sql
       - backend/internal/modules/iam/operating_types_generated.go
       - backend/internal/modules/iam/module.go
+      - backend/internal/globalapi/supplier_reference_choices_test.go
+      - backend/internal/modules/supply/supplier_reference_choices*.go
       - backend/internal/modules/supply/supplier_reference_permissions.go
       - backend/internal/modules/supply/supplier_reference_authority*.go
       - backend/internal/modules/supply/supplier_exchange_*.go
@@ -29,6 +31,10 @@ on:
       - backend/internal/archtest/event_payload_test.go
       - backend/internal/modules/supply/contract/supplier_exchange_types_generated.go
       - packages/api/src/supplier-exchange-contract.ts
+      - packages/api/src/supplier-reference-connections*.ts
+      - packages/api/src/supplier-orders*.ts
+      - packages/api/src/supplier-fulfilment*.ts
+      - packages/api/src/index.ts
       - scripts/generate-supplier-exchange.mjs
       - scripts/lib/contract-codegen.mjs
       - scripts/lib/supplier-simulator*.mjs
@@ -60,7 +66,7 @@ jobs:
         with:
           node-version: "24"
           cache: pnpm
-      - run: pnpm --filter @helivanta/scripts... install --frozen-lockfile
+      - run: pnpm --filter @helivanta/scripts... --filter @helivanta/api... install --frozen-lockfile
       - name: Canonical reference models and script lint
         run: |
           node scripts/generate-supplier-exchange.mjs --check
@@ -73,10 +79,18 @@ jobs:
       - name: Go transport, owner persistence and actual Node interoperability
         working-directory: backend
         run: |
-          go test -race -count=1 -timeout=2m -run '^(TestReferenceSupplier|TestSupplierTransmission|TestSupplierReferenceTransmissionStorage|TestSupplierReferenceConnection|TestSupplierReferenceAdmission)' ./internal/modules/supply
+          go test -race -count=1 -timeout=2m -run '^(TestReferenceSupplier|TestSupplierTransmission|TestSupplierReferenceTransmissionStorage|TestSupplierReferenceConnection|TestSupplierReferenceAdmission|TestSupplierReferenceChoice)' ./internal/modules/supply
       - name: Architecture, schema ownership and payload privacy
         working-directory: backend
         run: go test -count=1 -timeout=5m ./internal/archtest
       - name: Append-only supplier duty migration and release classification
         working-directory: backend
         run: go test -count=1 -timeout=3m -run '^(TestSupplierReferenceTemplateMigration|TestOperatingTemplateRelease)' ./internal/modules/iam
+      - name: Connection choices through Global API and reviewed operating duty
+        working-directory: backend
+        run: go test -race -count=1 -timeout=3m -run '^TestSupplierReferenceChoiceAPIUsesReviewedOperatingDuty$' ./internal/globalapi
+      - name: Connection choice SDK and existing source order clients
+        run: |
+          pnpm --filter @helivanta/api exec vitest run src/supplier-reference-connections.test.ts src/supplier-orders.test.ts src/supplier-fulfilment.test.ts
+          pnpm --filter @helivanta/api type-check
+          pnpm --filter @helivanta/api exec eslint src/supplier-reference-connections.ts src/supplier-reference-connections.test.ts src/supplier-orders.ts src/index.ts

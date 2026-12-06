@@ -188,6 +188,7 @@ func (*Module) Routes(r *platform.Router, deps platform.Deps) {
 	registerStockRoutes(g, h)
 	registerStockQualityRoutes(g, h)
 	purchaseOrderRoutes(g, deps)
+	referenceSupplierRoutes(g, deps)
 	partnerShipmentRoutes(g, deps)
 	registerSupplierFulfilment(g, deps)
 	supplierResponseRoutes(g, deps)

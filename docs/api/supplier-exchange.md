@@ -1,0 +1,91 @@
+# Synthetic supplier exchange — unreleased
+
+Supply owns synthetic connection revisions, transmission intent and retained
+acknowledgement evidence. This candidate implements a loopback reference
+protocol, not a named distributor contract. It does not complete #490 or activate
+`supplier_collaboration`. The [transmission design](../superpowers/specs/2026-12-06-supplier-transmission.md)
+records the remaining configuration, command, dispatch, durable recovery and UI work.
+
+## Safe connection choices
+
+`GET /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections`
+
+Clients use the Global API at `/api/v1/supply/...`. The verified account and
+current exact-source `supply.supplier_connection.select` operating duty are
+required. Supported source products are independent supplier (`supply`) premises
+and independent pharmacy (`pharmacy`) outlets. Hospital/department scope is
+refused pending its distinct authority contract. Tenant administrator membership
+alone is insufficient. Reader, sender and configurator duties have separate
+purposes; this selection permission confers no configuration, sending, order
+acceptance, stock or financial authority.
+
+The route is classified under the existing release-locked
+`supplier_collaboration` capability. Registration does not establish deployed
+availability or authorize activation.
+
+The only accepted queries are `limit` (1–50, default 50) and `cursor`. Cursors
+are opaque, sealed to the authenticated actor and source path, and must be
+returned unchanged. Each response has `data` and `page` (`has_more`,
+`next_cursor`, null when exhausted). A successful empty page means no currently
+eligible connections; an unavailable source is an error, never an empty success.
+Responses use `Cache-Control: no-store`.
+
+Each data row uses canonical `SupplierReferenceConnectionChoice` from
+[`contracts/supplier-exchange.json`](../../contracts/supplier-exchange.json):
+
+| Field         | Meaning                                         |
+| ------------- | ----------------------------------------------- |
+| `id`          | Original source-bound connection UUID           |
+| `synthetic`   | Always `true`                                   |
+| `profile`     | Fixed synthetic reference profile               |
+| `name`        | TEST-labelled connection name                   |
+| `version`     | Selected immutable revision                     |
+| `valid_from`  | Inclusive effective instant                     |
+| `expires_at`  | Exclusive expiry instant                        |
+| `recorded_at` | Revision recording instant and pagination key   |
+| `observed_at` | Server instant at which eligibility was checked |
+
+Only a connection's latest revision can be eligible. A latest disabled,
+future-effective or expired revision hides that connection; an older active
+revision never becomes selectable again. Pagination orders by descending
+`recorded_at`, then `id`. This is a current view, not a snapshot held across
+requests. A selected revision is not a reservation: preparation and dispatch
+must independently recheck current eligibility and authority.
+
+Endpoint, credential reference, configuration operator, rationale, fingerprint
+and commercial order data are absent. Supply validates each retained record
+before projecting it; one corrupt record fails the page. A minimal source read
+audit must commit in the same guarded owner transaction before disclosure.
+Authority and audit failures fail closed.
+
+| Status | Contract                                                                   |
+| ------ | -------------------------------------------------------------------------- |
+| 200    | Bounded, audited page, including a genuine empty page                      |
+| 400    | Invalid/unknown query, limit, path or cursor/context binding               |
+| 401    | Missing authentication or revoked scoped credential                        |
+| 404    | Source missing, unsupported or current scoped duty denied; opaque response |
+| 409    | Expected account/subject context changed; reopen the workspace             |
+| 503    | Current authority, owner storage, audit or retained evidence unavailable   |
+
+The API package exports `listSupplierReferenceConnections`, validates both
+request bounds and the strict canonical response, propagates cancellation and
+expected-account headers, and rejects private extra fields, duplicate IDs,
+invalid continuation and ineffective observations. It preserves unavailable
+errors separately from empty results.
+
+## Evidence and remaining acceptance
+
+Hermetic Go tests cover safe projection, effective-time boundaries, denied and
+unauthenticated requests. SDK tests cover request context, strict responses and
+unavailable/empty distinction. Hosted owner tests exercise real PostgreSQL
+paging, immutable latest-revision behavior, source/tenant isolation and atomic
+read-audit refusal. A separate Global API test uses actual IAM, Workforce and
+OpenFGA owners for reviewed duty activation, revocation and authority outage.
+These hosted tests must pass on the exact proposed head before relying on them.
+Synthetic token fixtures and controlled owner tests do not establish browser
+Staff sign-in, production vendor compatibility or the complete workflow.
+
+Private configuration APIs, transmission preparation/read APIs, current dispatch
+eligibility, private credential resolution, durable attempts/restart recovery,
+hospital duties and UI remain unfinished. Acknowledgement never approves an
+order, moves stock, creates receiving evidence or completes finance.

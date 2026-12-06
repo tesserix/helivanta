@@ -178,3 +178,38 @@ export const SupplierReferenceAcknowledgementEvidenceContract = z
 export type SupplierReferenceAcknowledgementEvidence = z.infer<
   typeof SupplierReferenceAcknowledgementEvidenceContract
 >;
+
+export const SupplierReferenceConnectionChoiceContract = z
+  .object({
+    id: identifier,
+    synthetic: z
+      .boolean()
+      .refine(
+        (value) => value === true,
+        "Synthetic supplier connection choices must be explicitly labelled.",
+      ),
+    profile: z.enum(["helivanta-synthetic-supplier.v1"]),
+    name: z
+      .string()
+      .min(6)
+      .max(100, "Use at most 100 characters.")
+      .regex(new RegExp("^TEST .+", "u"), "Use a valid identifier.")
+      .refine(
+        (value) =>
+          [...value].every((char) => {
+            const code = char.charCodeAt(0);
+            return code >= 32 && code !== 127;
+          }),
+        "Remove control characters.",
+      )
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    version: z.number().int().min(1).max(9007199254740991),
+    valid_from: z.string().datetime({ offset: true }),
+    expires_at: z.string().datetime({ offset: true }),
+    recorded_at: z.string().datetime({ offset: true }),
+    observed_at: z.string().datetime({ offset: true }),
+  })
+  .strict();
+export type SupplierReferenceConnectionChoice = z.infer<
+  typeof SupplierReferenceConnectionChoiceContract
+>;

@@ -70,6 +70,15 @@ var eventPayloadPHIAllowlist = map[string]string{
 // are plain `string` fields, so the distinction is recorded here
 // instead of inferred.
 var eventPayloadReviewedNonPHI = map[string]string{
+	"supply.SupplierReferenceConnectionChoice.ObservedAt":                 "server observation of source configuration eligibility; not a clinical timestamp; current source duty and read audit remain required; no event is registered",
+	"supply.SupplierReferenceConnectionChoice.ID":                         "opaque synthetic source connection identifier; no person or clinical state; the source-scoped choice API requires current duty and read audit; no event is registered",
+	"supply.SupplierReferenceConnectionChoice.Synthetic":                  "required synthetic-mode marker; no person or clinical data; the source-scoped choice API requires current duty and read audit; no event is registered",
+	"supply.SupplierReferenceConnectionChoice.Profile":                    "fixed synthetic protocol profile; no credential or patient data; the source-scoped choice API requires current duty and read audit; no event is registered",
+	"supply.SupplierReferenceConnectionChoice.Name":                       "TEST-labelled commercial counterparty display name; not a patient or Staff name by contract; the source-scoped choice API requires current duty and read audit; no event is registered",
+	"supply.SupplierReferenceConnectionChoice.Version":                    "source-owned connection revision for stale-selection refusal; the source-scoped choice API requires current duty and read audit; no event is registered",
+	"supply.SupplierReferenceConnectionChoice.ValidFrom":                  "configuration effective boundary; not a clinical timestamp; the source-scoped choice API requires current duty and read audit; no event is registered",
+	"supply.SupplierReferenceConnectionChoice.ExpiresAt":                  "configuration expiry boundary; not a clinical timestamp; the source-scoped choice API requires current duty and read audit; no event is registered",
+	"supply.SupplierReferenceConnectionChoice.RecordedAt":                 "configuration revision observation used for bounded paging; not a clinical timestamp; the source-scoped choice API requires current duty and read audit; no event is registered",
 	"supply.SupplierReferenceTransmissionInput.ExpectedConnectionVersion": "expected source-owned synthetic connection revision for concurrency; no patient, credential or clinical authority",
 	"supply.SupplierReferenceTransmission.ConnectionVersion":              "frozen source-owned connection revision; integrity metadata, not a patient or clinical state",
 	"supply.SupplierReferenceTransmission.ConnectionSha256":               "owner-local integrity commitment to the selected private connection configuration; no raw endpoint, credential, operator or rationale is disclosed to the supplier",

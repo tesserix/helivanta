@@ -775,3 +775,31 @@ record attributable audit, validate the original source byte/expansion limits,
 and hold content until a fresh complete clean malware scan. The existing
 PNG/JPEG evidence policy remains unchanged; it does not admit CSV/XLSX. These
 storage keys alone expose no upload endpoint and grant no file release authority.
+
+### Catalogue source scan admission for #619
+
+CSV/XLSX source quarantine processing has a dedicated storage admission method,
+restricted to the `pharmacy_outlet/catalogue_import` namespace and those two exact
+media types. The owning PharmaConnect processor must supply its bounded source
+inspector; absence or refusal fails closed. Storage independently caps sources at
+5 MiB, reads the exact immutable generation and CRC, and requires a complete clean
+malware verdict with current scanner definitions before minting sealed promotion
+proof. Validation diagnostics do not become public scanner errors. Promotion keeps
+the existing exact source generation/hash, create-only destination and immutable
+copy reconciliation. The original image-scanning entry point refuses catalogue
+sources, and the source method cannot change licence/clinical evidence policy.
+
+The owner inspector parses bounded CSV syntax and validates XLSX container and
+worksheet geometry without selecting a sheet. Workbook sheet choice, selected
+cell/header validation and all row concerns remain a separate mapping/staging gate.
+Neither a clean scan nor container admission approves medicine identity, formula
+values, price/tax, unit conversion, classification or import commit. A formula
+concern remains unresolved after file admission. No original source bytes or
+protected error text enter an event, log or command receipt.
+
+This storage/protocol boundary is verified with controlled GCS HTTP and scanner
+protocol fixtures. It is not a real-cloud upload, real-malware scanner, uploaded
+batch endpoint or supported-model browser acceptance. The eventual worker must
+still recheck current batch state, source generation and applicable owner authority
+in its guarded commit, publish through the transactional outbox, and expose honest
+pending/rejected/unavailable states and original-command recovery.

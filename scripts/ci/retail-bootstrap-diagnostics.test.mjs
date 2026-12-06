@@ -244,3 +244,78 @@ test("staff setup metadata publishes no supplied private fields", async () => {
   });
   assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
 });
+
+test("signup recovery checkpoints retain only bounded phases, view classes and response categories", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const events = [
+    { case: "signup_loss", kind: "source", sourceMatch: true },
+    { case: "signup_loss", kind: "phase", phase: "started" },
+    { case: "signup_loss", kind: "phase", phase: "outlet_opened" },
+    { case: "signup_loss", kind: "response", stage: "outlet_write", method: "PUT", status: 503 },
+    { case: "signup_loss", kind: "phase", phase: "failed", views: ["outlet_form", "dashboard"] },
+    { case: "email_proof_loss", kind: "source", sourceMatch: true },
+    { case: "email_proof_loss", kind: "phase", phase: "ordinary_credentials_submitted" },
+    { case: "email_proof_loss", kind: "phase", phase: "failed", views: ["credentials"] },
+    { case: "signup_loss", kind: "phase", phase: "PRIVATE" },
+    { case: "signup_loss", kind: "phase", phase: "completed", secret: "PRIVATE" },
+    { case: "PRIVATE", kind: "phase", phase: "started" },
+  ];
+  const report = summarizeEvidence(
+    events.map((e) => `HELIVANTA_SIGNUP_RECOVERY ${JSON.stringify(e)}`).join("\n"),
+  );
+  assert.deepEqual(report.signupRecovery, [
+    {
+      case: "signup_loss",
+      sourceMatch: true,
+      phases: ["started", "outlet_opened", "failed"],
+      responses: [{ stage: "outlet_write", method: "PUT", status: 503 }],
+      views: ["outlet_form", "dashboard"],
+    },
+    {
+      case: "email_proof_loss",
+      sourceMatch: true,
+      phases: ["ordinary_credentials_submitted", "failed"],
+      responses: [],
+      views: ["credentials"],
+    },
+  ]);
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+});
+
+test("signup diagnostics do not hide a source mismatch or grow with repeated polling", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const events = [
+    { case: "signup_loss", kind: "source", sourceMatch: false },
+    { case: "signup_loss", kind: "source", sourceMatch: true },
+    ...Array(100).fill({
+      case: "signup_loss",
+      kind: "response",
+      stage: "session_permissions",
+      method: "GET",
+      status: 200,
+    }),
+    {
+      case: "signup_loss",
+      kind: "response",
+      stage: "session_permissions",
+      method: "GET",
+      status: 401,
+    },
+    { case: "signup_loss", kind: "response", stage: "PRIVATE", method: "GET", status: 200 },
+    { case: "signup_loss", kind: "response", stage: "signup", method: "POST", status: 999 },
+    { case: "signup_loss", kind: "phase", phase: "failed", views: ["PRIVATE"] },
+  ];
+  const report = summarizeEvidence(
+    events.map((e) => `HELIVANTA_SIGNUP_RECOVERY ${JSON.stringify(e)}`).join("\n"),
+  );
+  assert.deepEqual(report.signupRecovery, [
+    {
+      case: "signup_loss",
+      sourceMatch: false,
+      phases: [],
+      responses: [{ stage: "session_permissions", method: "GET", status: 401 }],
+      views: [],
+    },
+  ]);
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+});

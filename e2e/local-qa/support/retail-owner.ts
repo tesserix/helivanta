@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { generateTOTP } from "../../tests/support/totp";
 import { signOut } from "../../tests/support/sign-out";
+import { nativeSignupPhase } from "./native-signup-diagnostic";
 
 export async function startNativeRetailSignup(page: Page) {
   await page.context().route("**/*", (route) => {
@@ -86,6 +87,7 @@ export async function completeNativeRetailOutlet(
   );
   await page.getByRole("button", { name: "Set password", exact: true }).click();
   expect((await proof).status()).toBe(200);
+  await nativeSignupPhase(page, "email_proved");
   return finishNativeRetailOutlet(page, { email, password });
 }
 
@@ -97,6 +99,7 @@ export async function finishNativeRetailOutlet(
   await page
     .getByRole("button", { name: "Authenticator app", exact: true })
     .click({ timeout: 120_000 });
+  await nativeSignupPhase(page, "mfa_setup");
   const secret = (
     await page.getByLabel("Authenticator setup key", { exact: true }).textContent()
   )?.trim();
@@ -104,7 +107,9 @@ export async function finishNativeRetailOutlet(
     throw new Error("Native MFA enrollment key unavailable");
   const enrolledCounter = Math.floor(Date.now() / 30_000);
   await enterCode(page, "Confirmation code", secret);
+  await nativeSignupPhase(page, "mfa_added");
   await expect(page).toHaveURL(/\/dashboard$/, { timeout: 60_000 });
+  await nativeSignupPhase(page, "dashboard");
   let tenant = expectedTenant;
   if (tenant === undefined) {
     const ready = await (await page.request.get("/api/v1/auth/signup")).json();
@@ -113,6 +118,7 @@ export async function finishNativeRetailOutlet(
     tenant = ready.tenantId as string;
   }
   await assertRetailSession(page, tenant);
+  await nativeSignupPhase(page, "scope_verified");
   await expect(page.getByRole("link", { name: "Hospital overview", exact: true })).toHaveCount(0);
 
   await page.getByRole("link").filter({ hasText: "Add details" }).click();
@@ -133,6 +139,7 @@ export async function finishNativeRetailOutlet(
   );
   await page.getByRole("button", { name: "Save details", exact: true }).click();
   expect((await profileSave).status()).toBe(200);
+  await nativeSignupPhase(page, "profile_saved");
   const profilePath = new URL(page.url()).pathname;
   await page.reload();
   await expect(page.getByText("TEST QA Premises, 1 Local Test Road", { exact: true })).toHaveCount(
@@ -141,12 +148,14 @@ export async function finishNativeRetailOutlet(
 
   await page.getByRole("link", { name: "Outlets & access", exact: true }).click();
   await page.getByRole("button", { name: "Register outlet", exact: true }).click();
+  await nativeSignupPhase(page, "outlet_opened");
   await page.getByLabel("Outlet code", { exact: true }).fill("TEST-MAIN");
   await page.getByLabel("Outlet name", { exact: true }).fill("TEST Main Retail Outlet");
   await expect(page.getByLabel("IANA time zone", { exact: true })).toHaveValue("Asia/Kolkata");
   const outletSave = page.waitForResponse(
     (r) => r.request().method() === "PUT" && new URL(r.url()).pathname.includes("/outlets/"),
   );
+  await nativeSignupPhase(page, "outlet_submitted");
   await page
     .locator("form")
     .filter({ has: page.getByLabel("Outlet code", { exact: true }) })
@@ -154,6 +163,7 @@ export async function finishNativeRetailOutlet(
     .click();
   const createdOutlet = await outletSave;
   expect(createdOutlet.status()).toBe(200);
+  await nativeSignupPhase(page, "outlet_saved");
   const readinessPath = new URL(createdOutlet.url()).pathname + "/operating-readiness";
   const expectedAccount = {
     "X-Helivanta-Expected-Tenant": tenant,
@@ -204,6 +214,7 @@ export async function finishNativeRetailOutlet(
       .filter({ hasText: "Professional authority is not verified by this checklist." }),
   ).toBeVisible();
 
+  await nativeSignupPhase(page, "completed");
   return {
     scope: {
       tenant: tenant as string,

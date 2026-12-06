@@ -280,3 +280,25 @@ context against the original owner binding. Product authorization is unchanged.
 not executed at this checkpoint; no application fix is claimed. The forthcoming
 hosted run must regress both reviewers, licence race/restart and signup A alongside
 B with zero case retries. Cases C–F and the whole-domain matrix remain open.
+
+
+## fb33de9b native continuation: signup assertions fail
+
+[Run 47704784028](https://github.com/tesserix/helivanta/actions/runs/47704784028)
+on `fb33de9bfc12a52bbd3be55545a838fdfe012783` passes runtime setup, both
+native reviewer regressions and licence race/committed-loss/restart. Candidate
+revision labels match across all four services; licence responses remain 200/409
+and retain the approved original decision. Signup recovery fails with two browser
+assertion timeouts. The public artifact contains coordinates/error classes, not
+controls/page state sufficient to establish a product cause. Neither signup A nor
+new B is accepted on this run; earlier 744974c6 A evidence remains recorded above.
+No assertion, identity/MFA requirement or timeout is relaxed.
+
+The next candidate adds source-byte matching for the actual three signup test
+files, allowlisted workflow checkpoints, static UI-state classes and method/status
+categories. It retains no URLs, headers, cookies, credentials, emails, code/secret,
+page text or form values. The sanitizer rejects unknown fields and keeps summaries
+bounded across repeated polling. Both source-match failure and earlier failed
+phases survive later checkpoints. The two new sanitizer tests first failed on
+missing metadata before implementation. The next native run is diagnostic evidence,
+not a claim of signup recovery success or a preemptive application fix.

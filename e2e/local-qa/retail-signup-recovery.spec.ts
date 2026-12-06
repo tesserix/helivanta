@@ -8,7 +8,19 @@ import {
   startNativeRetailSignup,
 } from "./support/retail-owner";
 
+import { nativeSignupPhase, observeNativeSignup } from "./support/native-signup-diagnostic";
 const origin = "http://helivanta.localhost:4301";
+const observers = new WeakMap<Page, () => void>();
+test.beforeEach(async ({ page }) => {
+  const observer = observeNativeSignup(page);
+  observers.set(page, observer.stop);
+  expect(observer.sourceMatch).toBe(true);
+  await nativeSignupPhase(page, "started");
+});
+test.afterEach(async ({ page }, info) => {
+  if (info.status !== info.expectedStatus) await nativeSignupPhase(page, "failed");
+  observers.get(page)?.();
+});
 
 async function receiptBinding(page: Page) {
   const cookie = (await page.context().cookies(origin)).find(
@@ -74,6 +86,7 @@ test("RET01-02A: a lost committed signup response recovers the original retail w
     const result = await outcome;
     expect(result.status).toBe(202);
     expect(["provisioning", "email_action_required"]).toContain(result.state);
+    await nativeSignupPhase(page, "signup_commit_lost");
     await dropped;
     expect(await receiptBinding(page)).toBe(originalBinding);
   } finally {
@@ -85,6 +98,7 @@ test("RET01-02A: a lost committed signup response recovers the original retail w
   const recovered = await page.request.get("/api/v1/auth/signup");
   expect(recovered.status()).toBe(200);
   expect((await recovered.json()).state).toBe("email_action_required");
+  await nativeSignupPhase(page, "signup_recovered");
   await page.screenshot({ path: testInfo.outputPath("recovered-original-signup.png") });
 
   const unproved = await browser.newContext({ baseURL: origin });
@@ -181,16 +195,19 @@ test("RET01-02B: a lost committed email proof recovers through ordinary native s
     );
     await page.getByRole("button", { name: "Set password", exact: true }).click();
     expect(await outcome).toBe(200);
+    await nativeSignupPhase(page, "email_proof_lost");
     await dropped;
     expect(await receiptBinding(page)).toBe(originalBinding);
   } finally {
     await page.unroute("**/api/v1/auth/signup/verify-email", loseProof);
   }
   // The browser receives neither the rotated receipt nor any parked setup session.
+  await nativeSignupPhase(page, "ordinary_signin_started");
   await page.goto("/login");
   await page.getByLabel("Email or username", { exact: true }).fill(applicant.email);
   await page.getByLabel("Password", { exact: true }).fill(applicant.password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await nativeSignupPhase(page, "ordinary_credentials_submitted");
   const { scope } = await finishNativeRetailOutlet(page, applicant, originalTenant);
   expect(scope.tenant).toBe(originalTenant);
   expect(scope.subject).toBe(owner);

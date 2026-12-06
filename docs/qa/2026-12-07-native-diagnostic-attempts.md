@@ -436,3 +436,27 @@ timeouts, assertions and zero retries are unchanged. D password and E remain ope
 Import owner run47715140415 on789257dd completed successfully after the one-line
 JSON numeric-type correction; actual job logs and remaining migration approval
 are still required before accepting/merging the Domain02 candidates.
+
+## Executed native result4597c813 and ordinary-signin observation
+
+Run47713834820 finished failed at signup recovery. Its runtime stamps all match
+4597c813. Reviewer regression passed; licence review race retained200/409 with
+the original decision after API/gateway restart. The public browser projection
+records A through completed, with200 proof/IAM/profile/outlet/readiness and native
+MFA/dashboard/scope phases. B records a committed lost email proof, unchanged
+browser binding and ordinary credential submission, then times out on the MFA
+choice: visible state remains credentials, at retail-owner.ts:101 and the B caller.
+This is not a loader/cache failure. B and the full matrix remain unaccepted.
+Downloaded allowlisted evidence is in
+`/private/tmp/helivanta-native-47713834820-evidence/`; canonical run/artifact IDs
+are47713834820/16015705719. The artifact reports cleanup incomplete, so no claim
+of full acceptance or cleanup recovery follows from this run.
+
+The observer previously categorized provider POSTs but omitted Helivanta's own
+login-password/request APIs. Added only their static stage/method/status labels:
+no auth request IDs, credentials, headers, response bodies or error prose. The
+existing projection regression first failed on absent categories and now accepts
+only matching methods and exact event shapes; an otherwise valid event with
+private error text remains rejected. The application and signup assertions are
+unchanged. Next native execution must reveal whether ordinary sign-in refused,
+failed a dependency, or returned an accepted200 the UI could not advance from.

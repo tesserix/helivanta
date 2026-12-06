@@ -65,6 +65,9 @@ function responseStage(response: Response) {
     return method === "POST" ? "signup" : method === "GET" ? "signup_status" : null;
   if (path === "/api/v1/auth/signup/verify-email" && method === "POST") return "email_proof";
   if (path === "/api/v1/auth/signup/password" && method === "POST") return "password_proof";
+  if (path === "/api/v1/auth/login/password" && method === "POST") return "login_password";
+  if (/^\/api\/v1\/auth\/login\/request\/[^/]+$/.test(path) && method === "GET")
+    return "login_request";
   if (path === "/api/v1/iam/me/permissions" && method === "GET") return "session_permissions";
   if (path === "/api/v1/pharmacy/pharmacies/current" && method === "GET")
     return "workspace_current";

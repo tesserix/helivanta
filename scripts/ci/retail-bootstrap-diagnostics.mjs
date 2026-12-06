@@ -255,6 +255,8 @@ const signupMethods = {
   outlet_write: "PUT",
   outlet_readiness: "GET",
   native_form: "POST",
+  login_request: "GET",
+  login_password: "POST",
 };
 function signupRecoveryDiagnostics(text) {
   const cases = new Map();

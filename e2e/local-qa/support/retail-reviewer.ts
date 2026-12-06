@@ -1,3 +1,4 @@
+import { nativeStaffRecipientLink } from "./native-staff-recipient-link";
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
@@ -74,9 +75,7 @@ export function retailReviewerFixture(options: ReviewerOptions) {
             );
             if (!response.ok()) continue;
             const body = await response.json();
-            result = body.Text?.match(
-              /http:\/\/helivanta\.localhost:4301\/staff\/accept#[^\s<>]+/,
-            )?.[0];
+            result = nativeStaffRecipientLink(body.Text);
             if (result) return true;
           }
           return false;

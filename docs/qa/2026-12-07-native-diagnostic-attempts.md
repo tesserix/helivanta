@@ -31,3 +31,42 @@ reported one remaining gofmt issue in csv_test.go. The installed Go version is
 redundant byte-slice literal type. Applied that true one-line formatting correction
 with gofmt -s, preserving the test bytes and assertion. Hosted lint remains the
 verification gate; no cache problem is inferred from this formatter diagnostic.
+
+## Located Staff invitation mismatch
+
+Run [47673631033](https://github.com/tesserix/helivanta/actions/runs/47673631033)
+confirmed the new collector retains all three browser attempts. Reviewer and
+licence setup both stopped at `support/retail-reviewer.ts:86` (recipientLink's
+Mailpit poll), called at line 242. Signup recovery passed for the third time.
+The published coordinates reveal no invitation ticket or provider code.
+
+Inspected the exact pinned identity-owner source at
+`onboarding-service/apps/api` revision `6efe75c7cc57`. Its `signupmail.SendStaff`
+constructs `https://helivanta.app/staff/accept#...`; the isolated local SMTP transport
+retains that text. Our local reader only matched the localhost origin, explaining
+why a normal Staff delivery could not be consumed by either native suite.
+
+The isolated QA reader now accepts only that exact production origin or the exact
+local origin, requires the Staff acceptance path and fragment, and rejects userinfo,
+query parameters, other ports/hosts/paths and unbounded/absent mail text. It routes
+the known link to the local UI while preserving the issued fragment byte-for-byte.
+Native ticket/code verification, password setup, ordinary enrollment, MFA, reviewer
+appointment and authorization assertions still execute through their existing paths.
+No provider proof is manufactured, decoded/re-encoded or logged; no production mail
+code, policy, dependency pin, role or permission was changed.
+
+The new unit test first failed on the missing adapter. All three adapter tests and
+22 existing evidence/diagnostic tests then passed on Node 24. Ran Prettier and git
+diff --check. Local root and package-scoped tsc/lint attempts could not execute
+because this checkout has no installed e2e tooling; the hosted workflow's existing
+candidate TypeScript/lint step remains required. No local app/database/container or
+Go build/test was started. Native reviewer/licence acceptance remains unverified
+until a completed retry proves its assertions.
+
+Release [47674313726](https://github.com/tesserix/helivanta/actions/runs/47674313726)
+advanced `8c7fe101`. Warehouse discovery found freight
+`ecd41dff94544dd2d654593c74763d071f9e9f90`; all API, Global API and Shell images now
+reference `8c7fe101`, each with desired/updated/ready/available 2. Kargo reports
+Healthy/Ready/Verified and the migration job succeeded. This release contains no
+candidate `0084_pharmacy_catalogue_import_batches` migration, which stays only on
+the separate durable import development branch.

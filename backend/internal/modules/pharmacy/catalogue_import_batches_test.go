@@ -34,6 +34,12 @@ func catalogueImportBody(file string) string {
 
 func catalogueImportHarness(t *testing.T) (*gin.Engine, *tenantdb.DB) {
 	t.Helper()
+	r, db, _ := catalogueImportSourceHarness(t)
+	return r, db
+}
+
+func catalogueImportSourceHarness(t *testing.T) (*gin.Engine, *tenantdb.DB, *testinfra.GCSProtocol) {
+	t.Helper()
 	cloud := testinfra.NewGCSProtocol(t)
 	files, err := attachments.NewGCS(cloud.Client, cloud.Quarantine, cloud.Released)
 	require.NoError(t, err)
@@ -46,7 +52,7 @@ func catalogueImportHarness(t *testing.T) (*gin.Engine, *tenantdb.DB) {
 	seedPharmacyOutlet(t, r)
 	grantCatalogue(t, r, "user-editor", "editor")
 	grantCatalogue(t, r, "user-reader", "reader")
-	return r, db
+	return r, db, cloud
 }
 
 func TestCatalogueImportSourceIntentRecoversTheOriginalWithoutAnotherSource(t *testing.T) {

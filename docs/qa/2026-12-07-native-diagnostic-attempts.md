@@ -172,3 +172,291 @@ instruction before the Tally handler runs. Align the expected text with that
 actual shared contract; retain 409, error-code, no-created-map, no-preview-binding
 and subsequent valid-session assertions. Focused hosted tax/ledger validation
 remains required. No live finance action or local Go test was performed.
+
+## Recipient routing verified; next native failures
+
+Native run 47690558911 on dd264c3d completed runtime startup and advanced beyond
+the former Staff setup 404. Both later reviewer journeys still failed; signup
+lost-response recovery passed. Sanitized browser source coordinates identify the
+shared seeded picker at retail-reviewer.spec.ts:668 and the expected-tenant race
+assertion at retail-licence-recovery.spec.ts:208. No raw browser logs, recipient
+proofs, sessions or identity values were exported.
+
+Tracing the latter reveals `reviewPharmacyLicence` sent neither expected-account
+header. New SDK and UI assertions reproduced the missing header. The command now
+requires PharmacyActorScope, validates the expected account before a request and
+uses the shared pharmacyActorHeaders helper. The licence UI supplies its explicit
+current subject. This preserves backend tenant/outlet authorization and the native
+race assertions. Ten SDK tests and six licence-panel tests pass after the fix;
+API, Shell and E2E no-emit typechecks, changed API/Shell ESLint and full E2E lint
+passed. The first attempted root ESLint invocation was unavailable; reran through
+the E2E package's installed lint command. No local application/build was started.
+
+The seeded picker expected `TEST Retail Integration`, a name never created by
+its setup. It now creates an explicitly synthetic independent organization and
+employer through the signed-in account's ordinary scoped Global API endpoints,
+selects that exact verified name, and checks that account identity and permissions
+remain unchanged. It does not submit an appointment. The fixed fixture and native
+race still require hosted execution. Neither this correction nor a partial native
+run closes the full Domain 01 acceptance matrix.
+
+## Current-account race passes; scoped discovery fixture correction
+
+Hosted native run 47694316384 on e6a649fc proves the licence race/restart journey:
+review responses 200/409, the same retained decision after API/Global API restart,
+and exact candidate revision labels. Signup recovery also passes. Reviewer
+regression remains failed; the sanitized source coordinate is now
+retail-reviewer.spec.ts:689 (disabled Pharmacy picker). Both organization and
+employer registration completed before that line.
+
+The list handler explicitly requires a Workforce access row. Employer registration
+in `establishments.go` creates the establishment but does not grant directory
+access. Correct the seeded fixture through its ordinary scoped access endpoint:
+first prove the new employer is undiscoverable, grant the current test account
+reader access to that one synthetic employer, verify the bounded discovery page,
+and then exercise the picker. Remove the temporary reader grant in `finally` and
+verify it is undiscoverable again. No IAM role, release flag, backend access policy
+or reviewer appointment is changed. E2E no-emit typecheck and full E2E lint pass;
+the next hosted run must prove this fixture correction and complete cleanup.
+
+Read-only production verification confirms e6a649fc on API, Global API and Shell,
+all with 2 updated/ready/available replicas and observed generations matching.
+Kargo is Healthy/Ready/Verified. Migration 0084 remains outside production pending
+its explicit named approval.
+
+## Complete native continuation on main 744974c6
+
+[Hosted run 47697841281](https://github.com/tesserix/helivanta/actions/runs/47697841281)
+passed on `744974c689437d25ea5f2426f4bda23f2f04d3f1`: both native
+reviewer regressions, licence competing decisions/committed-response loss/restart,
+and signup committed-response-loss recovery. Cleanup is verified. This is one
+attempt with zero case retries. All four runtime service source labels match the
+candidate. The workflow's startup, lint, no-emit typechecks and policy checks pass.
+No local build, application, database or container runtime was started for this
+continuation. Execution used the isolated hosted native profile.
+
+The licence responses are 200/409 and the same approved decision survives actual
+API/Global API restart. API assertions compare actor, reason, time and original
+private evidence bytes; current professional source remains explicitly unknown.
+The three sanitized screenshots were visually inspected: the maker shows clean
+scan/independent review required; both reviewers show the original approved TEST
+licence after restart. Some retained actor/reason fields are below the visible
+card, so screenshot-only evidence does not establish those exact values.
+
+Retained [result and runtime revisions](retail01/licence-recovery-20261207/result.json):
+
+- [Maker clean evidence](retail01/licence-recovery-20261207/maker-clean-evidence-and-independent-review-required.png)
+- [Reviewer one after restart](retail01/licence-recovery-20261207/reviewer-1-original-decision-after-restart.png)
+- [Reviewer two after restart](retail01/licence-recovery-20261207/reviewer-2-original-decision-after-restart.png)
+
+Commands observed in this continuation: `gh run view 47697841281 --repo
+ tesserix/helivanta --json conclusion,headSha`, hosted artifact download and
+sanitized result inspection. Earlier failed attempts and corrections remain
+above. Signed-image run 47697841504 also passes for this revision. Main CI
+47697841535 is still running and production release 47698646735 remains queued;
+this record does not claim the candidate is deployed or all required checks pass.
+Story #2058 stays open until its remaining acceptance gates are satisfied.
+Signup #2071 case A passes; B–F and the wider #2011/Domain 01 matrix remain open.
+Synthetic scanner/storage/native infrastructure is not statutory verification or
+production integration evidence. Domain 02 migration 0084 remains unapproved.
+
+## Native email-proof response-loss candidate (#2071 B)
+
+The next case independently drops the real successful `/verify-email` response,
+including its rotated receipt and parked setup session. It checks the unchanged
+original browser receipt, then uses ordinary unscoped `/login`, the applicant's
+known native password and personal MFA enrollment. It does not install intercepted
+cookies, session state or a consumed code. The legitimate original delivery's
+owner ID is retained only for comparison with current IAM/workspace and the
+normal UI-created outlet/readiness result, never passed as browser authority.
+Exactly one initial signup/proof and zero `/new` requests are required.
+
+The existing personal MFA/business profile/outlet helper is shared after proof
+completion. Existing callers still verify their actual ready signup receipt;
+the response-loss case compares ordinary current IAM plus pharmacy workspace
+context against the original owner binding. Product authorization is unchanged.
+
+`pnpm --dir e2e exec tsc --noEmit` and `pnpm --dir e2e lint` pass. Native B has
+not executed at this checkpoint; no application fix is claimed. The forthcoming
+hosted run must regress both reviewers, licence race/restart and signup A alongside
+B with zero case retries. Cases C–F and the whole-domain matrix remain open.
+
+## fb33de9b native continuation: signup assertions fail
+
+[Run 47704784028](https://github.com/tesserix/helivanta/actions/runs/47704784028)
+on `fb33de9bfc12a52bbd3be55545a838fdfe012783` passes runtime setup, both
+native reviewer regressions and licence race/committed-loss/restart. Candidate
+revision labels match across all four services; licence responses remain 200/409
+and retain the original decision (rejected in this run). Signup recovery fails with two browser
+assertion timeouts. The public artifact contains coordinates/error classes, not
+controls/page state sufficient to establish a product cause. Neither signup A nor
+new B is accepted on this run; earlier 744974c6 A evidence remains recorded above.
+No assertion, identity/MFA requirement or timeout is relaxed.
+
+The next candidate adds source-byte matching for the actual three signup test
+files, allowlisted workflow checkpoints, static UI-state classes and method/status
+categories. It retains no URLs, headers, cookies, credentials, emails, code/secret,
+page text or form values. The sanitizer rejects unknown fields and keeps summaries
+bounded across repeated polling. Both source-match failure and earlier failed
+phases survive later checkpoints. The two new sanitizer tests first failed on
+missing metadata before implementation. The next native run is diagnostic evidence,
+not a claim of signup recovery success or a preemptive application fix.
+
+A direct protocol test caught that the first diagnostic selector recognized the
+old `RET01-02:` prefix instead of actual case `RET01-02A:`. It reproduced null
+instead of signup_loss, then passes after correcting that prefix. Case B selection
+is unchanged. The already-running 47709457739 remains live; its B checkpoints can
+still be used. Do not restart that process solely to obtain A diagnostics. The
+next necessary native candidate will include both corrected case selectors.
+
+## Diagnostic helper discovery correction
+
+Run 47709457739 on 5a23c425 stopped while loading the new helper, before reviewer,
+licence or signup assertions executed. Local static Playwright discovery (no
+browser/app/database/container started) reproduced `Cannot use import.meta outside
+a module`. Resolve the Git root through read-only Git discovery instead of
+import.meta in the CommonJS-transformed test helper. The next workflow discovers
+all three native suites before spending time building its isolated runtime.
+No product signup/MFA policy or existing assertions are changed by this correction.
+
+## Dependency-free policy selector
+
+Run [47713598923](https://github.com/tesserix/helivanta/actions/runs/47713598923)
+on `8c169e2a` stopped at runtime-policy: the selector regression imported the
+Playwright diagnostic module before the dependency-install job. Its actual log
+reports `ERR_MODULE_NOT_FOUND` for `@playwright/test`. No runtime or browser
+assertions executed.
+
+Extracted the unchanged title selector into a dependency-free TypeScript module
+used by both the observer and policy test. Source matching includes that module.
+The redirected regression first failed on the absent module; after extraction
+27 diagnostic/evidence tests passed on Node 24.11.1. E2E TypeScript no-emit,
+ESLint and static discovery of both signup recovery cases pass. No local app,
+build, database, browser or container was started. Hosted native acceptance and
+Domain 01/02 completion remain pending.
+
+## Native receipt-isolation candidate (#2071 F)
+
+The next independent case creates two fresh synthetic pharmacy owners through
+normal signup, local email, personal MFA, business profile and explicitly granted
+outlets. Each valid private receipt is queried with the other owner's selector:
+only `not_started` may be returned, foreign outlet readiness must be hidden, the
+receipt binding must remain unchanged and each original ready workspace/current
+IAM identity must still be recoverable. A third unproved browser cannot read
+either private outcome or enter either outlet. No receipts, cookies or proofs
+are copied between contexts; there are no seeded roles or intercepted successes.
+The hazard is cross-owner disclosure or adoption; server denials and unchanged
+current identity are the acceptance evidence. Professional authority is unchanged.
+
+The diagnostic case-selector assertion first failed with null, and the sanitizer
+assertion failed on missing case metadata after correcting its missing test import.
+Both pass after adding the fixed case name under the existing strict event shapes.
+All 28 focused diagnostic/evidence tests, E2E TypeScript no-emit, E2E and scoped
+script ESLint, formatting and three-case static discovery pass. Root-level ESLint
+was unavailable; the scripts workspace command passed. These are static/unit
+results, not execution of the new native case. No local runtime, application build,
+database, browser or container was started.
+
+Native run 47713834820 remains live on `4597c813`; it must finish without being
+restarted just to include this candidate. Its policy job passes and isolated runtime
+preparation is in progress. The next hosted run will exercise F alongside A/B,
+the existing reviewers and licence race/restart. C–E and the complete domain
+matrices remain open.
+
+Production release [47713855172](https://github.com/tesserix/helivanta/actions/runs/47713855172)
+advanced `4597c813` after signed image publication. Cancelled only superseded
+queued release 47698646735, which had no runner; then approved the existing
+production environment for the user-requested release. Kargo promotion
+`prod.01m96sv7mpc1vcp04hjy0kpaxe.0c43346` succeeded, the migration job succeeded
+and API/Global API/Shell reached two updated/ready/available replicas. Stage
+health returned Healthy. The brief startup/readiness failures during rollout
+resolved without imperative changes or restarts. Repository remains public.
+No candidate Domain 02 migration is included in this release.
+
+## Used email-link candidate (#2071 D, email half)
+
+A separate fresh native owner completes ordinary email/password/MFA and outlet
+setup, then reopens that actual consumed delivery. The UI must recover the same
+workspace without a new signup, replacement receipt command or repeated email
+proof. A fresh unproved browser opens the same spent delivery and submits its
+proof only to establish the supported refusal: HTTP400 `signup_refused`, expired/used
+UI state, unchanged unproved receipt, no authenticated session and no private owner
+status. The original owner's current identity, ready pharmacy and granted outlet
+remain intact. Link fragments must be cleared from both pages. No successful
+response, cookie or credential is installed by interception.
+
+The diagnostic selector and strict event-projection regressions first failed on
+missing `used_email_link` metadata. After implementation 29 diagnostic/evidence
+tests pass on Node24.11.1; E2E no-emit TypeScript, E2E/scoped scripts ESLint,
+formatting/diff checks and four-case discovery pass. An overly broad editing
+replacement briefly made the existing F selector return a bitwise expression;
+its regression and typecheck caught that error and pass after correction. Source
+review also aligned the native refusal assertion with respond.Error's existing
+`error` field. No product behavior or existing assertion was weakened. Native D
+has not executed. No local runtime/browser/build/database/container was started.
+
+Four independent cases retain their existing seven-minute per-case bounds and
+zero retries. The hosted signup step now allows30 minutes for all four rather
+than18 minutes for the earlier pair; the job ceiling is125 minutes so configured
+runtime/reviewer/licence/signup and cleanup budgets fit. This is additional case
+coverage, not an extension of any existing case/assertion timeout. Existing live
+run47713834820 and queued F candidate47714949239 remain their own source tuples.
+The password-link half of D, C/E and the wider domain matrices remain open.
+
+## Split password-proof response-loss candidate (#2071 C)
+
+The independent candidate starts a normal native UI signup, verifies the delivered
+email through the existing Global API without optional password, then uses the
+UI's existing Send password link action. This is a legitimate split-proof API
+precondition, not a newly exposed email-only UI action, seeded identity or changed
+product policy. The received password delivery must match that original owner.
+The browser submits the real password proof; observation forwards it once to its
+exact local endpoint, drains the committed response and drops it without installing
+the rotated receipt or parked session. Ordinary personal sign-in/MFA must reach
+the original pharmacy/outlet with one signup, one password proof and no `/new`.
+
+Mail lookup now scans at most32 recipient-matched messages and selects the explicit
+phase/owner instead of assuming the first message is the email proof. The pure
+parser accepts only the fixed isolated origin/path, no credentials/query/extra or
+duplicate fields, bounded unambiguous text and the verification consumer's existing
+owner/code limits. It preserves opaque proof bytes and includes its source hash in
+the runtime comparison. Password selection requires the owner. No provider URL or
+production proof is rewritten. The helper caller graph includes onboarding, retail
+readiness/evidence and reviewer journeys; hosted reviewer regression remains required.
+
+New parser import/selector regressions failed before implementation. All33 focused
+parser/diagnostic/evidence tests now pass on Node24.11.1; E2E no-emit TypeScript,
+E2E/scoped script ESLint, formatting/diff checks and five-case discovery pass. The
+new pure parser tests are included in the dependency-free hosted policy job. No
+local runtime/build/database/browser/container was started. Native C has not yet
+executed. The shared workflow allows37 minutes for five existing seven-minute
+case bounds plus collection, with a130-minute total job ceiling; individual
+timeouts, assertions and zero retries are unchanged. D password and E remain open.
+
+Import owner run47715140415 on789257dd completed successfully after the one-line
+JSON numeric-type correction; actual job logs and remaining migration approval
+are still required before accepting/merging the Domain02 candidates.
+
+## Executed native result4597c813 and ordinary-signin observation
+
+Run47713834820 finished failed at signup recovery. Its runtime stamps all match
+4597c813. Reviewer regression passed; licence review race retained200/409 with
+the original decision after API/gateway restart. The public browser projection
+records A through completed, with200 proof/IAM/profile/outlet/readiness and native
+MFA/dashboard/scope phases. B records a committed lost email proof, unchanged
+browser binding and ordinary credential submission, then times out on the MFA
+choice: visible state remains credentials, at retail-owner.ts:101 and the B caller.
+This is not a loader/cache failure. B and the full matrix remain unaccepted.
+Downloaded allowlisted evidence is in
+`/private/tmp/helivanta-native-47713834820-evidence/`; canonical run/artifact IDs
+are47713834820/16015705719. The artifact reports cleanup incomplete, so no claim
+of full acceptance or cleanup recovery follows from this run.
+
+The observer previously categorized provider POSTs but omitted Helivanta's own
+login-password/request APIs. Added only their static stage/method/status labels:
+no auth request IDs, credentials, headers, response bodies or error prose. The
+existing projection regression first failed on absent categories and now accepts
+only matching methods and exact event shapes; an otherwise valid event with
+private error text remains rejected. The application and signup assertions are
+unchanged. Next native execution must reveal whether ordinary sign-in refused,
+failed a dependency, or returned an accepted200 the UI could not advance from.

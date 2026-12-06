@@ -659,18 +659,86 @@ test("shared seeded Staff form prefers Pharmacy without changing workspace autho
   page,
 }) => {
   await login(page, { email: "test@helivanta.dev", password: SEEDED_PASSWORD });
-  await page.goto("/workforce/access");
-  await expect(page.getByRole("combobox", { name: "Appointment scope", exact: true })).toHaveText(
-    "Pharmacy",
+  const identity = await page.request.get("/api/v1/iam/me/permissions");
+  expect(identity.status()).toBe(200);
+  const account = await identity.json();
+  const headers = {
+    "X-Helivanta-Expected-Tenant": account.tenant_id,
+    "X-Helivanta-Expected-Subject": account.subject,
+  };
+  const pharmacyId = uuidv7();
+  const stamp = randomUUID().slice(0, 8);
+  const pharmacyName = `TEST Shared Staff Pharmacy ${stamp}`;
+  const registered = await page.request.put(`/api/v1/pharmacy/pharmacies/${pharmacyId}`, {
+    headers,
+    data: { code: `TEST-STAFF-${stamp}`, name: pharmacyName, ownership_type: "independent" },
+  });
+  expect(registered.status()).toBe(200);
+  const employer = await page.request.put(`/api/v1/workforce/pharmacies/${pharmacyId}`, {
+    headers,
+    data: {},
+  });
+  expect(employer.status()).toBe(200);
+  expect((await employer.json()).pharmacy_id).toBe(pharmacyId);
+  const discovery = "/api/v1/workforce/pharmacies?limit=50";
+  const hidden = await page.request.get(discovery, { headers });
+  expect(hidden.status()).toBe(200);
+  expect((await hidden.json()).data).not.toEqual(
+    expect.arrayContaining([expect.objectContaining({ pharmacy_id: pharmacyId })]),
   );
-  await expect(page.getByRole("combobox", { name: "Hospital", exact: true })).toHaveCount(0);
-  const pharmacy = page.getByRole("combobox", { name: "Pharmacy", exact: true });
-  await pharmacy.click();
-  await page.getByRole("option").filter({ hasText: "TEST Retail Integration" }).click();
-  await pharmacy.scrollIntoViewIfNeeded();
-  await safeScreenshot(page, "10-shared-seeded-workspace-pharmacy-default");
-  record(
-    "shared seeded workspace Pharmacy default",
-    "selected existing TEST pharmacy; no appointment submitted or workspace authority changed",
-  );
+  const accessPath = `/api/v1/workforce/pharmacies/${pharmacyId}/access/${encodeURIComponent(account.subject)}`;
+  const access = await page.request.put(accessPath, { headers, data: { level: "reader" } });
+  expect(access.status()).toBe(200);
+  try {
+    expect(await access.json()).toMatchObject({
+      pharmacy_id: pharmacyId,
+      subject: account.subject,
+      level: "reader",
+    });
+    const visible = await page.request.get(discovery, { headers });
+    expect(visible.status()).toBe(200);
+    expect((await visible.json()).data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          pharmacy_id: pharmacyId,
+          name: pharmacyName,
+          access_level: "reader",
+        }),
+      ]),
+    );
+    await page.goto("/workforce/access");
+    await expect(page.getByRole("combobox", { name: "Appointment scope", exact: true })).toHaveText(
+      "Pharmacy",
+    );
+    await expect(page.getByRole("combobox", { name: "Hospital", exact: true })).toHaveCount(0);
+    const pharmacy = page.getByRole("combobox", { name: "Pharmacy", exact: true });
+    await pharmacy.click();
+    await page.getByRole("option", { name: pharmacyName, exact: true }).click();
+    await expect(pharmacy).toHaveText(pharmacyName);
+    const after = await page.request.get("/api/v1/iam/me/permissions", { headers });
+    expect(after.status()).toBe(200);
+    expect(await after.json()).toMatchObject({
+      tenant_id: account.tenant_id,
+      subject: account.subject,
+      data: account.data,
+    });
+    await pharmacy.scrollIntoViewIfNeeded();
+    await safeScreenshot(page, "10-shared-seeded-workspace-pharmacy-default");
+    record(
+      "shared seeded workspace Pharmacy default",
+      "selected an explicitly registered TEST employer through ordinary APIs; no appointment submitted or workspace account/permissions changed",
+    );
+  } finally {
+    const removed = await page.request.delete(accessPath, { headers });
+    expect(removed.status()).toBe(204);
+    const restored = await page.request.get(discovery, { headers });
+    expect(restored.status()).toBe(200);
+    expect((await restored.json()).data).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ pharmacy_id: pharmacyId })]),
+    );
+    record(
+      "shared seeded workspace access cleanup",
+      "temporary TEST employer reader access removed",
+    );
+  }
 });

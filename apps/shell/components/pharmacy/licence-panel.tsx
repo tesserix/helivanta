@@ -27,6 +27,7 @@ import {
   type PharmacyLicenceInput,
   type PharmacyLicenceRenewalNotice,
   type PharmacyScope,
+  type PharmacyActorScope,
 } from "@helivanta/api";
 import {
   Field,
@@ -342,7 +343,7 @@ function LicenceRecord({
             <p>Another authorized owner must review this declaration.</p>
           ) : canReview ? (
             <LicenceReview
-              scope={scope}
+              scope={{ ...scope, subject }}
               licence={licence.id}
               ready={image?.status === "available" && !images.isError}
               report={formState?.(`licence-review-${licence.id}`)}
@@ -496,7 +497,7 @@ function LicenceReview({
   ready,
   report,
 }: {
-  scope: PharmacyScope;
+  scope: PharmacyActorScope;
   licence: string;
   ready: boolean;
   report?: FormState;

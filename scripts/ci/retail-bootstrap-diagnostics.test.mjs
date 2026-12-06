@@ -244,3 +244,199 @@ test("staff setup metadata publishes no supplied private fields", async () => {
   });
   assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
 });
+
+test("signup recovery checkpoints retain only bounded phases, view classes and response categories", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const events = [
+    { case: "signup_loss", kind: "source", sourceMatch: true },
+    { case: "signup_loss", kind: "phase", phase: "started" },
+    { case: "signup_loss", kind: "phase", phase: "outlet_opened" },
+    { case: "signup_loss", kind: "response", stage: "outlet_write", method: "PUT", status: 503 },
+    { case: "signup_loss", kind: "phase", phase: "failed", views: ["outlet_form", "dashboard"] },
+    { case: "email_proof_loss", kind: "source", sourceMatch: true },
+    {
+      case: "email_proof_loss",
+      kind: "response",
+      stage: "login_request",
+      method: "GET",
+      status: 200,
+    },
+    {
+      case: "email_proof_loss",
+      kind: "response",
+      stage: "login_password",
+      method: "POST",
+      status: 401,
+    },
+    {
+      case: "email_proof_loss",
+      kind: "response",
+      stage: "login_password",
+      method: "GET",
+      status: 200,
+    },
+    {
+      case: "email_proof_loss",
+      kind: "response",
+      stage: "login_password",
+      method: "POST",
+      status: 503,
+      message: "PRIVATE",
+    },
+    { case: "email_proof_loss", kind: "phase", phase: "ordinary_credentials_submitted" },
+    { case: "email_proof_loss", kind: "phase", phase: "failed", views: ["credentials"] },
+    { case: "signup_loss", kind: "phase", phase: "PRIVATE" },
+    { case: "signup_loss", kind: "phase", phase: "completed", secret: "PRIVATE" },
+    { case: "PRIVATE", kind: "phase", phase: "started" },
+  ];
+  const report = summarizeEvidence(
+    events.map((e) => `HELIVANTA_SIGNUP_RECOVERY ${JSON.stringify(e)}`).join("\n"),
+  );
+  assert.deepEqual(report.signupRecovery, [
+    {
+      case: "signup_loss",
+      sourceMatch: true,
+      phases: ["started", "outlet_opened", "failed"],
+      responses: [{ stage: "outlet_write", method: "PUT", status: 503 }],
+      views: ["outlet_form", "dashboard"],
+    },
+    {
+      case: "email_proof_loss",
+      sourceMatch: true,
+      phases: ["ordinary_credentials_submitted", "failed"],
+      responses: [
+        { stage: "login_request", method: "GET", status: 200 },
+        { stage: "login_password", method: "POST", status: 401 },
+      ],
+      views: ["credentials"],
+    },
+  ]);
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+});
+
+test("signup diagnostics do not hide a source mismatch or grow with repeated polling", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const events = [
+    { case: "signup_loss", kind: "source", sourceMatch: false },
+    { case: "signup_loss", kind: "source", sourceMatch: true },
+    ...Array(100).fill({
+      case: "signup_loss",
+      kind: "response",
+      stage: "session_permissions",
+      method: "GET",
+      status: 200,
+    }),
+    {
+      case: "signup_loss",
+      kind: "response",
+      stage: "session_permissions",
+      method: "GET",
+      status: 401,
+    },
+    { case: "signup_loss", kind: "response", stage: "PRIVATE", method: "GET", status: 200 },
+    { case: "signup_loss", kind: "response", stage: "signup", method: "POST", status: 999 },
+    { case: "signup_loss", kind: "phase", phase: "failed", views: ["PRIVATE"] },
+  ];
+  const report = summarizeEvidence(
+    events.map((e) => `HELIVANTA_SIGNUP_RECOVERY ${JSON.stringify(e)}`).join("\n"),
+  );
+  assert.deepEqual(report.signupRecovery, [
+    {
+      case: "signup_loss",
+      sourceMatch: false,
+      phases: [],
+      responses: [{ stage: "session_permissions", method: "GET", status: 401 }],
+      views: [],
+    },
+  ]);
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+});
+
+test("actual native signup story titles select their own diagnostic case", async () => {
+  const { nativeSignupCase } = await import("../../e2e/local-qa/support/native-signup-case.ts");
+  assert.equal(
+    nativeSignupCase(
+      "RET01-02A: a lost committed signup response recovers the original retail workspace",
+    ),
+    "signup_loss",
+  );
+  assert.equal(
+    nativeSignupCase(
+      "RET01-02B: a lost committed email proof recovers through ordinary native sign-in",
+    ),
+    "email_proof_loss",
+  );
+  assert.equal(
+    nativeSignupCase("RET01-02F: private signup receipts cannot cross native pharmacy owners"),
+    "receipt_isolation",
+  );
+  assert.equal(
+    nativeSignupCase("RET01-02D: a used email link recovers only its original owner"),
+    "used_email_link",
+  );
+  assert.equal(
+    nativeSignupCase("RET01-02C: a lost committed password proof recovers its original workspace"),
+    "password_proof_loss",
+  );
+  assert.equal(nativeSignupCase("PRIVATE unrelated journey"), null);
+});
+
+test("receipt isolation diagnostics accept only the existing bounded event shapes", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const report = summarizeEvidence(
+    [
+      'HELIVANTA_SIGNUP_RECOVERY {"case":"receipt_isolation","kind":"phase","phase":"started"}',
+      'HELIVANTA_SIGNUP_RECOVERY {"case":"receipt_isolation","kind":"phase","phase":"completed","owner":"PRIVATE"}',
+    ].join("\n"),
+  );
+  assert.deepEqual(report.signupRecovery, [
+    {
+      case: "receipt_isolation",
+      sourceMatch: null,
+      phases: ["started"],
+      responses: [],
+      views: [],
+    },
+  ]);
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+});
+
+test("used-link diagnostics withhold private proof fields", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const report = summarizeEvidence(
+    [
+      'HELIVANTA_SIGNUP_RECOVERY {"case":"used_email_link","kind":"phase","phase":"started"}',
+      'HELIVANTA_SIGNUP_RECOVERY {"case":"used_email_link","kind":"phase","phase":"completed","code":"PRIVATE"}',
+    ].join("\n"),
+  );
+  assert.deepEqual(report.signupRecovery, [
+    {
+      case: "used_email_link",
+      sourceMatch: null,
+      phases: ["started"],
+      responses: [],
+      views: [],
+    },
+  ]);
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+});
+
+test("password loss retains bounded phase metadata without its proof", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const report = summarizeEvidence(
+    [
+      'HELIVANTA_SIGNUP_RECOVERY {"case":"password_proof_loss","kind":"phase","phase":"password_proof_lost"}',
+      'HELIVANTA_SIGNUP_RECOVERY {"case":"password_proof_loss","kind":"phase","phase":"completed","code":"PRIVATE"}',
+    ].join("\n"),
+  );
+  assert.deepEqual(report.signupRecovery, [
+    {
+      case: "password_proof_loss",
+      sourceMatch: null,
+      phases: ["password_proof_lost"],
+      responses: [],
+      views: [],
+    },
+  ]);
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+});

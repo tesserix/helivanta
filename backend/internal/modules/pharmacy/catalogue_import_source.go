@@ -127,6 +127,17 @@ func catalogueSourceAdmission(tx *gorm.DB, p authn.Principal, outlet, id uuid.UU
 	return &receipt, nil
 }
 
+func catalogueSourceAttemptOpen(tx *gorm.DB, state catalogueImportSourceState) (bool, error) {
+	var result struct{ Open *bool }
+	if err := tx.Raw(`SELECT pharmacy_catalogue_source_attempt_open(?,?,?,?,?) AS open`, state.TenantID, state.OutletID, state.BatchID, state.FileID, state.ScanAttempt).Scan(&result).Error; err != nil {
+		return false, err
+	}
+	if result.Open == nil {
+		return false, ErrCatalogueSourceNotReady
+	}
+	return *result.Open, nil
+}
+
 func inspectCatalogueSource(data []byte, contentType string) ([]string, error) {
 	if contentType == "text/csv" {
 		_, err := catalogueimport.ParseCSV(data)

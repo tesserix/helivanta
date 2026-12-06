@@ -51,8 +51,17 @@ func (h *catalogueImportHandlers) retrySource(c *gin.Context) {
 			receipt = *prior
 			return auditCatalogueImportRead(tx, p, id)
 		}
-		if current.SourceStatus != "scan_error" || attempt != current.ScanAttempt+1 || current.SourceGeneration == nil {
+		if attempt != current.ScanAttempt+1 || current.SourceGeneration == nil || current.SourceStatus != "scan_error" && current.SourceStatus != "scan_pending" {
 			return errCatalogueImportConflict
+		}
+		if current.SourceStatus == "scan_pending" {
+			open, err := catalogueSourceAttemptOpen(tx, current)
+			if err != nil {
+				return err
+			}
+			if open {
+				return errCatalogueImportConflict
+			}
 		}
 		if h.files == nil {
 			return errCatalogueImportUnavailable

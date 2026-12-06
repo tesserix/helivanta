@@ -114,12 +114,13 @@ BEGIN
  IF OLD.source_generation IS NOT NULL AND(NEW.source_generation IS DISTINCT FROM OLD.source_generation OR NEW.uploaded_at IS DISTINCT FROM OLD.uploaded_at OR NEW.source_inspector_version IS DISTINCT FROM OLD.source_inspector_version OR NEW.sheet_names IS DISTINCT FROM OLD.sheet_names) THEN RAISE EXCEPTION 'immutable source upload' USING ERRCODE='23514';END IF;
  IF OLD.upload_started_at IS NOT NULL AND NEW.upload_started_at IS DISTINCT FROM OLD.upload_started_at THEN RAISE EXCEPTION 'immutable upload start' USING ERRCODE='23514';END IF;
  IF current_user='helivanta_pharmacy_evidence_worker' THEN
+  IF pharmacy_catalogue_source_attempt_open(OLD.tenant_id,OLD.outlet_id,OLD.batch_id,OLD.file_id,OLD.scan_attempt) IS DISTINCT FROM true THEN RAISE EXCEPTION 'source attempt expired or unavailable' USING ERRCODE='23514';END IF;
   IF NEW.scan_attempt<>OLD.scan_attempt OR NEW.scan_requested_by<>OLD.scan_requested_by OR NEW.upload_started_at IS DISTINCT FROM OLD.upload_started_at OR NEW.source_generation IS DISTINCT FROM OLD.source_generation OR NEW.source_status NOT IN('available','rejected','scan_error','scan_pending') OR OLD.source_status NOT IN('scan_pending','scan_error') THEN RAISE EXCEPTION 'invalid source worker transition' USING ERRCODE='23514';END IF;
  ELSE
   IF NEW.source_status='upload_pending' THEN
    IF OLD.source_status<>'upload_pending' OR NEW.scan_requested_by<>OLD.scan_requested_by OR NEW.scan_attempt<>OLD.scan_attempt THEN RAISE EXCEPTION 'invalid source upload attempt' USING ERRCODE='23514';END IF;
   ELSIF NEW.source_status='scan_pending' THEN
-   IF NOT(OLD.source_status='upload_pending' AND NEW.scan_attempt=1 OR OLD.source_status='scan_error' AND NEW.scan_attempt=OLD.scan_attempt+1) OR NEW.scan_requested_by IS DISTINCT FROM NULLIF(current_setting('app.pharmacy_subject',true),'') THEN RAISE EXCEPTION 'invalid source scan admission' USING ERRCODE='23514';END IF;
+   IF NOT(OLD.source_status='upload_pending' AND NEW.scan_attempt=1 OR (OLD.source_status='scan_error' OR OLD.source_status='scan_pending' AND pharmacy_catalogue_source_attempt_open(OLD.tenant_id,OLD.outlet_id,OLD.batch_id,OLD.file_id,OLD.scan_attempt) IS FALSE) AND NEW.scan_attempt=OLD.scan_attempt+1) OR NEW.scan_requested_by IS DISTINCT FROM NULLIF(current_setting('app.pharmacy_subject',true),'') THEN RAISE EXCEPTION 'invalid source scan admission' USING ERRCODE='23514';END IF;
   ELSE RAISE EXCEPTION 'source verdict requires worker' USING ERRCODE='23514';END IF;
   IF NEW.scanned_at IS NOT NULL OR NEW.engine_version IS NOT NULL OR NEW.definition_version IS NOT NULL OR NEW.definitions_updated_at IS NOT NULL OR NEW.failure_code IS NOT NULL THEN RAISE EXCEPTION 'source verdict requires worker' USING ERRCODE='23514';END IF;
  END IF;
@@ -188,6 +189,12 @@ END $$;
 CREATE TRIGGER pharmacy_catalogue_source_admission_guard BEFORE INSERT ON pharmacy_catalogue_import_scan_admissions FOR EACH ROW EXECUTE FUNCTION pharmacy_catalogue_source_admission_guard();
 CREATE TRIGGER pharmacy_catalogue_source_admission_audit AFTER INSERT ON pharmacy_catalogue_import_scan_admissions FOR EACH ROW EXECUTE FUNCTION audit_record_change();
 CREATE TRIGGER pharmacy_catalogue_source_admission_immutable BEFORE UPDATE OR DELETE OR TRUNCATE ON pharmacy_catalogue_import_scan_admissions FOR EACH STATEMENT EXECUTE FUNCTION pharmacy_catalogue_immutable();
+
+CREATE FUNCTION pharmacy_catalogue_source_attempt_open(t uuid,o uuid,b uuid,f uuid,a bigint) RETURNS boolean LANGUAGE sql VOLATILE AS $$
+ SELECT created_at+interval '45 minutes'>clock_timestamp()
+ FROM pharmacy_catalogue_import_scan_admissions
+ WHERE tenant_id=t AND outlet_id=o AND batch_id=b AND file_id=f AND scan_attempt=a
+$$;
 
 CREATE FUNCTION pharmacy_catalogue_source_worker_allowed(t uuid,o uuid,b uuid,f uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
  SELECT current_user='helivanta_pharmacy_evidence_worker'

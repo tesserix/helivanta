@@ -73,6 +73,7 @@ func (p *CatalogueSourceProcessor) Process(ctx context.Context, in pharmacycontr
 	}
 	var origin catalogueImportBatch
 	var saved catalogueImportSourceState
+	expired := false
 	if err := p.transaction(ctx, in, func(tx *gorm.DB) (err error) {
 		origin, saved, err = workerCatalogueSource(tx, in)
 		if err != nil {
@@ -88,12 +89,22 @@ func (p *CatalogueSourceProcessor) Process(ctx context.Context, in pharmacycontr
 		if count != 1 {
 			return ErrCatalogueSourceNotReady
 		}
+		if saved.SourceStatus == "scan_pending" || saved.SourceStatus == "scan_error" {
+			open, err := catalogueSourceAttemptOpen(tx, saved)
+			if err != nil {
+				return err
+			}
+			expired = !open
+		}
 		return nil
 	}); err != nil {
 		return "", err
 	}
 	if saved.ScanAttempt != in.ScanAttempt {
 		return "superseded", nil
+	}
+	if expired {
+		return "expired", nil
 	}
 	if saved.SourceStatus == "available" || saved.SourceStatus == "rejected" {
 		return saved.SourceStatus, nil
@@ -154,6 +165,14 @@ func (p *CatalogueSourceProcessor) Process(ctx context.Context, in pharmacycontr
 			status = current.SourceStatus
 			return nil
 		}
+		open, err := catalogueSourceAttemptOpen(tx, current)
+		if err != nil {
+			return err
+		}
+		if !open {
+			status = "expired"
+			return nil
+		}
 		if current.SourceGeneration == nil || *current.SourceGeneration != released.SourceGeneration || currentOrigin.Size != released.Object.Size || currentOrigin.SHA256 != released.Object.SHA256 || currentOrigin.ContentType != released.ContentType || current.SourceInspectorVersion == nil || *current.SourceInspectorVersion != catalogueSourceInspectorVersion {
 			return ErrCatalogueSourceIntegrity
 		}
@@ -186,6 +205,14 @@ func (p *CatalogueSourceProcessor) failure(ctx context.Context, in pharmacycontr
 		}
 		if current.SourceStatus != "scan_pending" && current.SourceStatus != "scan_error" {
 			outcome = current.SourceStatus
+			return nil
+		}
+		open, err := catalogueSourceAttemptOpen(tx, current)
+		if err != nil {
+			return err
+		}
+		if !open {
+			outcome = "expired"
 			return nil
 		}
 		if current.SourceStatus == status && current.FailureCode != nil && *current.FailureCode == code {

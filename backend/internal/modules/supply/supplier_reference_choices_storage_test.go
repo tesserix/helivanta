@@ -23,8 +23,20 @@ import (
 
 // Controlled current authority isolates owner HTTP, projection, RLS and read audit behavior.
 func TestSupplierReferenceChoiceAPIHasBoundedPrivateAuditedPages(t *testing.T) {
+	for _, product := range []string{"supply", "pharmacy"} {
+		t.Run(product, func(t *testing.T) { testSupplierReferenceChoicePages(t, product) })
+	}
+}
+
+func testSupplierReferenceChoicePages(t *testing.T, product string) {
+	t.Helper()
 	source, scope, _ := supply.TestReferenceSourceOrderAt(t, time.Now().UTC().Add(-time.Minute))
 	organization, location := source.Terms.Seller.OrganizationID, source.Terms.Seller.LocationID
+	scope = supply.TestIndependentReferenceConnectionScope(scope, product)
+	employerKind := "supplier"
+	if product == "pharmacy" {
+		employerKind = "pharmacy"
+	}
 	staff, link, duty := uuid.New(), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	down := false
 	engine, db, _, _ := testutil.NewHarness(t, testutil.HarnessOptions{Tokens: map[string]string{"reader": testutil.TenantA, "other": testutil.TenantA, "denied": testutil.TenantA, "foreign": testutil.TenantB}, Modules: []platform.Module{supply.New()}, OperatingAuthorizer: func(db *tenantdb.DB) authz.OperatingScopeAuthorizer {
@@ -32,17 +44,17 @@ func TestSupplierReferenceChoiceAPIHasBoundedPrivateAuditedPages(t *testing.T) {
 			if down {
 				return authz.ErrScopedAuthorizationUnavailable
 			}
-			if request.Principal.TenantID != testutil.TenantA || request.EmployerKind != "supplier" || request.EmployerID != organization || request.LocationID != location || request.Principal.Subject == "user-denied" {
+			if request.Principal.TenantID != testutil.TenantA || request.EmployerKind != employerKind || request.EmployerID != organization || request.LocationID != location || request.Principal.Subject == "user-denied" {
 				return authz.ErrScopedCommandDenied
 			}
 			require.Equal(t, supply.PermSupplierConnectionSelect, request.Permission)
 			return db.WithGuardedTenantCommand(ctx, testutil.TenantA, time.Now().Add(5*time.Second), func(*gorm.DB) error { return nil }, func(current context.Context) error {
-				return action(current, authz.OperatingScopeGrant{Scope: authz.OperatingLocationScope{TenantID: testutil.TenantA, EmployerKind: "supplier", EmployerID: organization, LocationID: location}, Permission: request.Permission, DutyID: duty, SnapshotVersion: 2, AuthorityEpoch: 1, Identity: authz.IndependentStaffReference{StaffID: staff, LinkID: link, StaffVersion: 1, LinkVersion: 2}})
+				return action(current, authz.OperatingScopeGrant{Scope: authz.OperatingLocationScope{TenantID: testutil.TenantA, EmployerKind: employerKind, EmployerID: organization, LocationID: location}, Permission: request.Permission, DutyID: duty, SnapshotVersion: 2, AuthorityEpoch: 1, Identity: authz.IndependentStaffReference{StaffID: staff, LinkID: link, StaffVersion: 1, LinkVersion: 2}})
 			})
 		})
 	}})
 	actor := supplierorder.Actor{Subject: "user-reader", StaffID: staff}
-	frame := map[string]string{"app.supply_order_mode": "reference_connection", "app.supply_order_product": "supply", "app.supply_order_organization": organization.String(), "app.supply_order_location": location.String(), "app.supply_order_actor_staff": staff.String(), "app.supplier_exchange_mode": "connection_write"}
+	frame := map[string]string{"app.supply_order_mode": "reference_connection", "app.supply_order_product": product, "app.supply_order_organization": organization.String(), "app.supply_order_location": location.String(), "app.supply_order_actor_staff": staff.String(), "app.supplier_exchange_mode": "connection_write"}
 	configure := func(id uuid.UUID, expected int64, status string, validFrom time.Time) supply.TestReferenceConnection {
 		t.Helper()
 		var result supply.TestReferenceConnection
@@ -68,7 +80,7 @@ func TestSupplierReferenceChoiceAPIHasBoundedPrivateAuditedPages(t *testing.T) {
 	configure(disabled.ID, 1, "disabled", disabled.ValidFrom)
 	future := configure(uuid.Must(uuid.NewV7()), 0, "active", time.Time{})
 	configure(future.ID, 1, "active", time.Now().Add(time.Hour))
-	root := "/v1/supply/stock-owners/supply/organizations/" + organization.String() + "/locations/" + location.String() + "/supplier-reference-connections"
+	root := "/v1/supply/stock-owners/" + product + "/organizations/" + organization.String() + "/locations/" + location.String() + "/supplier-reference-connections"
 	call := func(path, token string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		request := httptest.NewRequest(http.MethodGet, path, nil)
@@ -112,13 +124,13 @@ func TestSupplierReferenceChoiceAPIHasBoundedPrivateAuditedPages(t *testing.T) {
 			require.NotContains(t, next.Body.String(), private)
 		}
 		call(root+"?cursor="+url.QueryEscape(*selected.Page.NextCursor), "other", 400)
-		altered := "/v1/supply/stock-owners/supply/organizations/" + organization.String() + "/locations/" + uuid.Must(uuid.NewV7()).String() + "/supplier-reference-connections"
+		altered := "/v1/supply/stock-owners/" + product + "/organizations/" + organization.String() + "/locations/" + uuid.Must(uuid.NewV7()).String() + "/supplier-reference-connections"
 		call(altered+"?cursor="+url.QueryEscape(*selected.Page.NextCursor), "reader", 400)
 	})
 	t.Run("current source and dependency denial", func(t *testing.T) {
 		call(root, "denied", 404)
 		call(root, "foreign", 404)
-		wrong := "/v1/supply/stock-owners/supply/organizations/" + uuid.Must(uuid.NewV7()).String() + "/locations/" + location.String() + "/supplier-reference-connections"
+		wrong := "/v1/supply/stock-owners/" + product + "/organizations/" + uuid.Must(uuid.NewV7()).String() + "/locations/" + location.String() + "/supplier-reference-connections"
 		call(wrong, "reader", 404)
 		down = true
 		t.Cleanup(func() { down = false })

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"reflect"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -86,6 +87,23 @@ func TestXLSXRetainsTextNumericLexemesAndFormulaConcernsWithoutCachedValues(t *t
 	}
 }
 
+func TestXLSXRejectsSparseOutOfBoundsRowsBeforeWorksheetAllocation(t *testing.T) {
+	parts := workbookParts()
+	parts["xl/worksheets/sheet1.xml"] = strings.Replace(parts["xl/worksheets/sheet1.xml"], "</sheetData>", `<row r="100000"><c r="A100000" t="inlineStr"><is><t>Over bound</t></is></c></row></sheetData>`, 1)
+	input := zipWorkbook(t, parts)
+	runtime.GC()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	source, err := catalogueimport.ParseXLSX(input, "")
+	runtime.ReadMemStats(&after)
+	if !errors.Is(err, catalogueimport.ErrSourceLimit) || !reflect.DeepEqual(source, catalogueimport.Source{}) {
+		t.Fatalf("expected no partial data and limit error, got %v", err)
+	}
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 16*1024*1024 {
+		t.Fatalf("rejected sparse worksheet allocated %d bytes; budget is 16 MiB", allocated)
+	}
+}
+
 func TestXLSXRejectsUnsafeOrAmbiguousSourcesWithoutPartialData(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -102,6 +120,12 @@ func TestXLSXRejectsUnsafeOrAmbiguousSourcesWithoutPartialData(t *testing.T) {
 		}, want: catalogueimport.ErrInvalidSource},
 		{name: "header formula", change: func(p map[string]string) {
 			p["xl/worksheets/sheet1.xml"] = strings.Replace(p["xl/worksheets/sheet1.xml"], `<c r="A1" t="inlineStr"><is><t>Local code</t></is></c>`, `<c r="A1" t="str"><f>CONCAT("Local"," code")</f><v>Local code</v></c>`, 1)
+		}, want: catalogueimport.ErrInvalidSource},
+		{name: "malformed worksheet", change: func(p map[string]string) {
+			p["xl/worksheets/sheet1.xml"] = strings.TrimSuffix(p["xl/worksheets/sheet1.xml"], "</worksheet>")
+		}, want: catalogueimport.ErrInvalidSource},
+		{name: "duplicate cell reference", change: func(p map[string]string) {
+			p["xl/worksheets/sheet1.xml"] = strings.Replace(p["xl/worksheets/sheet1.xml"], `r="B2"`, `r="A2"`, 1)
 		}, want: catalogueimport.ErrInvalidSource},
 		{name: "missing sheet", sheet: "Other", want: catalogueimport.ErrInvalidSource},
 		{name: "path traversal", change: func(p map[string]string) { p["../private.xml"] = "TEST" }, want: catalogueimport.ErrInvalidSource},

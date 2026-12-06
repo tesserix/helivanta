@@ -8,7 +8,7 @@ function completed() {
     id: "a".repeat(12),
     image: `sha256:${"b".repeat(64)}`,
     startedAt: "2026-12-05T00:00:00Z",
-    revision: null,
+    revision: "d".repeat(40),
   };
   const gateway = { ...api, service: "global-api", id: "c".repeat(12) };
   return {
@@ -96,4 +96,15 @@ test("track signup recovery separately from licence recovery completeness", () =
   const report = publicRetailEvidence(data);
   assert.equal(report.signupRecovery, "failed");
   assert.equal(report.result, "failed");
+});
+
+test("native acceptance requires every runtime image to name the candidate source", () => {
+  for (const service of ["api", "global-api", "shell", "identity-owner"]) {
+    for (const revision of [null, "f".repeat(40)]) {
+      const data = completed();
+      data.run.runtimeAttempts[0].services.find((entry) => entry.service === service).revision =
+        revision;
+      assert.equal(publicRetailEvidence(data).result, "incomplete");
+    }
+  }
 });

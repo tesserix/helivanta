@@ -3,7 +3,34 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { snapshotLocalSource } from "./local-source-snapshot.mjs";
+import { snapshotLocalSource, readLocalSourceRevision } from "./local-source-snapshot.mjs";
+
+test("snapshot revision is retained with its source and refuses ambiguous values", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "local-source-revision-"));
+  try {
+    const source = path.join(root, "source");
+    const target = path.join(root, "snapshot");
+    mkdirSync(source);
+    const revision = "a".repeat(40);
+    snapshotLocalSource(source, target, [], revision);
+    assert.equal(readLocalSourceRevision(target), revision);
+    snapshotLocalSource(source, target, [], `${revision}-dirty`);
+    assert.equal(readLocalSourceRevision(target), `${revision}-dirty`);
+    for (const invalid of [
+      "",
+      "unknown",
+      "a".repeat(39),
+      "A".repeat(40),
+      `${revision}\n`,
+      `${revision}\nextra`,
+    ])
+      assert.throws(() => snapshotLocalSource(source, target, [], invalid), /source revision/);
+    writeFileSync(path.join(target, ".local-qa/source-revision"), "unknown");
+    assert.throws(() => readLocalSourceRevision(target), /source revision/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test("source refresh preserves private roots recorded by an earlier manifest", () => {
   const root = mkdtempSync(path.join(tmpdir(), "local-private-roots-"));

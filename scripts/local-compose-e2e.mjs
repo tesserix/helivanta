@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { nativeMFAIdentityEnvironment } from "./ci/native-mfa-identity-env.mjs";
 import { detachLocalAppContainers } from "./lib/local-namespace.mjs";
 import { localTestSelection } from "./lib/local-test-selection.mjs";
+import { readLocalSourceRevision } from "./lib/local-source-snapshot.mjs";
 
 const source = fileURLToPath(new URL("../", import.meta.url));
 const root = path.join(source, ".local-qa/compose-workspace");
@@ -19,6 +20,7 @@ console.log(
 const environment = {
   ...process.env,
   COMPOSE_PROJECT_NAME: "helivanta-local",
+  HELIVANTA_LOCAL_SOURCE_REVISION: readLocalSourceRevision(root),
   HELIVANTA_ENV: "dev",
   HELIVANTA_E2E: "1",
   HELIVANTA_IDENTITY_FIXTURE: "true",

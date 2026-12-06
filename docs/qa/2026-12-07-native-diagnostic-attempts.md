@@ -130,3 +130,25 @@ of this correction. Native reviewer/licence acceptance remains pending its rerun
 Read-only rollout verification confirms main `0c396600` on API, Global API and
 Shell, each with 2 updated/ready/available replicas and observed generations equal
 to desired. Kargo reports Healthy/Ready/Verified. Repository visibility is PUBLIC.
+
+## Runtime source binding
+
+The native collector previously accepted a complete run with absent or mismatched
+service revision labels; a new regression reproduced `passed` instead of
+`incomplete`. The old standard OCI revision label could be inherited from a base
+image and was not a reliable label for the local candidate.
+
+The source snapshot now records its Git revision privately. A dirty source has an
+explicit `-dirty` suffix and cannot satisfy exact-commit acceptance. The build
+launcher and later E2E launcher use that snapshot stamp, not an unrelated newer
+checkout revision. Local API, identity-owner and Shell build labels stamp the
+snapshot revision; Global API uses the same API image. The API linker commit is
+also set. Runtime observation reads the dedicated local source label, and the
+collector requires all four services to match the candidate before reporting a
+complete pass. This does not reinterpret earlier runtime labels as source proof.
+
+The missing/mismatched-label and absent snapshot-reader regressions first failed.
+All 13 focused source snapshot, runtime-policy and evidence Node tests then passed.
+Updated hosted Compose configuration assertions check label/linker propagation;
+those configuration checks, hosted TypeScript/lint and native acceptance remain
+required. No local app, database, container runtime or Go build/test was started.

@@ -183,3 +183,30 @@ Production `a9332c8d` was subsequently observed on API, Global API and Shell wit
 job succeeded. The repo remains public. Focused import acceptance at run
 47664164919 passed, including immutable-validator-byte refusal, private storage and
 scan policy checks. Broad CI and complete Domain01/02 acceptance are separate gates.
+
+## Focused template baseline and independent native recovery execution
+
+Focused hosted run [47667168797](https://github.com/tesserix/helivanta/actions/runs/47667168797)
+passed all 70 template SDK tests, canonical contract parity and SDK static checks.
+The existing 100/101 emoji boundary test passed. The installed Zod 4.6.7 length
+checks use code-point length, so no generator or wire-contract change is justified
+by the suspected UTF-16 mismatch. The runner restored its pnpm cache successfully.
+The local attempt to invoke Vitest in the diagnostic checkout could not run
+because the workspace executable was not linked; it is not passing evidence.
+
+The hosted native workflow now also executes the existing RET01-02A committed
+signup-response-loss test. Licence recovery and signup recovery run independently
+after successful runtime startup, preserving each step's failure status. Signup's
+exit category and bounded orchestration summary are reported separately; private
+cookies, proof responses, browser logs and screenshots are not added to the public
+artifact. RET01-02B–F remain unimplemented/unexecuted. New diagnostic tests first
+failed on the absent fields; all 19 focused Node tests then passed. Actual hosted
+signup, reviewer and restart acceptance still require completed runs.
+
+Production release [47667691915](https://github.com/tesserix/helivanta/actions/runs/47667691915)
+advanced revision `73d41cfe` through the existing gated release workflow. This
+workflow result alone does not establish the running cluster revision.
+
+The broader local policy invocation passed 45 tests; five existing Compose-config
+checks could not execute because the Docker executable is absent (`ENOENT`). No
+local runtime or build was started. These checks remain assigned to hosted CI.

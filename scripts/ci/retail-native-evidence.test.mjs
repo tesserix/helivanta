@@ -86,3 +86,14 @@ test("record an unexecuted or failed native run without copying private payloads
   assert.equal(publicRetailEvidence(data).result, "failed");
   assert.notEqual(publicRetailEvidence(data).cleanup, "verified");
 });
+
+test("track signup recovery separately from licence recovery completeness", () => {
+  const data = completed();
+  assert.equal(publicRetailEvidence(data).signupRecovery, "not_run");
+  data.signupExitCode = 0;
+  assert.equal(publicRetailEvidence(data).signupRecovery, "passed");
+  data.signupExitCode = 1;
+  const report = publicRetailEvidence(data);
+  assert.equal(report.signupRecovery, "failed");
+  assert.equal(report.result, "failed");
+});

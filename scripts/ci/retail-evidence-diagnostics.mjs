@@ -38,6 +38,7 @@ export function readEvidenceDiagnostics(root) {
   const report = {
     reviewer: { available: false },
     native: { available: false },
+    signup: { available: false },
     provider: { available: false },
     providerError: { available: false },
     application: { available: false },
@@ -48,6 +49,7 @@ export function readEvidenceDiagnostics(root) {
     const project = realpathSync(root);
     report.reviewer = summary(path.join(project, ".local-qa/hosted-reviewer.log"));
     report.native = summary(path.join(project, ".local-qa/hosted-native.log"));
+    report.signup = summary(path.join(project, ".local-qa/hosted-signup.log"));
     const workspace = path.join(project, ".local-qa/compose-workspace");
     if (!lstatSync(workspace).isDirectory() || lstatSync(workspace).isSymbolicLink()) return report;
     const state = path.join(workspace, ".local-qa");

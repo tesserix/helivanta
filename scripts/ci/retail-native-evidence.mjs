@@ -39,6 +39,7 @@ export function publicRetailEvidence({
   candidate,
   exitCode,
   reviewerExitCode,
+  signupExitCode,
   screenshotCount = 0,
   run,
 } = {}) {
@@ -91,7 +92,9 @@ export function publicRetailEvidence({
   const result =
     exitCode === undefined
       ? "not_run"
-      : exitCode !== 0 || reviewerExitCode !== 0
+      : exitCode !== 0 ||
+          reviewerExitCode !== 0 ||
+          (signupExitCode !== undefined && signupExitCode !== 0)
         ? "failed"
         : complete
           ? "passed"
@@ -101,6 +104,8 @@ export function publicRetailEvidence({
     candidateRevision: sha(candidate) ? candidate : null,
     reviewerRegression:
       reviewerExitCode === undefined ? "not_run" : reviewerExitCode === 0 ? "passed" : "failed",
+    signupRecovery:
+      signupExitCode === undefined ? "not_run" : signupExitCode === 0 ? "passed" : "failed",
     reviewStatuses,
     decision,
     cleanup: result === "passed" ? "verified" : "incomplete",
@@ -149,6 +154,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
     candidate: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
     exitCode: exitCode(".local-qa/hosted-native-exit-code"),
     reviewerExitCode: exitCode(".local-qa/hosted-reviewer-exit-code"),
+    signupExitCode: exitCode(".local-qa/hosted-signup-exit-code"),
     screenshotCount,
     run: readJSON(".local-qa/retail01-licence-recovery-private.json"),
   });

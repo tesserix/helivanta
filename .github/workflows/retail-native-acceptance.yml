@@ -78,6 +78,7 @@ jobs:
           printf '%s\n' "$result" > .local-qa/hosted-reviewer-exit-code
           exit "$result"
       - name: Race native licence review and recover after API restart
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
         timeout-minutes: 18
         run: |
           umask 077
@@ -85,6 +86,16 @@ jobs:
           HELIVANTA_LOCAL_QA_EVIDENCE_CONFIG=e2e/playwright.local-licence-recovery.config.ts node scripts/local-retail-evidence.mjs > .local-qa/hosted-native.log 2>&1
           result=$?
           printf '%s\n' "$result" > .local-qa/hosted-native-exit-code
+          exit "$result"
+      - name: Recover original signup after a committed response is lost
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        timeout-minutes: 18
+        run: |
+          umask 077
+          set +e
+          HELIVANTA_LOCAL_QA_EVIDENCE_CONFIG=e2e/playwright.local-signup-recovery.config.ts node scripts/local-retail-evidence.mjs > .local-qa/hosted-signup.log 2>&1
+          result=$?
+          printf '%s\n' "$result" > .local-qa/hosted-signup-exit-code
           exit "$result"
       - name: Sanitized dependency diagnostics
         if: failure()

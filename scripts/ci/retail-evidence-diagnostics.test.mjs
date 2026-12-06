@@ -20,6 +20,11 @@ test("collect only bounded summaries from the latest owned evidence attempt", (t
     "HELIVANTA_EVIDENCE_PHASE provider_readiness\nReadiness deadline exceeded PRIVATE-TOKEN\n",
     { mode: 0o600 },
   );
+  writeFileSync(
+    path.join(root, ".local-qa/hosted-signup.log"),
+    "HELIVANTA_EVIDENCE_PHASE browser\nPRIVATE-COOKIE\n",
+    { mode: 0o600 },
+  );
   const latest = path.join(state, "retail-evidence-1796570000000");
   const prior = path.join(state, "retail-evidence-1796560000000");
   mkdirSync(latest, { mode: 0o700 });
@@ -37,6 +42,7 @@ test("collect only bounded summaries from the latest owned evidence attempt", (t
   assert.equal(report.reviewer.available, true);
   assert.equal(report.reviewer.phase, "provider_readiness");
   assert.equal(report.native.available, false);
+  assert.equal(report.signup.phase, "browser");
   assert.deepEqual(report.providerError.httpStatuses, [503]);
   assert.equal(report.providerError.signals.includes("filesystem_permission"), false);
   assert.ok(report.browser.signals.includes("browser_timeout"));

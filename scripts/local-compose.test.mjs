@@ -171,6 +171,10 @@ test("local signup runs its real provisioner and keeps workload credentials sepa
   );
   assert.ok(nativeCredential.source.endsWith("/dev/zitadel/secrets/native-staff-setup.pat"));
   assert.equal(nativeCredential.read_only, true);
+  assert.equal(services["identity-provisioner"].read_only, true);
+  assert.deepEqual(services["identity-provisioner"].tmpfs, [
+    "/tmp:rw,nosuid,noexec,size=16m,mode=1777",
+  ]);
   const ownerCredential = services["identity-owner"].volumes.find(
     (volume) => volume.target === "/secrets/helivanta-seed.pat",
   );

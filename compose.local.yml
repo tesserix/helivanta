@@ -127,6 +127,7 @@ services:
       - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/onboarding-api.kubeconfig:/local/onboarding-api.kubeconfig:ro
       - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/ca.crt:/local/ca.crt:ro
     read_only: true
+    tmpfs: ["/tmp:rw,nosuid,noexec,size=16m,mode=1777"]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     healthcheck:

@@ -126,3 +126,29 @@ could not execute because Docker is absent (`ENOENT`); the hosted runtime-policy
 job now executes them before starting the isolated runtime. No local app,
 database, container runtime or build was started. Domain01 and Domain02 remain
 open for their complete supported-model and recovery acceptance matrices.
+
+## Native provisioner scratch-space retry
+
+The `e722e437` runtime-policy job passed, including the Compose credential mounts.
+Native run [47659878880](https://github.com/tesserix/helivanta/actions/runs/47659878880)
+then reproduced `identity-provisioner` exit 2. Its retained allowlisted process
+summary established `go_panic` and `readonly_filesystem`; no browser journey ran.
+The summary did not identify the failed path or an allowlisted stack frame, so it
+does not prove the scratch directory was the only cause. Do not call this a
+credential failure or a successful recovery test.
+
+The provisioner retains its read-only root filesystem and receives a bounded
+16 MiB `/tmp` tmpfs with `nosuid,noexec` for controller scratch/certificate files.
+Hosted Compose validation asserts this exact mount. The next retry also recognizes
+fixed temporary/local-state path categories and additional fixed Go function
+names, without exporting paths, panic messages or arguments. Twelve local Node
+diagnostic tests passed, including the new private-path exclusion check. Hosted
+runtime and actual native reviewer journeys remain required.
+
+Production promotion of `5c8f21c9` succeeded. The bounded parser and reusable
+mapping hosted acceptance run
+[47660239035](https://github.com/tesserix/helivanta/actions/runs/47660239035)
+passed. Domain01's supported-model/restart/recovery matrix and Domain02's full
+private-upload, matching, review, sign-off and resumable commit/reconciliation
+remain incomplete. A licensed dataset and accountable content review are also
+still required for India medicine-source acceptance.

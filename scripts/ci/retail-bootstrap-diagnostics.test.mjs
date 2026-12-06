@@ -173,3 +173,12 @@ PRIVATE-FAKE-PACKAGE.withSecret(PRIVATE)
   assert.equal(JSON.stringify(result).includes("PRIVATE"), false);
   assert.deepEqual(publicProcessDiagnostics("unrecognized PRIVATE-ERROR").panicFrames, []);
 });
+
+test("categorize read-only scratch failures without paths or panic text", () => {
+  const result = publicProcessDiagnostics(
+    "panic: mkdir /tmp/PRIVATE-CERTIFICATE: read-only file system\nmain.init()\n /PRIVATE/PATH/init.go:12\n",
+  );
+  assert.ok(result.signals.includes("temporary_path_readonly"));
+  assert.deepEqual(result.panicFrames, ["main.init"]);
+  assert.equal(JSON.stringify(result).includes("PRIVATE"), false);
+});

@@ -6,6 +6,8 @@ const phases = [
   ["scripts/preflight.sh", "preflight"],
   ["up -d --wait postgres nats redis openfga", "infrastructure"],
   ["scripts/zitadel-bootstrap.mjs", "identity_bootstrap"],
+  ["go run ./cmd/migrate", "product_migration"],
+  ["node scripts/seed-dev.mjs", "product_seed"],
   ["./cmd/seed", "product_seed"],
   ["cmd/helivanta-identity-fixture setup", "identity_owner_setup"],
   ["Dockerfile.local-onboarding-runtime", "identity_runtime_build"],
@@ -21,6 +23,13 @@ const signalPatterns = [
   ["module_resolution", /Cannot find module|ERR_MODULE_NOT_FOUND/],
   ["database_missing", /database .* does not exist/i],
   ["database_authentication", /password authentication failed/i],
+  [
+    "go_compilation",
+    /\.go:\d+:\d+: (?:undefined:|cannot use |syntax error|not enough arguments|too many arguments)/,
+  ],
+  ["process_killed", /(?:compile|link|signal): (?:signal: )?killed/i],
+  ["disk_full", /no space left on device/i],
+  ["tls_trust", /tls: failed to verify certificate|x509: certificate/i],
 ];
 const sqlStates = new Set(["28P01", "42501", "42P01", "3D000", "23505", "08006", "53300", "57P03"]);
 export function summarizeBootstrap(log = "") {

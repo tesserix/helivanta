@@ -78,3 +78,28 @@ test("structured bootstrap operation survives the public diagnostic projection",
   assert.equal(poisoned.operation, undefined);
   assert.equal(JSON.stringify(poisoned).includes("PRIVATE"), false);
 });
+
+test("actual Makefile migration and seed invocations supersede the completed identity bootstrap", () => {
+  const prefix = "node scripts/zitadel-bootstrap.mjs\nZitadel provisioned\n";
+  assert.equal(
+    summarizeBootstrap(prefix + "cd backend && go run ./cmd/migrate\n").stage,
+    "product_migration",
+  );
+  assert.equal(
+    summarizeBootstrap(prefix + "cd backend && go run ./cmd/migrate\nnode scripts/seed-dev.mjs\n")
+      .stage,
+    "product_seed",
+  );
+});
+test("classify bounded build and runtime failure categories without exporting diagnostic text", () => {
+  for (const [line, signal] of [
+    ["internal/PRIVATE.go:12:4: undefined: PRIVATE_SYMBOL", "go_compilation"],
+    ["compile: signal: killed PRIVATE-PATH", "process_killed"],
+    ["write PRIVATE-PATH: no space left on device", "disk_full"],
+    ["tls: failed to verify certificate: x509: PRIVATE-HOST", "tls_trust"],
+  ]) {
+    const result = summarizeBootstrap("cd backend && go run ./cmd/migrate\n" + line);
+    assert.ok(result.signals.includes(signal));
+    assert.equal(JSON.stringify(result).includes("PRIVATE"), false);
+  }
+});

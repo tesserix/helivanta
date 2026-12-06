@@ -11,7 +11,23 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-export function snapshotLocalSource(source, target, files) {
+function validSourceRevision(value) {
+  return (
+    typeof value === "string" &&
+    [40, 46].includes(value.length) &&
+    /^[a-f0-9]{40}(?:-dirty)?$/.test(value)
+  );
+}
+
+export function readLocalSourceRevision(target) {
+  const revision = readFileSync(path.join(target, ".local-qa/source-revision"), "utf8");
+  if (!validSourceRevision(revision)) throw new Error("Invalid local source revision");
+  return revision;
+}
+
+export function snapshotLocalSource(source, target, files, revision) {
+  if (revision !== undefined && !validSourceRevision(revision))
+    throw new Error("Invalid local source revision");
   mkdirSync(target, { recursive: true, mode: 0o700 });
   const state = path.join(target, ".local-qa");
   mkdirSync(state, { recursive: true, mode: 0o700 });
@@ -45,4 +61,6 @@ export function snapshotLocalSource(source, target, files) {
     }
   }
   writeFileSync(manifest, JSON.stringify(included), { mode: 0o600 });
+  if (revision !== undefined)
+    writeFileSync(path.join(state, "source-revision"), revision, { mode: 0o600 });
 }

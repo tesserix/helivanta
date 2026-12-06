@@ -43,7 +43,7 @@ export function readRetailRuntime() {
     const label = docker([
       "inspect",
       "--format",
-      '{{index .Config.Labels "org.opencontainers.image.revision"}}',
+      '{{index .Config.Labels "app.helivanta.local.source-revision"}}',
       id,
     ]);
     const revision = /^[a-f0-9]{40}$/.test(label) ? label : null;

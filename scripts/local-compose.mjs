@@ -14,7 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { nativeMFAIdentityEnvironment } from "./ci/native-mfa-identity-env.mjs";
 import { verifyUiAssets } from "./lib/ui-assets.mjs";
-import { snapshotLocalSource } from "./lib/local-source-snapshot.mjs";
+import { snapshotLocalSource, readLocalSourceRevision } from "./lib/local-source-snapshot.mjs";
 import { detachLocalAppContainers } from "./lib/local-namespace.mjs";
 import { localMasterKey } from "./lib/local-master-key.mjs";
 
@@ -32,7 +32,18 @@ if (launches) {
   )
     .split("\0")
     .filter(Boolean);
-  snapshotLocalSource(source, root, files);
+  const revision = execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: source,
+    encoding: "utf8",
+    timeout: 5000,
+  }).trim();
+  const dirty =
+    execFileSync("git", ["status", "--porcelain", "--untracked-files=normal"], {
+      cwd: source,
+      encoding: "utf8",
+      timeout: 5000,
+    }).length > 0;
+  snapshotLocalSource(source, root, files, `${revision}${dirty ? "-dirty" : ""}`);
   for (const directory of ["node_modules", "e2e/node_modules"]) {
     const destination = path.join(root, directory);
     if (!existsSync(destination) && existsSync(path.join(source, directory)))
@@ -48,6 +59,7 @@ const environment = {
   ...process.env,
   HELIVANTA_DEV_ZITADEL_MASTERKEY: localMasterKey(root, process.env),
   COMPOSE_PROJECT_NAME: "helivanta-local",
+  HELIVANTA_LOCAL_SOURCE_REVISION: launches ? readLocalSourceRevision(root) : "unknown",
   HELIVANTA_IDLE_WEB_PORT: "14399",
   HELIVANTA_RENEWAL_WEB_PORT: "14398",
   HELIVANTA_PG_PORT: "25432",

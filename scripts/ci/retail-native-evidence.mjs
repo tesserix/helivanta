@@ -83,6 +83,7 @@ export function publicRetailEvidence({
     sha(candidate) &&
     runtime.candidateRevision === candidate &&
     new Set(runtime.services.map((service) => service.service)).size === 4 &&
+    runtime.services.every((service) => service.revision === candidate) &&
     new Set(restart.map((service) => service.service)).size === 2 &&
     reviewStatuses.length === 2 &&
     reviewStatuses[0] === 200 &&

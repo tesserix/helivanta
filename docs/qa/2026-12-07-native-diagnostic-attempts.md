@@ -130,3 +130,45 @@ of this correction. Native reviewer/licence acceptance remains pending its rerun
 Read-only rollout verification confirms main `0c396600` on API, Global API and
 Shell, each with 2 updated/ready/available replicas and observed generations equal
 to desired. Kargo reports Healthy/Ready/Verified. Repository visibility is PUBLIC.
+
+## Runtime source binding
+
+The native collector previously accepted a complete run with absent or mismatched
+service revision labels; a new regression reproduced `passed` instead of
+`incomplete`. The old standard OCI revision label could be inherited from a base
+image and was not a reliable label for the local candidate.
+
+The source snapshot now records its Git revision privately. A dirty source has an
+explicit `-dirty` suffix and cannot satisfy exact-commit acceptance. The build
+launcher and later E2E launcher use that snapshot stamp, not an unrelated newer
+checkout revision. Local API, identity-owner and Shell build labels stamp the
+snapshot revision; Global API uses the same API image. The API linker commit is
+also set. Runtime observation reads the dedicated local source label, and the
+collector requires all four services to match the candidate before reporting a
+complete pass. This does not reinterpret earlier runtime labels as source proof.
+
+The missing/mismatched-label and absent snapshot-reader regressions first failed.
+All 13 focused source snapshot, runtime-policy and evidence Node tests then passed.
+Updated hosted Compose configuration assertions check label/linker propagation;
+those configuration checks, hosted TypeScript/lint and native acceptance remain
+required. No local app, database, container runtime or Go build/test was started.
+
+## Broader source/contract checks
+
+PR #2098's medicine run 47691607672 passes the source worker/retry/expiry/race,
+Global API and pharmacy authority-seal checks on aef7e37a. Its pack-selection job
+stopped at the authority source ledger because all nine MFA route reviews still
+pinned the pre-dd264c3d go.mod bytes. Verified each old hash matches that exact
+pre-pin file. The sole module change is 6efe75c7cc57 to 5d42f58382dc; the upstream
+diff adds the already reviewed local Staff routing/contact guard, mail origin,
+tests and QA note. Staff client, MFA recovery provider, authentication, store and
+service sources remain unchanged. Re-reviewed those dependency references and
+regenerated the inventory without changing classifications or remaining gates.
+All 15 inventory-script tests and generation/check passed locally.
+
+Interstate run 47691607626 retained one stale test message assertion: the shared
+pharmacy principal now returns `session_changed` with the current account refresh
+instruction before the Tally handler runs. Align the expected text with that
+actual shared contract; retain 409, error-code, no-created-map, no-preview-binding
+and subsequent valid-session assertions. Focused hosted tax/ledger validation
+remains required. No live finance action or local Go test was performed.

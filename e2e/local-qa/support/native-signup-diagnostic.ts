@@ -1,5 +1,4 @@
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { test, type Page, type Response } from "@playwright/test";
 
 type CaseName = "signup_loss" | "email_proof_loss";
@@ -36,13 +35,16 @@ function emit(value: object) {
   process.stdout.write(`HELIVANTA_SIGNUP_RECOVERY ${JSON.stringify(value)}\n`);
 }
 function sourceMatches() {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
   const paths = [
     "e2e/local-qa/retail-signup-recovery.spec.ts",
     "e2e/local-qa/support/retail-owner.ts",
     "e2e/local-qa/support/native-signup-diagnostic.ts",
   ];
   try {
+    const root = execFileSync("git", ["rev-parse", "--show-toplevel"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
     const git = (args: string[]) =>
       execFileSync("git", args, {
         cwd: root,

@@ -48,6 +48,9 @@ jobs:
         run: |
           pnpm --dir e2e exec tsc --noEmit
           pnpm --dir e2e lint
+          pnpm --dir e2e exec playwright test --config playwright.local-reviewer.config.ts --list
+          pnpm --dir e2e exec playwright test --config playwright.local-licence-recovery.config.ts --list
+          pnpm --dir e2e exec playwright test --config playwright.local-signup-recovery.config.ts --list
           pnpm --dir e2e exec playwright install --with-deps chromium
       - name: Discover isolated runtime target
         run: |

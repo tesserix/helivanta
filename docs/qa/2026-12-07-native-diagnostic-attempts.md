@@ -310,3 +310,14 @@ instead of signup_loss, then passes after correcting that prefix. Case B selecti
 is unchanged. The already-running 47709457739 remains live; its B checkpoints can
 still be used. Do not restart that process solely to obtain A diagnostics. The
 next necessary native candidate will include both corrected case selectors.
+
+
+## Diagnostic helper discovery correction
+
+Run 47709457739 on 5a23c425 stopped while loading the new helper, before reviewer,
+licence or signup assertions executed. Local static Playwright discovery (no
+browser/app/database/container started) reproduced `Cannot use import.meta outside
+a module`. Resolve the Git root through read-only Git discovery instead of
+import.meta in the CommonJS-transformed test helper. The next workflow discovers
+all three native suites before spending time building its isolated runtime.
+No product signup/MFA policy or existing assertions are changed by this correction.

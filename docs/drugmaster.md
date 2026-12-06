@@ -284,3 +284,24 @@ and actual publisher exclusion/release. A fifth runtime-reader plan covers
 visit ceiling; the four established search-plan gates remain unchanged.
 These are hosted acceptance requirements, not claims of licensed-source rights,
 production latency, implemented template persistence or completed bulk import.
+
+### Canonical generic source contract (in progress)
+
+Generic template requirements reference a formulation/version directly. The
+additive `CatalogueFormulation` projection is owned by the canonical stock-source
+contract and contains the exact formulation label, form, route, classification
+and ingredient/denominator facts; it contains no branded pack or invented issue
+unit. It conveys source facts, not prescribing, employment or clinical authority.
+
+The optional `FormulationSource.WithCurrentFormulationsInCommand` port is being
+developed for 1–100 distinct current published formulation-version IDs, including
+formulations with no branded products. It must reject unframed/wrong-tenant
+calls and incomplete, staged, future or superseded selections. Its publication
+hold belongs to the existing guarded owner command and must remain held after
+the source callback until that command commits. The caller still verifies
+tenant/outlet authority and records its own immutable intent/history. A declared
+generic issue unit must match a deliberately chosen pack before application;
+this source projection does not infer a pack or quantity conversion.
+
+The source provider and hosted acceptance are in progress. These declarations
+register no template endpoint or clinical capability.

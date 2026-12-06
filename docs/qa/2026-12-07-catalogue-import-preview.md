@@ -178,3 +178,15 @@ post-read audit outage, unavailable/same-size-changed released bytes and exact
 Unicode worksheet selection are prepared for the next focused run. They have not
 yet executed; storage corruption uses the same byte length and unchanged headers
 so the test exercises whole-file SHA provenance rather than only a size mismatch.
+
+
+The expanded source-column candidate 2314d839 did not execute owner assertions:
+run 47712070136's owner, template-input, template-revision and lint jobs all
+reported the same compile error at catalogue_import_columns_test.go:88. JSON
+progress exposes `source_version` as `any`; subtracting one needs its decoded
+float64 assertion. This true one-line test correction leaves all selectors,
+expected statuses and production source unchanged. Hosted logs are the red
+evidence; no local Go compilation/test/build or runtime was started. Retrying
+the focused catalogue-import-owner workflow is required before accepting these
+new denial/race/storage assertions. Existing uncommitted SDK edits were preserved
+and excluded from this correction.

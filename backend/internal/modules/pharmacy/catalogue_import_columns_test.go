@@ -85,7 +85,7 @@ func TestCatalogueImportSourceColumnsRejectUnscannedStaleAndMalformedSelectorsBe
 		require.Equal(t, 400, result.Code, result.Body.String())
 		require.NotContains(t, result.Body.String(), `"header":`)
 	}
-	for _, selector := range []string{fmt.Sprintf("source_version=%.0f&sheet_name=", version-1), query + "CSV"} {
+	for _, selector := range []string{fmt.Sprintf("source_version=%.0f&sheet_name=", version.(float64)-1), query + "CSV"} {
 		result := do(s.r, "GET", s.path+"/source/columns?"+selector, "reader", "")
 		require.Equal(t, 409, result.Code, result.Body.String())
 	}

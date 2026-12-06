@@ -5,7 +5,7 @@ on:
       target:
         description: Focused owner correction or the complete medicine slice
         type: choice
-        options: [all, template-owner, catalogue-import-input]
+        options: [all, template-owner, template-contract, catalogue-import-input]
         default: all
   pull_request:
     paths:
@@ -49,7 +49,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   catalogue-import-input:
-    if: github.event_name != 'workflow_dispatch' || inputs.target != 'template-owner'
+    if: github.event_name != 'workflow_dispatch' || (inputs.target != 'template-owner' && inputs.target != 'template-contract')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -68,7 +68,7 @@ jobs:
         working-directory: backend
         run: go test -run '^$' -fuzz '^FuzzCSVReturnsOnlyBoundedSourcesOrNoPartialData$' -fuzztime=10s -parallel=2 ./internal/modules/pharmacy/catalogueimport
   template-revisions:
-    if: github.event_name != 'workflow_dispatch' || inputs.target != 'catalogue-import-input'
+    if: github.event_name != 'workflow_dispatch' || (inputs.target != 'catalogue-import-input' && inputs.target != 'template-contract')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -100,7 +100,7 @@ jobs:
         working-directory: backend
         run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueTemplateHTTPInput$'
   template-contract:
-    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all'
+    if: github.event_name != 'workflow_dispatch' || (inputs.target == 'all' || inputs.target == 'template-contract')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

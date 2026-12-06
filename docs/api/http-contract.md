@@ -21,8 +21,9 @@ existing behavior. It detects an unintended workspace switch; it never selects
 or authorizes a tenant, replaces membership checks or grants hospital access.
 Workload-only current-claim checks retain their separate contract.
 
-Catalogue template commands, exact-receipt recovery, discovery, retained-description reads and revision history also
-enforce an optional `X-Helivanta-Expected-Subject` account precondition. Empty,
+Pharmacy handlers using the shared verified principal, including local product and
+published catalogue lookups, template commands, exact-receipt recovery, discovery,
+retained-description reads and revision history, also enforce an optional `X-Helivanta-Expected-Subject` account precondition. Empty,
 repeated, comma-joined or nonmatching values return `409 session_changed` before
 owner reads/effects. Omitting it preserves existing callers. It asserts the
 verified account and never selects an identity or grants outlet authority. Check the

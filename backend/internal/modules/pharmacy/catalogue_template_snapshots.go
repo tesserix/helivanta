@@ -71,7 +71,7 @@ func catalogueTemplateSourceItem(line CatalogueTemplateLineInput, raw json.RawMe
 }
 
 func (h *catalogueHandlers) getCatalogueTemplateSnapshot(c *gin.Context) {
-	p, outlet, ok := catalogueTemplateScope(c)
+	p, outlet, ok := catalogueScope(c)
 	if !ok {
 		return
 	}

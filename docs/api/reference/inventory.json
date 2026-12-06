@@ -8239,7 +8239,7 @@
         },
         {
           "id": "0083_pharmacy_catalogue_template_heads",
-          "sql_sha256": "e7ec8df32d9cfe431e0e09d6fe893103f15954466ce33dfe4cf546291fbfccf5",
+          "sql_sha256": "47c0599052fefb8d88fdd3c6de193a9c9b2c8d97b32c1aaea5f8bf922042f884",
           "creates_tables": [
             "pharmacy_catalogue_template_heads"
           ]

@@ -54,7 +54,7 @@ func (in *CatalogueImportSourceInput) UnmarshalJSON(data []byte) error {
 	if decoded.FileID.Version() != 7 || decoded.FileID.Variant() != uuid.RFC4122 || !strings.EqualFold(fileID, decoded.FileID.String()) {
 		return errCatalogueImportInput
 	}
-	decoded.Filename = trimCatalogueTemplateText(decoded.Filename)
+	decoded.Filename = trimCatalogueText(decoded.Filename)
 	if strings.ContainsAny(decoded.Filename, "/\\") || strings.ContainsFunc(decoded.Filename, unicode.IsControl) || !sha256Pattern.MatchString(decoded.Sha256) {
 		return errCatalogueImportInput
 	}

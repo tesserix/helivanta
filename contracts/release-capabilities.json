@@ -6766,6 +6766,16 @@
       "method": "GET",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/reorder-products/:id/consumption",
       "capability": "pharmacy_reports"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch",
+      "capability": "baseline"
     }
   ],
   "pages": [

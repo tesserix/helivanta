@@ -1517,7 +1517,10 @@ export const pharmacyCatalogueImportSourceInputSchema = z
       .trim()
       .min(1)
       .max(180, "Use at most 180 characters.")
-      .regex(new RegExp("^[^\\x00-\\x1f\\x7f-\\x9f/\\\\]+$"), "Use the required format."),
+      .regex(
+        new RegExp("^[\\x20-\\x2e\\x30-\\x5b\\x5d-\\x7e\\u00a0-\\uffff]+$"),
+        "Use the required format.",
+      ),
     content_type: z.enum([
       "text/csv",
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1541,7 +1544,10 @@ export const pharmacyCatalogueImportBatchSourceSchema = z
       .trim()
       .min(1)
       .max(180, "Use at most 180 characters.")
-      .regex(new RegExp("^[^\\x00-\\x1f\\x7f-\\x9f/\\\\]+$"), "Use the required format."),
+      .regex(
+        new RegExp("^[\\x20-\\x2e\\x30-\\x5b\\x5d-\\x7e\\u00a0-\\uffff]+$"),
+        "Use the required format.",
+      ),
     content_type: z.enum([
       "text/csv",
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

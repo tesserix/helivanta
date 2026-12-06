@@ -303,3 +303,23 @@ scope, immutable history and failed-audit rollback/refusal, plus HTTP tests for
 bounds, Unicode, invalid UTF-8, duplicate keys and supplied authority. These Go
 checks remain pending. No local Go build/test, app, database or container runtime
 was started. Ran gofmt, canonical generator/check, Prettier and git diff --check.
+
+Owner job 146152958514 in run 47671974212 passed all 25 source HTTP input cases
+and six real PostgreSQL owner cases under the race detector: original receipt,
+actor/scope conflicts, four concurrent commands, absent processor, failed-audit
+rollback/disclosure refusal and immutable/private records. The SDK job correctly
+caught ESLint's no-control-regex rule in the new filename blacklist. Replaced it
+in the canonical model with the equivalent positive character ranges, preserving
+C0/C1 and slash/backslash rejection; all 17 SDK tests, SDK lint, format and full
+SDK type/generator checks then passed locally on Node 24.
+
+The next hosted layer additionally exercises real owner persistence through Global
+API, stale tenant/subject headers, immutable-command conflict, current reader and
+foreign denial; it also checks existing template text normalization, authority
+seals and scoped Go lint. The shared JavaScript-compatible trimming implementation
+now has a general catalogue name, with unchanged behavior. Source intent PUT is
+classified `unreleased`; retained metadata GET is `baseline` with its existing
+permission/outlet/audit checks. No capability eligibility, desired provider value,
+pilot target, page or professional authority changes. Contract documentation is
+regenerated only in hosted Actions; its initial diff is expected and will be
+retained before committing the canonical generated reference outputs.

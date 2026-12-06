@@ -598,3 +598,29 @@ wire contracts. Canonical Go/Zod source models are generated from pharmacy.json.
 Its classification is unreleased. Human-readable historical evidence is not
 current medicine eligibility, therapeutic substitution or clinical approval;
 source licence/retention rights and qualified operating review remain open.
+
+
+### Template editor recovery references
+
+The account-scoped SDK exposes a strict recovery reference containing only the
+original template ID, command ID, expected version and SHA-256 digest of the
+canonical normalized input. The digest uses the same normalization as the write
+request, including ordered source requirements, quantities, units, state, dates,
+reason and expected version. It is a consistency check, never authentication or
+authority. Private draft payloads must not be retained in browser storage.
+
+Recovery reads the original command through Global API and verifies the current
+outlet, exact template/command, original actor, next version and full intent
+digest before acknowledging a save. A general history reader can view another
+authorized actor's record; command recovery cannot acknowledge that actor's
+record as this user's pending save. Invalid references fail before a request.
+An absent receipt does not establish that a pending request cannot commit.
+
+Editor consumers must retain the reference before sending, freeze the original
+intent while its outcome is uncertain, scope retained references to the exact
+tenant/account/pharmacy/outlet, and discard visible drafts on scope changes.
+Re-entry after reload must match the retained digest before retrying the same
+command. A replacement, if offered, retains the same template and original
+expected version so compare-and-swap protects against both attempts applying.
+These SDK checks do not themselves implement storage, the editor journey or
+browser acceptance.

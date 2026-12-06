@@ -15,6 +15,7 @@ on:
       - "contracts/stock-products.json"
       - "contracts/pharmacy.json"
       - "packages/api/src/pharmacy-template-contract.test.ts"
+      - "packages/api/src/pharmacy-template-recovery.test.ts"
       - "packages/api/src/pharmacy-templates*"
       - "backend/internal/modules/pharmacy/catalogue_template*"
       - "packages/api/src/stock-product-contract*"
@@ -81,7 +82,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Exact template intent, quantities and strict request boundary
-        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-template-contract.test.ts src/pharmacy-templates.test.ts
+        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-template-contract.test.ts src/pharmacy-templates.test.ts src/pharmacy-template-recovery.test.ts
       - name: Canonical contract parity
         run: node scripts/generate-pharmacy-contract.mjs --check
       - name: Owner SDK static checks

@@ -57,6 +57,58 @@ function normalizedInput(input: PharmacyTemplateInput) {
     }),
   };
 }
+export const pharmacyTemplateRecoverySchema = z
+  .object({
+    template_id: identifier,
+    command_id: identifier,
+    expected_version: pharmacyCatalogueTemplateInputSchema.shape.expected_version,
+    intent_hash: z.string().regex(/^[0-9a-f]{64}$/),
+  })
+  .strict();
+export type PharmacyTemplateRecovery = z.infer<typeof pharmacyTemplateRecoverySchema>;
+
+export async function pharmacyTemplateIntentHash(input: PharmacyTemplateInput): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify(normalizedInput(input)));
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export async function createPharmacyTemplateRecovery(
+  template: string,
+  command: string,
+  input: PharmacyTemplateInput,
+): Promise<PharmacyTemplateRecovery> {
+  return pharmacyTemplateRecoverySchema.parse({
+    template_id: id(template),
+    command_id: id(command),
+    expected_version: input.expected_version,
+    intent_hash: await pharmacyTemplateIntentHash(input),
+  });
+}
+
+export async function recoverPharmacyTemplateCommand(
+  scope: PharmacyTemplateScope,
+  reference: unknown,
+  signal?: AbortSignal,
+): Promise<PharmacyTemplateRevision> {
+  const retained = pharmacyTemplateRecoverySchema.parse(reference);
+  const receipt = await readPharmacyTemplateRevision(
+    scope,
+    retained.template_id,
+    retained.command_id,
+    signal,
+  );
+  const input = pharmacyCatalogueTemplateInputSchema
+    .strip()
+    .parse({ ...receipt, expected_version: retained.expected_version });
+  if (
+    receipt.actor_subject !== scope.subject ||
+    receipt.version !== retained.expected_version + 1 ||
+    (await pharmacyTemplateIntentHash(input)) !== retained.intent_hash
+  )
+    return mismatch();
+  return receipt;
+}
 function checked(
   scope: PharmacyTemplateScope,
   template: string,

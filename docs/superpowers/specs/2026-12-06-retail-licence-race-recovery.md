@@ -96,3 +96,29 @@ helper through the factory return and spec destructure; both callers use the
 same Mailpit lookup. No browser assertion, account/MFA setup step or authority
 check is removed. The shared source and dependent race layer were cleanly
 restacked. Current-head hosted typecheck/native regression remain pending.
+
+## Current-stack hosted execution successor
+
+The `ci/retail01-current-hosted` branch carries the existing #2070 hosted
+runner onto #2093 / stack #2090, retaining the current private-root snapshot
+fix, native Staff-creation dependency and reviewer/race suites. Historical
+bootstrap failures remain in #2070; no native pass is inferred from this move.
+The dependency review correction from #2088 is retained. No local runtime starts.
+
+The bounded runtime-policy, evidence exporter and bootstrap-diagnostic tests are
+byte-identical to #2070. The restart helper retains the current service/image
+observations and only adds the previously tested exact GitHub-hosted checkout
+exception; other rootful/self-hosted/fork/remote contexts remain refused.
+The scenario now records actual restart observations for the existing strict
+allowlisted exporter. Logs, identity credentials, mailbox contents, sessions and
+raw browser reports remain VM-private; only the selected receipt/result schema
+and three named synthetic screenshots may be uploaded. Missing observations
+cannot become passed evidence. Cleanup targets only this checkout's ephemeral
+Compose services and its private four-port evidence bridge.
+
+Required evidence: current-head runtime-policy tests, TypeScript/lint, actual
+native reviewer baseline, licence race/response-loss/process-restart recovery,
+authority restoration, screenshot review, exact runtime revisions/images and
+hosted cleanup. No production rollout/migration/flag change, legal policy,
+independent reviewer appointment or clinical authority is activated. The full
+#1989/#2011 domains and #2058/#2071 acceptance remain open.

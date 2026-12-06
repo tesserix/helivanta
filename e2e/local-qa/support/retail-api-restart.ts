@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import path from "node:path";
+import { isHostedRetailCheckout } from "../../../scripts/lib/local-hosted-runtime.mjs";
 
 function localDocker() {
   if (!process.env.DOCKER_HOST?.startsWith("unix://"))
@@ -12,8 +13,9 @@ function localDocker() {
       timeout: 90_000,
     }).trim();
   const security: string[] = JSON.parse(docker(["info", "--format", "{{json .SecurityOptions}}"]));
-  if (!security.some((option) => option.includes("rootless")))
-    throw new Error("Licence recovery requires the authorized rootless QA daemon");
+  const hosted = isHostedRetailCheckout();
+  if (!security.some((option) => option.includes("rootless")) && !hosted)
+    throw new Error("Licence recovery requires rootless QA or the isolated GitHub-hosted checkout");
   return docker;
 }
 

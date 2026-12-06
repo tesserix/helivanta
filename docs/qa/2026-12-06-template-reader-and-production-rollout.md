@@ -152,3 +152,8 @@ passed. Domain01's supported-model/restart/recovery matrix and Domain02's full
 private-upload, matching, review, sign-off and resumable commit/reconciliation
 remain incomplete. A licensed dataset and accountable content review are also
 still required for India medicine-source acceptance.
+
+Hosted policy run 47661823554 rejected the first scratch-space change before
+starting containers: the mount had landed on `identity-owner`, while the test
+required it on `identity-provisioner`. Correct the service placement and preserve
+the assertion. This policy failure is distinct from native startup acceptance.

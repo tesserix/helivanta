@@ -372,3 +372,23 @@ worksheet names are bounded and validated by the owner parser and database. Ran
 canonical generator/check, Prettier, gofmt -s and git diff --check. No local app,
 database/container or Go build/test was started. Hosted reference regeneration and
 updated source review fingerprints remain necessary before this candidate is ready.
+
+Source upload validation 47686167947 passed owner/HTTP/Global API, existing authority
+seal regressions, scoped Go lint and all SDK checks. The implementation's early
+compile runs caught a data-only package declaration and the parser's byte-slice
+signature; corrected those without local Go builds. Its first real DB run correctly
+refused the new state audit without resource IDs; added generated IDs bound to the
+immutable batch, preserving generic audit and compound state/admission keys.
+
+All six upload cases passed: one admission/original intent, invalid bytes/formats/
+actors before storage, concurrent admission, normal multi-sheet workbook inspection,
+recovery of stored bytes after queue rollback, and grant withdrawal during storage.
+The generated references were downloaded from its allowlisted artifact. They add
+one locked upload route, the new ID-only event and the changed candidate migration
+hash. Refreshed only module.go's two source pins after checking its exact additive
+publication delta from 1ef3f740. Ledger regeneration and check passed at 1,391 surfaces,
+1,227 unclassified; no new role classification/runtime acceptance was claimed.
+
+Contractdocs generation/check passed; its committed-diff failure was expected before
+retaining those outputs. No worker or file release has run for this new source
+workflow. Candidate 0084 and all new source upload code remain unmerged/undeployed.

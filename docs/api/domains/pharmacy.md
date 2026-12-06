@@ -2660,3 +2660,21 @@ applied in production. The complete upload/scan, reusable mapping, matching,
 qualified review, sign-off, resumable row effects and UI workflow remain required
 by [MI-10–15 and the proposed batch contract](../../superpowers/specs/2026-12-05-medicine-identity-formulary.md).
 Hosted owner/Global API checks are evidence for the tested candidate only.
+
+The same candidate now implements unreleased `PUT .../catalogue/imports/:batch/source`
+with bounded binary CSV/XLSX content matching the immutable size/SHA-256/MIME intent.
+It inspects the complete passive source shape before storing private quarantine
+bytes, then reauthorizes before committing scan admission and its ID-only outbox
+request. A queue failure retains an attempted-upload watermark and can recover the
+same stored bytes; it does not assert confirmed upload or clean scan. Admission
+receipts and versioned progress history are immutable, and the original source
+intent receipt remains recoverable independently of current processing progress.
+The source version is bounded/monotonic; worksheet names remain unavailable until
+scan-clean progress. Actor conflicts, concurrent upload, queue rollback, withdrawal
+during storage and normal multi-sheet workbooks have hosted protocol/DB tests.
+
+`helivanta.in.pharmacy.catalogue_source_scan_requested.v1` carries only outlet,
+batch/file references and scan attempt; its data-only canonical Go type is in the
+owning module's contract package. No filename, rows, checksum or storage path is
+published. Processing subscription, scan/retry/release and further import stages
+are still unimplemented. This remains an off-main candidate, not an enabled import.

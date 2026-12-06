@@ -5579,6 +5579,15 @@
           "counted": false
         },
         {
+          "method": "PUT",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source",
+          "permission": "pharmacy.catalogue.write",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
           "method": "GET",
           "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch",
           "permission": "pharmacy.catalogue.read",
@@ -7424,6 +7433,7 @@
         }
       ],
       "publishes": [
+        "helivanta.in.pharmacy.catalogue_source_scan_requested.v1",
         "helivanta.in.pharmacy.ward_indent_raised.v1",
         "helivanta.in.pharmacy.ward_indent_closed.v1",
         "helivanta.in.pharmacy.supplier_credit_changed.v1",
@@ -8264,9 +8274,12 @@
         },
         {
           "id": "0084_pharmacy_catalogue_import_batches",
-          "sql_sha256": "aa84c65fda157c211761d6c42ff84d9c522ed2a58e7ee53bd398c17e98ce6d9a",
+          "sql_sha256": "2d6cbea62c29f9e7d3eded73e4318cd5c1e032081fad7bc5eb5d9d54c5db0851",
           "creates_tables": [
-            "pharmacy_catalogue_import_batches"
+            "pharmacy_catalogue_import_batches",
+            "pharmacy_catalogue_import_source_state",
+            "pharmacy_catalogue_import_source_history",
+            "pharmacy_catalogue_import_scan_admissions"
           ]
         }
       ]

@@ -929,3 +929,18 @@ type CatalogueTemplateInput struct {
 	Reason          string                       `json:"reason" binding:"required,min=5,max=300"`
 	Lines           []CatalogueTemplateLineInput `json:"lines" binding:"required,min=1,max=100,dive"`
 }
+
+type CatalogueTemplateRevision struct {
+	ID            uuid.UUID                    `json:"id" binding:"required"`
+	OutletID      uuid.UUID                    `json:"outlet_id" binding:"required"`
+	TemplateID    uuid.UUID                    `json:"template_id" binding:"required"`
+	Version       int64                        `json:"version" binding:"min=1,max=9007199254740991"`
+	Name          string                       `json:"name" binding:"required,min=1,max=100"`
+	State         string                       `json:"state" binding:"required,oneof=active retired"`
+	SurgeryKit    bool                         `json:"surgery_kit"`
+	EffectiveFrom string                       `json:"effective_from" binding:"required,min=10,max=10"`
+	Reason        string                       `json:"reason" binding:"required,min=5,max=300"`
+	Lines         []CatalogueTemplateLineInput `json:"lines" binding:"required,min=1,max=100,dive"`
+	ActorSubject  string                       `json:"actor_subject" binding:"required,min=1,max=200"`
+	CreatedAt     string                       `json:"created_at"`
+}

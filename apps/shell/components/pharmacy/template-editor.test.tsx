@@ -139,6 +139,10 @@ it("keeps generic formulation identity without adopting a branded pack and requi
   expect(screen.queryByText("TEST hidden brand")).not.toBeInTheDocument();
   expect(screen.getByText(/Only the first source matches/)).toBeVisible();
   fireEvent.click(choice[0]!);
+  fireEvent.change(screen.getByLabelText("Find a requirement"), {
+    target: { value: "TEST another" },
+  });
+  expect(screen.getByText("TEST molecule 5 mg")).toBeVisible();
   fireEvent.change(screen.getByLabelText("Quantity for TEST generic formulation"), {
     target: { value: "2" },
   });

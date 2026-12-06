@@ -13,7 +13,10 @@ import {
   type PharmacyTemplateSnapshot,
 } from "@helivanta/api";
 import { Field, FormSelectField, useConfirmLeave, useLeaveGuard, useZodForm } from "@helivanta/ui";
-import { TemplateRequirementPicker } from "./template-requirement-picker";
+import {
+  TemplateRequirementPicker,
+  type RequirementDescription,
+} from "./template-requirement-picker";
 import { useTemplateCommand } from "./use-template-command";
 
 type Props = {
@@ -67,9 +70,12 @@ function EditorWorkspace({
   const [template] = useState(
     () => recovery.reference?.template_id ?? revision?.template_id ?? newPharmacyId(),
   );
-  const [labels, setLabels] = useState(() =>
+  const [descriptions, setDescriptions] = useState<Record<string, RequirementDescription>>(() =>
     Object.fromEntries(
-      (snapshot?.items ?? []).map((item) => [requirementKey(item.requirement), item.label]),
+      (snapshot?.items ?? []).map(({ requirement, ...description }) => [
+        requirementKey(requirement),
+        description,
+      ]),
     ),
   );
   const [choiceNotice, setChoiceNotice] = useState("");
@@ -195,11 +201,21 @@ function EditorWorkspace({
           {typeof errors.lines?.message === "string" && <p role="alert">{errors.lines.message}</p>}
           <ol className="space-y-3">
             {lines.fields.map((line, index) => {
-              const label =
-                labels[requirementKey(line)] ?? "Original requirement description unavailable";
+              const description = descriptions[requirementKey(line)];
+              const label = description?.label ?? "Original requirement description unavailable";
               return (
                 <li key={line.id} className="space-y-2 rounded-md border p-3">
                   <strong>{label}</strong>
+                  {description?.local_code && (
+                    <p className="text-sm">Local code: {description.local_code}</p>
+                  )}
+                  {description?.composition && <p className="text-sm">{description.composition}</p>}
+                  {(description?.dose_form || description?.route) && (
+                    <p className="text-sm">
+                      Form: {description.dose_form || "Not recorded"} · Route:{" "}
+                      {description.route || "Not recorded"}
+                    </p>
+                  )}
                   <p className="text-sm">
                     {line.kind === "product"
                       ? `Local item · pinned version ${line.product_version} · ${line.unit_of_issue}`
@@ -240,7 +256,7 @@ function EditorWorkspace({
             <TemplateRequirementPicker
               scope={scope}
               onSourceError={onSourceError}
-              onChoose={(line, label) => {
+              onChoose={(line, description) => {
                 const key = requirementKey(line);
                 if (form.getValues("lines").some((item) => requirementKey(item) === key)) {
                   setChoiceNotice(
@@ -249,7 +265,7 @@ function EditorWorkspace({
                   return;
                 }
                 setChoiceNotice("");
-                setLabels((previous) => ({ ...previous, [key]: label }));
+                setDescriptions((previous) => ({ ...previous, [key]: description }));
                 lines.append(line);
               }}
             />

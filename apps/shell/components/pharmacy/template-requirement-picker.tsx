@@ -9,12 +9,23 @@ import {
   readPharmacyTemplateProducts,
   searchPharmacyTemplateFormulations,
   usePagedQuery,
+  type CatalogueProduct,
+  type PharmacyTemplateSnapshot,
   type PharmacyTemplateInput,
   type PharmacyTemplateScope,
 } from "@helivanta/api";
 import { Field, RequestFailure, RefreshButton, SelectControl } from "@helivanta/ui";
 
 type Requirement = PharmacyTemplateInput["lines"][number];
+export type RequirementDescription = Omit<PharmacyTemplateSnapshot["items"][number], "requirement">;
+function composition(row: CatalogueProduct) {
+  return row.ingredients
+    .map(
+      (item) =>
+        `${item.inn_name} ${item.strength_value} ${item.strength_unit}${item.per_value ? ` / ${item.per_value} ${item.per_unit}` : ""}`,
+    )
+    .join(" + ");
+}
 export function TemplateRequirementPicker({
   scope,
   onChoose,
@@ -22,7 +33,7 @@ export function TemplateRequirementPicker({
 }: {
   scope: PharmacyTemplateScope;
   onSourceError?: (error: unknown) => void;
-  onChoose: (line: Requirement, label: string) => void;
+  onChoose: (line: Requirement, description: RequirementDescription) => void;
 }) {
   const prefix = useId();
   const [mode, setMode] = useState<"product" | "generic">("product");
@@ -136,7 +147,13 @@ export function TemplateRequirementPicker({
                               quantity_units: Number.NaN,
                               unit_of_issue: row.unit_of_issue,
                             },
-                            row.brand_name,
+                            {
+                              label: row.brand_name,
+                              local_code: row.sku,
+                              composition: row.generic_name,
+                              dose_form: row.dosage_form,
+                              route: row.route,
+                            },
                           )
                         }
                       >
@@ -198,7 +215,13 @@ export function TemplateRequirementPicker({
                               quantity_units: Number.NaN,
                               unit_of_issue: "",
                             },
-                            row.formulation_label,
+                            {
+                              label: row.formulation_label,
+                              local_code: null,
+                              composition: composition(row),
+                              dose_form: row.dose_form,
+                              route: row.route,
+                            },
                           )
                         }
                       >
@@ -207,14 +230,7 @@ export function TemplateRequirementPicker({
                       <p className="text-sm">
                         {row.dose_form} · {row.route}
                       </p>
-                      <p className="text-sm">
-                        {row.ingredients
-                          .map(
-                            (item) =>
-                              `${item.inn_name} ${item.strength_value} ${item.strength_unit}${item.per_value ? ` / ${item.per_value} ${item.per_unit}` : ""}`,
-                          )
-                          .join(" + ")}
-                      </p>
+                      <p className="text-sm">{composition(row)}</p>
                     </li>
                   ))}
                 </ul>

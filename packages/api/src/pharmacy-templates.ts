@@ -1,0 +1,142 @@
+import { z } from "zod";
+import { accountScopedRequest, type AccountRequestScope } from "./account-scoped-request";
+import { pharmacyRoot, type PharmacyScope } from "./pharmacy";
+import {
+  pharmacyCatalogueTemplateInputSchema,
+  pharmacyCatalogueTemplateRevisionSchema,
+} from "./pharmacy-contract";
+import type { Page } from "./paged";
+
+export type PharmacyTemplateScope = PharmacyScope & AccountRequestScope;
+export type PharmacyTemplateInput = z.infer<typeof pharmacyCatalogueTemplateInputSchema>;
+export type PharmacyTemplateRevision = z.infer<typeof pharmacyCatalogueTemplateRevisionSchema>;
+const identifier = pharmacyCatalogueTemplateRevisionSchema.shape.id;
+const cursorSchema = z.string().min(1).max(4096);
+const historyPage = z
+  .object({
+    data: z.array(pharmacyCatalogueTemplateRevisionSchema).max(10),
+    page: z.object({ next_cursor: cursorSchema.nullable(), has_more: z.boolean() }).strict(),
+  })
+  .strict();
+function mismatch(): never {
+  throw new Error(
+    "The template receipt could not be verified. Recover the original command before saving again.",
+  );
+}
+function id(value: string) {
+  return identifier.parse(value).toLowerCase();
+}
+function root(scope: PharmacyTemplateScope, template: string) {
+  return `${pharmacyRoot(scope)}/catalogue/templates/${id(template)}/revisions`;
+}
+function requestSignal(signal?: AbortSignal) {
+  const deadline = AbortSignal.timeout(30000);
+  return signal ? AbortSignal.any([signal, deadline]) : deadline;
+}
+function normalizedInput(input: PharmacyTemplateInput) {
+  const parsed = pharmacyCatalogueTemplateInputSchema.parse(input);
+  return {
+    ...parsed,
+    lines: parsed.lines.map((line) => {
+      const units = { quantity_units: line.quantity_units, unit_of_issue: line.unit_of_issue };
+      return line.kind === "product"
+        ? {
+            kind: line.kind,
+            product_id: id(line.product_id),
+            product_version: line.product_version,
+            ...units,
+          }
+        : {
+            kind: line.kind,
+            formulation_id: id(line.formulation_id),
+            formulation_version_id: id(line.formulation_version_id),
+            ...units,
+          };
+    }),
+  };
+}
+function checked(
+  scope: PharmacyTemplateScope,
+  template: string,
+  command: string | null,
+  value: unknown,
+) {
+  const receipt = pharmacyCatalogueTemplateRevisionSchema.parse(value);
+  if (
+    id(receipt.outlet_id) !== scope.outletId.toLowerCase() ||
+    id(receipt.template_id) !== id(template) ||
+    (command !== null && id(receipt.id) !== id(command))
+  )
+    return mismatch();
+  return receipt;
+}
+export async function readPharmacyTemplateRevision(
+  scope: PharmacyTemplateScope,
+  template: string,
+  command: string,
+  signal?: AbortSignal,
+) {
+  const path = `${root(scope, template)}/${id(command)}`;
+  return checked(
+    scope,
+    template,
+    command,
+    await accountScopedRequest(scope, path, requestSignal(signal)),
+  );
+}
+export async function recordPharmacyTemplateRevision(
+  scope: PharmacyTemplateScope,
+  template: string,
+  command: string,
+  input: PharmacyTemplateInput,
+  signal?: AbortSignal,
+) {
+  const path = `${root(scope, template)}/${id(command)}`;
+  const body = normalizedInput(input);
+  const receipt = checked(
+    scope,
+    template,
+    command,
+    await accountScopedRequest(scope, path, requestSignal(signal), { method: "PUT", body }),
+  );
+  const acknowledged = normalizedInput(
+    pharmacyCatalogueTemplateInputSchema
+      .strip()
+      .parse({ ...receipt, expected_version: body.expected_version }),
+  );
+  if (
+    receipt.actor_subject !== scope.subject ||
+    receipt.version !== body.expected_version + 1 ||
+    JSON.stringify(acknowledged) !== JSON.stringify(body)
+  )
+    return mismatch();
+  return receipt;
+}
+export async function readPharmacyTemplateHistory(
+  scope: PharmacyTemplateScope,
+  template: string,
+  cursor: string | null = null,
+  signal?: AbortSignal,
+): Promise<Page<PharmacyTemplateRevision>> {
+  const query = new URLSearchParams({ limit: "10" });
+  if (cursor !== null) query.set("cursor", cursorSchema.parse(cursor));
+  const page = historyPage.parse(
+    await accountScopedRequest(scope, `${root(scope, template)}?${query}`, requestSignal(signal)),
+  );
+  for (const row of page.data) checked(scope, template, null, row);
+  if (
+    new Set(page.data.map((row) => id(row.id))).size !== page.data.length ||
+    new Set(page.data.map((row) => row.version)).size !== page.data.length ||
+    page.page.has_more !== Boolean(page.page.next_cursor) ||
+    (page.page.has_more && page.data.length === 0) ||
+    (cursor !== null && page.page.next_cursor === cursor)
+  )
+    return mismatch();
+  return page;
+}
+
+export {
+  pharmacyCatalogueTemplateInputSchema,
+  pharmacyCatalogueTemplateLineInputSchema,
+  pharmacyCatalogueTemplateRevisionSchema,
+} from "./pharmacy-contract";

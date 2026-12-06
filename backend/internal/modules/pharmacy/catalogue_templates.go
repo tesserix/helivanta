@@ -37,6 +37,19 @@ func (catalogueTemplateRecord) TableName() string { return "pharmacy_catalogue_t
 var errCatalogueTemplateConflict = errors.New("catalogue template revision conflict")
 var errCatalogueTemplateBackdated = errors.New("template effective date must not precede the outlet current date")
 
+func catalogueTemplateScope(c *gin.Context) (authn.Principal, uuid.UUID, bool) {
+	p, outlet, ok := catalogueScope(c)
+	if !ok {
+		return p, outlet, false
+	}
+	expected := c.Request.Header.Values("X-Helivanta-Expected-Subject")
+	if len(expected) > 0 && (len(expected) != 1 || expected[0] != p.Subject) {
+		respond.Error(c, 409, "session_changed", "Your account changed. Reopen the template workspace before continuing.")
+		return p, uuid.Nil, false
+	}
+	return p, outlet, true
+}
+
 func catalogueTemplateID(raw string) (uuid.UUID, error) {
 	id, err := uuid.Parse(raw)
 	if err != nil || id.Version() != 7 || id.Variant() != uuid.RFC4122 || id.String() != raw {
@@ -65,7 +78,7 @@ func (r catalogueTemplateHistoryRow) PageKey() (time.Time, uuid.UUID) {
 }
 
 func (h *catalogueHandlers) listCatalogueTemplateRevisions(c *gin.Context, params pagination.Params) ([]catalogueTemplateHistoryRow, error) {
-	p, outlet, ok := catalogueScope(c)
+	p, outlet, ok := catalogueTemplateScope(c)
 	if !ok {
 		return nil, nil
 	}
@@ -120,7 +133,7 @@ func catalogueTemplateError(c *gin.Context, err error) {
 }
 
 func (h *catalogueHandlers) getCatalogueTemplateRevision(c *gin.Context) {
-	p, outlet, ok := catalogueScope(c)
+	p, outlet, ok := catalogueTemplateScope(c)
 	if !ok {
 		return
 	}
@@ -145,7 +158,7 @@ func (h *catalogueHandlers) getCatalogueTemplateRevision(c *gin.Context) {
 }
 
 func (h *catalogueHandlers) putCatalogueTemplateRevision(c *gin.Context) {
-	p, outlet, ok := catalogueScope(c)
+	p, outlet, ok := catalogueTemplateScope(c)
 	if !ok {
 		return
 	}

@@ -107,7 +107,6 @@ command, after original-command recovery and before any new insert. The pending
 red run was not awaited; no local test/runtime was run and hosted acceptance
 remains required.
 
-
 ## Bounded retained revision history
 
 The owner now has an unreleased history route returning original canonical
@@ -127,3 +126,32 @@ artifact reconciliation remain pending, along with actual owner/static checks.
 Twenty-one existing catalogue.go pins were rechecked against the single
 additive route; the new surface remains unclassified. No runtime authority or
 complete template/domain acceptance is asserted.
+
+## Account-bound template client
+
+The SDK now records explicit retained command IDs, recovers original receipts
+and reads bounded original history through the same-origin Global API. It uses
+the canonical generated input/receipt schemas and current account preconditions,
+normalizes only selected UUID identity fields and verifies every acknowledged
+intent field, outlet/template/command, expected version and original writer.
+A reader may recover another writer's authorized receipt. Unknown outcomes are
+returned without automatic mutation retries or command-ID replacement.
+
+Twenty initial SDK cases passed. Two additional product/generic cases reproduced
+false receipt rejection when Go emits null unused variant fields; normalization
+now treats allowed null/absent unused references equivalently. All 22 SDK cases
+plus the existing 20 contract cases pass. API generator/typecheck, an additional
+tsc --noEmit, scoped ESLint, formatting and diff checks passed. These hermetic
+local checks used Node 26; hosted Node 24 and actual Global API acceptance remain
+separate. The initial SDK test setup failed on shared-workspace symlink resolution;
+an isolated frozen install without dependency scripts fixed that environment,
+then the intended missing-module red was observed before implementation.
+
+The SDK exposed a missing server account assertion: the general Pharmacy scope
+checks expected tenant but not subject. Only template routes now additionally
+reject supplied wrong/empty/repeated/comma-joined expected subjects before any
+owner read/effect, retaining existing no-header callers. A new real owner HTTP
+case covers all three route forms and checks that refused commands retain only
+the original revision; execution is pending hosted validation. No authorization
+is inferred from headers. Publication, effective-policy/list UI, qualified
+source/operating review and full domain acceptance remain open and unreleased.

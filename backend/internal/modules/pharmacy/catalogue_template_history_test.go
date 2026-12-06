@@ -2,12 +2,14 @@ package pharmacy_test
 
 import (
 	"encoding/json"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestCatalogueTemplateHistoryRetainsReceiptsAndBindsEveryPageToCurrentScope(t *testing.T) {
@@ -67,4 +69,44 @@ func TestCatalogueTemplateHistoryRetainsReceiptsAndBindsEveryPageToCurrentScope(
 	revoke := "/v1/pharmacy/pharmacies/" + pharmaOrganization + "/outlets/" + pharmaOutlet + "/access/user-reader"
 	require.Equal(t, 200, do(r, "DELETE", revoke, "editor", "").Code)
 	require.Equal(t, 404, do(r, "GET", history+"?limit=1&cursor="+cursor, "reader", "").Code, "a valid cursor is not retained read authority")
+}
+
+func TestCatalogueTemplateHistoryRejectsChangedAccountBeforeReadsOrWrites(t *testing.T) {
+	r, db := catalogueHarness(t)
+	grantCatalogue(t, r, "user-editor", "editor")
+	grantCatalogue(t, r, "user-reader", "reader")
+	product := uuid.Must(uuid.NewV7()).String()
+	require.Equal(t, 200, do(r, "PUT", productPath(product), "editor", productBody(0, "TEST account-bound template")).Code)
+	id, command := uuid.Must(uuid.NewV7()).String(), uuid.Must(uuid.NewV7()).String()
+	history := catalogueTemplatePath(id) + "/revisions"
+	original := history + "/" + command
+	require.Equal(t, 200, do(r, "PUT", original, "editor", catalogueTemplateBody(product, 0)).Code)
+	for _, expected := range [][]string{{"user-reader"}, {""}, {"user-editor", "user-reader"}, {"user-editor,user-reader"}} {
+		for _, endpoint := range []struct{ method, path, body string }{
+			{"GET", original, ""}, {"GET", history, ""}, {"PUT", history + "/" + uuid.Must(uuid.NewV7()).String(), catalogueTemplateBody(product, 1)},
+		} {
+			request := httptest.NewRequest(endpoint.method, endpoint.path, strings.NewReader(endpoint.body))
+			request.Header.Set("Authorization", "Bearer editor")
+			request.Header.Set("Content-Type", "application/json")
+			for _, value := range expected {
+				request.Header.Add("X-Helivanta-Expected-Subject", value)
+			}
+			response := httptest.NewRecorder()
+			r.ServeHTTP(response, request)
+			require.Equal(t, 409, response.Code, response.Body.String())
+			require.Contains(t, response.Body.String(), `"error":"session_changed"`)
+			require.NotContains(t, response.Body.String(), "TEST reusable")
+		}
+	}
+	request := httptest.NewRequest("GET", original, nil)
+	request.Header.Set("Authorization", "Bearer reader")
+	request.Header.Set("X-Helivanta-Expected-Subject", "user-reader")
+	response := httptest.NewRecorder()
+	r.ServeHTTP(response, request)
+	require.Equal(t, 200, response.Code, response.Body.String())
+	var count int64
+	require.NoError(t, catalogueTx(t, db, func(tx *gorm.DB) error {
+		return tx.Table("pharmacy_catalogue_template_revisions").Where("template_id=?", id).Count(&count).Error
+	}))
+	require.EqualValues(t, 1, count, "changed-account commands never create a second revision")
 }

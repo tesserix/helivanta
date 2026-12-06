@@ -363,3 +363,4 @@ export {
 } from "./ward-indents";
 export * from "./workspace-context";
 export * from "./use-workspace-context";
+export * from "./pharmacy-templates";

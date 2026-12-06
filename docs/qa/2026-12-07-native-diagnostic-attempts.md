@@ -281,7 +281,6 @@ not executed at this checkpoint; no application fix is claimed. The forthcoming
 hosted run must regress both reviewers, licence race/restart and signup A alongside
 B with zero case retries. Cases C–F and the whole-domain matrix remain open.
 
-
 ## fb33de9b native continuation: signup assertions fail
 
 [Run 47704784028](https://github.com/tesserix/helivanta/actions/runs/47704784028)
@@ -303,14 +302,12 @@ phases survive later checkpoints. The two new sanitizer tests first failed on
 missing metadata before implementation. The next native run is diagnostic evidence,
 not a claim of signup recovery success or a preemptive application fix.
 
-
 A direct protocol test caught that the first diagnostic selector recognized the
 old `RET01-02:` prefix instead of actual case `RET01-02A:`. It reproduced null
 instead of signup_loss, then passes after correcting that prefix. Case B selection
 is unchanged. The already-running 47709457739 remains live; its B checkpoints can
 still be used. Do not restart that process solely to obtain A diagnostics. The
 next necessary native candidate will include both corrected case selectors.
-
 
 ## Diagnostic helper discovery correction
 
@@ -321,7 +318,6 @@ a module`. Resolve the Git root through read-only Git discovery instead of
 import.meta in the CommonJS-transformed test helper. The next workflow discovers
 all three native suites before spending time building its isolated runtime.
 No product signup/MFA policy or existing assertions are changed by this correction.
-
 
 ## Dependency-free policy selector
 
@@ -338,3 +334,41 @@ The redirected regression first failed on the absent module; after extraction
 ESLint and static discovery of both signup recovery cases pass. No local app,
 build, database, browser or container was started. Hosted native acceptance and
 Domain 01/02 completion remain pending.
+
+## Native receipt-isolation candidate (#2071 F)
+
+The next independent case creates two fresh synthetic pharmacy owners through
+normal signup, local email, personal MFA, business profile and explicitly granted
+outlets. Each valid private receipt is queried with the other owner's selector:
+only `not_started` may be returned, foreign outlet readiness must be hidden, the
+receipt binding must remain unchanged and each original ready workspace/current
+IAM identity must still be recoverable. A third unproved browser cannot read
+either private outcome or enter either outlet. No receipts, cookies or proofs
+are copied between contexts; there are no seeded roles or intercepted successes.
+The hazard is cross-owner disclosure or adoption; server denials and unchanged
+current identity are the acceptance evidence. Professional authority is unchanged.
+
+The diagnostic case-selector assertion first failed with null, and the sanitizer
+assertion failed on missing case metadata after correcting its missing test import.
+Both pass after adding the fixed case name under the existing strict event shapes.
+All 28 focused diagnostic/evidence tests, E2E TypeScript no-emit, E2E and scoped
+script ESLint, formatting and three-case static discovery pass. Root-level ESLint
+was unavailable; the scripts workspace command passed. These are static/unit
+results, not execution of the new native case. No local runtime, application build,
+database, browser or container was started.
+
+Native run 47713834820 remains live on `4597c813`; it must finish without being
+restarted just to include this candidate. Its policy job passes and isolated runtime
+preparation is in progress. The next hosted run will exercise F alongside A/B,
+the existing reviewers and licence race/restart. C–E and the complete domain
+matrices remain open.
+
+Production release [47713855172](https://github.com/tesserix/helivanta/actions/runs/47713855172)
+advanced `4597c813` after signed image publication. Cancelled only superseded
+queued release 47698646735, which had no runner; then approved the existing
+production environment for the user-requested release. Kargo promotion
+`prod.01m96sv7mpc1vcp04hjy0kpaxe.0c43346` succeeded, the migration job succeeded
+and API/Global API/Shell reached two updated/ready/available replicas. Stage
+health returned Healthy. The brief startup/readiness failures during rollout
+resolved without imperative changes or restarts. Repository remains public.
+No candidate Domain 02 migration is included in this release.

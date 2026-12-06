@@ -6,6 +6,7 @@ import {
   localVerificationLink,
   prepareNativeRetailSignup,
   startNativeRetailSignup,
+  signupRetailOutlet,
 } from "./support/retail-owner";
 
 import { nativeSignupPhase, observeNativeSignup } from "./support/native-signup-diagnostic";
@@ -217,4 +218,93 @@ test("RET01-02B: a lost committed email proof recovers through ordinary native s
   await page.screenshot({
     path: testInfo.outputPath("original-workspace-after-lost-email-proof.png"),
   });
+});
+
+test("RET01-02F: private signup receipts cannot cross native pharmacy owners", async ({
+  page,
+  browser,
+}, testInfo) => {
+  await startNativeRetailSignup(page);
+  const first = await signupRetailOutlet(page);
+  const firstBinding = await receiptBinding(page);
+  expect(firstBinding).not.toBeNull();
+  const secondContext = await browser.newContext({ baseURL: origin });
+  const unproved = await browser.newContext({ baseURL: origin });
+  try {
+    const secondPage = await secondContext.newPage();
+    await startNativeRetailSignup(secondPage);
+    const second = await signupRetailOutlet(secondPage);
+    const secondBinding = await receiptBinding(secondPage);
+    expect(secondBinding).not.toBeNull();
+    expect(secondBinding).not.toBe(firstBinding);
+    expect(second.scope.tenant).not.toBe(first.scope.tenant);
+    expect(second.scope.subject).not.toBe(first.scope.subject);
+
+    for (const [current, own, foreign, binding] of [
+      [page, first.scope, second.scope, firstBinding],
+      [secondPage, second.scope, first.scope, secondBinding],
+    ] as const) {
+      const headers = {
+        "X-Helivanta-Expected-Tenant": own.tenant,
+        "X-Helivanta-Expected-Subject": own.subject,
+      };
+      const ownReadiness = await current.request.get(own.outletPath + "/operating-readiness", {
+        headers,
+      });
+      expect(ownReadiness.status()).toBe(200);
+      expect((await ownReadiness.json()).tenant_id).toBe(own.tenant);
+
+      const hidden = await current.request.get(
+        `/api/v1/auth/signup?userId=${encodeURIComponent(foreign.subject)}`,
+      );
+      expect(hidden.status()).toBe(200);
+      expect(await hidden.json()).toEqual({ state: "not_started" });
+      const denied = await current.request.get(foreign.outletPath + "/operating-readiness", {
+        headers,
+      });
+      expect(denied.status()).toBe(404);
+      expect(await receiptBinding(current)).toBe(binding);
+
+      const retained = await current.request.get(
+        `/api/v1/auth/signup?userId=${encodeURIComponent(own.subject)}`,
+      );
+      expect(retained.status()).toBe(200);
+      const receipt = await retained.json();
+      expect(receipt.state).toBe("ready");
+      expect(receipt.kind).toBe("pharmacy");
+      expect(receipt.tenantId).toBe(own.tenant);
+      const permissions = await current.request.get("/api/v1/iam/me/permissions");
+      expect(permissions.status()).toBe(200);
+      const identity = await permissions.json();
+      expect(identity.tenant_id).toBe(own.tenant);
+      expect(identity.subject).toBe(own.subject);
+      const workspace = await current.request.get("/api/v1/workforce/workspace-context");
+      expect(workspace.status()).toBe(200);
+      expect(await workspace.json()).toEqual({
+        kind: "pharmacy",
+        tenant_id: own.tenant,
+        subject: own.subject,
+      });
+    }
+
+    for (const scope of [first.scope, second.scope]) {
+      const hidden = await unproved.request.get(
+        `/api/v1/auth/signup?userId=${encodeURIComponent(scope.subject)}`,
+      );
+      expect(hidden.status()).toBe(200);
+      expect(await hidden.json()).toEqual({ state: "not_started" });
+      expect((await unproved.request.get(scope.outletPath + "/operating-readiness")).status()).toBe(
+        401,
+      );
+    }
+    expect((await unproved.request.get("/api/v1/iam/me/permissions")).status()).toBe(401);
+    await page.reload();
+    await expect(page.getByText("TEST-MAIN · India", { exact: true })).toBeVisible();
+    await expect(page.getByText("Your access here: editor", { exact: true })).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath("original-owner-after-foreign-receipt-denial.png"),
+    });
+  } finally {
+    await Promise.all([secondContext.close(), unproved.close()]);
+  }
 });

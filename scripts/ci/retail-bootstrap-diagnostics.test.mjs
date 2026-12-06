@@ -320,9 +320,8 @@ test("signup diagnostics do not hide a source mismatch or grow with repeated pol
   assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
 });
 
-test("both actual native signup story titles select their own diagnostic case", async () => {
-  const { nativeSignupCase } =
-    await import("../../e2e/local-qa/support/native-signup-case.ts");
+test("actual native signup story titles select their own diagnostic case", async () => {
+  const { nativeSignupCase } = await import("../../e2e/local-qa/support/native-signup-case.ts");
   assert.equal(
     nativeSignupCase(
       "RET01-02A: a lost committed signup response recovers the original retail workspace",
@@ -335,5 +334,29 @@ test("both actual native signup story titles select their own diagnostic case", 
     ),
     "email_proof_loss",
   );
+  assert.equal(
+    nativeSignupCase("RET01-02F: private signup receipts cannot cross native pharmacy owners"),
+    "receipt_isolation",
+  );
   assert.equal(nativeSignupCase("PRIVATE unrelated journey"), null);
+});
+
+test("receipt isolation diagnostics accept only the existing bounded event shapes", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const report = summarizeEvidence(
+    [
+      'HELIVANTA_SIGNUP_RECOVERY {"case":"receipt_isolation","kind":"phase","phase":"started"}',
+      'HELIVANTA_SIGNUP_RECOVERY {"case":"receipt_isolation","kind":"phase","phase":"completed","owner":"PRIVATE"}',
+    ].join("\n"),
+  );
+  assert.deepEqual(report.signupRecovery, [
+    {
+      case: "receipt_isolation",
+      sourceMatch: null,
+      phases: ["started"],
+      responses: [],
+      views: [],
+    },
+  ]);
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
 });

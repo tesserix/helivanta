@@ -23,4 +23,4 @@ jobs:
           cache-dependency-path: backend/go.sum
       - name: Bounded batch, one source connection and real publication exclusion
         working-directory: backend
-        run: go test -race -v -count=1 -timeout 25m ./internal/modules/drugmaster -run '^TestOutletCatalogueBatch'
+        run: go test -race -v -count=1 -timeout 25m ./internal/modules/drugmaster -run '^TestOutletCatalogue(Batch|Formulation)'

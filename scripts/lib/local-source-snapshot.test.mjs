@@ -5,6 +5,39 @@ import path from "node:path";
 import { test } from "node:test";
 import { snapshotLocalSource } from "./local-source-snapshot.mjs";
 
+test("source refresh preserves private roots recorded by an earlier manifest", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "local-private-roots-"));
+  try {
+    const source = path.join(root, "source");
+    const target = path.join(root, "snapshot");
+    const privateRoots = [".git", ".local-qa", "output", "dev/zitadel/secrets"];
+    for (const directory of privateRoots) {
+      mkdirSync(path.join(source, directory), { recursive: true });
+      mkdirSync(path.join(target, directory), { recursive: true });
+      writeFileSync(path.join(source, directory, "source-private"), "do not copy");
+      writeFileSync(path.join(target, directory, "runtime-private"), "retain runtime state");
+    }
+    writeFileSync(path.join(target, ".local-qa/source-files.json"), JSON.stringify(privateRoots));
+
+    snapshotLocalSource(source, target, privateRoots);
+    snapshotLocalSource(source, target, []);
+
+    for (const directory of privateRoots) {
+      assert.equal(
+        readFileSync(path.join(target, directory, "runtime-private"), "utf8"),
+        "retain runtime state",
+      );
+      assert.equal(existsSync(path.join(target, directory, "source-private")), false);
+    }
+    assert.deepEqual(
+      JSON.parse(readFileSync(path.join(target, ".local-qa/source-files.json"))),
+      [],
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("local source snapshot includes working files without copying private runtime state", () => {
   const root = mkdtempSync(path.join(tmpdir(), "local-source-"));
   try {

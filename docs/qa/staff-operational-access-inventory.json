@@ -1,9 +1,9 @@
 {
   "format_version": 1,
-  "registry_sha256": "08ba48a8df13ca4589ee9cc101c8da0b249c47f15034a386a0d5f89d370fd8ed",
+  "registry_sha256": "2f063700d34f5bc100b1861de296c0ebc4143cf3bfaaec2e4811d3ecd707e079",
   "scope": "Registered HTTP routes, unauthenticated allowlist entries, async consumers and broadcasts only. This is a source-review ledger, not proof of runtime cutoff or a complete inventory of timers, external integrations and unregistered background work.",
   "summary": {
-    "total": 1387,
+    "total": 1388,
     "unclassified": 1219
   },
   "entries": [
@@ -16958,6 +16958,80 @@
       "review": null
     },
     {
+      "id": "http supply GET /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-configurations",
+      "kind": "http",
+      "module": "supply",
+      "registration": {
+        "source": "backend/internal/modules/supply/module.go",
+        "method": "GET",
+        "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-configurations",
+        "permission": "public",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": true,
+        "counted": false
+      },
+      "review": {
+        "id": "http supply GET /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-configurations",
+        "registration_sha256": "acaf36ce6aeed0dd3158230e76dd9d3ac0d9b259c5dfd5ab04d607d58d610753",
+        "authority_kind": "mixed",
+        "resource_scope": "Verified tenant and exact independent supplier premise or pharmacy outlet; current private configuration read duty; hospital/department scope refused.",
+        "rationale": "A private configuration management collection, distinct from selection-only choices. Current IAM Staff/employer/location duty is consumed in the same guarded owner transaction. Latest revisions include disabled/expired/future configurations without presenting them as selectable or eligible for dispatch. Forced source RLS, latest-revision query and bounded limit+1 keyset scanning retain one source-bound configuration per connection. The canonical private projection includes only the validated loopback endpoint and configuration metadata, with no credential reference, reason, actor or fingerprint. A minimal private source read audit commits before every disclosed page; any corrupt row or audit/authority/storage failure withdraws the page. Sealed cursors bind actor/source and do not confer authority. No-store, strict query bounds, opaque denial and release-locked supplier_collaboration remain enforced. No network, transmission, source order, stock or financial effect is performed. This source review does not establish runtime/native browser acceptance.",
+        "authority_sources": [
+          {
+            "path": "backend/internal/modules/supply/supplier_reference_choices_http.go",
+            "symbol": "func referenceSupplierRoutes(",
+            "sha256": "fd40872311dd5eb5585c293682f82902969ed2ad0b72aad0a7862669a961f254"
+          },
+          {
+            "path": "backend/internal/modules/supply/supplier_reference_configuration_index.go",
+            "symbol": "func (h *purchaseOrderHandlers) listReferenceConfigurations(",
+            "sha256": "fef4fbdb394694452a0e3a8a58bd8df913b9be8cadd10d638414bc4a2e1b592f"
+          },
+          {
+            "path": "backend/internal/modules/supply/supplier_reference_configuration_index.go",
+            "symbol": "func readReferenceConfigurations(",
+            "sha256": "fef4fbdb394694452a0e3a8a58bd8df913b9be8cadd10d638414bc4a2e1b592f"
+          },
+          {
+            "path": "backend/internal/modules/supply/supplier_reference_configuration.go",
+            "symbol": "func referenceConnectionConfigurationOf(",
+            "sha256": "ac6d9ca82ff7dd9c3fbaf1e295fe7f2c061b9086ed2a58d4595c8e28094a0ec5"
+          },
+          {
+            "path": "backend/internal/modules/supply/supplier_reference_authority.go",
+            "symbol": "func (h *purchaseOrderHandlers) referenceSupplier(",
+            "sha256": "f955ce91ab7aaea7ac6d4d5a7268d375e2ae275266563cd0383de3728dfaf8e6"
+          },
+          {
+            "path": "backend/internal/modules/supply/orders_http.go",
+            "symbol": "func purchaseOrderPrincipal(",
+            "sha256": "bd3c64083807a7752764a1d144df485a41860b0aa4ad13640d6a7c4db0c7135a"
+          },
+          {
+            "path": "backend/internal/modules/supply/supplier_reference_connections.sql",
+            "symbol": "CREATE FUNCTION supply_reference_connection_scope(",
+            "sha256": "da446c090addc7ca91e78c58d0c6b8cfee3cd6b899aa677a9bfc521e6056107d"
+          },
+          {
+            "path": "backend/internal/modules/iam/operating_authority.go",
+            "symbol": "func (a *operatingAuthority) WithOperatingScope(",
+            "sha256": "e2484f3cafa8d2f2b425db166be475943f7babfad1872989b75e1745476b2bb3"
+          },
+          {
+            "path": "backend/internal/platform/resource_list.go",
+            "symbol": "func ResourceListRoute[",
+            "sha256": "3fe19b28e756c5bdba7222d53163d6c5349e2af4eba3dc5347671f7c700fa434"
+          }
+        ],
+        "remaining": [
+          "Pass exact-head both-source owner API tests for disabled/expired/future latest revisions, sealed paging, foreign scope, read-audit failure and private duty denial; pass actual Global API current configurator activation/revocation and reader denial.",
+          "Complete native Staff/browser configuration management, account/source reset, pagination and accessible recovery UI; controlled authority and synthetic tokens do not establish these outcomes.",
+          "Keep hospital duty support, current trading/licence/product eligibility, dispatch authorization, private credential resolution and durable continuation separate; private configuration visibility confers none of them."
+        ]
+      }
+    },
+    {
       "id": "http supply GET /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections",
       "kind": "http",
       "module": "supply",
@@ -16976,7 +17050,7 @@
         "registration_sha256": "494af7d63da8d692608724914335e3447aa6b49a2808016e9e2ca605aca6158d",
         "authority_kind": "mixed",
         "resource_scope": "Verified tenant and one independent supplier premise or independent pharmacy outlet; no hospital/department route.",
-        "rationale": "Independent source operating read across supply/pharmacy models. The exact current connection-selection duty is consumed through IAM current Staff/source/acknowledged authority under the same owner guarded transaction. The connection-only purpose hides commercial orders; query selects only latest active effective revisions and the nine-field canonical synthetic choice excludes endpoint, credential reference, rationale, operator and digest. Each disclosed page commits an opaque source read audit. Expected-account headers bind context and do not confer authority. Visibility denial is opaque 404; unavailable authority/storage/audit is 503. The route is classified under release-locked supplier_collaboration; no release value or assignment is created. This source review does not establish browser/native-account or full supplier integration acceptance. Configuration source review: this file additionally registers private GET/PUT/revision routes and maps retained configuration conflicts to a safe 409; select admission, eligible-choice query and safe projection remain unchanged. Configuration handlers use separate current read/configure duties.",
+        "rationale": "Independent source operating read across supply/pharmacy models. The exact current connection-selection duty is consumed through IAM current Staff/source/acknowledged authority under the same owner guarded transaction. The connection-only purpose hides commercial orders; query selects only latest active effective revisions and the nine-field canonical synthetic choice excludes endpoint, credential reference, rationale, operator and digest. Each disclosed page commits an opaque source read audit. Expected-account headers bind context and do not confer authority. Visibility denial is opaque 404; unavailable authority/storage/audit is 503. The route is classified under release-locked supplier_collaboration; no release value or assignment is created. This source review does not establish browser/native-account or full supplier integration acceptance. Configuration source review: this file additionally registers private GET/PUT/revision routes and maps retained configuration conflicts to a safe 409; select admission, eligible-choice query and safe projection remain unchanged. Configuration handlers use separate current read/configure duties. Private index source review: route registration now also exposes a separate current-private-read collection; existing choice/configuration routes retain their admission and projection behavior.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/supply/module.go",
@@ -16985,12 +17059,12 @@
           },
           {
             "path": "backend/internal/modules/supply/supplier_reference_choices_http.go",
-            "sha256": "80bd42d9a8e57a263cb811da953c5ad86d253c647cbab990b20c068a81cc4dbc",
+            "sha256": "fd40872311dd5eb5585c293682f82902969ed2ad0b72aad0a7862669a961f254",
             "symbol": "func (h *purchaseOrderHandlers) listReferenceConnectionChoices("
           },
           {
             "path": "backend/internal/modules/supply/supplier_reference_choices_http.go",
-            "sha256": "80bd42d9a8e57a263cb811da953c5ad86d253c647cbab990b20c068a81cc4dbc",
+            "sha256": "fd40872311dd5eb5585c293682f82902969ed2ad0b72aad0a7862669a961f254",
             "symbol": "func readReferenceConnectionChoices("
           },
           {
@@ -17055,12 +17129,12 @@
         "registration_sha256": "8746420d6c87a4ddb16b3ba47a38d4d88570844f2dde33e0ea57c8fbf9f68aa8",
         "authority_kind": "mixed",
         "resource_scope": "Verified tenant and exact independent supplier premise or pharmacy outlet, one source-bound connection/revision; hospital/department scopes refused.",
-        "rationale": "Current private read/configure permission is independently admitted through IAM acknowledged Staff/employer/location duty in the same active guarded owner transaction. Expected-account headers bind context, never authority. Strict bounded canonical input requires explicit synthetic mode; server derives the credential reference and rejects arbitrary hostnames/non-loopback endpoints and URL credentials. Immutable version/actor/input fingerprints recover the original matching PUT without reactivating newer disabled history; changed intent/actor or stale version conflicts. Private configuration output includes validated loopback endpoint but excludes credential reference, operator, rationale and digest; it is never reused for ordinary choices. Existing insert audit and every disclosed configuration read audit commit atomically or the response fails closed. Safe errors disclose no private values. New routes are release-locked under supplier_collaboration with no activation, network effect or order/stock/financial authority. This source review is not runtime or browser acceptance.",
+        "rationale": "Current private read/configure permission is independently admitted through IAM acknowledged Staff/employer/location duty in the same active guarded owner transaction. Expected-account headers bind context, never authority. Strict bounded canonical input requires explicit synthetic mode; server derives the credential reference and rejects arbitrary hostnames/non-loopback endpoints and URL credentials. Immutable version/actor/input fingerprints recover the original matching PUT without reactivating newer disabled history; changed intent/actor or stale version conflicts. Private configuration output includes validated loopback endpoint but excludes credential reference, operator, rationale and digest; it is never reused for ordinary choices. Existing insert audit and every disclosed configuration read audit commit atomically or the response fails closed. Safe errors disclose no private values. New routes are release-locked under supplier_collaboration with no activation, network effect or order/stock/financial authority. This source review is not runtime or browser acceptance. Private index source review: route registration now also exposes a separate current-private-read collection; existing choice/configuration routes retain their admission and projection behavior.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/supply/supplier_reference_choices_http.go",
             "symbol": "func referenceSupplierRoutes(",
-            "sha256": "80bd42d9a8e57a263cb811da953c5ad86d253c647cbab990b20c068a81cc4dbc"
+            "sha256": "fd40872311dd5eb5585c293682f82902969ed2ad0b72aad0a7862669a961f254"
           },
           {
             "path": "backend/internal/modules/supply/supplier_reference_configuration_http.go",
@@ -17134,12 +17208,12 @@
         "registration_sha256": "3a3015d31f8afd66fe2bb96f09b042abe9e936901eb5ae0bc1ac9819ed1febb2",
         "authority_kind": "mixed",
         "resource_scope": "Verified tenant and exact independent supplier premise or pharmacy outlet, one source-bound connection/revision; hospital/department scopes refused.",
-        "rationale": "Current private read/configure permission is independently admitted through IAM acknowledged Staff/employer/location duty in the same active guarded owner transaction. Expected-account headers bind context, never authority. Strict bounded canonical input requires explicit synthetic mode; server derives the credential reference and rejects arbitrary hostnames/non-loopback endpoints and URL credentials. Immutable version/actor/input fingerprints recover the original matching PUT without reactivating newer disabled history; changed intent/actor or stale version conflicts. Private configuration output includes validated loopback endpoint but excludes credential reference, operator, rationale and digest; it is never reused for ordinary choices. Existing insert audit and every disclosed configuration read audit commit atomically or the response fails closed. Safe errors disclose no private values. New routes are release-locked under supplier_collaboration with no activation, network effect or order/stock/financial authority. This source review is not runtime or browser acceptance.",
+        "rationale": "Current private read/configure permission is independently admitted through IAM acknowledged Staff/employer/location duty in the same active guarded owner transaction. Expected-account headers bind context, never authority. Strict bounded canonical input requires explicit synthetic mode; server derives the credential reference and rejects arbitrary hostnames/non-loopback endpoints and URL credentials. Immutable version/actor/input fingerprints recover the original matching PUT without reactivating newer disabled history; changed intent/actor or stale version conflicts. Private configuration output includes validated loopback endpoint but excludes credential reference, operator, rationale and digest; it is never reused for ordinary choices. Existing insert audit and every disclosed configuration read audit commit atomically or the response fails closed. Safe errors disclose no private values. New routes are release-locked under supplier_collaboration with no activation, network effect or order/stock/financial authority. This source review is not runtime or browser acceptance. Private index source review: route registration now also exposes a separate current-private-read collection; existing choice/configuration routes retain their admission and projection behavior.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/supply/supplier_reference_choices_http.go",
             "symbol": "func referenceSupplierRoutes(",
-            "sha256": "80bd42d9a8e57a263cb811da953c5ad86d253c647cbab990b20c068a81cc4dbc"
+            "sha256": "fd40872311dd5eb5585c293682f82902969ed2ad0b72aad0a7862669a961f254"
           },
           {
             "path": "backend/internal/modules/supply/supplier_reference_configuration_http.go",
@@ -18160,12 +18234,12 @@
         "registration_sha256": "dfe14fb1032465ba979b45fa7352cdc699af9dafc19df21f0ecec4b99a4dd35b",
         "authority_kind": "mixed",
         "resource_scope": "Verified tenant and exact independent supplier premise or pharmacy outlet, one source-bound connection/revision; hospital/department scopes refused.",
-        "rationale": "Current private read/configure permission is independently admitted through IAM acknowledged Staff/employer/location duty in the same active guarded owner transaction. Expected-account headers bind context, never authority. Strict bounded canonical input requires explicit synthetic mode; server derives the credential reference and rejects arbitrary hostnames/non-loopback endpoints and URL credentials. Immutable version/actor/input fingerprints recover the original matching PUT without reactivating newer disabled history; changed intent/actor or stale version conflicts. Private configuration output includes validated loopback endpoint but excludes credential reference, operator, rationale and digest; it is never reused for ordinary choices. Existing insert audit and every disclosed configuration read audit commit atomically or the response fails closed. Safe errors disclose no private values. New routes are release-locked under supplier_collaboration with no activation, network effect or order/stock/financial authority. This source review is not runtime or browser acceptance.",
+        "rationale": "Current private read/configure permission is independently admitted through IAM acknowledged Staff/employer/location duty in the same active guarded owner transaction. Expected-account headers bind context, never authority. Strict bounded canonical input requires explicit synthetic mode; server derives the credential reference and rejects arbitrary hostnames/non-loopback endpoints and URL credentials. Immutable version/actor/input fingerprints recover the original matching PUT without reactivating newer disabled history; changed intent/actor or stale version conflicts. Private configuration output includes validated loopback endpoint but excludes credential reference, operator, rationale and digest; it is never reused for ordinary choices. Existing insert audit and every disclosed configuration read audit commit atomically or the response fails closed. Safe errors disclose no private values. New routes are release-locked under supplier_collaboration with no activation, network effect or order/stock/financial authority. This source review is not runtime or browser acceptance. Private index source review: route registration now also exposes a separate current-private-read collection; existing choice/configuration routes retain their admission and projection behavior.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/supply/supplier_reference_choices_http.go",
             "symbol": "func referenceSupplierRoutes(",
-            "sha256": "80bd42d9a8e57a263cb811da953c5ad86d253c647cbab990b20c068a81cc4dbc"
+            "sha256": "fd40872311dd5eb5585c293682f82902969ed2ad0b72aad0a7862669a961f254"
           },
           {
             "path": "backend/internal/modules/supply/supplier_reference_configuration_http.go",

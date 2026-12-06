@@ -345,3 +345,21 @@ closed with 503, source/duty denial is opaque404, and invalid input is400. Safe
 errors disclose no endpoint/credential/provider detail. Reads are no-store.
 Configuration performs no network call or credential resolution, grants no
 transmission/order approval authority and leaves release availability unchanged.
+
+## Private configuration index
+
+The configurator UI also needs `GET .../supplier-reference-configurations` at the
+same exact independent-source workplace. Unlike safe choices, it requires the
+current private read duty and returns each connection's latest retained revision,
+including disabled, expired and future-effective configuration. It is not a
+selectable-connection or dispatch-eligibility response. Reuse the canonical
+ten-field private configuration projection; no second connection model.
+
+Use bounded limit1–50 and actor/source-bound sealed pagination, ordered by
+latest revision recording instant/ID descending. A newer revision hides older
+ones even when disabled/future. Every page commits a minimal private source read
+audit before disclosure; any corrupt row, audit or current-authority failure
+withdraws the page. Endpoints remain absent from ordinary choice responses.
+Readers/senders with select permission cannot enumerate this private index.
+There is no count/snapshot promise across requests; current authority and
+configuration are rechecked by commands. Release classification stays locked.

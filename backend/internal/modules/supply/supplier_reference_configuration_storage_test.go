@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -110,8 +112,66 @@ func testReferenceConfigurationAPI(t *testing.T, product string) {
 	require.Equal(t, latest, read(call(http.MethodGet, root, "configurator", nil, 200)))
 	choices := call(http.MethodGet, collection, "reader", nil, 200)
 	require.JSONEq(t, `{"data":[],"page":{"has_more":false,"next_cursor":null}}`, choices.Body.String())
+	index := strings.Replace(collection, "supplier-reference-connections", "supplier-reference-configurations", 1)
+	futureID, expiredID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	future := input
+	future.Name = "TEST future configuration"
+	future.ValidFrom = at.Add(time.Hour)
+	future.ExpiresAt = at.Add(2 * time.Hour)
+	call(http.MethodPut, collection+"/"+futureID.String(), "configurator", future, 201)
+	expired := input
+	expired.Name = "TEST expired disabled configuration"
+	expired.Status = "disabled"
+	expired.ValidFrom = at.Add(-2 * time.Hour)
+	expired.ExpiresAt = at.Add(-time.Hour)
+	call(http.MethodPut, collection+"/"+expiredID.String(), "configurator", expired, 201)
+	type privatePage struct {
+		Data []supplycontract.SupplierReferenceConnectionConfiguration `json:"data"`
+		Page struct {
+			HasMore    bool    `json:"has_more"`
+			NextCursor *string `json:"next_cursor"`
+		} `json:"page"`
+	}
+	path := index + "?limit=1"
+	for offset, want := range []uuid.UUID{expiredID, futureID, id} {
+		response := call(http.MethodGet, path, "configurator", nil, 200)
+		require.Equal(t, "no-store", response.Header().Get("Cache-Control"))
+		var page privatePage
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &page))
+		require.Len(t, page.Data, 1)
+		require.Equal(t, want, page.Data[0].ID)
+		require.Equal(t, input.Endpoint, page.Data[0].Endpoint)
+		for _, private := range []string{"credential_reference", "synthetic-test/", "actor_subject", "actor_staff_id", "configuration_sha256", input.Reason, "user-configurator", staff.String()} {
+			require.NotContains(t, response.Body.String(), private)
+		}
+		require.Equal(t, offset < 2, page.Page.HasMore)
+		if offset < 2 {
+			require.NotNil(t, page.Page.NextCursor)
+			if offset == 0 {
+				call(http.MethodGet, index+"?limit=1&cursor="+url.QueryEscape(*page.Page.NextCursor), "other", nil, 400)
+				wrong := strings.Replace(index, location.String(), uuid.Must(uuid.NewV7()).String(), 1)
+				call(http.MethodGet, wrong, "configurator", nil, 404)
+				call(http.MethodGet, wrong+"?cursor="+url.QueryEscape(*page.Page.NextCursor), "configurator", nil, 400)
+			}
+			path = index + "?limit=1&cursor=" + url.QueryEscape(*page.Page.NextCursor)
+		} else {
+			require.Nil(t, page.Page.NextCursor)
+			require.Equal(t, int64(2), page.Data[0].Version)
+			require.Equal(t, "disabled", page.Data[0].Status)
+		}
+	}
+	for _, query := range []string{"?limit=51", "?limit=0", "?unknown=x", "?limit=1&limit=2", "?cursor=bad"} {
+		call(http.MethodGet, index+query, "configurator", nil, 400)
+	}
+	require.NoError(t, db.WithTenant(tenantdb.WithActor(t.Context(), "user-configurator"), testutil.TenantA, func(tx *gorm.DB) error {
+		var count int64
+		err := tx.Table("audit_events").Where("action='supplier_reference_configurations_read' AND resource_id=? AND actor_subject=?", location, "user-configurator").Count(&count).Error
+		require.Positive(t, count)
+		return err
+	}))
 	for _, actor := range []string{"reader", "sender", "foreign"} {
 		call(http.MethodGet, root, actor, nil, 404)
+		call(http.MethodGet, index, actor, nil, 404)
 		call(http.MethodGet, root+"/revisions/1", actor, nil, 404)
 		call(http.MethodPut, root, actor, input, 404)
 	}
@@ -135,6 +195,7 @@ func testReferenceConfigurationAPI(t *testing.T, product string) {
 	malformed := map[string]any{"synthetic": true, "expected_version": 0, "credential_reference": "synthetic-test/foreign"}
 	call(http.MethodPut, root, "configurator", malformed, 400)
 	down = true
+	call(http.MethodGet, index, "configurator", nil, 503)
 	failed := call(http.MethodGet, root, "configurator", nil, 503)
 	require.NotContains(t, failed.Body.String(), input.Endpoint)
 	down = false
@@ -154,4 +215,9 @@ func testReferenceConfigurationAPI(t *testing.T, product string) {
 		require.NotContains(t, failed.Body.String(), input.Endpoint)
 		require.NotContains(t, failed.Body.String(), "credential_reference")
 	}
+	require.NoError(t, db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_reference_configuration_index_audit_refusal", SQL: `ALTER TABLE audit_events ADD CONSTRAINT test_reference_configuration_index_audit_refusal CHECK(action<>'supplier_reference_configurations_read') NOT VALID`}}))
+	failed = call(http.MethodGet, index, "configurator", nil, 503)
+	require.NotContains(t, failed.Body.String(), input.Endpoint)
+	require.NotContains(t, failed.Body.String(), "has_more")
+
 }

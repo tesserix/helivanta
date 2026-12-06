@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
   getSupplierReferenceConfiguration,
+  listSupplierReferenceConfigurations,
   configureSupplierReferenceConnection,
 } from "./supplier-reference-configuration";
 import type { SupplierSourceOrderScope } from "./supplier-orders";
@@ -147,15 +148,13 @@ it("keeps authority/storage unavailability separate from absent configuration", 
 it("does not expose malformed private response bodies in decoder errors", async () => {
   vi.stubGlobal(
     "fetch",
-    vi
-      .fn()
-      .mockImplementation(
-        async () =>
-          new Response("TEST-private-config-provider-payload", {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          }),
-      ),
+    vi.fn().mockImplementation(
+      async () =>
+        new Response("TEST-private-config-provider-payload", {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    ),
   );
   for (const operation of [
     () => getSupplierReferenceConfiguration(scope, id),
@@ -166,4 +165,89 @@ it("does not expose malformed private response bodies in decoder errors", async 
       status: 503,
       message: "The supplier configuration response could not be verified.",
     });
+});
+
+const privatePage = (
+  data: unknown[] = [configuration],
+  hasMore = false,
+  cursor: string | null = null,
+) => ({ data, page: { has_more: hasMore, next_cursor: cursor } });
+it("lists latest private configurations including disabled and future-effective revisions", async () => {
+  const disabled = {
+    ...configuration,
+    status: "disabled",
+    valid_from: "2026-01-01T00:00:00Z",
+    expires_at: "2026-01-02T00:00:00Z",
+  };
+  const fetch = serve(privatePage([disabled]));
+  const signal = new AbortController().signal;
+  expect(
+    await listSupplierReferenceConfigurations(
+      scope,
+      { limit: 1, cursor: "TEST-private-cursor" },
+      signal,
+    ),
+  ).toEqual(privatePage([disabled]));
+  const [path, init] = fetch.mock.calls[0]!;
+  expect(path).toBe(
+    `/api/v1/supply/stock-owners/supply/organizations/${scope.organizationId}/locations/${scope.locationId}/supplier-reference-configurations?limit=1&cursor=TEST-private-cursor`,
+  );
+  expect(init.cache).toBe("no-store");
+  expect(init.signal).toBe(signal);
+  const headers = new Headers(init.headers);
+  expect(headers.get("X-Helivanta-Expected-Tenant")).toBe(scope.tenantId);
+  expect(headers.get("X-Helivanta-Expected-Subject")).toBe(scope.subject);
+  const future = {
+    ...configuration,
+    valid_from: "2099-01-01T00:00:00Z",
+    expires_at: "2099-01-02T00:00:00Z",
+  };
+  serve(privatePage([future]));
+  expect((await listSupplierReferenceConfigurations(scope)).data).toEqual([future]);
+});
+it("returns a genuine empty private configuration page", async () => {
+  serve(privatePage([]));
+  expect(await listSupplierReferenceConfigurations(scope)).toEqual(privatePage([]));
+});
+for (const [name, value, limit] of [
+  ["duplicate IDs", privatePage([configuration, configuration]), 2],
+  ["overfilled page", privatePage([configuration, { ...configuration, id: scope.locationId }]), 1],
+  ["unbounded response", privatePage(Array.from({ length: 51 }, () => configuration)), 50],
+  ["missing continuation", privatePage([configuration], true), 1],
+  ["empty continuation page", privatePage([], true, "TEST-cursor"), 1],
+  [
+    "private credential",
+    privatePage([{ ...configuration, credential_reference: "TEST-private" }]),
+    1,
+  ],
+  [
+    "foreign endpoint",
+    privatePage([{ ...configuration, endpoint: "http://TEST-private.invalid:12345" }]),
+    1,
+  ],
+] as const) {
+  it(`refuses ${name} in the private configuration index`, async () => {
+    serve(value);
+    await expect(listSupplierReferenceConfigurations(scope, { limit })).rejects.toMatchObject({
+      code: "supplier_reference_invalid",
+      status: 503,
+      message: "The supplier configuration response could not be verified.",
+    });
+  });
+}
+it("validates private list request scope and bounds before transport", async () => {
+  const fetch = serve(privatePage());
+  await expect(
+    listSupplierReferenceConfigurations({ ...scope, hospitalId: scope.tenantId }),
+  ).rejects.toMatchObject({ code: "supplier_reference_scope_unsupported", status: 404 });
+  for (const request of [{ limit: 0 }, { limit: 51 }, { cursor: "x".repeat(4097) }])
+    await expect(listSupplierReferenceConfigurations(scope, request)).rejects.toThrow();
+  expect(fetch).not.toHaveBeenCalled();
+});
+it("does not turn a private list authority outage into an empty success", async () => {
+  serve({ error: "supplier_reference_unavailable", message: "TEST unavailable" }, 503);
+  await expect(listSupplierReferenceConfigurations(scope)).rejects.toMatchObject({
+    code: "supplier_reference_unavailable",
+    status: 503,
+  });
 });

@@ -157,3 +157,45 @@ loopback endpoints, and sanitize malformed response errors. PUT sends the exact
 original input and requires its next revision in the receipt; retries remain an
 explicit caller action. The SDK response is retained evidence, not proof of
 current connection eligibility or a completed transmission.
+
+## Private configuration management index
+
+`GET /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-configurations`
+
+This separate collection requires current `supply.supplier_connection.read` duty
+at the exact independent supplier premise or pharmacy outlet. It returns the
+latest retained revision for each connection, including disabled, expired and
+future-effective configurations. They remain manageable without becoming
+selectable or eligible for dispatch. Ordinary safe connection choices retain
+their separate select permission and active/effective filter. Hospital scopes
+remain refused; tenant administrator membership or selection duty alone cannot
+disclose this index.
+
+Each data row reuses the ten-field private configuration projection above.
+Endpoint disclosure requires the same current private read authority; credential
+reference, rationale, operator and fingerprint stay absent. A corrupt row fails
+the whole page. The index never returns older revisions in place of a later
+disabled/future revision.
+
+Only `limit` (1–50, default50) and opaque `cursor` are accepted. Pages use
+`{data, page:{has_more,next_cursor}}`, descending latest `recorded_at`/`id`
+keyset order, and actor/source-bound sealed cursors. The view can move between
+requests; it is not a snapshot or a reservation. A successful empty page means
+no retained configuration in the currently authorized source; unavailable
+identity, duty, storage or audit returns503 rather than empty success.
+
+Every page commits a minimal `supplier_reference_configurations_read` source audit
+before disclosure, including empty pages. Audit failure withdraws the entire
+response. Headers, errors, strict queries, no-store, source isolation and release
+classification follow the private configuration contract. The index performs no
+write, network or supplier effect and activates no release capability.
+
+`listSupplierReferenceConfigurations` uses the Global API, expected-account
+headers and cancellation, validates bounded strict pages and each canonical
+private configuration, and refuses duplicate IDs, invalid endpoints, private
+extras and malformed continuations without exposing raw response data. Both-source
+owner tests cover latest disabled/future/expired revisions, sealed continuation,
+foreign scope and disclosure-audit failure. The native-owner Global API supplier
+test covers current configurator admission, revocation and selection-only reader
+denial. These index tests require exact-head hosted evidence before acceptance;
+configuration UI and pharmacy native Staff/browser proof remain open.

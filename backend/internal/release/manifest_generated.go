@@ -1345,7 +1345,8 @@ var routeCapabilities = map[string]string{"POST /v1/workforce/hospitals/:hospita
 	"GET /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections":                                 "supplier_collaboration",
 	"PUT /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection":                     "supplier_collaboration",
 	"GET /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection":                     "supplier_collaboration",
-	"GET /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection/revisions/:revision": "supplier_collaboration"}
+	"GET /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection/revisions/:revision": "supplier_collaboration",
+	"GET /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-configurations":                              "supplier_collaboration"}
 var internalRouteCapabilities = map[string]string{"POST /v1/supply/internal/trading-source/check": "baseline",
 	"POST /v1/supply/internal/relationship/check": "baseline",
 	"POST /internal/v1/mediconnect/current-claim": "baseline",

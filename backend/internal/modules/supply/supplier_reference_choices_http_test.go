@@ -42,3 +42,16 @@ func TestSupplierReferenceConfigurationRoutesAuthenticateBeforeBodyOrStorage(t *
 	engine.ServeHTTP(response, httptest.NewRequest(http.MethodGet, root+"/revisions/1", nil))
 	require.Equal(t, http.StatusUnauthorized, response.Code, response.Body.String())
 }
+
+func TestSupplierReferenceConfigurationIndexAuthenticatesBeforeQueryOrStorage(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	router := platform.NewRouter(engine.Group("/v1"), &authz.Client{}).WithCursorSealer(testutil.CursorSealer(t))
+	supply.New().Routes(router, platform.Deps{})
+	root := "/v1/supply/stock-owners/supply/organizations/019a55c0-1111-7111-8111-111111111112/locations/019a55c0-1111-7111-8111-111111111113/supplier-reference-configurations"
+	for _, query := range []string{"", "?limit=bad", "?cursor=bad"} {
+		response := httptest.NewRecorder()
+		engine.ServeHTTP(response, httptest.NewRequest(http.MethodGet, root+query, nil))
+		require.Equal(t, 401, response.Code, response.Body.String())
+	}
+}

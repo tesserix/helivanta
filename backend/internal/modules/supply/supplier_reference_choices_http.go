@@ -20,6 +20,7 @@ const referenceConnectionChoicesPath = "/stock-owners/:product/organizations/:or
 func referenceSupplierRoutes(r *platform.Router, deps platform.Deps) {
 	h := &purchaseOrderHandlers{db: deps.DB, operating: deps.OperatingAuthorizer}
 	platform.ResourceListRoute(r, referenceConnectionChoicesPath, authz.Public, 50, h.listReferenceConnectionChoices)
+	platform.ResourceListRoute(r, referenceConnectionConfigurationsPath, authz.Public, 50, h.listReferenceConfigurations)
 	r.PUT(referenceConnectionChoicesPath+"/:connection", authz.Public, h.configureReferenceConnection)
 	r.GET(referenceConnectionChoicesPath+"/:connection", authz.Public, h.getReferenceConnectionConfiguration)
 	r.GET(referenceConnectionChoicesPath+"/:connection/revisions/:revision", authz.Public, h.getReferenceConnectionConfiguration)

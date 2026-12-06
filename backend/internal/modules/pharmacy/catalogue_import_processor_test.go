@@ -3,6 +3,7 @@ package pharmacy_test
 import (
 	"encoding/json"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -235,4 +236,42 @@ func TestCatalogueImportExpiryDuringStorageCannotPublishAvailability(t *testing.
 	require.NoError(t, err)
 	require.Equal(t, "available", status)
 	require.Equal(t, 1, s.cloud.CopyCount())
+}
+
+func TestCatalogueImportConcurrentRetriesRetainOneAdmission(t *testing.T) {
+	s := newCatalogueSourceScenario(t)
+	_, err := s.processor(t, "stream: offline ERROR\x00").Process(t.Context(), s.input)
+	require.Error(t, err)
+	type result struct {
+		code int
+		body string
+	}
+	results := make(chan result, 6)
+	start := make(chan struct{})
+	var group sync.WaitGroup
+	for range 6 {
+		group.Go(func() {
+			<-start
+			reply := do(s.r, "POST", s.path+"/source/retry/2", "editor", "")
+			results <- result{reply.Code, reply.Body.String()}
+		})
+	}
+	close(start)
+	group.Wait()
+	close(results)
+	admitted := 0
+	var original string
+	for reply := range results {
+		require.Contains(t, []int{200, 202}, reply.code, reply.body)
+		if reply.code == 202 {
+			admitted++
+		}
+		if original == "" {
+			original = reply.body
+		}
+		require.JSONEq(t, original, reply.body)
+	}
+	require.Equal(t, 1, admitted)
+	require.Len(t, catalogueSourceEvents(t, s.db), 2)
+	require.Equal(t, float64(2), s.progress(t)["scan_attempt"])
 }

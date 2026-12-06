@@ -700,3 +700,37 @@ canonical generated models at the API boundary. XLSX extraction, reusable
 mapping, staging, source matching, qualified review/sign-off, per-row commit,
 retry/recovery, private reports and downstream reconciliation remain required
 under the unchanged full #619 scope. No import availability is activated.
+
+
+### XLSX source extraction continuation for #619
+
+The internal PharmaConnect parser now adds raw workbook extraction using pinned
+Excelize, with no public endpoint or persistence. Preserve numeric lexemes,
+leading-zero text, original source positions, exact file digest and explicit sheet
+selection when a workbook has more than one sheet. Never evaluate formulas or
+adopt cached formula results. Formula cells remain row concerns; formula-derived
+headers are invalid. Invalid control text and spreadsheet error values remain
+explicit concerns. No medicine identity, unit, price or schedule is inferred.
+
+Apply the existing 5 MiB original-file, 10,000 data-row, 64-column, 256-byte header
+and 4,096-byte cell limits. Workbook technical limits are 128 ZIP entries,
+32 MiB total declared expansion and 16 worksheets. Reject duplicate/unsafe ZIP
+names, encrypted/symlink parts, macros/binary/embedded/ActiveX parts and external
+relationships. Stream-check XML structure and worksheet coordinates before the
+library can materialize sparse rows. Malformed/duplicate/out-of-order coordinates,
+excessive XML nesting and unsupported bounds return no partial source. These are
+supported input limits, not a legal retention or clinical policy.
+
+The hazard is silently changing a medicine code or accepting cached/external
+spreadsheet content, and memory exhaustion before validation. Keep a maintained
+workbook reader for OOXML text/type interpretation; a small streaming preflight
+bounds its inputs. Reject writing a second workbook engine or evaluating formulas.
+Regression tests use synthetic hand-built OOXML, including sparse rejected input
+with a 16 MiB allocation budget. The original hosted missing-functions failure
+and subsequent external-link/header/path/control failures are retained in Actions.
+Only actual completed hosted results establish the corresponding checks.
+
+This is source extraction only. Reusable mappings, private authorized uploads,
+staging/matching, qualified review, sign-off, per-row commit/recovery and a complete
+UI/Global API journey remain required under the unchanged #619 and MI-10–15 scope.
+A parser pass does not establish a licensed Indian dataset or domain completion.

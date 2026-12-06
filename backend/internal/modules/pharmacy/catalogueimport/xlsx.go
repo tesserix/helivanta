@@ -9,6 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -48,6 +49,11 @@ func openWorkbook(input []byte) (*excelize.File, error) {
 		}
 	}
 	for _, entry := range archive.File {
+		if strings.HasPrefix(strings.ToLower(entry.Name), "xl/worksheets/") && strings.HasSuffix(strings.ToLower(entry.Name), ".xml") {
+			if err := checkWorksheetShape(entry); err != nil {
+				return nil, err
+			}
+		}
 		if strings.HasSuffix(strings.ToLower(entry.Name), ".rels") {
 			if err := checkWorkbookRelationships(entry); err != nil {
 				return nil, err
@@ -271,6 +277,100 @@ func checkWorkbookRelationships(entry *zip.File) (err error) {
 				}
 			}
 		case xml.EndElement:
+			depth--
+		case xml.Directive:
+			return ErrInvalidSource
+		}
+	}
+}
+
+// Bound sparse coordinates before Excelize expands its in-memory worksheet.
+func checkWorksheetShape(entry *zip.File) (err error) {
+	reader, err := entry.Open()
+	if err != nil {
+		return ErrInvalidSource
+	}
+	defer func() {
+		if reader.Close() != nil {
+			err = ErrInvalidSource
+		}
+	}()
+	decoder := xml.NewDecoder(io.LimitReader(reader, maxWorkbookExpandedBytes+1))
+	depth, roots, row, column := 0, 0, 0, 0
+	inRow := false
+	for {
+		token, err := decoder.Token()
+		if err == io.EOF {
+			if roots != 1 || depth != 0 {
+				return ErrInvalidSource
+			}
+			return nil
+		}
+		if err != nil {
+			return ErrInvalidSource
+		}
+		switch value := token.(type) {
+		case xml.StartElement:
+			depth++
+			if depth > 32 {
+				return ErrSourceLimit
+			}
+			if depth == 1 {
+				roots++
+				if roots != 1 || value.Name.Local != "worksheet" {
+					return ErrInvalidSource
+				}
+			}
+			switch value.Name.Local {
+			case "row":
+				if depth != 3 || inRow {
+					return ErrInvalidSource
+				}
+				next := row + 1
+				for _, attribute := range value.Attr {
+					if attribute.Name.Local == "r" {
+						next, err = strconv.Atoi(attribute.Value)
+						if err != nil {
+							return ErrInvalidSource
+						}
+					}
+				}
+				if next <= row {
+					return ErrInvalidSource
+				}
+				if next > maxRows+1 {
+					return ErrSourceLimit
+				}
+				row, column, inRow = next, 0, true
+			case "c":
+				if depth != 4 || !inRow {
+					return ErrInvalidSource
+				}
+				next, cellRow := column+1, row
+				for _, attribute := range value.Attr {
+					if attribute.Name.Local == "r" {
+						next, cellRow, err = excelize.CellNameToCoordinates(attribute.Value)
+						if err != nil {
+							return ErrInvalidSource
+						}
+					}
+				}
+				if cellRow != row || next <= column {
+					return ErrInvalidSource
+				}
+				if next > maxColumns {
+					return ErrSourceLimit
+				}
+				column = next
+			case "f":
+				if !inRow || row == 1 {
+					return ErrInvalidSource
+				}
+			}
+		case xml.EndElement:
+			if value.Name.Local == "row" {
+				inRow = false
+			}
 			depth--
 		case xml.Directive:
 			return ErrInvalidSource

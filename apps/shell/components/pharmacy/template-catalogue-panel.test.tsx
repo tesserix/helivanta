@@ -34,6 +34,19 @@ vi.mock("@helivanta/api", async (original) => ({
   readPharmacyTemplateHistory: (...args: unknown[]) => state.history(...args),
   readPharmacyTemplateSnapshot: (...args: unknown[]) => state.sources(...args),
 }));
+vi.mock("./template-editor", () => ({
+  TemplateEditor: ({ onSourceError }: { onSourceError: (error: unknown) => void }) => (
+    <div>
+      <p>TEST editor mounted</p>
+      <button
+        type="button"
+        onClick={() => onSourceError(new ApiError("forbidden", "TEST revoked", 403))}
+      >
+        TEST revoke source access
+      </button>
+    </div>
+  ),
+}));
 const scope = {
   tenantId: "0199e000-0000-7000-8000-000000000001",
   subject: "TEST-reader",
@@ -245,4 +258,36 @@ it("rechecks restored access without reopening a stale private selection", async
   expect(screen.queryByText("TEST original item 2")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Open TEST kit" }));
   expect(await screen.findByText("TEST original item 2")).toBeInTheDocument();
+});
+
+it("opens the editor only with explicit outlet write access and drops it on authority loss", async () => {
+  state.list.mockResolvedValue(page([]));
+  function Authority() {
+    const [writable, setWritable] = useState(false);
+    return (
+      <>
+        <button type="button" onClick={() => setWritable((value) => !value)}>
+          TEST toggle editor authority
+        </button>
+        <TemplateCataloguePanel scope={scope} writable={writable} />
+      </>
+    );
+  }
+  renderWithProviders(<Authority />);
+  expect(screen.queryByRole("button", { name: "New or recover template" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "TEST toggle editor authority" }));
+  fireEvent.click(screen.getByRole("button", { name: "New or recover template" }));
+  expect(screen.getByText("TEST editor mounted")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "TEST toggle editor authority" }));
+  expect(screen.queryByText("TEST editor mounted")).not.toBeInTheDocument();
+});
+it("hides the entire private workspace after a source lookup scope refusal", async () => {
+  state.list.mockResolvedValue(page([row()]));
+  renderWithProviders(<TemplateCataloguePanel scope={scope} writable />);
+  await screen.findByRole("button", { name: "Open TEST kit" });
+  fireEvent.click(screen.getByRole("button", { name: "New or recover template" }));
+  fireEvent.click(screen.getByRole("button", { name: "TEST revoke source access" }));
+  expect(screen.queryByText("TEST editor mounted")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Open TEST kit" })).not.toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent("current account");
 });

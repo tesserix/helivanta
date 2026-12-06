@@ -12,10 +12,14 @@ on:
       - "apps/shell/components/pharmacy/drug-catalogue-picker*"
       - "apps/shell/components/pharmacy/catalogue-panel*"
       - "apps/shell/components/pharmacy/template-catalogue-panel*"
+      - "apps/shell/components/pharmacy/template-editor*"
+      - "apps/shell/components/pharmacy/template-requirement-picker*"
+      - "apps/shell/components/pharmacy/use-template-command*"
       - "contracts/stock-products.json"
       - "contracts/pharmacy.json"
       - "packages/api/src/pharmacy-template-contract.test.ts"
       - "packages/api/src/pharmacy-template-recovery.test.ts"
+      - "packages/api/src/pharmacy-template-sources.test.ts"
       - "packages/api/src/pharmacy-templates*"
       - "backend/internal/modules/pharmacy/catalogue_template*"
       - "packages/api/src/stock-product-contract*"
@@ -85,7 +89,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Exact template intent, quantities and strict request boundary
-        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-template-contract.test.ts src/pharmacy-templates.test.ts src/pharmacy-template-recovery.test.ts
+        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-template-contract.test.ts src/pharmacy-templates.test.ts src/pharmacy-template-recovery.test.ts src/pharmacy-template-sources.test.ts
       - name: Canonical contract parity
         run: node scripts/generate-pharmacy-contract.mjs --check
       - name: Owner SDK static checks
@@ -110,7 +114,7 @@ jobs:
       - name: Verify reviewed authority sources
         run: node scripts/staff-operational-access-inventory.mjs --check
       - name: Deliberate pack identity and existing catalogue behavior
-        run: pnpm --filter @helivanta/shell exec vitest run components/pharmacy/drug-catalogue-picker.test.tsx components/pharmacy/catalogue-panel.test.tsx components/pharmacy/template-catalogue-panel.test.tsx
+        run: pnpm --filter @helivanta/shell exec vitest run components/pharmacy/drug-catalogue-picker.test.tsx components/pharmacy/catalogue-panel.test.tsx components/pharmacy/template-catalogue-panel.test.tsx components/pharmacy/template-editor.test.tsx components/pharmacy/use-template-command.test.tsx
       - name: Shared select compatibility
         run: pnpm --filter @helivanta/ui exec vitest run src/select.test.tsx
       - name: Discover the real browser journey without loading unrelated SDK services

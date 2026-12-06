@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ApiError,
@@ -18,6 +18,7 @@ import {
 } from "@helivanta/api";
 import { AccountName, Panel, RequestFailure, RefreshButton } from "@helivanta/ui";
 import { Button } from "@tesserix/web";
+import { TemplateEditor } from "./template-editor";
 
 function refusesScope(error: unknown) {
   return (
@@ -28,9 +29,11 @@ function refusesScope(error: unknown) {
 export function TemplateCataloguePanel({
   scope,
   timeZone = "UTC",
+  writable = false,
 }: {
   scope: PharmacyTemplateScope;
   timeZone?: string;
+  writable?: boolean;
 }) {
   const permission = usePermissions();
   const release = useReleaseCapabilities();
@@ -65,20 +68,38 @@ export function TemplateCataloguePanel({
       key={`${scope.tenantId}:${scope.subject}:${scope.pharmacyId}:${scope.outletId}`}
       scope={scope}
       timeZone={timeZone}
+      writable={
+        writable &&
+        permission.can("pharmacy.catalogue.write") &&
+        release.available(capabilityForPanel("pharmacy.template_editor"))
+      }
     />
   );
 }
 function TemplateWorkspace({
   scope,
   timeZone,
+  writable,
 }: {
   scope: PharmacyTemplateScope;
   timeZone: string;
+  writable: boolean;
 }) {
   const queryClient = useQueryClient();
+  const [editor, setEditor] = useState<
+    | "new"
+    | {
+        revision: PharmacyTemplateRevision;
+        snapshot: import("@helivanta/api").PharmacyTemplateSnapshot;
+      }
+    | null
+  >(null);
   const [selected, setSelected] = useState<PharmacyTemplateRevision | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<unknown>(null);
+  const sourceError = useCallback((error: unknown) => {
+    if (refusesScope(error)) setCheckError(error);
+  }, []);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -123,6 +144,7 @@ function TemplateWorkspace({
       queryClient.removeQueries({ queryKey: base });
       queryClient.setQueryData(listKey, { pages: [fresh], pageParams: [null] });
       setSelected(null);
+      setEditor(null);
     } catch (error) {
       if (alive.current) setCheckError(error);
     } finally {
@@ -165,6 +187,25 @@ function TemplateWorkspace({
           Refresh templates
         </RefreshButton>
       </div>
+      {writable && !editor && (
+        <Button type="button" onClick={() => setEditor("new")}>
+          New or recover template
+        </Button>
+      )}
+      {writable && editor && (
+        <TemplateEditor
+          scope={scope}
+          canWrite={writable}
+          onSourceError={sourceError}
+          {...(editor === "new" ? {} : editor)}
+          onClose={() => setEditor(null)}
+          onVerified={(receipt) => {
+            setEditor(null);
+            setSelected(receipt);
+            void queryClient.invalidateQueries({ queryKey: base });
+          }}
+        />
+      )}
       {list.isPending || list.isRefreshing ? (
         <p role="status">Loading template configurations…</p>
       ) : list.isError ? (
@@ -222,6 +263,23 @@ function TemplateWorkspace({
               </p>
               <p className="text-sm">Reason: {selected.reason}</p>
             </div>
+            {writable &&
+              !editor &&
+              original.data &&
+              !original.isFetching &&
+              !original.isError &&
+              list.items.some(
+                (row) =>
+                  row.template_id === selected.template_id && row.version === selected.version,
+              ) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditor({ revision: selected, snapshot: original.data! })}
+                >
+                  Revise template
+                </Button>
+              )}
             <Button type="button" variant="outline" onClick={() => setSelected(null)}>
               Close template
             </Button>

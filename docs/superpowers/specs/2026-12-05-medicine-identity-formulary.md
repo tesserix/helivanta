@@ -344,9 +344,9 @@ Staff/operational source classification before registering a route. Do not add
 a private role vocabulary, broad administrator fallback or invented Chief role.
 
 The routes below use the Global API and existing outlet prefix `O`. The PUT
-and exact-command GET and bounded history are registered in unreleased source;
-the outlet list remains proposed.
-None is a claim of deployed or available functionality:
+and exact-command GET, bounded history, outlet discovery and retained source
+descriptions are registered in source and classified unreleased. Deployment
+does not activate their availability or establish workflow acceptance:
 
 | Proposed route                                             | Owner behavior                                                                                                                                                  |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -624,3 +624,36 @@ command. A replacement, if offered, retains the same template and original
 expected version so compare-and-swap protects against both attempts applying.
 These SDK checks do not themselves implement storage, the editor journey or
 browser acceptance.
+
+
+### Unreleased template editor
+
+The shell catalogue mounts `pharmacy.template_editor` only under the canonical
+parent catalogue and template-reader classifications, verified account context,
+catalogue-write permission and the current outlet's writable observation. Both
+template panels remain `unreleased`; no live availability value is changed.
+
+The editor offers bounded active local-item lookup with exact local version and
+read-only owner issue unit, or published canonical formulation lookup. Generic
+choices deduplicate identical formulation/version pairs across packs, display
+composition/form/route without adopting a brand, and require the inventory issue
+unit explicitly. Quantities have no inferred dose/pack conversion. Source
+truncation is explicit. Query changes hide old matches. Existing edits use the
+retained original descriptions and references; current masters never silently
+replace their source versions. Only a latest observed template revision offers
+revision editing, and the owner still enforces compare-and-swap.
+
+Before a write, scoped session storage must retain the exact opaque recovery
+reference and canonical intent digest. The submitted intent is cloned and held
+only in memory. Uncertain results freeze edits, retain the original command and
+offer exact recovery/retry; reload requires digest-matching original re-entry.
+An absent receipt does not cancel an in-flight request. Only a definitive first
+4xx refusal before any uncertain attempt permits explicit clearing of its
+reference. Late responses after unmount do not clear references or notify another
+workspace. Scope refusal in a source lookup hides the private workspace.
+
+Hosted owner/Global API persistence and source validation remain independent of
+component evidence. Browser, keyboard/mobile and native identity acceptance for
+this editor and downstream template application remain unexecuted. No clinical
+approval, professional authority, formulary activation, stock issue or prescribing
+consumer is established by recording this administrative configuration.

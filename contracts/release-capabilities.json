@@ -7310,6 +7310,10 @@
     {
       "key": "pharmacy.templates",
       "capability": "unreleased"
+    },
+    {
+      "key": "pharmacy.template_editor",
+      "capability": "unreleased"
     }
   ],
   "models": {

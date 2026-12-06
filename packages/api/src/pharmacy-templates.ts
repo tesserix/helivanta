@@ -5,7 +5,9 @@ import {
   pharmacyCatalogueTemplateInputSchema,
   pharmacyCatalogueTemplateRevisionSchema,
   pharmacyCatalogueTemplateSnapshotSchema,
+  pharmacyProductFieldsSchema,
 } from "./pharmacy-contract";
+import { CatalogueSearchContract, CatalogueSearchResultContract } from "./stock-product-contract";
 import type { Page } from "./paged";
 
 export type PharmacyTemplateScope = PharmacyScope & AccountRequestScope;
@@ -20,6 +22,75 @@ const historyPage = z
     page: z.object({ next_cursor: cursorSchema.nullable(), has_more: z.boolean() }).strict(),
   })
   .strict();
+const sourceProduct = pharmacyProductFieldsSchema
+  .pick({
+    sku: true,
+    brand_name: true,
+    generic_name: true,
+    dosage_form: true,
+    route: true,
+    unit_of_issue: true,
+    status: true,
+  })
+  .extend({
+    id: identifier,
+    outlet_id: identifier,
+    version: pharmacyCatalogueTemplateRevisionSchema.shape.version,
+  })
+  .strip();
+export type PharmacyTemplateProduct = z.infer<typeof sourceProduct>;
+const sourcePage = historyPage.extend({ data: z.array(sourceProduct).max(20) });
+
+export async function readPharmacyTemplateProducts(
+  scope: PharmacyTemplateScope,
+  query: string,
+  cursor: string | null = null,
+  signal?: AbortSignal,
+): Promise<Page<PharmacyTemplateProduct>> {
+  const q = z
+    .string()
+    .trim()
+    .refine((value) => new TextEncoder().encode(value).length <= 200)
+    .parse(query);
+  const params = new URLSearchParams({ status: "active", limit: "20", q });
+  if (cursor !== null) params.set("cursor", cursorSchema.parse(cursor));
+  const page = sourcePage.parse(
+    await accountScopedRequest(
+      scope,
+      `${pharmacyRoot(scope)}/catalogue/products?${params}`,
+      requestSignal(signal),
+    ),
+  );
+  if (
+    page.data.some(
+      (row) => id(row.outlet_id) !== scope.outletId.toLowerCase() || row.status !== "active",
+    ) ||
+    new Set(page.data.map((row) => id(row.id))).size !== page.data.length ||
+    page.page.has_more !== Boolean(page.page.next_cursor) ||
+    (page.page.has_more && page.data.length === 0) ||
+    (cursor !== null && page.page.next_cursor === cursor)
+  )
+    return mismatch();
+  return page;
+}
+
+export async function searchPharmacyTemplateFormulations(
+  scope: PharmacyTemplateScope,
+  query: string,
+  signal?: AbortSignal,
+) {
+  const input = CatalogueSearchContract.parse({ q: query.trim(), matching: "prefix" });
+  const params = new URLSearchParams({ q: input.q, matching: "prefix" });
+  const result = CatalogueSearchResultContract.parse(
+    await accountScopedRequest(
+      scope,
+      `${pharmacyRoot(scope)}/catalogue/drugmaster?${params}`,
+      requestSignal(signal),
+    ),
+  );
+  if (result.matching !== "prefix" && result.matching !== "gtin") return mismatch();
+  return result;
+}
 function mismatch(): never {
   throw new Error(
     "The template receipt could not be verified. Recover the original command before saving again.",

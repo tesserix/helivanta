@@ -369,7 +369,7 @@ export function CataloguePanel({
           </Panel>
         }
       />
-      <TemplateCataloguePanel scope={scope} timeZone={timeZone} />
+      <TemplateCataloguePanel scope={scope} timeZone={timeZone} writable={writable} />
       <ItemCategories scope={scope} canEdit={canDeclareCategory} />
     </div>
   );

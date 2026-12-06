@@ -89,7 +89,7 @@ func TestXLSXRetainsTextNumericLexemesAndFormulaConcernsWithoutCachedValues(t *t
 
 func TestXLSXRejectsSparseOutOfBoundsRowsBeforeWorksheetAllocation(t *testing.T) {
 	parts := workbookParts()
-	parts["xl/worksheets/sheet1.xml"] = strings.Replace(parts["xl/worksheets/sheet1.xml"], "</sheetData>", `<row r="100000"><c r="A100000" t="inlineStr"><is><t>Over bound</t></is></c></row></sheetData>`, 1)
+	parts["xl/worksheets/sheet1.xml"] = strings.Replace(parts["xl/worksheets/sheet1.xml"], "</sheetData>", `<row r="1048576"><c r="A1048576" t="inlineStr"><is><t>Over bound</t></is></c></row></sheetData>`, 1)
 	input := zipWorkbook(t, parts)
 	runtime.GC()
 	var before, after runtime.MemStats

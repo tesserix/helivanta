@@ -407,3 +407,17 @@ logs were inspected. This is hosted fixture evidence, not a live import or SLO.
 The refreshed source and child stack need new focused hosted checks and final
 review. Candidate migrations0084/0085 have not been applied or approved for
 production; import mutation classification remains unreleased.
+
+
+### Upload IAM admission regression
+
+Review of catalogue_import_source.go found that the final transaction rechecks
+the outlet grant after external quarantine storage, but does not refresh IAM/session
+authority as the child preview and source-header paths do. The uploaded bytes are
+private; the hazard is admitting their scan after catalogue-write authority was
+withdrawn or unavailable. Added a test-only fixture with current permission and
+outage changes exactly after quarantine storage. Both cases require refusal, no
+scan outbox admission and retained upload-pending state; restoration retries the
+same private object once and creates one original admission. No IAM bypass,
+production policy, SQL migration or scanner verdict changes accompany this red
+regression. Hosted execution is required; no local Go build/test/runtime ran.

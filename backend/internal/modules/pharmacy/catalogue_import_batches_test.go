@@ -40,14 +40,19 @@ func catalogueImportHarness(t *testing.T) (*gin.Engine, *tenantdb.DB) {
 
 func catalogueImportSourceHarness(t *testing.T) (*gin.Engine, *tenantdb.DB, *testinfra.GCSProtocol) {
 	t.Helper()
+	return catalogueImportSourceHarnessWithResolver(t, nil)
+}
+func catalogueImportSourceHarnessWithResolver(t *testing.T, resolver authz.Resolver) (*gin.Engine, *tenantdb.DB, *testinfra.GCSProtocol) {
+	t.Helper()
 	cloud := testinfra.NewGCSProtocol(t)
 	files, err := attachments.NewGCS(cloud.Client, cloud.Quarantine, cloud.Released)
 	require.NoError(t, err)
 	permissions := []authz.Permission{pharmacy.PermCatalogueRead, pharmacy.PermCatalogueWrite, pharmacy.PermAccessManage}
 	r, db, _, _ := testutil.NewHarness(t, testutil.HarnessOptions{
-		Tokens:  map[string]string{"editor": testutil.TenantA, "reader": testutil.TenantA, "sibling": testutil.TenantA, "foreign": testutil.TenantB, "denied": testutil.TenantA},
-		Perms:   map[string][]authz.Permission{"editor": permissions, "reader": permissions, "sibling": permissions, "foreign": permissions},
-		Modules: []platform.Module{pharmacy.New()}, Documents: files, PharmacyEvidenceEnabled: true,
+		Resolver: resolver,
+		Tokens:   map[string]string{"editor": testutil.TenantA, "reader": testutil.TenantA, "sibling": testutil.TenantA, "foreign": testutil.TenantB, "denied": testutil.TenantA},
+		Perms:    map[string][]authz.Permission{"editor": permissions, "reader": permissions, "sibling": permissions, "foreign": permissions},
+		Modules:  []platform.Module{pharmacy.New()}, Documents: files, PharmacyEvidenceEnabled: true,
 	})
 	seedPharmacyOutlet(t, r)
 	grantCatalogue(t, r, "user-editor", "editor")

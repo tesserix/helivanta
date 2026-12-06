@@ -758,3 +758,20 @@ outlet and persist mapping versions under owner RLS/audit. Canonical wire models
 staging/validation, private upload/report authorization and the complete mapping
 UI remain required before #619 can be accepted. Reject positional reuse because
 a reordered customer export would silently map a medicine code to another field.
+
+### Private source object namespace for #619
+
+The existing private attachment store reserves `catalogue_import` records only
+under the exact `pharmacy_outlet` owner. An immutable source object key binds the
+verified tenant, exact outlet, import batch UUID, source file UUID, server upload
+date and version. Use the existing quarantine/release bucket separation and
+immutable generations; do not add a stage or customer filename to the key.
+Licence, clinical, staff and other attachment key formats remain unchanged and
+cannot alias a catalogue source even if the same record UUID is supplied.
+
+Key partitioning is not authorization. The eventual upload and release handlers
+must resolve the batch under owner RLS, reauthorize current tenant/outlet scope,
+record attributable audit, validate the original source byte/expansion limits,
+and hold content until a fresh complete clean malware scan. The existing
+PNG/JPEG evidence policy remains unchanged; it does not admit CSV/XLSX. These
+storage keys alone expose no upload endpoint and grant no file release authority.

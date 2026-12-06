@@ -21,13 +21,48 @@ import (
 	"gorm.io/gorm"
 )
 
+type legacyReferenceApprovalModule struct{ *supply.Module }
+
+func (m legacyReferenceApprovalModule) Migrations() []tenantdb.Migration {
+	migrations := m.Module.Migrations()
+	for i, migration := range migrations {
+		if migration.ID == "0026_supply_reference_approval_identity" {
+			return migrations[:i]
+		}
+	}
+	panic("missing supplier reference approval migration in test fixture")
+}
+
 // Storage/row-scope evidence; current actor and trading admission remain separate API gates.
 func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t *testing.T) {
-	_, db, _, _ := testutil.NewHarness(t, testutil.HarnessOptions{Modules: []platform.Module{supply.New()}})
+	module := supply.New()
+	_, db, _, _ := testutil.NewHarness(t, testutil.HarnessOptions{Modules: []platform.Module{legacyReferenceApprovalModule{module}}})
 	source, scope, _ := supply.TestReferenceSourceOrderAt(t, time.Now().UTC().Add(-time.Minute))
 	actor := supplierorder.Actor{Subject: "TEST-reference-source-operator", StaffID: uuid.New()}
 	ctx := tenantdb.WithActor(t.Context(), actor.Subject)
 	frame := map[string]string{"app.supply_order_mode": "seller_write", "app.supply_order_product": source.Terms.Seller.Product, "app.supply_order_organization": source.Terms.Seller.OrganizationID.String(), "app.supply_order_location": source.Terms.Seller.LocationID.String(), "app.supply_order_actor_staff": actor.StaffID.String(), "app.supplier_exchange_mode": "transmission_write"}
+	saveSibling := func(t *testing.T, incoming supplierorder.SupplierOrder, accepted bool) {
+		t.Helper()
+		require.NoError(t, db.WithTenant(ctx, incoming.OwnerTenantID.String(), func(tx *gorm.DB) error {
+			return supply.TestPurchaseOrderFrame(tx, frame, func() error {
+				if err := supply.TestSavePurchaseOrder(tx, supply.TestLocalPurchaseOrder{Order: incoming}, actor.Subject, &actor.StaffID, nil); err != nil {
+					return err
+				}
+				if !accepted {
+					return nil
+				}
+				var at time.Time
+				if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
+					return err
+				}
+				order, _, err := supplierorder.Decide(incoming, supplierorder.SupplierOrderDecisionInput{ExpectedVersion: incoming.Version, Decision: "approve", Reason: "TEST independent sibling acceptance"}, actor, at)
+				if err != nil {
+					return err
+				}
+				return supply.TestSavePurchaseOrder(tx, supply.TestLocalPurchaseOrder{Order: order}, actor.Subject, &actor.StaffID, nil)
+			})
+		}))
+	}
 	configureConnection := func(t *testing.T, id uuid.UUID, endpoint string) supply.TestReferenceConnection {
 		t.Helper()
 		configurationFrame := make(map[string]string, len(frame))
@@ -78,6 +113,7 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 			return err
 		})
 	}))
+	require.NoError(t, db.Migrate(t.Context(), module.Migrations()))
 	require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
 		return supply.TestPurchaseOrderFrame(tx, frame, func() error {
 			var count int64
@@ -175,6 +211,11 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
+			source, scope := source, scope
+			if test.name != "duplicate business order" {
+				source, scope, _ = supply.TestReferenceSiblingOrderAt(t, source, time.Now().UTC().Add(-time.Minute))
+				saveSibling(t, source, false)
+			}
 			connection := newConnection(t)
 			require.Error(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
 				return supply.TestPurchaseOrderFrame(tx, frame, func() error {
@@ -214,6 +255,8 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 		}))
 	})
 	t.Run("audit and preparation roll back together", func(t *testing.T) {
+		source, scope, _ := supply.TestReferenceSiblingOrderAt(t, source, time.Now().UTC().Add(-time.Minute))
+		saveSibling(t, source, false)
 		connection := newConnection(t)
 		rolledBack := uuid.Must(uuid.NewV7())
 		sentinel := errors.New("TEST rollback after preparation")
@@ -351,13 +394,22 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 		require.ErrorIs(t, err, supply.TestReferenceConnectionConflict)
 	})
 
-	for _, sameCommand := range []bool{true, false} {
-		name := "concurrent duplicate business order"
-		if sameCommand {
-			name = "concurrent original command"
-		}
-		t.Run(name, func(t *testing.T) {
+	for _, test := range []struct {
+		name                              string
+		sameCommand, differentConnections bool
+	}{
+		{name: "concurrent original command", sameCommand: true},
+		{name: "concurrent duplicate business order"},
+		{name: "concurrent commands across connections", differentConnections: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			source, scope, _ := supply.TestReferenceSiblingOrderAt(t, source, time.Now().UTC().Add(-time.Minute))
+			saveSibling(t, source, true)
 			connection := newConnection(t).ID
+			connections := [2]uuid.UUID{connection, connection}
+			if test.differentConnections {
+				connections[1] = newConnection(t).ID
+			}
 			command := uuid.Must(uuid.NewV7())
 			type outcome struct {
 				receipt  supplycontract.SupplierReferenceTransmission
@@ -368,7 +420,7 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 			start := make(chan struct{})
 			for i := 0; i < 2; i++ {
 				candidate := command
-				if !sameCommand && i == 1 {
+				if !test.sameCommand && i == 1 {
 					candidate = uuid.Must(uuid.NewV7())
 				}
 				go func() {
@@ -381,7 +433,7 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 								return err
 							}
 							var err error
-							result.receipt, result.replayed, err = supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, candidate, actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version + 1, ConnectionID: connection, ExpectedConnectionVersion: 1, Reason: "TEST concurrent command"}, at)
+							result.receipt, result.replayed, err = supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, candidate, actor, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version + 1, ConnectionID: connections[i], ExpectedConnectionVersion: 1, Reason: "TEST concurrent command"}, at)
 							return err
 						})
 					})
@@ -410,7 +462,7 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 				}
 			}
 			require.Equal(t, 1, created)
-			if sameCommand {
+			if test.sameCommand {
 				require.Equal(t, 1, replayed)
 				require.Zero(t, conflicts)
 			} else {
@@ -579,6 +631,8 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 	})
 
 	t.Run("actual supplier response loss recovers persisted original evidence", func(t *testing.T) {
+		source, scope, _ := supply.TestReferenceSiblingOrderAt(t, source, time.Now().UTC().Add(-time.Minute))
+		saveSibling(t, source, true)
 		var transmission supplycontract.SupplierReferenceTransmission
 		connectionID := uuid.Must(uuid.NewV7())
 		peer := supply.TestStartReferenceSupplier(t, supplycontract.ReferenceSupplierDocument{ConnectionID: connectionID}, true)
@@ -638,6 +692,8 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 	})
 
 	t.Run("acknowledgement and audit roll back together", func(t *testing.T) {
+		source, scope, _ := supply.TestReferenceSiblingOrderAt(t, source, time.Now().UTC().Add(-time.Minute))
+		saveSibling(t, source, true)
 		connection := newConnection(t)
 		command, evidenceID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 		sentinel := errors.New("TEST acknowledgement transaction rollback")
@@ -682,6 +738,8 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 	})
 
 	t.Run("concurrent identical acknowledgements retain one evidence record", func(t *testing.T) {
+		source, scope, _ := supply.TestReferenceSiblingOrderAt(t, source, time.Now().UTC().Add(-time.Minute))
+		saveSibling(t, source, true)
 		connection := newConnection(t)
 		var parent supplycontract.SupplierReferenceTransmission
 		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {
@@ -770,6 +828,8 @@ func TestSupplierReferenceTransmissionStorageRetainsTheOriginalSourceAndActor(t 
 		}))
 	})
 	t.Run("database refuses stale selected connection after configuration changes", func(t *testing.T) {
+		source, scope, _ := supply.TestReferenceSiblingOrderAt(t, source, time.Now().UTC().Add(-time.Minute))
+		saveSibling(t, source, true)
 		connection := newConnection(t)
 		var candidate supplycontract.SupplierReferenceTransmission
 		require.NoError(t, db.WithTenant(ctx, source.OwnerTenantID.String(), func(tx *gorm.DB) error {

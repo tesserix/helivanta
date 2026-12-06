@@ -41,6 +41,28 @@ func referenceApprovedSourceOrderAt(t *testing.T, at time.Time) (supplierorder.S
 	return source, sellerOrderScope{product: seller.Product, organization: seller.OrganizationID, location: seller.LocationID, order: order.ID}, at.Add(3 * time.Second)
 }
 
+func referenceApprovedSiblingOrderAt(t *testing.T, original supplierorder.SupplierOrder, at time.Time) (supplierorder.SupplierOrder, sellerOrderScope, time.Time) {
+	t.Helper()
+	buyerSigner, sellerSigner := "TEST-buyer-relationship-reviewer", "TEST-source-relationship-reviewer"
+	relationship := suppliertrade.Relationship{ID: original.Input.RelationshipID, OwnerTenantID: original.Terms.Buyer.TenantID, Side: "buyer", Terms: original.Terms, TermsSha256: original.Input.TermsSha256, Status: "active", Version: 3, AuthorityEpoch: 2, RemoteEpoch: 2, SignedBy: &buyerSigner, RemoteSignedBy: &sellerSigner}
+	input := original.Input
+	input.PurchaseOrderReference = "TEST-PO-" + uuid.NewString()
+	input.Lines = append([]supplierorder.SupplierOrderLine(nil), input.Lines...)
+	for i := range input.Lines {
+		input.Lines[i].ID = uuid.Must(uuid.NewV7())
+	}
+	order, err := supplierorder.Prepare(uuid.Must(uuid.NewV7()), relationship, input, supplierorder.Actor{Subject: "TEST-buyer-maker", StaffID: uuid.New()}, at)
+	require.NoError(t, err)
+	order.BuyerDepartmentID = original.BuyerDepartmentID
+	_, exchange, err := supplierorder.Decide(order, supplierorder.SupplierOrderDecisionInput{ExpectedVersion: 1, Decision: "approve", Reason: "TEST independent sibling approval"}, supplierorder.Actor{Subject: "TEST-buyer-reviewer", StaffID: uuid.New()}, at.Add(time.Second))
+	require.NoError(t, err)
+	require.NotNil(t, exchange)
+	seller := original.Terms.Seller
+	source, err := supplierorder.Apply(nil, *exchange, seller.TenantID, at.Add(2*time.Second))
+	require.NoError(t, err)
+	return source, sellerOrderScope{product: seller.Product, organization: seller.OrganizationID, location: seller.LocationID, order: order.ID}, at.Add(3 * time.Second)
+}
+
 func TestSupplierTransmissionBindsBuyerApprovedSourceAndStableRemoteIdentity(t *testing.T) {
 	order, scope, at := referenceApprovedSourceOrder(t)
 	actor := supplierorder.Actor{Subject: "TEST-source-transmission-operator", StaffID: uuid.New()}

@@ -90,6 +90,12 @@ func TestSupplierReferenceAdmissionStorageUsesOnlyTheAdmittedPurpose(t *testing.
 	connectionID := uuid.Must(uuid.NewV7())
 	connection := configureFixture(connectionID)
 	prepareConnection := configureFixture(uuid.Must(uuid.NewV7()))
+	prepareSource, prepareScope, _ := supply.TestReferenceSiblingOrderAt(t, source, time.Now().UTC().Add(-time.Minute))
+	require.NoError(t, db.WithTenant(ctx, p.TenantID, func(tx *gorm.DB) error {
+		return supply.TestPurchaseOrderFrame(tx, sourceFrame, func() error {
+			return supply.TestSavePurchaseOrder(tx, supply.TestLocalPurchaseOrder{Order: prepareSource}, actor.Subject, &actor.StaffID, nil)
+		})
+	}))
 	var transmission supplycontract.SupplierReferenceTransmission
 	require.NoError(t, supply.TestReferenceSupplierAdmission(t.Context(), db, authority, p, scope, supply.PermSupplierTransmissionPrepare, func(_ context.Context, tx *gorm.DB, admitted supplierorder.Actor) error {
 		var at time.Time
@@ -150,13 +156,13 @@ func TestSupplierReferenceAdmissionStorageUsesOnlyTheAdmittedPurpose(t *testing.
 					_, _, err = supply.TestWriteReferenceConnection(tx, source.OwnerTenantID, scope, id, 0, admitted, supply.TestReferenceConnectionInput{Name: "TEST admitted supplier", Endpoint: "http://127.0.0.1:12345", CredentialReference: "synthetic-test/" + p.TenantID + "/" + id.String(), Status: "active", Reason: "TEST separately admitted configuration", ValidFrom: at.Add(-time.Minute), ExpiresAt: at.Add(time.Hour)}, at)
 					require.NoError(t, err)
 				case supply.PermSupplierTransmissionPrepare:
-					candidate, _, err := supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, scope, uuid.Must(uuid.NewV7()), admitted, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: source.Version, ConnectionID: prepareConnection.ID, ExpectedConnectionVersion: prepareConnection.Version, Reason: "TEST separately admitted transmission"}, at)
+					candidate, _, err := supply.TestPrepareOrRecoverReferenceTransmission(tx, source.OwnerTenantID, prepareScope, uuid.Must(uuid.NewV7()), admitted, supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: prepareSource.Version, ConnectionID: prepareConnection.ID, ExpectedConnectionVersion: prepareConnection.Version, Reason: "TEST separately admitted transmission"}, at)
 					require.NoError(t, err)
 					ack := supplycontract.ReferenceSupplierAcknowledgement{Synthetic: true, Profile: candidate.Document.Profile, ConnectionID: candidate.Document.ConnectionID, OrderID: candidate.Document.OrderID, Revision: candidate.Document.Revision}
 					for _, line := range candidate.Document.Lines {
 						ack.Lines = append(ack.Lines, supplycontract.ReferenceSupplierAcknowledgementLine{LineID: line.ID, AcceptedUnits: line.Units, BackorderedUnits: "0", RejectedUnits: "0"})
 					}
-					evidence, replayed, err := supply.TestRecordReferenceAcknowledgement(tx, source.OwnerTenantID, scope, candidate.ID, uuid.Must(uuid.NewV7()), admitted, ack, at)
+					evidence, replayed, err := supply.TestRecordReferenceAcknowledgement(tx, source.OwnerTenantID, prepareScope, candidate.ID, uuid.Must(uuid.NewV7()), admitted, ack, at)
 					require.NoError(t, err)
 					require.False(t, replayed)
 					require.Equal(t, ack, evidence.Acknowledgement)

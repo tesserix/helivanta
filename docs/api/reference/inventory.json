@@ -10990,6 +10990,11 @@
           "id": "0025_supply_reference_transmission_connections",
           "sql_sha256": "99e2a66271b2cdc24169de115608b01b87cfd3eae952bfa24032fbadfab99bc9",
           "creates_tables": []
+        },
+        {
+          "id": "0026_supply_reference_approval_identity",
+          "sql_sha256": "1cc522b39cc88b1b25c002e351d93058cbdab70e493b50e0a90e02dd5a041fe0",
+          "creates_tables": []
         }
       ]
     },

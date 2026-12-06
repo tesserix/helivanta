@@ -60,7 +60,9 @@ The candidate now freezes original buyer-approved seller order evidence into an
 append-only, forced-RLS Supply record with exact source, actor/Staff and immutable
 command input. A source lock checks the original version, buyer epoch, digest,
 expiry, line identities and exact units before insertion. Unique tenant/order/
-connection identity prevents duplicate transmissions through new command UUIDs.
+buyer-approval epoch identity prevents duplicate transmissions through new
+command UUIDs or a different connection. The selected connection remains frozen
+as evidence; it is not a second business identity for the same approval.
 Preparation and a minimal opaque-resource audit commit or roll back together.
 No supplier HTTP request occurs in this transaction.
 
@@ -79,11 +81,39 @@ A historical decoder verifies the complete original fingerprint and exact source
 scope. Transaction-local command preparation serializes by original order and
 recovers matching original input/actor evidence before checking a later order
 version. Changed actor or intent conflicts; a fresh command UUID cannot duplicate
-the same order/connection. Tests include simultaneous identical commands and
-simultaneous different commands for that business identity, plus recovery after
+the same buyer approval through any connection. Tests include simultaneous identical commands and
+simultaneous different commands across the same or different connections, plus recovery after
 an independent seller acceptance. Only the explicit seller-decision test changes
 the source order; transmission preparation/recovery does not approve, receive or
 move stock. Disclosure audit and current authorization remain API obligations.
+
+### Approval identity correction
+
+The first storage checkpoint deduplicated only tenant/order/connection. Hosted
+regressions at `ca51f57d` in run `47614833859` demonstrated that the owner helper
+and direct insertion both allowed a second transmission for the same buyer
+approval through another connection. The correction keeps original-command
+recovery first, then loads the locked owner order and checks its current buyer
+epoch independently of connection selection.
+
+Forward migration `0026_supply_reference_approval_identity` adds the unique
+tenant/order/buyer-epoch constraint before removing the superseded connection
+key. It does not rewrite or delete evidence and preserves migrations 0022–0025.
+Conflicting legacy rows make the transaction and migration-ledger insertion
+fail; they are retained for explicit review. Tests exercise upgrade with an
+existing original record, legacy duplicate refusal, direct database insertion,
+concurrent connections and original receipt recovery. Independent test scenarios
+now use separately buyer-approved source orders instead of repeating one order
+through multiple connections.
+
+This is a forward-only correction for the unreleased reference tables. The DDL
+uses a five-second lock deadline and a sixty-second statement deadline; it is
+not a validated large-table or live rollout. A deployment with populated tables
+needs a reviewed concurrent unique-index plan and actual capacity evidence.
+Restoring the old connection key after later approval epochs could conflict with
+retained history, so rollback must not delete those records. New approval epochs
+still require the owner's approved state; this guard alone does not implement
+amendment, cancellation, resend or external dispatch workflows.
 
 ## Internal acknowledgement evidence checkpoint
 

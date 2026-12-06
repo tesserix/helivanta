@@ -22,6 +22,9 @@ var supplierReferenceTransmissionConnectionsSchema string
 //go:embed supplier_reference_transmissions.sql
 var supplierReferenceTransmissionsSchema string
 
+//go:embed supplier_reference_approval_identity.sql
+var supplierReferenceApprovalIdentitySchema string
+
 func insertReferenceSupplierTransmission(tx *gorm.DB, receipt supplycontract.SupplierReferenceTransmission) error {
 	body, err := json.Marshal(receipt)
 	if err != nil {
@@ -82,19 +85,19 @@ func prepareOrRecoverReferenceTransmission(tx *gorm.DB, tenant uuid.UUID, scope 
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return empty, false, err
 	}
-	var existing struct{ ID uuid.UUID }
-	err = tx.Table("supply_supplier_reference_transmissions").Select("id").Where("tenant_id=? AND order_id=? AND connection_id=?", tenant, scope.order, input.ConnectionID).Take(&existing).Error
-	if err == nil {
-		return empty, false, supplierorder.ErrConflict
-	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return empty, false, errSupplierExchangeUnavailable
-	}
 	source, err := loadPurchaseOrder(tx, tenant.String(), scope.order)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return empty, false, gorm.ErrRecordNotFound
 		}
+		return empty, false, errSupplierExchangeUnavailable
+	}
+	var existing struct{ ID uuid.UUID }
+	err = tx.Table("supply_supplier_reference_transmissions").Select("id").Where("tenant_id=? AND order_id=? AND source_buyer_epoch=?", tenant, scope.order, source.Order.RemoteEpoch).Take(&existing).Error
+	if err == nil {
+		return empty, false, supplierorder.ErrConflict
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return empty, false, errSupplierExchangeUnavailable
 	}
 	if err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtextextended(?,0))`, tenant.String()+":supplier-reference-connection:"+input.ConnectionID.String()).Error; err != nil {

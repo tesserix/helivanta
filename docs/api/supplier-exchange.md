@@ -6,6 +6,21 @@ protocol, not a named distributor contract. It does not complete #490 or activat
 `supplier_collaboration`. The [transmission design](../superpowers/specs/2026-12-06-supplier-transmission.md)
 records the remaining transmission command, dispatch, durable recovery and UI work.
 
+## Internal transmission approval identity
+
+Transmission preparation is still an internal operation. Its business key is
+verified tenant + owner order + buyer-approval epoch, independently of the chosen
+connection or command UUID. The retained connection revision and digest still
+bind the private transport configuration. A matching original command/actor/input
+recovers its original record before later source-state checks; another command
+for the same approval conflicts even through another connection.
+
+Migration 0026 adds the same unique key in Supply's database without rewriting
+existing evidence. Conflicting legacy rows refuse the migration and preserve
+history for explicit review. This constraint does not authorize another buyer
+epoch, approve an amendment or dispatch to a supplier. Guarded transmission
+HTTP commands, dispatch authority and durable continuation remain unfinished.
+
 ## Safe connection choices
 
 `GET /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections`

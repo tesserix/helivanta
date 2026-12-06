@@ -3,8 +3,10 @@ package catalogueimport_test
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -180,5 +182,19 @@ func BenchmarkCSVRejectsWideRecord(b *testing.B) {
 		if _, err := catalogueimport.ParseCSV(input); err == nil {
 			b.Fatal("wide record accepted")
 		}
+	}
+}
+
+func TestCSVRejectsDelimiterStormBeforeAllocatingFieldTables(t *testing.T) {
+	input := []byte(strings.Repeat(",", 5*1024*1024-1) + "\n")
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, err := catalogueimport.ParseCSV(input)
+	runtime.ReadMemStats(&after)
+	if !errors.Is(err, catalogueimport.ErrSourceLimit) {
+		t.Fatal("delimiter storm did not return a source limit")
+	}
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 16*1024*1024 {
+		t.Fatalf("rejected source allocated %d bytes; budget is 16 MiB", allocated)
 	}
 }

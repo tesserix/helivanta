@@ -29,6 +29,14 @@ The log was inspected before implementation. Acceptance now includes an eighth
 case that composes the existing reference guard using the retained context and
 one source connection. Current-head green evidence is tracked on PR #2080.
 
+On `519d1923`, focused job `145895940118` passed seven of eight cases, including
+100 anchors, actual reader role, one connection/set query/hold, retained reference
+composition, publisher exclusion/release and staged/recall denial. The remaining
+stale-anchor case used a date-only source change that the owner correctly
+deduplicated as identical facts. Its fixture now changes the brand fact as well,
+creating a real superseding version; the stale-reference refusal remains intact.
+This is test-fixture correction, not relaxed source eligibility.
+
 Required source cases include 100 ordered anchors and exact ingredients/units,
 one non-bypass `hms_app` connection/set query/hold, source-bound validation,
 staged-active → published → recalled eligibility, missing/stale anchors,

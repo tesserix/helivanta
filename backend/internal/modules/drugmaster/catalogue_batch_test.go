@@ -201,6 +201,7 @@ func TestOutletCatalogueBatchPreservesConsumerFailureAndReleasesItsHold(t *testi
 	}), consumerFailure)
 	file.Source.Version = "template-batch-after-refusal"
 	file.Products[0].ValidFrom = todayIST(t)
+	file.Products[0].BrandName = "TEST superseded after consumer refusal"
 	s.publish(t, file)
 	require.ErrorIs(t, source.WithCatalogueProducts(t.Context(), ids, func(context.Context, []stockproduct.CatalogueProduct) error {
 		t.Fatal("a historical anchor must not be replaced by its current version")

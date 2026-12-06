@@ -392,3 +392,32 @@ publication delta from 1ef3f740. Ledger regeneration and check passed at 1,391 s
 Contractdocs generation/check passed; its committed-diff failure was expected before
 retaining those outputs. No worker or file release has run for this new source
 workflow. Candidate 0084 and all new source upload code remain unmerged/undeployed.
+
+
+## Source import stack integration, 7 December
+
+Integrated current main354f74ea into source candidate90eacb5b in a separate clean
+review worktree. Git merged without conflicts; no source/import contract or SQL
+was manually changed. Main's licence UX fixes, QA evidence and native recovery
+cases are preserved. Existing dirty SDK edits in the preview checkout are untouched.
+Import owner run47715140415 on child789257dd passed the source/worker/retry/preview
+assertions, source-column IAM/outlet withdrawal, unavailable/changed private bytes,
+10,000-row staging and Global API source-intent tests; actual job146289542752
+logs were inspected. This is hosted fixture evidence, not a live import or SLO.
+The refreshed source and child stack need new focused hosted checks and final
+review. Candidate migrations0084/0085 have not been applied or approved for
+production; import mutation classification remains unreleased.
+
+
+### Upload IAM admission regression
+
+Review of catalogue_import_source.go found that the final transaction rechecks
+the outlet grant after external quarantine storage, but does not refresh IAM/session
+authority as the child preview and source-header paths do. The uploaded bytes are
+private; the hazard is admitting their scan after catalogue-write authority was
+withdrawn or unavailable. Added a test-only fixture with current permission and
+outage changes exactly after quarantine storage. Both cases require refusal, no
+scan outbox admission and retained upload-pending state; restoration retries the
+same private object once and creates one original admission. No IAM bypass,
+production policy, SQL migration or scanner verdict changes accompany this red
+regression. Hosted execution is required; no local Go build/test/runtime ran.

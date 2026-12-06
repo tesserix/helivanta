@@ -20,12 +20,12 @@ jobs:
         with:
           node-version-file: .nvmrc
       - name: Verify local and hosted runtime boundaries
-        run: node --test scripts/lib/local-source-snapshot.test.mjs scripts/local-compose.test.mjs scripts/lib/local-onboarding-state.test.mjs scripts/lib/seed-refusal-diagnostics.test.mjs scripts/lib/tenant-identity-fixture.test.mjs scripts/lib/identity-machine-fixture.test.mjs scripts/lib/zitadel-bootstrap-diagnostic.test.mjs scripts/ci/retail-runtime-policy.test.mjs scripts/ci/retail-native-evidence.test.mjs scripts/ci/retail-bootstrap-diagnostics.test.mjs scripts/ci/retail-evidence-diagnostics.test.mjs scripts/ci/native-staff-recipient-link.test.mjs scripts/ci/native-staff-setup-diagnostic.test.mjs
+        run: node --test scripts/lib/local-source-snapshot.test.mjs scripts/local-compose.test.mjs scripts/lib/local-onboarding-state.test.mjs scripts/lib/seed-refusal-diagnostics.test.mjs scripts/lib/tenant-identity-fixture.test.mjs scripts/lib/identity-machine-fixture.test.mjs scripts/lib/zitadel-bootstrap-diagnostic.test.mjs scripts/ci/retail-runtime-policy.test.mjs scripts/ci/retail-native-evidence.test.mjs scripts/ci/retail-bootstrap-diagnostics.test.mjs scripts/ci/retail-evidence-diagnostics.test.mjs scripts/ci/native-signup-link.test.mjs scripts/ci/native-staff-recipient-link.test.mjs scripts/ci/native-staff-setup-diagnostic.test.mjs
   native:
     needs: runtime-policy
     if: github.repository == 'tesserix/helivanta'
     runs-on: ubuntu-latest
-    timeout-minutes: 95
+    timeout-minutes: 130
     env:
       DOCKER_HOST: unix:///var/run/docker.sock
       GOMAXPROCS: "2"
@@ -48,6 +48,9 @@ jobs:
         run: |
           pnpm --dir e2e exec tsc --noEmit
           pnpm --dir e2e lint
+          pnpm --dir e2e exec playwright test --config playwright.local-reviewer.config.ts --list
+          pnpm --dir e2e exec playwright test --config playwright.local-licence-recovery.config.ts --list
+          pnpm --dir e2e exec playwright test --config playwright.local-signup-recovery.config.ts --list
           pnpm --dir e2e exec playwright install --with-deps chromium
       - name: Discover isolated runtime target
         run: |
@@ -87,9 +90,9 @@ jobs:
           result=$?
           printf '%s\n' "$result" > .local-qa/hosted-native-exit-code
           exit "$result"
-      - name: Recover original signup after a committed response is lost
+      - name: Recover native signup and preserve owner isolation
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-        timeout-minutes: 18
+        timeout-minutes: 37
         run: |
           umask 077
           set +e

@@ -190,3 +190,19 @@ evidence; no local Go compilation/test/build or runtime was started. Retrying
 the focused catalogue-import-owner workflow is required before accepting these
 new denial/race/storage assertions. Existing uncommitted SDK edits were preserved
 and excluded from this correction.
+
+
+## Refreshed stacked review
+
+Merged parent494f4070/current main354f74ea into child789257dd in a separate
+clean review checkout without conflicts. The original preview checkout's two
+uncommitted SDK files remain untouched and are not part of this integration.
+Reviewed retained source/preview routes, immutable source and preview schemas,
+worker scope/expiry/outbox boundaries and source/header reauthorization. Hosted
+owner run47715140415 on789257dd passed, including actual private storage, current
+IAM/outlet withdrawal, audit rollback, replay/races, bounded rows and Global API.
+The stack still needs the new upload-IAM regression/fix: current source admission
+checks outlet authority after storage but lacks IAM refresh. Parent hosted
+run47717326640 is exercising that red regression. Neither migration0084 nor0085
+has production approval, and this review neither enables import mutations nor
+completes mapping reuse, matching, independent review/sign-off or row commit.

@@ -212,6 +212,124 @@ const browserSources = new Set([
   "e2e/tests/support/sign-out.ts",
   "e2e/tests/support/pharmacy-counter.ts",
 ]);
+const signupPhases = new Set([
+  "started",
+  "signup_commit_lost",
+  "signup_recovered",
+  "email_proved",
+  "mfa_setup",
+  "mfa_added",
+  "dashboard",
+  "scope_verified",
+  "profile_saved",
+  "outlet_opened",
+  "outlet_submitted",
+  "outlet_saved",
+  "completed",
+  "email_proof_lost",
+  "password_proof_lost",
+  "ordinary_signin_started",
+  "ordinary_credentials_submitted",
+  "failed",
+]);
+const signupViews = new Set([
+  "mfa_setup",
+  "mfa_code",
+  "credentials",
+  "check_email",
+  "set_password",
+  "outlet_form",
+  "dashboard",
+  "signed_out",
+  "other",
+  "closed",
+]);
+const signupMethods = {
+  signup: "POST",
+  signup_status: "GET",
+  email_proof: "POST",
+  password_proof: "POST",
+  session_permissions: "GET",
+  workspace_current: "GET",
+  business_profile: "PUT",
+  outlet_write: "PUT",
+  outlet_readiness: "GET",
+  native_form: "POST",
+  login_request: "GET",
+  login_password: "POST",
+};
+function signupRecoveryDiagnostics(text) {
+  const cases = new Map();
+  for (const match of text.matchAll(/HELIVANTA_SIGNUP_RECOVERY (\{[^\n]{1,1024}\})/g)) {
+    let event;
+    try {
+      event = JSON.parse(match[1]);
+    } catch {
+      continue;
+    }
+    if (
+      !event ||
+      Array.isArray(event) ||
+      ![
+        "signup_loss",
+        "email_proof_loss",
+        "receipt_isolation",
+        "used_email_link",
+        "password_proof_loss",
+      ].includes(event.case)
+    )
+      continue;
+    const keys = Object.keys(event);
+    const exact = (allowed) =>
+      keys.length === allowed.length && keys.every((key) => allowed.includes(key));
+    let valid = false;
+    if (event.kind === "source")
+      valid = exact(["case", "kind", "sourceMatch"]) && typeof event.sourceMatch === "boolean";
+    if (event.kind === "response")
+      valid =
+        exact(["case", "kind", "stage", "method", "status"]) &&
+        Object.hasOwn(signupMethods, event.stage) &&
+        signupMethods[event.stage] === event.method &&
+        Number.isInteger(event.status) &&
+        event.status >= 100 &&
+        event.status <= 599;
+    if (event.kind === "phase")
+      valid =
+        signupPhases.has(event.phase) &&
+        (exact(["case", "kind", "phase"]) ||
+          (event.phase === "failed" &&
+            exact(["case", "kind", "phase", "views"]) &&
+            Array.isArray(event.views) &&
+            event.views.length <= 10 &&
+            event.views.every((view) => signupViews.has(view))));
+    if (!valid) continue;
+    if (!cases.has(event.case))
+      cases.set(event.case, {
+        case: event.case,
+        sourceMatch: null,
+        phases: [],
+        responses: new Map(),
+        views: [],
+      });
+    const current = cases.get(event.case);
+    if (event.kind === "source")
+      current.sourceMatch = current.sourceMatch === false ? false : event.sourceMatch;
+    if (event.kind === "response")
+      current.responses.set(event.stage, {
+        stage: event.stage,
+        method: event.method,
+        status: event.status,
+      });
+    if (event.kind === "phase") {
+      if (!current.phases.includes(event.phase)) current.phases.push(event.phase);
+      if (event.views) current.views = [...new Set(event.views)];
+    }
+  }
+  return [...cases.values()].map((value) => ({
+    ...value,
+    responses: [...value.responses.values()],
+  }));
+}
 export function summarizeEvidence(log = "") {
   const text = stripVTControlCharacters(typeof log === "string" ? log.slice(-2 * 1024 * 1024) : "");
   let phase = "unknown";
@@ -244,8 +362,10 @@ export function summarizeEvidence(log = "") {
       /* Unknown metadata stays absent. */
     }
   }
+  const signupRecovery = signupRecoveryDiagnostics(text);
   return {
     ...summarizeBootstrap(text),
+    ...(signupRecovery.length ? { signupRecovery } : {}),
     phase,
     browserExitCode,
     browserLocations,

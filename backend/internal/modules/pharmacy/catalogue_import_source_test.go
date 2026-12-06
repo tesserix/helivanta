@@ -2,9 +2,11 @@ package pharmacy_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http/httptest"
 	"strings"
@@ -15,6 +17,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+	"github.com/tesserix/helivanta/internal/modules/pharmacy"
+	"github.com/tesserix/helivanta/pkg/authz"
 	"github.com/tesserix/helivanta/pkg/tenantdb"
 	"github.com/xuri/excelize/v2"
 	"gorm.io/gorm"
@@ -221,4 +225,62 @@ func TestCatalogueImportUploadCannotPublishAfterGrantWithdrawalDuringStorage(t *
 	require.NoError(t, json.Unmarshal(progress.Body.Bytes(), &state))
 	require.Equal(t, "upload_pending", state["source_status"])
 	require.Nil(t, state["uploaded_at"])
+}
+
+type catalogueUploadAuthority struct {
+	withdrawn   atomic.Bool
+	unavailable atomic.Bool
+}
+
+func (a *catalogueUploadAuthority) Resolve(_ context.Context, _, _ string) (authz.PermissionSet, error) {
+	if a.unavailable.Load() {
+		return authz.PermissionSet{}, errors.New("TEST authority unavailable")
+	}
+	permissions := []authz.Permission{pharmacy.PermCatalogueRead, pharmacy.PermAccessManage}
+	if !a.withdrawn.Load() {
+		permissions = append(permissions, pharmacy.PermCatalogueWrite)
+	}
+	return authz.NewPermissionSet(permissions...), nil
+}
+
+func TestCatalogueImportUploadRechecksIAMBeforeAdmittingStoredBytes(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		unavailable bool
+		status      int
+	}{
+		{name: "permission withdrawn", status: 403},
+		{name: "authority unavailable", unavailable: true, status: 503},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			authority := &catalogueUploadAuthority{}
+			r, db, cloud := catalogueImportSourceHarnessWithResolver(t, authority)
+			path, _, _, _ := createCatalogueSource(t, r, catalogueSourceCSV, "text/csv")
+			var writes atomic.Int64
+			cloud.AfterQuarantineWrite(func() {
+				writes.Add(1)
+				authority.withdrawn.Store(true)
+				authority.unavailable.Store(test.unavailable)
+			})
+			denied := uploadCatalogueSource(r, path, "editor", "text/csv", catalogueSourceCSV)
+			require.Equal(t, test.status, denied.Code, denied.Body.String())
+			require.EqualValues(t, 1, writes.Load())
+			require.Empty(t, catalogueSourceEvents(t, db))
+			require.Zero(t, cloud.CopyCount())
+			authority.unavailable.Store(false)
+			progress := do(r, "GET", path, "reader", "")
+			require.Equal(t, 200, progress.Code, progress.Body.String())
+			var state map[string]any
+			require.NoError(t, json.Unmarshal(progress.Body.Bytes(), &state))
+			require.Equal(t, "upload_pending", state["source_status"])
+			require.Nil(t, state["uploaded_at"])
+			cloud.AfterQuarantineWrite(nil)
+			authority.withdrawn.Store(false)
+			recovered := uploadCatalogueSource(r, path, "editor", "text/csv", catalogueSourceCSV)
+			require.Equal(t, 202, recovered.Code, recovered.Body.String())
+			require.EqualValues(t, 1, writes.Load())
+			require.Len(t, catalogueSourceEvents(t, db), 1)
+			require.Zero(t, cloud.CopyCount())
+		})
+	}
 }

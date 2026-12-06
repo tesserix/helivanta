@@ -199,3 +199,27 @@ selects that exact verified name, and checks that account identity and permissio
 remain unchanged. It does not submit an appointment. The fixed fixture and native
 race still require hosted execution. Neither this correction nor a partial native
 run closes the full Domain 01 acceptance matrix.
+
+## Current-account race passes; scoped discovery fixture correction
+
+Hosted native run 47694316384 on e6a649fc proves the licence race/restart journey:
+review responses 200/409, the same retained decision after API/Global API restart,
+and exact candidate revision labels. Signup recovery also passes. Reviewer
+regression remains failed; the sanitized source coordinate is now
+retail-reviewer.spec.ts:689 (disabled Pharmacy picker). Both organization and
+employer registration completed before that line.
+
+The list handler explicitly requires a Workforce access row. Employer registration
+in `establishments.go` creates the establishment but does not grant directory
+access. Correct the seeded fixture through its ordinary scoped access endpoint:
+first prove the new employer is undiscoverable, grant the current test account
+reader access to that one synthetic employer, verify the bounded discovery page,
+and then exercise the picker. Remove the temporary reader grant in `finally` and
+verify it is undiscoverable again. No IAM role, release flag, backend access policy
+or reviewer appointment is changed. E2E no-emit typecheck and full E2E lint pass;
+the next hosted run must prove this fixture correction and complete cleanup.
+
+Read-only production verification confirms e6a649fc on API, Global API and Shell,
+all with 2 updated/ready/available replicas and observed generations matching.
+Kargo is Healthy/Ready/Verified. Migration 0084 remains outside production pending
+its explicit named approval.

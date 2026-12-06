@@ -17,8 +17,8 @@ new SDK contract tests failed before generation, then all 20 preview/existing
 import contract tests and API no-emit typecheck passed after canonical generation.
 Hosted run 47696828846 reproduced permissive Go decoding of duplicate/unknown
 properties, absent/null expected revisions, missing local-code binding, unsafe
-revision, controls and oversized input. The strict decoder implementation is
-under focused validation in 47697322226. The first fixture-only attempts failed
+revision, controls and oversized input. All strict decoder cases pass in 47697322226 on 8cd76629; the overall owner job
+retains the expected 404 for the still-missing preview handler. The first fixture-only attempts failed
 to compile; corrected them before using the actual 404 as behavioral red evidence.
 
 Persistence must read the admitted released generation through existing

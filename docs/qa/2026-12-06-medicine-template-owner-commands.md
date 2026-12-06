@@ -53,3 +53,25 @@ review/publication, clinical, stock reservation, supply or substitution authorit
 No orders/indents are changed and no patient/stay data is copied into templates.
 The full stories/epic remain open, including licensed data/qualified review and
 the unresolved discount-precedence decision.
+
+## Hosted regression diagnosis and correction
+
+At `df806fd0`, focused run 47616804151 / job 145978680694 passed
+three owner cases and failed the concurrent-command persisted count (expected
+1, observed 0). All four actual requests returned 200. The count used only a
+tenant frame; forced outlet RLS correctly hid it. Use the existing `catalogueTx`
+fixture with the original editor and exact pharmacy/outlet for persistence proof.
+
+The same migration omitted the restricted operating-choice and hospital-choice
+policies required on every pharmacy tenant table. Full hosted tests rejected
+`pharmacy_operating_choice_support()` and the hospital integrity checks. Add
+the four existing restrictive policies and extend the reviewed seals only after
+checking their predecessor definitions, including the source-recovery seal.
+Retain the pre-existing tamper/restoration and reorder tests in focused CI.
+
+Hosted web job 145978682168 failed canonical release validation because the two
+new template routes were unclassified. Both are now explicitly `unreleased` in
+the canonical input and regenerated manifest; no availability is activated.
+Actual logs confirm successful Node and Go cache restoration. No cache changes,
+assertion weakening or production changes were used. Local validation is limited
+to generation/check, gofmt and diff checking; corrected hosted results are pending.

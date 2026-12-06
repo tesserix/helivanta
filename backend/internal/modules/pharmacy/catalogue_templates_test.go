@@ -107,7 +107,7 @@ func TestCatalogueTemplateConcurrentIdenticalCommandHasOneRevision(t *testing.T)
 		require.Equal(t, http.StatusOK, code)
 	}
 	var revisions int
-	require.NoError(t, db.WithTenant(t.Context(), testutil.TenantA, func(tx *gorm.DB) error {
+	require.NoError(t, catalogueTx(t, db, func(tx *gorm.DB) error {
 		return tx.Raw(`SELECT count(*) FROM pharmacy_catalogue_template_revisions WHERE tenant_id=? AND outlet_id=? AND template_id=?`, testutil.TenantA, pharmaOutlet, id).Scan(&revisions).Error
 	}))
 	require.Equal(t, 1, revisions)

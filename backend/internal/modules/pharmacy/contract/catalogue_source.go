@@ -1,4 +1,4 @@
-package pharmacycontract
+package contract
 
 const SubjectCatalogueSourceScanRequested = "helivanta.in.pharmacy.catalogue_source_scan_requested.v1"
 

@@ -803,3 +803,10 @@ batch endpoint or supported-model browser acceptance. The eventual worker must
 still recheck current batch state, source generation and applicable owner authority
 in its guarded commit, publish through the transactional outbox, and expose honest
 pending/rejected/unavailable states and original-command recovery.
+
+A source inspector receives a separate bounded buffer. If it changes that buffer,
+inspection fails instead of scanning changed bytes under the original object's
+checksum. The scanner retains the original storage bytes, including when an
+inspector retains its argument. The hosted mutation regression first observed a
+nil error for a mutating validator at run 47663931483; keep that failure evidence.
+This correction must ship before enabling a caller of the new source-scan method.

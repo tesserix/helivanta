@@ -45,3 +45,15 @@ test("ignore malformed or absent bounded mail text without exposing it", () => {
   }
   assert.equal(nativeStaffRecipientLink(`https://[invalid/\n${production}`), local);
 });
+
+test("select only the invitation admitted by this delivery, even among older messages", () => {
+  const expected = "0199e000-0000-7000-8000-000000000099";
+  const current = production.replace("0199e000-0000-7000-8000-000000000021", expected);
+  assert.equal(nativeStaffRecipientLink(production, expected), undefined);
+  assert.equal(
+    nativeStaffRecipientLink(`${production}\n${current}`, expected),
+    current.replace("https://helivanta.app", "http://helivanta.localhost:4301"),
+  );
+  assert.equal(nativeStaffRecipientLink(production, ""), undefined);
+  assert.equal(nativeStaffRecipientLink(production, "PRIVATE"), undefined);
+});

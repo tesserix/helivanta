@@ -92,3 +92,21 @@ tests then passed on Node 24, including private-field rejection through the fina
 collector. Ran Prettier and git diff --check. Hosted candidate TypeScript/lint and
 the next native run remain required; no local application, database, container or
 Go build/test was started.
+
+## Bind mail consumption to the admitted delivery
+
+Run 47682175578 reported valid four-field fragment, UUIDv7 invitation, ticket and
+provider-code shapes, but Staff recipient status returned HTTP 404 in both failed
+suites. The form remains unavailable; signup still passes. This is not evidence
+that the recipient proof or the reviewer/licence workflow has succeeded.
+
+The helper previously accepted the first Staff link for an address without binding
+it to the delivery request just admitted by the owner. The SDK's existing private
+invitation call already treats that delivery UUID as the expected invitation ID.
+Carry that same UUID into mail selection, including the existing second-reviewer
+caller, and select only its exact invitation. Reject absent/malformed expected IDs;
+preserve ticket/code/phase fragment bytes. A new counterexample first failed because
+an older invitation could be selected, then all 29 focused tests passed. This
+strengthens the ordinary mail flow; it creates no proof, receipt, role or cookie.
+The next native run must establish whether this resolves the observed 404 or
+whether the owner lookup has another cause. No authentication assertion was removed.

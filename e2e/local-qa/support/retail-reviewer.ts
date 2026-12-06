@@ -60,7 +60,7 @@ export function retailReviewerFixture(options: ReviewerOptions) {
       fullPage: true,
     });
   }
-  async function recipientLink(page: Page, email: string) {
+  async function recipientLink(page: Page, email: string, expectedInvitation: string) {
     let result: string | undefined;
     await expect
       .poll(
@@ -76,7 +76,7 @@ export function retailReviewerFixture(options: ReviewerOptions) {
             );
             if (!response.ok()) continue;
             const body = await response.json();
-            result = nativeStaffRecipientLink(body.Text);
+            result = nativeStaffRecipientLink(body.Text, expectedInvitation);
             if (result) return true;
           }
           return false;
@@ -238,8 +238,13 @@ export function retailReviewerFixture(options: ReviewerOptions) {
             r.request().method() === "PUT" && new URL(r.url()).pathname.includes("/invitations/"),
         );
         await owner.getByRole("button", { name: "Send private setup email", exact: true }).click();
-        expect((await delivery).status()).toBe(200);
-        const link = await recipientLink(owner, state.email);
+        const delivered = await delivery;
+        expect(delivered.status()).toBe(200);
+        const deliveryID = new URL(delivered.url()).pathname.split("/").at(-1) ?? "";
+        expect(deliveryID).toMatch(
+          /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+        );
+        const link = await recipientLink(owner, state.email, deliveryID);
         const diagnostic = observeNativeStaffSetup(recipient, link);
         try {
           await recipient.goto(link);

@@ -1,6 +1,7 @@
 "use client";
 
 import "@/lib/csp-zod";
+import { CataloguePreviewMapper } from "./catalogue-preview-mapper";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -12,14 +13,22 @@ import {
   type PharmacyCatalogueSource,
   type PharmacyCatalogueSourceScope,
 } from "@helivanta/api";
-import { Field, RefreshButton, RequestFailure, SelectControl } from "@helivanta/ui";
+import {
+  Field,
+  RefreshButton,
+  RequestFailure,
+  SelectControl,
+  useConfirmLeave,
+} from "@helivanta/ui";
 
 export function CatalogueSourceColumns({
   scope,
   source,
+  writable = false,
 }: {
   scope: PharmacyCatalogueSourceScope;
   source: PharmacyCatalogueSource;
+  writable?: boolean;
 }) {
   const permission = usePermissions();
   const release = useReleaseCapabilities();
@@ -52,16 +61,20 @@ export function CatalogueSourceColumns({
       key={JSON.stringify([scope, source.id, source.source_version, source.sha256])}
       scope={scope}
       source={source}
+      writable={writable}
     />
   );
 }
 function SourceColumns({
   scope,
   source,
+  writable,
 }: {
   scope: PharmacyCatalogueSourceScope;
   source: PharmacyCatalogueSource;
+  writable: boolean;
 }) {
+  const confirmLeave = useConfirmLeave();
   const csv = source.content_type === "text/csv";
   const [sheet, setSheet] = useState<string | null>(csv ? "" : null);
   const columns = useQuery({
@@ -91,9 +104,9 @@ function SourceColumns({
         <Field id="catalogue-source-sheet" label="Worksheet">
           <SelectControl
             id="catalogue-source-sheet"
-            value={sheet ?? undefined}
+            value={sheet ?? ""}
             placeholder="Choose a scanned worksheet"
-            onValueChange={setSheet}
+            onValueChange={(value) => confirmLeave(() => setSheet(value))}
             options={(source.sheet_names ?? []).map((name) => ({ value: name, label: name }))}
           />
         </Field>
@@ -120,9 +133,19 @@ function SourceColumns({
               </li>
             ))}
           </ol>
-          <RefreshButton refresh={columns.refetch} error={columns.error} busy={columns.isFetching}>
+          <RefreshButton
+            refresh={() => confirmLeave(() => void columns.refetch())}
+            error={columns.error}
+            busy={columns.isFetching}
+          >
             Refresh source columns
           </RefreshButton>
+          <CataloguePreviewMapper
+            scope={scope}
+            source={source}
+            description={columns.data}
+            writable={writable}
+          />
         </>
       )}
     </section>

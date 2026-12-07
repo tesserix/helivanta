@@ -22,7 +22,8 @@ on:
       - "apps/shell/components/pharmacy/catalogue-panel*"
       - "apps/shell/components/pharmacy/catalogue-source-history*"
       - "apps/shell/components/pharmacy/catalogue-source-columns*"
-      - "apps/shell/components/pharmacy/catalogue-preview-reader*"
+      - "apps/shell/components/pharmacy/catalogue-preview*"
+      - "apps/shell/components/pharmacy/use-catalogue-preview-command*"
       - "apps/shell/components/pharmacy/catalogue-source-upload*"
       - "apps/shell/components/pharmacy/use-catalogue-source-upload*"
       - "apps/shell/components/pharmacy/pharmacy-workspace.test.tsx"
@@ -88,11 +89,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Account-bound catalogue history and workspace integration
-        run: pnpm --filter @helivanta/shell exec vitest run components/pharmacy/catalogue-preview-reader.test.tsx components/pharmacy/catalogue-source-upload.test.tsx components/pharmacy/use-catalogue-source-upload.test.tsx components/pharmacy/catalogue-source-columns.test.tsx components/pharmacy/catalogue-source-history.test.tsx components/pharmacy/catalogue-panel.test.tsx components/pharmacy/pharmacy-workspace.test.tsx
+        run: pnpm --filter @helivanta/shell exec vitest run components/pharmacy/catalogue-preview-mapper.test.tsx components/pharmacy/use-catalogue-preview-command.test.tsx components/pharmacy/catalogue-preview-reader.test.tsx components/pharmacy/catalogue-source-upload.test.tsx components/pharmacy/use-catalogue-source-upload.test.tsx components/pharmacy/catalogue-source-columns.test.tsx components/pharmacy/catalogue-source-history.test.tsx components/pharmacy/catalogue-panel.test.tsx components/pharmacy/pharmacy-workspace.test.tsx
       - name: Catalogue history static and release checks
         run: |
           pnpm --filter @helivanta/shell type-check
-          pnpm --filter @helivanta/shell exec eslint components/pharmacy/catalogue-preview-reader.tsx components/pharmacy/catalogue-preview-reader.test.tsx components/pharmacy/catalogue-source-upload.tsx components/pharmacy/catalogue-source-upload.test.tsx components/pharmacy/use-catalogue-source-upload.ts components/pharmacy/use-catalogue-source-upload.test.tsx components/pharmacy/catalogue-source-columns.tsx components/pharmacy/catalogue-source-columns.test.tsx components/pharmacy/catalogue-source-history.tsx components/pharmacy/catalogue-source-history.test.tsx components/pharmacy/catalogue-panel.tsx
+          pnpm --filter @helivanta/shell exec eslint components/pharmacy/catalogue-preview-mapper.tsx components/pharmacy/catalogue-preview-mapper.test.tsx components/pharmacy/use-catalogue-preview-command.ts components/pharmacy/use-catalogue-preview-command.test.tsx components/pharmacy/catalogue-preview-query.ts components/pharmacy/catalogue-preview-reader.tsx components/pharmacy/catalogue-preview-reader.test.tsx components/pharmacy/catalogue-source-upload.tsx components/pharmacy/catalogue-source-upload.test.tsx components/pharmacy/use-catalogue-source-upload.ts components/pharmacy/use-catalogue-source-upload.test.tsx components/pharmacy/catalogue-source-columns.tsx components/pharmacy/catalogue-source-columns.test.tsx components/pharmacy/catalogue-source-history.tsx components/pharmacy/catalogue-source-history.test.tsx components/pharmacy/catalogue-panel.tsx
           node scripts/generate-release-capabilities.mjs --check
   catalogue-import-input:
     if: github.event_name != 'workflow_dispatch' || (inputs.target == 'all' || inputs.target == 'catalogue-import-input')

@@ -1,9 +1,11 @@
+import { NavigationGuardProvider } from "@helivanta/ui";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CatalogueSourceHistoryPanel } from "./catalogue-source-history";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 const controls = vi.hoisted(() => ({
   read: vi.fn(),
   columns: vi.fn(),
@@ -71,7 +73,9 @@ function mount(current = scope) {
   });
   const tree = (value = current) => (
     <QueryClientProvider client={client}>
-      <CatalogueSourceHistoryPanel scope={value} timeZone="UTC" />
+      <NavigationGuardProvider>
+        <CatalogueSourceHistoryPanel scope={value} timeZone="UTC" />
+      </NavigationGuardProvider>
     </QueryClientProvider>
   );
   return { ...render(tree()), tree };

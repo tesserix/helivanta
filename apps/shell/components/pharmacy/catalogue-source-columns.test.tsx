@@ -1,3 +1,4 @@
+import { NavigationGuardProvider } from "@helivanta/ui";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError, type PharmacyCatalogueSource } from "@helivanta/api";
@@ -5,8 +6,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 import { CatalogueSourceColumns } from "./catalogue-source-columns";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 const controls = vi.hoisted(() => ({
   read: vi.fn(),
+  latest: vi.fn(),
   enabled: true,
   allowed: true,
   subject: "TEST-source-reader",
@@ -14,6 +17,7 @@ const controls = vi.hoisted(() => ({
 vi.mock("@helivanta/api", async (original) => ({
   ...(await original<typeof import("@helivanta/api")>()),
   readPharmacyCatalogueSourceColumns: controls.read,
+  readPharmacyCatalogueLatestPreview: controls.latest,
   usePermissions: () => ({
     tenantId: scope.tenantId,
     subject: controls.subject,
@@ -52,11 +56,13 @@ const source: PharmacyCatalogueSource = {
   scanned_at: "2026-12-06T10:01:00Z",
   failure_code: null,
 };
-function mount(current: PharmacyCatalogueSource = source) {
+function mount(current: PharmacyCatalogueSource = source, writable = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = (value: PharmacyCatalogueSource) => (
     <QueryClientProvider client={client}>
-      <CatalogueSourceColumns scope={scope} source={value} />
+      <NavigationGuardProvider>
+        <CatalogueSourceColumns scope={scope} source={value} writable={writable} />
+      </NavigationGuardProvider>
     </QueryClientProvider>
   );
   return { ...render(tree(current)), tree };
@@ -164,4 +170,47 @@ it("rechecks the new source version and discards late headers from the old versi
   await act(async () => old({ columns: [{ position: 1, header: "TEST prior header" }] }));
   expect(screen.queryByText("TEST prior header")).toBeNull();
   expect(view.container.querySelector("img")).toBeNull();
+});
+it("keeps an edited mapping when worksheet change is cancelled and only reads the next sheet after explicit discard", async () => {
+  const workbook: PharmacyCatalogueSource = {
+    ...source,
+    content_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    sheet_names: ["TEST first", "TEST next"],
+  };
+  controls.latest.mockResolvedValue({
+    batch_id: source.id,
+    outlet_id: scope.outletId,
+    preview: null,
+  });
+  controls.read.mockImplementation(async (_scope, _source, sheet_name) => ({
+    batch_id: source.id,
+    outlet_id: scope.outletId,
+    file_id: source.file_id,
+    source_version: source.source_version,
+    source_sha256: source.sha256,
+    parser_version: "catalogue-source-v1",
+    sheet_name,
+    columns: [{ position: 1, header: "Code" }],
+  }));
+  mount(workbook, true);
+  await userEvent.click(screen.getByRole("combobox", { name: "Worksheet" }));
+  await userEvent.click(await screen.findByRole("option", { name: "TEST first" }));
+  await userEvent.click(await screen.findByRole("combobox", { name: "Map Code" }));
+  await userEvent.click(await screen.findByRole("option", { name: "Local code" }));
+  await userEvent.click(screen.getByRole("combobox", { name: "Worksheet" }));
+  await userEvent.click(await screen.findByRole("option", { name: "TEST next" }));
+  expect(await screen.findByRole("dialog")).toHaveTextContent(
+    "Discard changes to the catalogue mapping?",
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+  expect(screen.getByRole("combobox", { name: "Map Code" })).toHaveTextContent("Local code");
+  expect(controls.read).toHaveBeenCalledTimes(1);
+  await userEvent.click(screen.getByRole("combobox", { name: "Worksheet" }));
+  await userEvent.click(await screen.findByRole("option", { name: "TEST next" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Discard" }));
+  await waitFor(() => expect(controls.read).toHaveBeenCalledTimes(2));
+  expect(controls.read.mock.calls[1]![2]).toBe("TEST next");
+  expect(await screen.findByRole("combobox", { name: "Map Code" })).not.toHaveTextContent(
+    "Local code",
+  );
 });

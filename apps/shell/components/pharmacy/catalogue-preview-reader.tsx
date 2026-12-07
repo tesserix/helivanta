@@ -1,6 +1,7 @@
 "use client";
 
 import "@/lib/csp-zod";
+import { cataloguePreviewQuery } from "./catalogue-preview-query";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -10,7 +11,6 @@ import {
   readPharmacyCataloguePreviewRows,
   usePagedQuery,
   type PharmacyCataloguePreview,
-  readPharmacyCatalogueLatestPreview,
   usePermissions,
   useReleaseCapabilities,
   type PharmacyCatalogueSource,
@@ -66,22 +66,7 @@ export function CataloguePreviewReader({ scope, source, timeZone = "UTC" }: Prop
   );
 }
 function LatestPreview({ scope, source, timeZone = "UTC" }: Props) {
-  const head = useQuery({
-    queryKey: pharmacyKey(
-      scope,
-      "catalogue",
-      "preview-latest",
-      scope.subject,
-      source.id,
-      source.file_id,
-      source.sha256,
-      source.source_version,
-    ),
-    queryFn: ({ signal }) => readPharmacyCatalogueLatestPreview(scope, source.id, signal),
-    retry: false,
-    gcTime: 0,
-    staleTime: 0,
-  });
+  const head = useQuery(cataloguePreviewQuery(scope, source));
   const receipt = head.data?.preview;
   const unbound =
     receipt &&

@@ -2885,8 +2885,8 @@ no-store responses and unavailable results on audit/dependency failure. No sourc
 file bytes or row cells are read. Earlier receipts remain immutable and readable.
 This snapshot supplies the next command's expected revision; concurrent staging
 still returns409 through the existing atomic owner checks. No migration or
-feature activation is introduced. Hosted owner and Global API acceptance of this
-new read remain pending.
+feature activation is introduced. Hosted owner and Global API acceptance passed in run47734287064 on550d3c2c.
+Actual-browser acceptance remains unexecuted.
 
 ### Retained-preview workspace reader — unreleased candidate
 
@@ -2906,8 +2906,9 @@ latest/row reads hide cached values; refusal semantics use the shared controls.
 Source/account changes abort old reads and reset row disclosure. Private rows
 are not exported, logged or retained in browser storage. This panel remains
 `unreleased` inside the existing account/read-authorized Catalogue workspace.
-No mapping, medicine review, profile persistence or stock command is enabled.
-Hosted and actual-browser validation of this reader remain separate acceptance.
+The reader issues no mapping, medicine review, profile or stock command.
+Hosted reader validation passed in run47736219469 on c36792ad; actual-browser
+acceptance remains unexecuted.
 
 ### Canonical mapping targets
 
@@ -2920,3 +2921,34 @@ with safe correction prose and no automatic recovery/write. This does not change
 the wire model or reinterpret historical receipts, and it does not validate raw
 mapped monetary, tax, schedule or medicine values. Qualified review and eventual
 owner writes remain separate, unfinished acceptance.
+
+
+### Explicit mapping and preview staging — unreleased candidate
+
+The inspected-source workspace has a separately classified `unreleased` mapping
+panel. It requires the existing parent writable state and current matching-account
+catalogue read/write permission. Every exact original header needs an explicit
+canonical target or Ignore column. Local code is mandatory, and each header and
+target occurs at most once. Positional form paths keep source header text out of
+JavaScript/form property paths. There is no inferred mapping or unit conversion.
+New commands use a verified latest owner version, including a verified empty
+head; an unavailable read cannot become version zero. The worksheet, header
+order and source version remain pinned to the inspected description.
+
+Before PUT, an account/outlet/batch-bound session marker retains only opaque
+command identifiers, versions and an intent fingerprint. It excludes worksheet,
+headers, bindings, source filename and raw file fingerprint. Lost responses
+retain that marker. Check original preview only GETs the original command;
+explicit replay must reconstruct its exact original source and mapping, including
+its original expected preview version even if another preview is now latest.
+A confirmed owner read clears only the unchanged marker and refreshes the shared
+retained-preview query. Starting another preview is explicit and checks the head
+again. Unknown/malformed/unavailable originals cannot be silently replaced.
+
+Draft navigation, source selection and worksheet changes use the existing leave
+guard; pending commands cannot be discarded. Account transitions/unmount cancel
+work and late results cannot confirm another account's command. Confirmation is
+an inert staged receipt with owner counts, not professional medicine acceptance,
+a stock movement or authorization to commit rows. Reusable profiles, matching,
+qualified review/signoff, row commits/reconciliation, known-refusal correction
+and actual browser acceptance remain unfinished. No feature is activated.

@@ -7380,6 +7380,10 @@
     {
       "key": "pharmacy.catalogue_retained_preview",
       "capability": "unreleased"
+    },
+    {
+      "key": "pharmacy.catalogue_preview_mapper",
+      "capability": "unreleased"
     }
   ],
   "models": {

@@ -56,14 +56,7 @@ function checked(
     return mismatch();
   return receipt;
 }
-export async function recordPharmacyCataloguePreview(
-  scope: PharmacyCataloguePreviewScope,
-  batch: string,
-  preview: string,
-  input: PharmacyCataloguePreviewInput,
-  signal?: AbortSignal,
-): Promise<PharmacyCataloguePreview> {
-  const path = root(scope, batch, preview);
+export function preparePharmacyCataloguePreviewInput(input: PharmacyCataloguePreviewInput) {
   const body = pharmacyCatalogueImportPreviewInputSchema.parse(input);
   if (
     body.columns.some(
@@ -79,6 +72,17 @@ export async function recordPharmacyCataloguePreview(
   ) {
     throw new Error("Map local code once and use each source header and target only once.");
   }
+  return body;
+}
+export async function recordPharmacyCataloguePreview(
+  scope: PharmacyCataloguePreviewScope,
+  batch: string,
+  preview: string,
+  input: PharmacyCataloguePreviewInput,
+  signal?: AbortSignal,
+): Promise<PharmacyCataloguePreview> {
+  const path = root(scope, batch, preview);
+  const body = preparePharmacyCataloguePreviewInput(input);
   const receipt = checked(
     scope,
     batch,
@@ -220,7 +224,7 @@ export async function createPharmacyCataloguePreviewRecovery(
   signal?: AbortSignal,
 ): Promise<PharmacyCataloguePreviewRecovery> {
   const original = normalizedPreviewSource(source);
-  const body = pharmacyCatalogueImportPreviewInputSchema.parse(input);
+  const body = preparePharmacyCataloguePreviewInput(input);
   const previewId = id(preview);
   if (body.source_version !== original.source_version) return mismatch();
   return {

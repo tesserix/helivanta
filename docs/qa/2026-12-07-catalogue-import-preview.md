@@ -611,3 +611,43 @@ these inputs before network I/O with safe correction prose. Historical receipt
 and recovery schemas remain unchanged. All123 focused SDK tests pass. This is
 client admission parity with existing owner behavior, not source-header membership
 verification or a completed mapping UI. No local runtime or build was started.
+
+## Explicit mapping and retained preview staging UI
+
+Added the release-locked mapper within inspected source columns. Current parent
+writable state and account/read/write availability are checked before the command
+workspace mounts. Operators explicitly map or ignore every header; positional
+form fields safely preserve names such as __proto__.private as text. Canonical
+field choices and the shared SDK admission helper enforce local-code/uniqueness
+before retaining or sending a command. No unit conversion or inferred mapping.
+
+The expected version comes from the shared latest-preview query. Unavailable or
+misbound heads refuse new staging; exact replays keep their original expectation.
+The command controller uses a non-retrying TanStack mutation, a same-turn lock,
+bounded account-transition cancellation and the existing SDK's exact recovery.
+Only an opaque fingerprint/reference enters account/outlet/batch session storage.
+Retention precedes PUT. Confirming GET of the original receipt clears only the
+unchanged marker, refreshes retained rows' head and reports inert staging counts.
+New-preview preparation is explicit and rereads the head. Draft changes, source
+selection and worksheet changes use the existing navigation guard. Pending
+commands cannot be discarded. Malformed or uncertain references remain retained.
+
+Initial controller/component tests failed on the missing modules. A new invalid
+mapping test then showed an invalid command could retain its marker before the
+record helper refused it; extracted the same SDK admission function for creation,
+record and form preflight, after which it refuses before retention/network. Fixed
+an accidentally removed pharmacyKey import found by reader tests/typecheck.
+The worksheet guard test initially requested alertdialog, but the existing shared
+confirmation exposes dialog; it now asserts the real dialog's discard semantics,
+kept draft and absence of the next read until explicit discard. Reused the shared
+form-select control for refs, blur and field errors. No local app/browser/build,
+Go compilation/test, database, container runtime or capability activation ran.
+Hosted UI validation for this commit and actual browser acceptance remain pending.
+Reusable profiles, matching, professional review, commits/reconciliation and
+known-refusal correction remain unfinished.
+
+Final local verification:124 UI tests across nine files,123 SDK tests across seven
+files and14 release-policy tests pass. Shell/API no-emit typechecks, canonical
+SDK/release generation parity, scoped lint, Prettier and diff checks pass. CI now
+includes the mapper/controller tests and all new UI/query paths. Preceding SDK
+run47739123425 on356bb582 passed123 tests with successful pnpm cache restoration.

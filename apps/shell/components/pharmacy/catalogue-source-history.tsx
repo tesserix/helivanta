@@ -15,7 +15,7 @@ import {
   type PharmacyCatalogueSource,
   type PharmacyCatalogueSourceScope,
 } from "@helivanta/api";
-import { LoadMore, Panel, RefreshButton, RequestFailure } from "@helivanta/ui";
+import { LoadMore, Panel, RefreshButton, RequestFailure, useConfirmLeave } from "@helivanta/ui";
 import { Button } from "@tesserix/web";
 
 const statusLabels: Record<PharmacyCatalogueSource["source_status"], string> = {
@@ -28,9 +28,11 @@ const statusLabels: Record<PharmacyCatalogueSource["source_status"], string> = {
 export function CatalogueSourceHistoryPanel({
   scope,
   timeZone = "UTC",
+  writable = false,
 }: {
   scope: PharmacyCatalogueSourceScope;
   timeZone?: string;
+  writable?: boolean;
 }) {
   const permission = usePermissions();
   const release = useReleaseCapabilities();
@@ -71,17 +73,21 @@ export function CatalogueSourceHistoryPanel({
       ])}
       scope={scope}
       timeZone={timeZone}
+      writable={writable}
     />
   );
 }
 function SourceHistory({
   scope,
   timeZone,
+  writable,
 }: {
   scope: PharmacyCatalogueSourceScope;
   timeZone: string;
+  writable: boolean;
 }) {
   const release = useReleaseCapabilities();
+  const confirmLeave = useConfirmLeave();
   const [selected, setSelected] = useState<string | null>(null);
   const inspect = release.available(capabilityForPanel("pharmacy.catalogue_source_columns"));
   const history = usePagedQuery(
@@ -110,7 +116,11 @@ function SourceHistory({
           </p>
         </div>
         {!failed && (
-          <RefreshButton refresh={history.retry} error={history.error} busy={busy}>
+          <RefreshButton
+            refresh={() => confirmLeave(() => void history.retry())}
+            error={history.error}
+            busy={busy}
+          >
             Refresh import history
           </RefreshButton>
         )}
@@ -182,7 +192,9 @@ function SourceHistory({
                           size="sm"
                           aria-label={`Inspect ${row.filename}`}
                           aria-pressed={selected === row.id}
-                          onClick={() => setSelected(selected === row.id ? null : row.id)}
+                          onClick={() =>
+                            confirmLeave(() => setSelected(selected === row.id ? null : row.id))
+                          }
                         >
                           {selected === row.id ? "Close source" : "Inspect source"}
                         </Button>
@@ -197,7 +209,7 @@ function SourceHistory({
       )}
       {selectedSource && (
         <>
-          <CatalogueSourceColumns scope={scope} source={selectedSource} />
+          <CatalogueSourceColumns scope={scope} source={selectedSource} writable={writable} />
           <CataloguePreviewReader scope={scope} source={selectedSource} timeZone={timeZone} />
         </>
       )}

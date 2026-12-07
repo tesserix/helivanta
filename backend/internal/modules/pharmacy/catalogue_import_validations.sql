@@ -33,6 +33,7 @@ CREATE TABLE pharmacy_catalogue_import_validations (
  version bigint NOT NULL CHECK(version=expected_version+1),
  preview_version bigint NOT NULL CHECK(preview_version BETWEEN 1 AND 9007199254740991),
  request_hash text NOT NULL CHECK(request_hash ~ '^[a-f0-9]{64}$'),
+ CHECK(request_hash=encode(sha256(convert_to(format('{"preview_version":%s,"expected_version":%s}',preview_version,expected_version),'UTF8')),'hex')),
  snapshot jsonb NOT NULL CHECK(jsonb_typeof(snapshot)='object' AND octet_length(snapshot::text)<=8192),
  created_at timestamptz NOT NULL,
  admission_xid xid8 NOT NULL DEFAULT pg_current_xact_id(),

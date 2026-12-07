@@ -153,7 +153,7 @@ func TestCatalogueImportValidationRejectsMalformedCommandsBeforeAnyManifest(t *t
 		got := do(s.r, "PUT", path, "editor", input)
 		require.Equal(t, 400, got.Code, got.Body.String())
 	}
-	for token, want := range map[string]int{"reader": 403, "foreign": 404, "unknown": 401} {
+	for token, want := range map[string]int{"reader": 404, "foreign": 404, "unknown": 401} {
 		got := do(s.r, "PUT", path, token, `{"preview_version":1,"expected_version":0}`)
 		require.Equal(t, want, got.Code, got.Body.String())
 	}

@@ -17,6 +17,34 @@ function actual(name: string): unknown {
 }
 
 describe("actual Pharmacy validation responses", () => {
+  it.each(["catalogue-identity-v1", "catalogue-identity-v2"])(
+    "accepts retained and current validator envelopes: %s",
+    (version) => {
+      const chunk = CatalogueValidationChunkContract.parse(actual("last-chunk"));
+      const progress = CatalogueValidationProgressContract.parse(actual("progress"));
+      expect(
+        CatalogueValidationChunkContract.parse({ ...chunk, validator_version: version })
+          .validator_version,
+      ).toBe(version);
+      expect(
+        CatalogueValidationProgressContract.parse({ ...progress, validator_version: version })
+          .validator_version,
+      ).toBe(version);
+      expect(
+        CatalogueValidationChunkContract.safeParse({
+          ...chunk,
+          validator_version: "catalogue-identity-v3",
+        }).success,
+      ).toBe(false);
+      expect(
+        CatalogueValidationProgressContract.safeParse({
+          ...progress,
+          validator_version: "catalogue-identity-v3",
+        }).success,
+      ).toBe(false);
+    },
+  );
+
   it("accepts a matched row with the shared Drug Master wire schema", () => {
     const row = CatalogueValidationRowResultContract.parse(actual("matched-row"));
     expect(row.status).toBe("matched");

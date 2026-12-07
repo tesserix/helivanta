@@ -823,3 +823,19 @@ test("identity scope denials publish only the rejected fixed enrollment phase", 
     false,
   );
 });
+
+test("used-link checkpoints distinguish owner continuation from unproved-browser refusal", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const phases = [
+    "owner_continuation_verified",
+    "spent_proof_response_refused",
+    "spent_proof_alert_verified",
+  ];
+  const events = phases.map((phase) => ({ case: "used_email_link", kind: "phase", phase }));
+  events.push({ case: "used_email_link", kind: "phase", phase: "PRIVATE proof" });
+  const report = summarizeEvidence(
+    events.map((event) => `HELIVANTA_SIGNUP_RECOVERY ${JSON.stringify(event)}`).join("\n"),
+  );
+  assert.deepEqual(report.signupRecovery?.[0]?.phases, phases);
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+});

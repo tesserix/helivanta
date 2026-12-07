@@ -25,6 +25,9 @@ type Phase =
   | "provisioner_restored"
   | "ordinary_signin_started"
   | "ordinary_credentials_submitted"
+  | "owner_continuation_verified"
+  | "spent_proof_response_refused"
+  | "spent_proof_alert_verified"
   | "failed";
 const origin = "http://helivanta.localhost:4301";
 const observedSince = new WeakMap<Page, string>();

@@ -856,3 +856,32 @@ unavailable; it was not reported as a pass and remains hosted-only. No applicati
 Go compilation/test, database or container runtime was started locally.
 The current native run is still 47760260700 on 734acc1f; a new exact-pin run must
 observe the actual rejection before any signup fix is chosen.
+
+## Native run 47760260700 and next proof-progress regression
+
+Run 47760260700 on 734acc1f completed with reviewer/licence concurrency/restart
+checks passed and signup recovery failed. Signup loss, receipt isolation and
+provisioner pause completed. Both proof-response-loss cases still returned 503
+at ordinary password admission. Both used-link cases still failed after their
+original workspace completed and bound continuation returned 200. Cleanup remains
+incomplete in the artifact despite the separate restore/teardown steps.
+
+The used-link tests also create a second unproved browser. Its spent-link error
+assertions still selected all alerts, including Next.js's empty route announcer;
+the earlier correction applied only to the original owner's continuation. The
+same application-alert selector now applies to both contexts, excluding only
+`__next-route-announcer__` and continuing to require the exact refusal message.
+New allowlisted checkpoints distinguish verified owner continuation, the strict
+400/signup_refused proof response and the rendered refusal alert. The collector
+regression first rejected these unknown phases, then passed after explicit
+classification. This does not claim the next native run is green or substitute
+for the remaining original-owner/cross-browser permission checks.
+
+Owner diagnostic GREEN 47764385054 on 6bd80dc passed all hosted checks; #76 is
+merged into #71 at 964551ad. Real store regressions on branch
+`fix/signup-proof-wake-20261207` / 68abfbf are running in 47765197186. Source
+inspection found no retry wake-up when native proof/credential progress becomes
+durable, and an older delivery lease can replace a more recent due time. The
+regressions require immediate reconsideration while preserving active lease
+exclusion and rejecting an old result after reassignment. No scheduling or
+identity-scope implementation is changed by those tests yet.

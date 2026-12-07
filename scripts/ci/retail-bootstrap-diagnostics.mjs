@@ -473,6 +473,9 @@ const signupPhases = new Set([
   "provisioner_restored",
   "ordinary_signin_started",
   "ordinary_credentials_submitted",
+  "owner_continuation_verified",
+  "spent_proof_response_refused",
+  "spent_proof_alert_verified",
   "failed",
 ]);
 const signupViews = new Set([

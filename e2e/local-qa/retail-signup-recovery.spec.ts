@@ -19,6 +19,9 @@ import {
 const origin = "http://helivanta.localhost:4301";
 const observers = new WeakMap<Page, () => void>();
 
+function applicationAlerts(page: Page) {
+  return page.getByRole("alert").and(page.locator(":not(#__next-route-announcer__)"));
+}
 async function expectReadyOwnerContinuation(page: Page) {
   await expect(page).toHaveURL(/\/dashboard$|\/login\?[^#]*authRequest=/, { timeout: 60_000 });
   const current = new URL(page.url());
@@ -34,9 +37,7 @@ async function expectReadyOwnerContinuation(page: Page) {
     );
     await nativeSignupCheck(active, "continuation_request");
     expect(active.status()).toBe(200);
-    await expect(
-      page.getByRole("alert").and(page.locator(":not(#__next-route-announcer__)")),
-    ).toHaveCount(0);
+    await expect(applicationAlerts(page)).toHaveCount(0);
   }
 }
 test.beforeEach(async ({ page }) => {
@@ -367,6 +368,7 @@ test("RET01-02D: a used email link recovers only its original owner", async ({
     throw new Error("Used local email-link navigation failed");
   });
   await expectReadyOwnerContinuation(page);
+  await nativeSignupPhase(page, "owner_continuation_verified");
   expect(new URL(page.url()).hash).toBe("");
   expect(ownProofPosts).toBe(0);
   expect(signupPosts).toBe(0);
@@ -404,9 +406,11 @@ test("RET01-02D: a used email link recovers only its original owner", async ({
     const response = await refused;
     expect(response.status()).toBe(400);
     expect((await response.json()).error).toBe("signup_refused");
-    await expect(unprovedPage.getByRole("alert")).toHaveText(
+    await nativeSignupPhase(page, "spent_proof_response_refused");
+    await expect(applicationAlerts(unprovedPage)).toHaveText(
       "This link has expired or was already used.",
     );
+    await nativeSignupPhase(page, "spent_proof_alert_verified");
     expect(await receiptBinding(unprovedPage)).toBe(binding);
     expect(attempts).toBe(1);
     expect((await unproved.request.get("/api/v1/iam/me/permissions")).status()).toBe(401);
@@ -574,6 +578,7 @@ test("RET01-02D-password: a used password link recovers only its original owner"
     throw new Error("Used local password-link navigation failed");
   });
   await expectReadyOwnerContinuation(page);
+  await nativeSignupPhase(page, "owner_continuation_verified");
   expect(new URL(page.url()).hash).toBe("");
   expect(passwordPosts).toBe(1);
 
@@ -609,9 +614,11 @@ test("RET01-02D-password: a used password link recovers only its original owner"
     const response = await refused;
     expect(response.status()).toBe(400);
     expect((await response.json()).error).toBe("signup_refused");
-    await expect(unprovedPage.getByRole("alert")).toHaveText(
+    await nativeSignupPhase(page, "spent_proof_response_refused");
+    await expect(applicationAlerts(unprovedPage)).toHaveText(
       "This link has expired or was already used.",
     );
+    await nativeSignupPhase(page, "spent_proof_alert_verified");
     expect(await receiptBinding(unprovedPage)).toBe(binding);
     expect(attempts).toBe(1);
     expect((await unproved.request.get("/api/v1/iam/me/permissions")).status()).toBe(401);

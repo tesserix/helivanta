@@ -390,3 +390,14 @@ completed them from the canonical DTO rather than weakening its type. Hosted
 validation for this inspector commit and actual browser acceptance remain pending.
 The existing native run47725896310 has completed runtime startup and is executing
 reviewer journeys; it has not yet established the seven recovery outcomes.
+
+## Global API collection acceptance extension
+
+Extended the existing actual owner/Global API HTTP test to read an empty source
+history, create the immutable original source, then read the same published
+receipt through the standard cursor envelope. It also requires foreign-tenant
+404, expected-account409, oversized limit400 and unsupported-filter400 through
+the gateway. This adds integration evidence for the already-implemented read;
+no production handler, source contract or migration changed. Only gofmt/diff
+validation ran locally. The focused hosted owner run must execute these new
+assertions before they are accepted.

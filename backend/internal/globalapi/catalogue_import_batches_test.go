@@ -1,6 +1,7 @@
 package globalapi
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -56,7 +57,19 @@ func TestCatalogueImportSourceIntentThroughGlobalAPI(t *testing.T) {
 	call("PUT", root, "editor", `{"code":"TEST-MAIN","name":"TEST Import Outlet","country_code":"IN","timezone":"Asia/Kolkata"}`, 200)
 	call("PUT", root+"/access/user-editor", "editor", `{"level":"editor"}`, 200)
 	call("PUT", root+"/access/user-reader", "editor", `{"level":"reader"}`, 200)
-	path := root + "/catalogue/imports/" + uuid.Must(uuid.NewV7()).String()
+	collection := root + "/catalogue/imports"
+	var page struct {
+		Data []json.RawMessage `json:"data"`
+		Page struct {
+			NextCursor *string `json:"next_cursor"`
+			HasMore    bool    `json:"has_more"`
+		} `json:"page"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(call("GET", collection+"?limit=1", "reader", "", 200)), &page))
+	require.Empty(t, page.Data)
+	require.False(t, page.Page.HasMore)
+	require.Nil(t, page.Page.NextCursor)
+	path := collection + "/" + uuid.Must(uuid.NewV7()).String()
 	body := fmt.Sprintf(`{"file_id":%q,"filename":"TEST private catalogue.csv","content_type":"text/csv","size":38,"sha256":%q}`, uuid.Must(uuid.NewV7()).String(), strings.Repeat("a", 64))
 	for _, headers := range []http.Header{
 		{"X-Helivanta-Expected-Tenant": {testutil.TenantB}},
@@ -73,6 +86,15 @@ func TestCatalogueImportSourceIntentThroughGlobalAPI(t *testing.T) {
 	created := call("PUT", path, "editor", body, 201, account)
 	require.JSONEq(t, created, call("PUT", path, "editor", body, 200, account))
 	require.JSONEq(t, created, call("GET", path, "reader", "", 200))
+	require.NoError(t, json.Unmarshal([]byte(call("GET", collection+"?limit=1", "reader", "", 200)), &page))
+	require.Len(t, page.Data, 1)
+	require.JSONEq(t, created, string(page.Data[0]))
+	require.False(t, page.Page.HasMore)
+	require.Nil(t, page.Page.NextCursor)
+	call("GET", collection, "foreign", "", 404)
+	call("GET", collection, "editor", "", 409, http.Header{"X-Helivanta-Expected-Subject": {"another-owner"}})
+	call("GET", collection+"?limit=101", "reader", "", 400)
+	call("GET", collection+"?status=available", "reader", "", 400)
 	call("GET", path, "foreign", "", 404)
 	call("GET", path, "editor", "", 409, http.Header{"X-Helivanta-Expected-Subject": {"another-owner"}})
 	call("PUT", path, "editor", strings.Replace(body, "TEST private catalogue.csv", "TEST changed.csv", 1), 409, account)

@@ -113,3 +113,47 @@ func (h *catalogueImportHandlers) getSelectionHead(c *gin.Context) {
 	}
 	respond.OK(c, head)
 }
+
+func (h *catalogueImportHandlers) getSelection(c *gin.Context) {
+	p, outlet, ok := catalogueScope(c)
+	if !ok {
+		return
+	}
+	batch, preview, row, ok := catalogueSelectionIDs(c)
+	if !ok {
+		return
+	}
+	command, err := catalogueTemplateID(c.Param("command"))
+	if err != nil {
+		respond.NotFound(c, "catalogue selection")
+		return
+	}
+	if c.Request.URL.RawQuery != "" {
+		respond.Error(c, 400, "invalid_query", "Selection receipt reads do not accept selectors.")
+		return
+	}
+	var receipt *CatalogueImportSelection
+	err = h.transaction(c.Request.Context(), p, outlet, false, func(tx *gorm.DB) error {
+		if err := catalogueSelectionParent(tx, p, outlet, batch, preview, row); err != nil {
+			return err
+		}
+		var record catalogueSelectionRecord
+		if err := tx.Where("tenant_id=? AND outlet_id=? AND row_id=? AND id=? AND actor_subject=?", p.TenantID, outlet, row, command, p.Subject).Take(&record).Error; err != nil {
+			return err
+		}
+		var err error
+		receipt, err = catalogueSelectionReceipt(record)
+		if err != nil {
+			return err
+		}
+		if receipt.BatchID != batch || receipt.PreviewID != preview {
+			return errCatalogueImportUnavailable
+		}
+		return auditCatalogueSelectionRead(tx, p, row)
+	})
+	if err != nil {
+		catalogueImportError(c, err)
+		return
+	}
+	respond.OK(c, receipt)
+}

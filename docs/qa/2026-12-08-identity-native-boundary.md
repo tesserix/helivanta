@@ -23,7 +23,7 @@ existing MVP is required to stay available when the new disabled flag is absent.
 The built browser fixture still uses actual signed sessions, owner/Global API,
 source worker, independently published TEST catalogue and SQL. It now declares
 Kind/GTIN columns. The original row keeps missing local code/type and concerns;
-a second declares drug and the GTIN from the canonical independently staged and
+a second declares the canonical item_class=medicine and the GTIN from the canonical independently staged and
 approved `PublishCatalogueSource` fixture. No classification or source fact is
 inferred to obtain success. The script drops preparation and chunk responses only
 after real201, reloads, recovers the original IDs by GET, checks one matched/one

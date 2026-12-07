@@ -512,3 +512,37 @@ and Global API regression job, singleton-route architecture gate, committed
 contractdocs parity,107 SDK tests and lint all pass. This completes hosted
 validation of this bounded read, not mapper/profile/review/row-commit or live
 importer acceptance.
+
+## Retained-preview workspace reader
+
+The new reader first failed test resolution. Its initial null-head state passed,
+then the explicit row-disclosure assertion failed on the missing Show retained
+rows control. After implementation, the source-history integration assertion
+failed until the reader was wired into available-source inspection. The
+canonical nested panel is unreleased; no capability value or professional
+policy is changed. It uses the published owner/Global API head and paged-row
+SDK, without introducing a second model or an application write.
+
+Hazard/acceptance: raw imported medicine-like text, a stale source or an empty
+unavailable response must not be mistaken for validated medicines or stock.
+The UI labels this as staged data, preserves original text/types and physical
+row coordinates, exposes recorded parser/mapping concerns and uses the owner's
+counts. It verifies immutable file/hash lineage and marks a prior preparation
+revision as retained history. Current account/read/release gates precede reads;
+failed reads remove cached content. Private values are only requested after
+explicit disclosure, query state is actor/resource bound with immediate cache
+collection, and changing account/source cancels old reads and closes rows.
+Duplicate/ambiguous rows or inconsistent complete totals are unavailable, not
+silently filtered. This neither grants import review authority nor changes stock.
+
+All108 focused UI tests across seven files pass. Fifteen reader cases cover
+verified empty versus unavailable, explicit safe text rendering, lineage refusal,
+refused cached refresh, overlapping cursor pages, incomplete/ambiguous mappings,
+old-source history, old-source/old-account response cancellation and permission/
+release gating. The source-history integration test checks the selected owner
+scope. Shell no-emit typecheck, scoped lint, formatting, canonical release parity
+and diff checks pass. The hosted focused workflow includes this reader's path,
+tests and lint. No local app/build/browser, Go compilation/tests, database or
+container runtime ran. Hosted validation on this new commit and actual browser
+acceptance remain unexecuted; mapping/profile/matching/review/row effects remain
+unfinished. Native run47735155638 is still confirmed in runtime startup.

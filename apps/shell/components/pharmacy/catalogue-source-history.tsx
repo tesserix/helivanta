@@ -2,6 +2,7 @@
 
 import "@/lib/csp-zod";
 import { useState } from "react";
+import { CataloguePreviewReader } from "./catalogue-preview-reader";
 import { CatalogueSourceColumns } from "./catalogue-source-columns";
 import {
   capabilityForPanel,
@@ -194,7 +195,12 @@ function SourceHistory({
           </table>
         </div>
       )}
-      {selectedSource && <CatalogueSourceColumns scope={scope} source={selectedSource} />}
+      {selectedSource && (
+        <>
+          <CatalogueSourceColumns scope={scope} source={selectedSource} />
+          <CataloguePreviewReader scope={scope} source={selectedSource} timeZone={timeZone} />
+        </>
+      )}
       {!history.isPending && !failed && (
         <LoadMore
           hasMore={history.hasMore}

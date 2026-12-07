@@ -2724,9 +2724,8 @@ Hosted candidate `6cb52512` passed worker/retry, Global API, existing authority-
 lint and SDK contract checks; generated docs were retrieved from that run and
 committed. The expiry regression first reproduced a late available result on
 `b0020258`; the database-clock fence, storage-crossing expiry and six-request duplicate retry race passed in hosted run `47691607672` on `aef7e37a`.
-Actual worker deployment and real scanner-service acceptance remain open. The
-next retained preview candidate is described below; this source stack remains
-off main and does not enable import availability.
+Actual worker deployment and real scanner-service acceptance remain open. The source and retained-preview candidates described below are now on main;
+this does not enable import availability or establish live worker acceptance.
 
 ## Retained catalogue previews — development candidate (#619, #2099)
 
@@ -2888,3 +2887,24 @@ This snapshot supplies the next command's expected revision; concurrent staging
 still returns409 through the existing atomic owner checks. No migration or
 feature activation is introduced. Hosted owner and Global API acceptance of this
 new read remain pending.
+
+### Retained-preview workspace reader — unreleased candidate
+
+Source inspection now includes the scope-bound latest-preview metadata reader.
+A verified null head is distinct from unavailable data. Opening retained rows is
+an explicit read action; it uses the existing bounded SDK cursor collection and
+preserves physical source-row numbers, original mapped text/kind, parser issues
+and mapping concerns. Text, including formula-like values, is inert. The outlet
+timezone labels the immutable receipt date. Counts are the retained owner's
+staged, ignored-blank and blocking-row counts, not stock or clinical approval.
+
+The selected immutable file/hash must match the receipt. A different source
+preparation revision is explicitly retained history. Duplicate physical rows,
+duplicate IDs/fields, unpublished fields or an incomplete/excess page total hide
+rows as unverified rather than silently deduplicating/truncating them. Failed
+latest/row reads hide cached values; refusal semantics use the shared controls.
+Source/account changes abort old reads and reset row disclosure. Private rows
+are not exported, logged or retained in browser storage. This panel remains
+`unreleased` inside the existing account/read-authorized Catalogue workspace.
+No mapping, medicine review, profile persistence or stock command is enabled.
+Hosted and actual-browser validation of this reader remain separate acceptance.

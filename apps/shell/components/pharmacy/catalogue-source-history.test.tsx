@@ -7,6 +7,7 @@ import { CatalogueSourceHistoryPanel } from "./catalogue-source-history";
 const controls = vi.hoisted(() => ({
   read: vi.fn(),
   columns: vi.fn(),
+  latest: vi.fn(),
   inspection: false,
   refresh: vi.fn(),
   allowed: true,
@@ -21,6 +22,7 @@ vi.mock("@helivanta/api", async (original) => ({
   ...(await original<typeof import("@helivanta/api")>()),
   readPharmacyCatalogueSources: controls.read,
   readPharmacyCatalogueSourceColumns: controls.columns,
+  readPharmacyCatalogueLatestPreview: controls.latest,
   usePermissions: () => ({
     tenantId: controls.tenant,
     subject: controls.subject,
@@ -75,6 +77,11 @@ function mount(current = scope) {
   return { ...render(tree()), tree };
 }
 beforeEach(() => {
+  controls.latest.mockResolvedValue({
+    batch_id: source.id,
+    outlet_id: scope.outletId,
+    preview: null,
+  });
   controls.inspection = false;
   controls.allowed = true;
   controls.loading = false;
@@ -235,6 +242,8 @@ it("opens only an available source for gated header inspection", async () => {
   mount();
   await userEvent.click(await screen.findByRole("button", { name: `Inspect ${source.filename}` }));
   expect(await screen.findByText("TEST local code")).toBeVisible();
+  expect(await screen.findByText("No retained preview for this source.")).toBeVisible();
+  expect(controls.latest).toHaveBeenCalledWith(scope, source.id, expect.any(AbortSignal));
   expect(controls.columns).toHaveBeenCalledWith(
     scope,
     expect.objectContaining({ id: source.id }),

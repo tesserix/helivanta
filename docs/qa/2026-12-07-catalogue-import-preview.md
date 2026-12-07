@@ -596,3 +596,18 @@ This extends the previously reproduced recovery behavior; no local application,
 build, Go compilation/test, database, browser or container runtime ran. Hosted
 validation for this commit is pending. The mapping/staging UI remains unfinished;
 this SDK does not establish medicine approval, review, stock or live acceptance.
+
+Recovery SDK run47738880611 on543f84be passed120 tests, canonical parity,
+TypeScript and lint. Inspected actual logs: pnpm cache restored successfully;
+repository Go1.27.4 was selected with Go build caching disabled as configured.
+
+## Mapping admission parity
+
+Verified the owner's strict input decoder rejects missing local_code, duplicate
+headers and duplicate targets. Three client regressions initially accepted fake
+receipts for those invalid inputs; after correcting the parameterized test
+fixture shape, each failed because the promise resolved. The client now refuses
+these inputs before network I/O with safe correction prose. Historical receipt
+and recovery schemas remain unchanged. All123 focused SDK tests pass. This is
+client admission parity with existing owner behavior, not source-header membership
+verification or a completed mapping UI. No local runtime or build was started.

@@ -314,3 +314,23 @@ it("preserves an absent or unavailable original preview as unresolved", async ()
     await expect(client.recoverPharmacyCataloguePreview(scope, reference)).rejects.toBe(failure);
   }
 });
+
+it.each(
+  [
+    [{ header: "Code", field: "brand_name" }],
+    [
+      { header: "Code", field: "local_code" },
+      { header: "Other code", field: "local_code" },
+    ],
+    [
+      { header: "Code", field: "local_code" },
+      { header: "Code", field: "brand_name" },
+    ],
+  ].map((columns) => ({ columns })),
+)("rejects ambiguous or incomplete mappings before sending a command: %j", async ({ columns }) => {
+  vi.mocked(apiFetch).mockResolvedValue({ ...receipt, columns });
+  await expect(
+    recordPharmacyCataloguePreview(scope, batch, preview, { ...input, columns }),
+  ).rejects.toThrow("Map local code once and use each source header and target only once.");
+  expect(apiFetch).not.toHaveBeenCalled();
+});

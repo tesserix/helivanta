@@ -72,6 +72,13 @@ export async function recordPharmacyCataloguePreview(
   ) {
     throw new Error("Choose a supported catalogue import field before staging.");
   }
+  if (
+    !body.columns.some((binding) => binding.field === "local_code") ||
+    new Set(body.columns.map((binding) => binding.header)).size !== body.columns.length ||
+    new Set(body.columns.map((binding) => binding.field)).size !== body.columns.length
+  ) {
+    throw new Error("Map local code once and use each source header and target only once.");
+  }
   const receipt = checked(
     scope,
     batch,

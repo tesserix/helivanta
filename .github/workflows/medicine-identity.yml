@@ -428,6 +428,7 @@ jobs:
       - name: Generated selection source and SDK static checks
         run: |
           node scripts/generate-catalogue-import-selections.mjs --check
+          node scripts/generate-catalogue-import-validation.mjs --check
           node scripts/generate-release-capabilities.mjs --check
           pnpm --filter @helivanta/api type-check
           pnpm --filter @helivanta/api exec eslint src/pharmacy-catalogue-selections.ts src/pharmacy-catalogue-selections.test.ts

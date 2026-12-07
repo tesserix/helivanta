@@ -442,3 +442,29 @@ A local documentation write in6892f600 replaced this QA record with the API
 specification. Restored the exact parent QA record and appended the intended
 new evidence. The API specification and application code are unchanged by this
 correction. Native run47725896310 is still executing its seven recovery cases.
+
+## Latest-preview recovery read — design and missing-route assertion
+
+The next mapper slice needs the server's latest admitted preview after reload;
+assuming revision zero would conflict with retained earlier work. PharmaConnect
+remains the sole owner. Add a bounded GET at the batch's `/previews/latest`, with
+existing catalogue-read authority, verified tenant/outlet scope and baseline
+recovery classification inside the Catalogue workspace. Return the bound batch
+and outlet plus a nullable immutable preview receipt. Null means the verified
+parent has no preview; missing/unauthorized parent remains404 and dependency/audit
+failure remains unavailable. Reject all query selectors. Disclose no row cells,
+private storage paths or inferred approval. Audit the source read and any
+selected preview in the same transaction before disclosure.
+
+The existing unique tenant/outlet/batch/preview-version index supports one
+ordered descending read with limit one. No migration, cache, new service or
+preview-history scan is needed. This is a current metadata snapshot, not a write
+authority token: staging still atomically checks its existing expected preview
+revision and pinned source version, including concurrent supersession. The SDK
+must validate outer scope even when preview is null, and nested preview lineage
+when present. UI mapping/profile/review/commit work remains separate.
+
+Added a real owner test for an empty parent, two successively staged versions,
+latest recovery without row data, preserved first receipt, scope denials and
+rejected selectors. Only gofmt/diff validation ran locally; the missing-route
+behavioral red is pending hosted execution before handler implementation.

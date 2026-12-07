@@ -34,7 +34,7 @@ fs.appendFileSync(process.env.TEST_NATIVE_CALLS,JSON.stringify(args)+"|");
 if(args[0]==="ps") {if(args.includes("label=com.docker.compose.service=api"))console.log("a".repeat(12)); else if(args.includes("label=com.docker.compose.service=global-api"))console.log("b".repeat(12));}
 else if(args[0]==="inspect")console.log(JSON.stringify({Status:"running",Running:true,ExitCode:0}));
 else if(args[0]==="logs" && args.at(-1)==="b".repeat(12))console.error(JSON.stringify({msg:"global API upstream response failed",product:"platform",status:503,request_id:"PRIVATE id"}));
-else if(args[0]==="logs") { console.error(JSON.stringify({msg:"login: zitadel unavailable",stage:"password",err:"POST /v2/sessions: status 503 id=PRIVATE: PRIVATE token"})); console.error(JSON.stringify({msg:"identity owner read unavailable",purpose:"status",stage:"projection",subject:"PRIVATE subject"})); }
+else if(args[0]==="logs") { console.error(JSON.stringify({msg:"login: zitadel unavailable",stage:"password",err:"POST /v2/sessions: status 503 id=PRIVATE: PRIVATE token"})); console.error(JSON.stringify({msg:"identity owner read unavailable",purpose:"status",stage:"projection",subject:"PRIVATE subject"})); console.error(JSON.stringify({msg:"account lookup denied",phase:"scope_enrolments",subject:"PRIVATE subject"})); }
 else process.exit(89);
 `,
       { mode: 0o700 },
@@ -73,6 +73,10 @@ else process.exit(89);
     assert.deepEqual(
       report.containers.find((c) => c.service === "global-api").process?.upstreamFailures,
       [{ operation: "owner_response", failures: ["http_503"] }],
+    );
+    assert.deepEqual(
+      report.containers.find((c) => c.service === "api").process.identityScopeDenials,
+      ["scope_enrolments"],
     );
     assert.equal(raw.includes("PRIVATE"), false);
     const operations = readFileSync(calls, "utf8")

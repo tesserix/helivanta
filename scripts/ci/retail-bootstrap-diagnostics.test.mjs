@@ -798,3 +798,28 @@ test("Global API diagnostics distinguish a platform owner response from connecti
   ]);
   assert.equal(JSON.stringify(result).includes("PRIVATE"), false);
 });
+
+test("identity scope denials publish only the rejected fixed enrollment phase", () => {
+  const log = [
+    {
+      msg: "account lookup denied",
+      phase: "scope_organization_record",
+      tenant: "PRIVATE",
+      subject: "PRIVATE",
+    },
+    { msg: "account lookup denied", phase: "scope_organization_record", err: "PRIVATE duplicate" },
+    { msg: "account lookup denied", phase: "scope_enrolments", err: "PRIVATE" },
+    { msg: "account lookup denied", phase: "PRIVATE" },
+    { msg: "account lookup unavailable", phase: "scope_product_record" },
+    { msg: "PRIVATE", phase: "scope_current_identity" },
+  ]
+    .map(JSON.stringify)
+    .join("\n");
+  const report = publicProcessDiagnostics(log);
+  assert.deepEqual(report.identityScopeDenials, ["scope_enrolments", "scope_organization_record"]);
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+  assert.equal(
+    Object.hasOwn(publicProcessDiagnostics("PRIVATE unavailable"), "identityScopeDenials"),
+    false,
+  );
+});

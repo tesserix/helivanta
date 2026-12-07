@@ -825,7 +825,34 @@ projection fallback or weaken MFA to make the response-loss cases pass.
 
 The owner local-runtime prerequisites remain in onboarding-service draft PRs
 #71, #72 and #75; the pinned module is two commits newer than #75's current head.
-No external owner code was changed in this investigation. An isolated clean owner
-worktree exists at `/private/tmp/onboarding-signup-status` on main revision
-850dd65 for read-only comparison; it is not the pinned runtime source. Current
+No external owner code was changed in this investigation. The initial isolated owner comparison worktree at
+`/private/tmp/onboarding-signup-status` started at main revision 850dd65; subsequent
+work on the diagnostic branch is recorded below. Current
 native revalidation is run 47760260700 on 734acc1f, still live when recorded.
+
+## Scope-denial diagnostic and fixture-stack consolidation
+
+Onboarding-service #75 and #72 are merged into parent #71 at e8467807 and bb4b84f8.
+The reviewed changes wire the existing native Staff adapter only in explicit
+fixture modes, admit four private recipient actions under workload verification,
+confine contacts to TEST/@helivanta.invalid and keep invitation links at the
+validated local origin. Parent #71 remains draft; these merges do not establish
+full signup acceptance or production rollout.
+
+Owner diagnostic PR #76 is based on that consolidated parent. Hosted RED
+47763406933 on d07c205 failed only the new fixed-phase scope-denial assertion.
+Fixture contracts, signupmail/other API packages, secret scan and container
+checks passed. Implementation 6bd80dc retains unavailable errors and records
+not-found scope refusals using only fixed phase and elapsed time at info level.
+It adds no tenant, subject, error text, credential or response payload and does
+not change any scope/admission decision. Green run 47764385054 remains pending.
+
+The consumer is pinned to 6bd80dc with module-tool-generated checksums. Its
+case-window collector publishes only four existing rejected scope phases in
+`identityScopeDenials`; unknown/poisoned phases and private extra fields are
+withheld. All 94 pure/fake-runtime tests pass. The local batch initially included
+the hosted-only Compose configuration suite, which failed because Docker is
+unavailable; it was not reported as a pass and remains hosted-only. No application,
+Go compilation/test, database or container runtime was started locally.
+The current native run is still 47760260700 on 734acc1f; a new exact-pin run must
+observe the actual rejection before any signup fix is chosen.

@@ -385,6 +385,27 @@ function upstreamFailures(text) {
     failures: [...failures].sort(),
   }));
 }
+function identityScopeDenials(text) {
+  const phases = new Set([
+    "scope_organization_record",
+    "scope_product_record",
+    "scope_enrolments",
+    "scope_current_identity",
+  ]);
+  const denied = new Set();
+  for (const line of text.split("\n")) {
+    if (line.length > 16384) continue;
+    let record;
+    try {
+      record = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (record?.msg === "account lookup denied" && phases.has(record.phase))
+      denied.add(record.phase);
+  }
+  return [...denied].sort();
+}
 export function publicProcessDiagnostics(log = "") {
   const text = typeof log === "string" ? log.slice(-2 * 1024 * 1024) : "";
   const frames = [];
@@ -397,6 +418,7 @@ export function publicProcessDiagnostics(log = "") {
   }
   const identityLookups = identityLookupFailures(text);
   const identityProjections = identityProjectionFailures(text);
+  const scopeDenials = identityScopeDenials(text);
   const nativeLogins = nativeLoginFailures(text);
   const upstream = upstreamFailures(text);
   return {
@@ -404,6 +426,7 @@ export function publicProcessDiagnostics(log = "") {
     panicFrames: frames,
     ...(identityLookups.length ? { identityLookups } : {}),
     ...(identityProjections.length ? { identityProjectionFailures: identityProjections } : {}),
+    ...(scopeDenials.length ? { identityScopeDenials: scopeDenials } : {}),
     ...(nativeLogins.length ? { nativeLoginFailures: nativeLogins } : {}),
     ...(upstream.length ? { upstreamFailures: upstream } : {}),
   };

@@ -839,3 +839,69 @@ test("used-link checkpoints distinguish owner continuation from unproved-browser
   assert.deepEqual(report.signupRecovery?.[0]?.phases, phases);
   assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
 });
+
+test("lost-proof scope checks retain fixed account and workspace checkpoints without identity values", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const phases = [
+    "scope_check_started",
+    "session_permissions_received",
+    "session_tenant_verified",
+    "session_subject_verified",
+    "workspace_context_received",
+    "workspace_kind_verified",
+    "workspace_tenant_verified",
+    "workspace_subject_verified",
+  ];
+  for (const name of ["email_proof_loss", "password_proof_loss"]) {
+    const events = phases.map((phase) => ({ case: name, kind: "phase", phase }));
+    events.push(
+      { case: name, kind: "response", stage: "session_permissions", method: "GET", status: 200 },
+      { case: name, kind: "response", stage: "workspace_context", method: "GET", status: 200 },
+      { case: name, kind: "phase", phase: "PRIVATE tenant" },
+      { case: name, kind: "phase", phase: "session_tenant_verified", tenant: "PRIVATE" },
+      {
+        case: name,
+        kind: "response",
+        stage: "workspace_context",
+        method: "GET",
+        status: 200,
+        body: "PRIVATE",
+      },
+    );
+    const report = summarizeEvidence(
+      events.map((event) => `HELIVANTA_SIGNUP_RECOVERY ${JSON.stringify(event)}`).join("\n"),
+    );
+    assert.deepEqual(report.signupRecovery?.[0]?.phases, phases);
+    assert.deepEqual(report.signupRecovery?.[0]?.responses, [
+      { stage: "session_permissions", method: "GET", status: 200 },
+      { stage: "workspace_context", method: "GET", status: 200 },
+    ]);
+    assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+  }
+});
+
+test("direct scope GET diagnostics preserve bounded refusal categories and reject poisoned context", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const responses = [
+    { stage: "session_permissions", method: "GET", status: 401, errorCode: "unclassified" },
+    { stage: "workspace_context", method: "GET", status: 503, errorCode: "upstream_timeout" },
+  ];
+  const events = [
+    ...responses,
+    { stage: "workspace_context", method: "POST", status: 503, errorCode: "upstream_timeout" },
+    { stage: "workspace_context", method: "GET", status: 503, errorCode: "PRIVATE" },
+    {
+      stage: "session_permissions",
+      method: "GET",
+      status: 401,
+      errorCode: "unclassified",
+      subject: "PRIVATE",
+    },
+    { stage: "PRIVATE", method: "GET", status: 200 },
+  ].map((row) => ({ case: "email_proof_loss", kind: "response", ...row }));
+  const report = summarizeEvidence(
+    events.map((event) => `HELIVANTA_SIGNUP_RECOVERY ${JSON.stringify(event)}`).join("\n"),
+  );
+  assert.deepEqual(report.signupRecovery?.[0]?.responses, responses);
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+});

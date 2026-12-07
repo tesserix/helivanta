@@ -460,6 +460,14 @@ const signupPhases = new Set([
   "mfa_setup",
   "mfa_added",
   "dashboard",
+  "scope_check_started",
+  "session_permissions_received",
+  "session_tenant_verified",
+  "session_subject_verified",
+  "workspace_context_received",
+  "workspace_kind_verified",
+  "workspace_tenant_verified",
+  "workspace_subject_verified",
   "scope_verified",
   "profile_saved",
   "outlet_opened",
@@ -497,6 +505,7 @@ const signupMethods = {
   password_proof: "POST",
   session_permissions: "GET",
   workspace_current: "GET",
+  workspace_context: "GET",
   business_profile: "PUT",
   outlet_write: "PUT",
   outlet_readiness: "GET",
@@ -525,7 +534,12 @@ function signupRecoveryDiagnostics(text) {
       valid =
         (exact(["case", "kind", "stage", "method", "status"]) ||
           (exact(["case", "kind", "stage", "method", "status", "errorCode"]) &&
-            ["login_password", "continuation_request"].includes(event.stage) &&
+            [
+              "login_password",
+              "continuation_request",
+              "session_permissions",
+              "workspace_context",
+            ].includes(event.stage) &&
             event.status >= 400 &&
             nativeSignupResponseCodes.includes(event.errorCode))) &&
         Object.hasOwn(signupMethods, event.stage) &&

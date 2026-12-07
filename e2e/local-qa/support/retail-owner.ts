@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { generateTOTP } from "../../tests/support/totp";
 import { signOut } from "../../tests/support/sign-out";
-import { nativeSignupPhase } from "./native-signup-diagnostic";
+import { nativeSignupCheck, nativeSignupPhase } from "./native-signup-diagnostic";
 import { nativeSignupLink } from "./native-signup-link";
 
 export async function startNativeRetailSignup(page: Page) {
@@ -321,14 +321,28 @@ async function enterCode(page: Page, label: string, secret: string) {
 }
 
 async function assertRetailSession(page: Page, tenant: string) {
+  await nativeSignupPhase(page, "scope_check_started");
   const permissionResponse = await page.request.get("/api/v1/iam/me/permissions");
+  await nativeSignupCheck(permissionResponse, "session_permissions");
   expect(permissionResponse.status()).toBe(200);
+  await nativeSignupPhase(page, "session_permissions_received");
   const permission = await permissionResponse.json();
   expect(permission.tenant_id).toBe(tenant);
+  await nativeSignupPhase(page, "session_tenant_verified");
   expect(permission.subject).toBe(`owner-${tenant}`);
+  await nativeSignupPhase(page, "session_subject_verified");
   const contextResponse = await page.request.get("/api/v1/workforce/workspace-context");
+  await nativeSignupCheck(contextResponse, "workspace_context");
   expect(contextResponse.status()).toBe(200);
-  expect(await contextResponse.json()).toEqual({
+  await nativeSignupPhase(page, "workspace_context_received");
+  const workspace = await contextResponse.json();
+  expect(workspace.kind).toBe("pharmacy");
+  await nativeSignupPhase(page, "workspace_kind_verified");
+  expect(workspace.tenant_id).toBe(tenant);
+  await nativeSignupPhase(page, "workspace_tenant_verified");
+  expect(workspace.subject).toBe(permission.subject);
+  await nativeSignupPhase(page, "workspace_subject_verified");
+  expect(workspace).toEqual({
     kind: "pharmacy",
     tenant_id: tenant,
     subject: permission.subject,

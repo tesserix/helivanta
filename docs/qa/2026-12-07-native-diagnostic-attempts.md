@@ -934,3 +934,49 @@ The queued functional wakeup/alert candidate
 [47766462999](https://github.com/tesserix/helivanta/actions/runs/47766462999)
 on 3414d5bb has now begun building its native runtime. Do not replace it with an
 unrelated main-branch push or infer acceptance before inspecting its evidence.
+
+## Functional wakeup run 3414d5bb: progress through ordinary MFA
+
+[47766462999](https://github.com/tesserix/helivanta/actions/runs/47766462999)
+completed with runtime policy, both native reviewer journeys and licence
+race/API-restart checks passing, but overall signup recovery failing. Evidence
+was retrieved privately into `/private/tmp/helivanta-native-47766462999-evidence`.
+
+Both lost-email-proof and lost-password-proof cases now have ordinary password
+admission HTTP 200, personal MFA setup/enrollment and dashboard checkpoints. The
+previous 503 identity-projection failure and `scope_organization_record` denial
+are absent from their per-case diagnostics. The durable provisioning wakeup fix
+has made observable native progress; this does not establish full recovery.
+Both cases subsequently fail before `scope_verified`, with no recorded HTTP
+failure or application alert. The existing shared assertion reads permissions
+and workspace context through Playwright's API request context, whose reads
+were not covered by the page-response listener. The exact failed scope field or
+read status remains unknown; do not infer an authorization workaround.
+
+Signup response loss, private receipt isolation and provisioner pause complete
+without a failure checkpoint. Both spent-link cases now reach
+`owner_continuation_verified`, `spent_proof_response_refused` and
+`spent_proof_alert_verified` without a subsequent failure checkpoint; their
+remaining isolation assertions also ran before the afterEach failure recorder.
+The suite still fails on the two lost-proof cases, and cleanup remains recorded
+`incomplete`. No full native acceptance or owner-parent PR readiness is claimed.
+
+### Next bounded diagnostic slice
+
+Keep the strict original account and exact workspace-object assertions. Add
+fixed checkpoints after permission status, tenant and subject verification and
+after workspace status/kind/tenant/subject verification. Explicitly classify the
+two direct scope GET responses using status and existing fixed error categories.
+Do not publish response bodies, names, tenant/subject values, credentials or MFA
+material. Unknown phases, extra fields, wrong methods and private error strings
+are withheld by the existing allowlist collector.
+
+The two collector regressions first fail before allowlisting these facts
+(`/private/tmp/native-workspace-scope-diagnostic-red.log`). All 97 pure/fake-runtime
+tests across 18 files then pass, including the privacy/poisoning regressions
+(`/private/tmp/native-workspace-scope-pure-tests.log`). E2E `tsc --noEmit`, scoped
+E2E ESLint, Node parser checks, Prettier, the current Staff source inventory check
+and seven-case Playwright discovery pass. The root `pnpm exec eslint` attempt is
+unavailable for script files; those scripts instead received Node parser,
+Prettier and meaningful collector tests. No local runtime/browser/Go build was
+started, and no application authorization, retry policy or deadline changes.

@@ -12,6 +12,14 @@ type Phase =
   | "mfa_setup"
   | "mfa_added"
   | "dashboard"
+  | "scope_check_started"
+  | "session_permissions_received"
+  | "session_tenant_verified"
+  | "session_subject_verified"
+  | "workspace_context_received"
+  | "workspace_kind_verified"
+  | "workspace_tenant_verified"
+  | "workspace_subject_verified"
   | "scope_verified"
   | "profile_saved"
   | "outlet_opened"
@@ -84,6 +92,8 @@ function responseStage(response: Response) {
   if (/^\/api\/v1\/auth\/login\/request\/[^/]+$/.test(path) && method === "GET")
     return "login_request";
   if (path === "/api/v1/iam/me/permissions" && method === "GET") return "session_permissions";
+  if (path === "/api/v1/workforce/workspace-context" && method === "GET")
+    return "workspace_context";
   if (path === "/api/v1/pharmacy/pharmacies/current" && method === "GET")
     return "workspace_current";
   if (/^\/api\/v1\/pharmacy\/pharmacies\/[^/]+\/business-profile$/.test(path) && method === "PUT")
@@ -99,7 +109,7 @@ function responseStage(response: Response) {
 }
 export async function nativeSignupCheck(
   response: Pick<Response, "status" | "text">,
-  stage: "login_password" | "continuation_request",
+  stage: "login_password" | "continuation_request" | "session_permissions" | "workspace_context",
 ) {
   const caseName = currentCase();
   if (!caseName) return;

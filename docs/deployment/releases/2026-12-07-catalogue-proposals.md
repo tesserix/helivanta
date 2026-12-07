@@ -103,6 +103,9 @@ release/run reference and user-request reason. A subsequent refresh showed the
 flag on and **Available**,28 definitions and the matching policy. Existing desired
 values, including old pilot values, were preserved. Broad Catalogue/Stock were
 not released by this change; their expired pilot policies remain enforced.
+The12:10 scheduled reconciliation then reported `created:0`, `preserved:28`
+under the same policy. Console continued to show the proposal switch on and
+Available after that reconciliation.
 
 Live browser verification used the existing synthetic Test Pharmacy/Test Owner
 session and selected synthetic QA outlet. Both direct navigation and the

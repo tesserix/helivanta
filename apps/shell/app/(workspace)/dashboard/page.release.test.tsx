@@ -102,7 +102,9 @@ function mockOwner(
 }
 
 function cardPaths() {
-  const navigation = screen.getByRole("navigation", { name: "Department shortcuts" });
+  const navigation =
+    screen.queryByRole("navigation", { name: "Department shortcuts" }) ??
+    screen.getByRole("navigation", { name: "Account shortcuts" });
   return within(navigation)
     .getAllByRole("link")
     .map((link) => link.getAttribute("href"))
@@ -171,12 +173,13 @@ it("withholds product shortcuts until unavailable onboarding context recovers", 
         ? Response.json({ error: "workspace_context_unavailable" }, { status: 503 })
         : Response.json({ tenant_id: scope.tenantId, subject: scope.subject, kind: "hospital" }),
   );
-  const { user } = mountReleaseDashboard();
-  expect(await screen.findByText("Your workspace type could not be verified.")).toBeVisible();
-  expect(cardPaths()).toEqual(["/docs", "/settings/branding", "/settings/security"]);
+  mountReleaseDashboard();
+  expect(await screen.findByRole("status", { name: "Workspace verification" })).toBeVisible();
+  await waitFor(() =>
+    expect(cardPaths()).toEqual(["/docs", "/settings/branding", "/settings/security"]),
+  );
   refused = false;
-  await user.click(screen.getByRole("button", { name: /^Try again$/ }));
-  await waitFor(() => expect(cardPaths()).toEqual(mvpCards));
+  await waitFor(() => expect(cardPaths()).toEqual(mvpCards), { timeout: 5_000 });
 });
 
 it("shows only enabled MVP cards when recovery is eligible and the owner has every permission", async () => {

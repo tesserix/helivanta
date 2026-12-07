@@ -20,9 +20,26 @@ Dashboard and rail use the same zone/page kind declarations, intersected with
 current effective release capabilities and permissions. Hospital workspaces can
 show enabled hospital and pharmacy modules. Independent pharmacy workspaces show
 pharmacy modules, Pharmacy Staff and shared account/security/documentation tools.
-Unknown or switched context withholds product-specific shortcuts and offers a
-retry on the dashboard. Baseline security remains reachable. This is navigation
+Unknown or switched context withholds product-specific shortcuts. The dashboard
+shows a checking state until the current account-bound kind is verified, then
+exposes its workspace overview and business-profile controls. Shared account,
+security and documentation tools keep the same canonical zone/page, permission
+and effective-release filtering as the rail. Baseline security remains reachable.
+This is navigation
 context, not a new authorization or tenant-module subscription system.
+
+Ordinary sign-in can finish password/MFA admission before the onboarding owner
+has initialized its audited establishment. The client may retry only the
+`503 workspace_context_unavailable` read, at most six times after the initial
+attempt. Each attempt is bounded to five seconds; retry delays start at one
+second, double and cap at eight seconds. No provisioning command is issued by
+the read. Refused authentication/scope, unrelated authorization failures and
+malformed or mismatched bodies are not retried. Account changes cancel the old
+request/retry and require the new account's verified response. During an actual
+background read failure, the previous kind is withheld. A healthy same-account
+refresh retains the verified kind and mounted drafts. Exhaustion shows an
+actionable read failure with explicit retry; it never infers a kind from roles,
+permissions or signup hints.
 
 Staff access and reviewer appointments also use this verified context. Independent
 pharmacies see pharmacy reviewer scopes and named pharmacy employers, without a

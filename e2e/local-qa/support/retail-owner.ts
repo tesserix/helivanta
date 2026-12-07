@@ -322,6 +322,9 @@ async function enterCode(page: Page, label: string, secret: string) {
 
 async function assertRetailSession(page: Page, tenant: string) {
   await nativeSignupPhase(page, "scope_check_started");
+  await expect(page.getByRole("region", { name: "Workspace overview", exact: true })).toBeVisible({
+    timeout: 90_000,
+  });
   const permissionResponse = await page.request.get("/api/v1/iam/me/permissions");
   await nativeSignupCheck(permissionResponse, "session_permissions");
   expect(permissionResponse.status()).toBe(200);

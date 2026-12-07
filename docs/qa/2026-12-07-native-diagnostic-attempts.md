@@ -1030,3 +1030,53 @@ still fails even if a later read succeeds. This is observation of whether
 initialization eventually completes, not a product retry, a weakened assertion
 or completed recovery. It distinguishes a pending initialization race from a
 persistent owner failure before changing production admission or UI behavior.
+
+## Delayed initialization proved; bounded readiness consumer
+
+Run [47784480147](https://github.com/tesserix/helivanta/actions/runs/47784480147)
+on3c862699 completed with the original two scope assertions still failing. Both
+lost-proof cases recorded workspace-context200 during the bounded observation,
+while neither reached `workspace_context_received` after the retained original
+assertion. The collector keeps the latest response for a stage, so the final200
+replaces its original503. The code only observes follow-up reads after503 and
+still asserts the original response. This proves eventual availability during
+that window; it does not establish completed signup/outlet recovery. All five
+other cases completed their owner/profile/outlet scopes, and both reviewer
+journeys plus licence race/restart passed. Cleanup remains incomplete. The
+allowlisted artifact is at `/private/tmp/helivanta-native-47784480147-evidence`.
+
+The current change adds bounded read-only workspace readiness to the existing
+SDK hook: only503 with exact `workspace_context_unavailable` is retried, up to
+six additional attempts, five seconds each, delays1/2/4/8/8/8 seconds. Every
+attempt retains the verified tenant/subject and account-transition cancellation.
+No authentication, MFA, provider proof, IAM role/grant or server initialization
+rule changes. Workforce remains the kind owner, anchored by its initial audited
+registration. Unknown kinds are not inferred from permissions or signup data.
+The organization access `ORG-*` separation and fail-closed principles are
+preserved; no open authority or clinical-policy decision is settled here.
+
+The dashboard has a named checking state and a verified workspace overview.
+Its business prompts/working-location controls mount only after a verified kind;
+shared account tools keep the existing canonical navigation/release/permission
+filter, including baseline security. Healthy background permission refresh must
+not unmount the business tree: tests caught a mount/refetch loop in the first
+loading-state implementation; the verified-kind gate fixes it. Tests also caught
+an over-broad account-card suppression, so the original shared-tool policy is
+preserved rather than a private list. The standard Panel component supplies the
+checking surface, as required by the existing UI lint rule.
+
+The native helper now waits for that real visible overview before making the
+original immediate IAM/workspace HTTP, tenant, subject and kind assertions. All
+of those assertions remain exact; no private receipt is recovered for the lost-
+proof cases. A URL change alone is no longer treated as completed UI readiness.
+
+The three new readiness regressions first failed against retry:false. Local
+verification then passed37 SDK/identity/permission cases,101 dashboard and
+workspace/appointment cases and64 shell cases. Additional cases cover bounded
+exhaustion,401/403/404 and unrelated503 refusal, mismatched200, old-tenant retry
+cancellation and background unavailable-kind withholding. API/Shell/E2E no-emit
+checks, scoped ESLint and the unchanged Staff inventory check passed (1405
+surfaces,1239 unclassified; no runtime acceptance inferred). Pure unit/component
+checks used isolated dependency links; no local app, browser, database, Go build
+or container runtime was started. The subsequent full hosted native run remains
+required before closing either lost-proof case or the external onboarding PR.

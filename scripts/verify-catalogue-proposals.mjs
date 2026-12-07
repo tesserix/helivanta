@@ -110,6 +110,7 @@ try {
   await page.getByRole("option", { name: "Manufacturer", exact: true }).click();
   await manufacturerMapping.getByText("Manufacturer", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Show retained rows", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Discard", exact: true }).click();
   await page.getByText("TEST private medicine row", { exact: true }).waitFor();
   await page.getByText("TEST source maker", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Review source proposal for row 2", exact: true }).click();

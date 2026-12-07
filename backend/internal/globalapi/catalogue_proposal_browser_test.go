@@ -21,6 +21,7 @@ import (
 	"github.com/tesserix/helivanta/internal/modules/iam"
 	"github.com/tesserix/helivanta/internal/modules/pharmacy"
 	pharmacycontract "github.com/tesserix/helivanta/internal/modules/pharmacy/contract"
+	"github.com/tesserix/helivanta/internal/modules/workforce"
 	"github.com/tesserix/helivanta/internal/platform"
 	"github.com/tesserix/helivanta/internal/release"
 	"github.com/tesserix/helivanta/internal/testinfra"
@@ -29,6 +30,7 @@ import (
 	"github.com/tesserix/helivanta/pkg/authn"
 	"github.com/tesserix/helivanta/pkg/authz"
 	"github.com/tesserix/helivanta/pkg/tenantdb"
+	"github.com/tesserix/onboarding-service/api/customercontract"
 	"gorm.io/gorm"
 )
 
@@ -50,7 +52,7 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 			tenants := map[string]string{"owner": testutil.TenantA, "reader": testutil.TenantA, "foreign": testutil.TenantB}
 			owner, db, _, _ := testutil.NewHarness(t, testutil.HarnessOptions{
 				Tokens: tenants, Perms: map[string][]authz.Permission{"owner": admin, "reader": {pharmacy.PermCatalogueRead}, "foreign": admin},
-				Verifier: authn.NewSessionVerifier(verifier), Modules: []platform.Module{iam.New(nil), testutil.CatalogueSourceModule(), pharmacy.New()},
+				Verifier: authn.NewSessionVerifier(verifier), Modules: []platform.Module{iam.New(nil), testutil.CatalogueSourceModule(), pharmacy.New(), workforce.New()},
 				Documents: files, PharmacyEvidenceEnabled: true, ReleasePolicy: policy,
 				ReleaseAdmission: func(method, path string) gin.HandlerFunc {
 					admission := policy.Admission(method, path)
@@ -66,7 +68,7 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 			owner.GET("/v1/workspace/release-capabilities", authn.Middleware(authn.NewSessionVerifier(verifier), revocationState{}), policy.Capabilities)
 			upstream := httptest.NewServer(owner)
 			t.Cleanup(upstream.Close)
-			gateway, err := New(Config{Development: true, Timeout: 10 * time.Second, Upstreams: map[string]string{"platform": upstream.URL, "pharmacy": upstream.URL}})
+			gateway, err := New(Config{Development: true, Timeout: 10 * time.Second, Upstreams: map[string]string{"platform": upstream.URL, "pharmacy": upstream.URL, "workforce": upstream.URL}})
 			require.NoError(t, err)
 			server := httptest.NewServer(gateway)
 			t.Cleanup(server.Close)
@@ -92,6 +94,15 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 			call("PUT", root, "application/json", []byte(`{"code":"TEST-MAIN","name":"TEST Proposal outlet","country_code":"IN","timezone":"Asia/Kolkata"}`), 200)
 			call("PUT", root+"/access/user-owner", "application/json", []byte(`{"level":"editor"}`), 200)
 			call("PUT", root+"/access/user-reader", "application/json", []byte(`{"level":"reader"}`), 200)
+			kind, resource := customercontract.Pharmacy, pharmacyID
+			if ownership == "hospital_owned" {
+				kind, resource = customercontract.Hospital, v7()
+			}
+			workspace := customercontract.Workspace{TenantID: testutil.TenantA, OrganizationID: "helivanta-" + testutil.TenantA, OwnerSubject: "user-owner", ResourceID: resource, Setup: customercontract.Setup{Name: "TEST Proposal workspace", Kind: kind, CountryCode: customercontract.India, StateCode: customercontract.Odisha}}
+			fixtureContext := tenantdb.WithActor(t.Context(), "synthetic-onboarding-fixture")
+			require.NoError(t, db.WithGuardedTenantCommand(fixtureContext, testutil.TenantA, time.Now().Add(time.Minute), func(*gorm.DB) error { return nil }, func(ctx context.Context) error {
+				return workforce.NewCustomerWorkspaceInitializer(platform.Deps{DB: db, PharmacyEmployers: pharmacy.New().PharmacyEmployers(db)})(ctx, workspace)
+			}))
 			source := []byte("Code,Label\n,TEST private medicine row\n")
 			batchRoot := root + "/catalogue/imports/" + batchID
 			call("PUT", batchRoot, "application/json", fmt.Appendf(nil, `{"file_id":%q,"filename":"TEST proposal.csv","content_type":"text/csv","size":%d,"sha256":"%x"}`, fileID, len(source), sha256.Sum256(source)), 201)
@@ -125,12 +136,12 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 			enforce.Store(true)
 			material, err := json.Marshal(map[string]any{"app_url": appURL, "gateway_url": server.URL, "tenant_id": testutil.TenantA, "pharmacy": pharmacyID, "outlet": outletID, "batch": batchID, "preview": previewID, "row": rows.Data[0].ID, "tokens": tokens, "ownership": ownership})
 			require.NoError(t, err)
-			workspace, err := filepath.Abs("../../..")
+			workspaceDir, err := filepath.Abs("../../..")
 			require.NoError(t, err)
 			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 			defer cancel()
-			command := exec.CommandContext(ctx, "node", filepath.Join(workspace, "scripts/verify-catalogue-proposals.mjs"))
-			command.Dir, command.Stdin = workspace, bytes.NewReader(material)
+			command := exec.CommandContext(ctx, "node", filepath.Join(workspaceDir, "scripts/verify-catalogue-proposals.mjs"))
+			command.Dir, command.Stdin = workspaceDir, bytes.NewReader(material)
 			output, err := command.CombinedOutput()
 			require.NoError(t, err, "built proposal acceptance: %s", output)
 			t.Log(string(output))

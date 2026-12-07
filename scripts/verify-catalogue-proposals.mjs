@@ -63,7 +63,9 @@ try {
   const pageURL = `${fixture.app_url}/pharmacy/catalogue-proposals?pharmacy=${fixture.pharmacy}&outlet=${fixture.outlet}`;
   await page.goto(pageURL);
   await page.getByRole('heading', { name: 'Catalogue proposals', exact: true }).waitFor();
+  if (fixture.ownership === 'hospital_owned') await page.getByRole('button', { name: 'Open menu', exact: true }).click();
   await page.getByRole('link', { name: 'Catalogue proposals', exact: true }).waitFor();
+  if (fixture.ownership === 'hospital_owned') await page.getByRole('button', { name: 'Close menu', exact: true }).click();
   await page.getByRole('button', { name: 'Inspect TEST proposal.csv', exact: true }).click();
   await page.getByRole('button', { name: 'Inspect preview', exact: true }).click();
   await page.getByText('TEST private medicine row', { exact: true }).waitFor();

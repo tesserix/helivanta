@@ -41,10 +41,10 @@ Before main delivery, finish the following within the original requirements:
   regressions pass; original strict-input failures were observed in run47801009067.
 - Complete real Global API, multi-page history and mapping/source/current-duty
   cutoffs; retain all existing audit/replay/version/race/seal checks.
-- Re-review the final Staff source inventory. Its current check refuses changed
-  `backend/internal/modules/pharmacy/module.go` source basis (0087 registration),
-  first reported on the existing purchase-tax surface. This is unresolved source
-  inventory evidence, not a runtime authority failure; do not bypass the check.
+- Repeat final source-inventory parity after actual hosted contract artifacts.
+  The two changed module.go pins and four new surfaces are now source-reviewed;
+  inventory/check passes with1409 surfaces and1239 unclassified. Review grants no
+  operating authority or runtime acceptance.
 - Apply the final actual hosted contract references and run focused acceptance on
   the integrated UI/server slice. Migration0087 has no production approval.
 

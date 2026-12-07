@@ -156,7 +156,7 @@ jobs:
           pnpm --filter @helivanta/api format:check
           pnpm --filter @helivanta/api type-check
   catalogue-import-lint:
-    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner'
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner' || inputs.target == 'catalogue-import-selection-owner'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -362,6 +362,9 @@ jobs:
       - name: Preserve existing pharmacy operating and hospital seals
         working-directory: backend
         run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^Test(StocktakeHospitalAuthorityIntegrityRejectsDrift|ReorderScopeReplayConcurrencyAndHistory)$'
+      - name: Owner architecture and registered collection boundaries
+        working-directory: backend
+        run: go test -count=1 ./internal/archtest
       - name: Retain generated candidate contract references
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

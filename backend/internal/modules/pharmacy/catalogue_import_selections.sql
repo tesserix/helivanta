@@ -51,7 +51,8 @@ CREATE TABLE pharmacy_catalogue_import_selections (
   AND (snapshot->'input'->>'formulation_version_id')::uuid<>'00000000-0000-0000-0000-000000000000'::uuid
   AND snapshot->'source'->>'version_id'=snapshot->'input'->>'version_id'
   AND snapshot->'source'->>'formulation_version_id'=snapshot->'input'->>'formulation_version_id'
-  AND octet_length(btrim(snapshot->'input'->>'reason')) BETWEEN 5 AND 300
+  AND char_length(btrim(snapshot->'input'->>'reason'))>=5
+  AND octet_length(btrim(snapshot->'input'->>'reason'))<=300
   AND snapshot->'input'->>'reason' !~ '[[:cntrl:]]'
   AND (snapshot->'input')-ARRAY['preview_version','expected_version','version_id','formulation_version_id','reason']='{}'::jsonb
   AND snapshot-ARRAY['id','tenant_id','outlet_id','batch_id','preview_id','row_id','actor_subject','version','row_sha256','upload_sha256','state','input','source','created_at']='{}'::jsonb,false))

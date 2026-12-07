@@ -171,3 +171,30 @@ func TestCatalogueImportSelectionNewPreviewBlocksNewWritesAndPreservesOriginal(t
 		require.JSONEq(t, first.Body.String(), original.Body.String())
 	}
 }
+
+func TestCatalogueImportSelectionReadRecoverySurvivesEditorLossAndStopsAtReadRevocation(t *testing.T) {
+	sc := newCatalogueSelectionScenario(t)
+	s := sc.sourceScenario
+	path := sc.root + "/" + uuid.Must(uuid.NewV7()).String()
+	created := do(s.r, "PUT", path, "editor", sc.input)
+	require.Equal(t, 201, created.Code, created.Body.String())
+	grantCatalogue(t, s.r, "user-editor", "reader")
+	recovered := do(s.r, "GET", path, "editor", "")
+	require.Equal(t, 200, recovered.Code, recovered.Body.String())
+	require.JSONEq(t, created.Body.String(), recovered.Body.String())
+	for _, route := range []string{path, sc.root + "/latest", sc.root + "?limit=2"} {
+		got := do(s.r, "GET", route, "editor", "")
+		require.Equal(t, 200, got.Code, got.Body.String())
+	}
+	for _, route := range []string{path, sc.root + "/" + uuid.Must(uuid.NewV7()).String()} {
+		got := do(s.r, "PUT", route, "editor", sc.input)
+		require.Equal(t, 404, got.Code, got.Body.String())
+	}
+	revoked := do(s.r, "DELETE", "/v1/pharmacy/pharmacies/"+pharmaOrganization+"/outlets/"+pharmaOutlet+"/access/user-editor", "editor", "")
+	require.Equal(t, 200, revoked.Code, revoked.Body.String())
+	for _, route := range []string{path, sc.root + "/latest", sc.root + "?limit=2"} {
+		got := do(s.r, "GET", route, "editor", "")
+		require.Equal(t, 404, got.Code, got.Body.String())
+		require.NotContains(t, got.Body.String(), sc.product.BrandName)
+	}
+}

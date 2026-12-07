@@ -13,6 +13,7 @@ import (
 
 	"github.com/tesserix/helivanta/internal/modules/drugmaster" //nolint:depguard // real canonical source publication under test
 	"github.com/tesserix/helivanta/internal/modules/pharmacy"   //nolint:depguard // own owner contract under test
+	"github.com/tesserix/helivanta/internal/platform"
 	"github.com/tesserix/helivanta/internal/testinfra"
 	"github.com/tesserix/helivanta/pkg/stockproduct"
 	"github.com/tesserix/helivanta/pkg/tenantdb"
@@ -49,7 +50,12 @@ type catalogueSelectionScenario struct {
 
 func newCatalogueSelectionScenario(t *testing.T) catalogueSelectionScenario {
 	t.Helper()
-	s := newCatalogueSourceScenarioWithResolver(t, nil, drugmaster.New(), pharmacy.New())
+	return newCatalogueSelectionScenarioWithModules(t, drugmaster.New(), pharmacy.New())
+}
+
+func newCatalogueSelectionScenarioWithModules(t *testing.T, modules ...platform.Module) catalogueSelectionScenario {
+	t.Helper()
+	s := newCatalogueSourceScenarioWithResolver(t, nil, modules...)
 	status, err := s.processor(t, "stream: OK\x00").Process(t.Context(), s.input)
 	require.NoError(t, err)
 	require.Equal(t, "available", status)

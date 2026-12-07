@@ -263,3 +263,37 @@ Global API acceptance, final owner/HTTP checks, populated upgrade and current-du
 mapping/publication cutoffs, actual contract artifacts and Staff source inventory
 review remain before main delivery.0087 has no production migration approval.
 The full importer, licensed-source rights and qualified acceptance remain open.
+
+## Routed owner acceptance and database reason regression
+
+[47802577780](https://github.com/tesserix/helivanta/actions/runs/47802577780)
+on2541132b passed strict input, real owner race/audit/immutable/preview/source
+recovery checks, Unicode HTTP boundaries and the prior Reorder/eight hospital-seal
+cases. [47802583741](https://github.com/tesserix/helivanta/actions/runs/47802583741)
+on the same revision passed206 SDK/account tests,53 browser/controller/preview
+tests, generator checks, API/Shell no-emit checks and scoped ESLint. Actual logs
+were inspected; caches restored. Main's native acceptance record is integrated
+at9cf5b18a without changing those UI/server bytes.
+
+The new real Global API acceptance passed in
+[47803240616](https://github.com/tesserix/helivanta/actions/runs/47803240616)
+ondca8167d: expected-account refusal before effect, original proposal/read/replay,
+foreign actor/tenant denial, three private revisions across two cursor pages,
+malformed cursor refusal and original recovery after canonical source withdrawal.
+The same run failed the new real SQL Unicode regression as intended: an insert
+with a complete five-emoji reason passed its control transaction, while three
+emojis incorrectly passed the minimum byte check. The candidate0087 constraint
+now requires five characters and at most300 UTF-8 bytes.0087 remains unapplied
+in production; no previously released migration was rewritten.
+
+The two existing reviewed module.go pins were rechecked: that file only embeds
+the new SQL and appends0087, leaving Routes, Permissions and their authority
+unchanged. Four new proposal/read/history surfaces received explicit source
+review against actual handler/transaction/RLS/publication guards, with runtime
+and production obligations retained. Generated inventory/check now pass with
+1409 surfaces and1239 unclassified;15 inventory tests pass. This source review
+does not grant operating duty or licensed/qualified review authority.
+
+The next hosted revision also adds actual populated predecessor-to0087 upgrade,
+editor-loss/read-revocation recovery and mapping-retirement admission checks,
+plus scoped owner lint and architecture checks. Those are not yet accepted.

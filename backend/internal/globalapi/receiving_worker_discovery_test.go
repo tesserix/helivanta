@@ -86,7 +86,25 @@ func TestReceivingWorkerDiscoversOnlyCurrentNamedOutletsWithoutStockEffects(t *t
 		require.Zero(t, n, "duty setup and discovery do not move stock")
 		return nil
 	})
+	siblingScope := f
+	siblingScope.outlet = f.sibling
+	siblingScope.ownerOutletTx(t, func(tx *gorm.DB) error {
+		var n int64
+		if err := tx.Table("pharmacy_stock_movements").Count(&n).Error; err != nil {
+			return err
+		}
+		require.Zero(t, n, "choosing either named outlet has no stock effect")
+		return nil
+	})
 	require.Empty(t, f.audits(t), "directory reads do not execute stock operations")
+	require.NoError(t, f.db.WithTenant(tenantdb.WithActor(t.Context(), "user-owner"), testutil.TenantA, func(tx *gorm.DB) error {
+		var n int64
+		if err := tx.Raw(`SELECT count(*) FROM audit_events WHERE tenant_id=? AND actor_subject='user-receiver' AND action='iam.operating.location_read' AND resource_id IN ?`, testutil.TenantA, []string{firstDuty, secondDuty}).Scan(&n).Error; err != nil {
+			return err
+		}
+		require.EqualValues(t, 2, n, "both named disclosures are audited against the exact duty")
+		return nil
+	}))
 }
 
 func TestReceivingWorkerRechecksCurrentStaffGraphAndRevocation(t *testing.T) {

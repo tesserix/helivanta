@@ -1220,6 +1220,7 @@ var routeCapabilities = map[string]string{"POST /v1/workforce/hospitals/:hospita
 	"GET /v1/pharmacy/pharmacies/:pharmacy/operating-locations/:outlet/stocktakes/:stocktake":                                                        "baseline",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/operating-locations/:outlet/stocktakes/:stocktake/register.csv":                                           "pharmacy_stocktake",
 	"PUT /v1/pharmacy/pharmacies/:pharmacy/operating-locations/:outlet/stocktakes/:stocktake/cancellations/:command":                                 "baseline",
+	"GET /v1/iam/me/pharmacy-receiving-locations":                                                                                                    "unreleased",
 	"GET /v1/iam/me/pharmacy-stocktake-locations":                                                                                                    "baseline",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/operating-locations/:outlet/stocktakes/product-choices":                                                   "pharmacy_stocktake",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/operating-locations/:outlet/stocktakes/quarantine-choices":                                                "pharmacy_stocktake",

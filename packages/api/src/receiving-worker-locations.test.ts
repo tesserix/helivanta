@@ -14,7 +14,7 @@ const choice: OperatingDutyLocationChoice = {
   time_zone: "Asia/Kolkata",
   country_code: "IN",
   template_key: "pharmacy.inventory_receiver.v1",
-  template_label: "Outlet inventory receiver",
+  template_label: "Outlet receiving and stock history",
   assigned_permissions: [
     "pharmacy.stock.read",
     "pharmacy.stock.receive",
@@ -55,7 +55,7 @@ it("retains empty-page continuation and names separate assigned receiving outlet
     ...choice,
     duty_id: "019a55c0-1111-7111-8111-111111111115",
     template_key: "pharmacy.inventory_receiver.v1",
-    template_label: "Outlet inventory receiver",
+    template_label: "Outlet receiving and stock history",
     assigned_permissions: choice.assigned_permissions,
     location_id: "019a55c0-1111-7111-8111-111111111116",
   };

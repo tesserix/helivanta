@@ -2,6 +2,7 @@
 
 import { usePermissions, useReleaseCapabilities, useWorkspaceContext } from "@helivanta/api";
 import { PanelLink, RequestFailure, visibleZones, type Zone, type ZoneHue } from "@helivanta/ui";
+import { ReceivingWorkShortcut } from "@/components/pharmacy/receiving-work-shortcut";
 import { StocktakeWorkShortcut } from "@/components/pharmacy/stocktake-work-shortcut";
 import { BusinessProfilePrompt } from "@/components/organization/business-profile-prompt";
 import { OperationalDashboard } from "@/components/dashboard/operational-dashboard";
@@ -98,6 +99,7 @@ export default function Dashboard() {
       )}
       <BusinessProfilePrompt />
       <StocktakeWorkShortcut />
+      <ReceivingWorkShortcut />
       <div className="mb-6 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
         <h2 className="text-sm font-semibold text-muted-foreground">Jump into a department</h2>
         <p className="text-xs text-muted-foreground">Manage your team and available departments.</p>

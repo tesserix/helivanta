@@ -6134,6 +6134,11 @@
     },
     {
       "method": "GET",
+      "path": "/v1/iam/me/pharmacy-receiving-locations",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
       "path": "/v1/iam/me/pharmacy-stocktake-locations",
       "capability": "baseline"
     },
@@ -7145,6 +7150,10 @@
       "capability": "supplier_collaboration"
     },
     {
+      "path": "/pharmacy/working-receiving",
+      "capability": "unreleased"
+    },
+    {
       "path": "/pharmacy/working-stocktakes",
       "capability": "pharmacy_setup"
     },
@@ -7420,6 +7429,10 @@
     },
     {
       "key": "pharmacy.catalogue_mapping_revision",
+      "capability": "unreleased"
+    },
+    {
+      "key": "pharmacy.receiving_locations",
       "capability": "unreleased"
     }
   ],

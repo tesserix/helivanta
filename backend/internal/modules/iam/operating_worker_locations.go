@@ -24,23 +24,40 @@ import (
 
 const stocktakeWorkerRead authz.Permission = "pharmacy.stocktake.read"
 
-type stocktakeWorkerLocationRow struct {
+type operatingWorkerLocationRow struct {
 	ID          uuid.UUID
 	CreatedAt   time.Time
 	TemplateKey string
 	Document    json.RawMessage
 	Deadline    time.Time                   `gorm:"-"`
-	Choice      StocktakeDutyLocationChoice `gorm:"-"`
+	Choice      OperatingDutyLocationChoice `gorm:"-"`
 }
 
-func (r stocktakeWorkerLocationRow) MarshalJSON() ([]byte, error)    { return json.Marshal(r.Choice) }
-func (r stocktakeWorkerLocationRow) PageKey() (time.Time, uuid.UUID) { return r.CreatedAt, r.ID }
+func (r operatingWorkerLocationRow) MarshalJSON() ([]byte, error)    { return json.Marshal(r.Choice) }
+func (r operatingWorkerLocationRow) PageKey() (time.Time, uuid.UUID) { return r.CreatedAt, r.ID }
 
-func registerStocktakeWorkerLocationRoutes(r *platform.Router, h *operatingHandlers) {
-	platform.SealedFilteredListRoute(r, "/me/pharmacy-stocktake-locations", authz.Public, 20, h.scanStocktakeWorkerLocations, h.filterStocktakeWorkerLocations)
+func registerWorkerLocationRoutes(r *platform.Router, h *operatingHandlers) {
+	stocktakeTemplates := []string{"pharmacy.stocktake_reader.v1", "pharmacy.stocktake_counter.v1", "pharmacy.stocktake_reviewer.v1"}
+	platform.SealedFilteredListRoute(r, "/me/pharmacy-stocktake-locations", authz.Public, 20,
+		func(c *gin.Context, page pagination.Params) ([]operatingWorkerLocationRow, error) {
+			return h.scanOperatingWorkerLocations(c, page, stocktakeWorkerRead, stocktakeTemplates)
+		},
+		func(c *gin.Context, rows []operatingWorkerLocationRow) ([]operatingWorkerLocationRow, error) {
+			return h.filterOperatingWorkerLocations(c, rows, stocktakeWorkerRead, stocktakeTemplates)
+		},
+	)
+	receivingTemplates := []string{"pharmacy.inventory_receiver.v1"}
+	platform.SealedFilteredListRoute(r, "/me/pharmacy-receiving-locations", authz.Public, 20,
+		func(c *gin.Context, page pagination.Params) ([]operatingWorkerLocationRow, error) {
+			return h.scanOperatingWorkerLocations(c, page, "pharmacy.stock.read", receivingTemplates)
+		},
+		func(c *gin.Context, rows []operatingWorkerLocationRow) ([]operatingWorkerLocationRow, error) {
+			return h.filterOperatingWorkerLocations(c, rows, "pharmacy.stock.read", receivingTemplates)
+		},
+	)
 }
 
-func stocktakeWorkerQuery(c *gin.Context) bool {
+func operatingWorkerQuery(c *gin.Context) bool {
 	values, err := url.ParseQuery(c.Request.URL.RawQuery)
 	if err != nil || c.Request.URL.ForceQuery && c.Request.URL.RawQuery == "" || c.Request.ContentLength != 0 || len(c.Request.TransferEncoding) != 0 {
 		return false
@@ -53,7 +70,7 @@ func stocktakeWorkerQuery(c *gin.Context) bool {
 	return true
 }
 
-func (h *operatingHandlers) scanStocktakeWorkerLocations(c *gin.Context, page pagination.Params) ([]stocktakeWorkerLocationRow, error) {
+func (h *operatingHandlers) scanOperatingWorkerLocations(c *gin.Context, page pagination.Params, read authz.Permission, templates []string) ([]operatingWorkerLocationRow, error) {
 	c.Header("Cache-Control", "private, no-store")
 	if !authn.Refresh(c) {
 		return nil, nil
@@ -68,7 +85,7 @@ func (h *operatingHandlers) scanStocktakeWorkerLocations(c *gin.Context, page pa
 		respond.Error(c, 409, "session_changed", "Your signed-in account changed. Reload before choosing a working location.")
 		return nil, nil
 	}
-	if !stocktakeWorkerQuery(c) {
+	if !operatingWorkerQuery(c) {
 		respond.Error(c, 400, "invalid_request", "Choose one current-duty location page.")
 		return nil, nil
 	}
@@ -82,7 +99,7 @@ func (h *operatingHandlers) scanStocktakeWorkerLocations(c *gin.Context, page pa
 	}
 	ctx, cancel := context.WithDeadline(tenantdb.WithActor(c.Request.Context(), p.Subject), deadline)
 	defer cancel()
-	rows := []stocktakeWorkerLocationRow{}
+	rows := []operatingWorkerLocationRow{}
 	err := h.db.WithTenant(ctx, p.TenantID, func(tx *gorm.DB) error {
 		if err := tx.Exec(`SELECT set_config('app.iam_operating_access','authorized',true)`).Error; err != nil {
 			return err
@@ -91,9 +108,9 @@ func (h *operatingHandlers) scanStocktakeWorkerLocations(c *gin.Context, page pa
 JOIN iam_operating_snapshots s ON(s.tenant_id,s.duty_id,s.version,s.authority_epoch)=(d.tenant_id,d.id,d.version-1,d.authority_epoch)
 JOIN iam_operating_projection_acks k ON(k.tenant_id,k.duty_id,k.version,k.authority_epoch)=(s.tenant_id,s.duty_id,s.version,s.authority_epoch)
 WHERE d.tenant_id=? AND d.subject=? AND d.employer_kind='pharmacy' AND d.status='active'
-AND d.template_key IN('pharmacy.stocktake_reader.v1','pharmacy.stocktake_counter.v1','pharmacy.stocktake_reviewer.v1')
-AND jsonb_exists(s.document->'Permissions','pharmacy.stocktake.read')`
-		args := []any{p.TenantID, p.Subject}
+AND d.template_key IN ?
+AND jsonb_exists(s.document->'Permissions',?)`
+		args := []any{p.TenantID, p.Subject, templates, string(read)}
 		if page.After != nil {
 			query += ` AND(d.created_at,d.id)>(?,?)`
 			args = append(args, page.After.CreatedAt, page.After.ID)
@@ -112,12 +129,12 @@ AND jsonb_exists(s.document->'Permissions','pharmacy.stocktake.read')`
 	return rows, nil
 }
 
-func (h *operatingHandlers) filterStocktakeWorkerLocations(c *gin.Context, candidates []stocktakeWorkerLocationRow) ([]stocktakeWorkerLocationRow, error) {
+func (h *operatingHandlers) filterOperatingWorkerLocations(c *gin.Context, candidates []operatingWorkerLocationRow, read authz.Permission, templates []string) ([]operatingWorkerLocationRow, error) {
 	p, _, ok := authn.TenantPrincipal(c)
 	if !ok {
 		return nil, nil
 	}
-	rows := make([]stocktakeWorkerLocationRow, 0, len(candidates))
+	rows := make([]operatingWorkerLocationRow, 0, len(candidates))
 	if len(candidates) == 0 {
 		return rows, nil
 	}
@@ -126,7 +143,7 @@ func (h *operatingHandlers) filterStocktakeWorkerLocations(c *gin.Context, candi
 	for _, candidate := range candidates {
 		var snapshot authz.OperatingAssignment
 		template, known := operatingTemplate(candidate.TemplateKey, "pharmacy")
-		if err := json.Unmarshal(candidate.Document, &snapshot); err != nil || !known || snapshot.ID != candidate.ID.String() || snapshot.TenantID != p.TenantID || snapshot.Subject != p.Subject || snapshot.EmployerKind != "pharmacy" {
+		if err := json.Unmarshal(candidate.Document, &snapshot); err != nil || !known || !slices.Contains(templates, candidate.TemplateKey) || !slices.Contains(template.Permissions, string(read)) || snapshot.ID != candidate.ID.String() || snapshot.TenantID != p.TenantID || snapshot.Subject != p.Subject || snapshot.EmployerKind != "pharmacy" {
 			operatingError(c, authz.ErrScopedAuthorizationUnavailable)
 			return nil, nil
 		}
@@ -147,9 +164,9 @@ func (h *operatingHandlers) filterStocktakeWorkerLocations(c *gin.Context, candi
 		scope := authz.OperatingLocationScope{TenantID: p.TenantID, EmployerKind: "pharmacy", EmployerID: employer, LocationID: location}
 		calls := 0
 		var callbackErr error
-		err := h.operating.WithOperatingScope(ctx, authz.OperatingScopeRequest{Principal: p, EmployerKind: "pharmacy", EmployerID: employer, LocationID: location, Permission: stocktakeWorkerRead, DutyID: candidate.ID}, func(sourceCtx context.Context, grant authz.OperatingScopeGrant) error {
+		err := h.operating.WithOperatingScope(ctx, authz.OperatingScopeRequest{Principal: p, EmployerKind: "pharmacy", EmployerID: employer, LocationID: location, Permission: read, DutyID: candidate.ID}, func(sourceCtx context.Context, grant authz.OperatingScopeGrant) error {
 			calls++
-			if calls != 1 || grant.Scope != scope || grant.Permission != stocktakeWorkerRead || grant.DutyID != candidate.ID || grant.SnapshotVersion != snapshot.Version || grant.AuthorityEpoch != snapshot.ScopeEpoch || grant.Identity != snapshot.Identity {
+			if calls != 1 || grant.Scope != scope || grant.Permission != read || grant.DutyID != candidate.ID || grant.SnapshotVersion != snapshot.Version || grant.AuthorityEpoch != snapshot.ScopeEpoch || grant.Identity != snapshot.Identity {
 				callbackErr = authz.ErrScopedAuthorizationUnavailable
 				return callbackErr
 			}
@@ -158,7 +175,7 @@ func (h *operatingHandlers) filterStocktakeWorkerLocations(c *gin.Context, candi
 				callbackErr = err
 				return err
 			}
-			if ref.Scope != scope || ref.EmployerVersion != snapshot.SourceVersion || ref.LocationVersion != snapshot.LocationVersion || ref.Country != "IN" || !stocktakeWorkerText(ref.EmployerName, 200) || !stocktakeWorkerText(ref.LocationName, 200) || !stocktakeWorkerText(ref.LocationCode, 40) || !stocktakeWorkerText(ref.TimeZone, 100) {
+			if ref.Scope != scope || ref.EmployerVersion != snapshot.SourceVersion || ref.LocationVersion != snapshot.LocationVersion || ref.Country != "IN" || !operatingWorkerText(ref.EmployerName, 200) || !operatingWorkerText(ref.LocationName, 200) || !operatingWorkerText(ref.LocationCode, 40) || !operatingWorkerText(ref.TimeZone, 100) {
 				callbackErr = authz.ErrScopedAuthorizationUnavailable
 				return callbackErr
 			}
@@ -177,7 +194,7 @@ func (h *operatingHandlers) filterStocktakeWorkerLocations(c *gin.Context, candi
 			if callbackErr != nil {
 				return callbackErr
 			}
-			candidate.Choice = StocktakeDutyLocationChoice{OwnerTenantID: owner, DutyID: candidate.ID, EmployerID: employer, LocationID: location, EmployerName: ref.EmployerName, LocationName: ref.LocationName, LocationCode: ref.LocationCode, TimeZone: ref.TimeZone, CountryCode: ref.Country, TemplateKey: template.Key, TemplateLabel: template.Label, AssignedPermissions: assigned, SnapshotVersion: grant.SnapshotVersion, AuthorityEpoch: grant.AuthorityEpoch, ExpiresAt: snapshot.ExpiresAt}
+			candidate.Choice = OperatingDutyLocationChoice{OwnerTenantID: owner, DutyID: candidate.ID, EmployerID: employer, LocationID: location, EmployerName: ref.EmployerName, LocationName: ref.LocationName, LocationCode: ref.LocationCode, TimeZone: ref.TimeZone, CountryCode: ref.Country, TemplateKey: template.Key, TemplateLabel: template.Label, AssignedPermissions: assigned, SnapshotVersion: grant.SnapshotVersion, AuthorityEpoch: grant.AuthorityEpoch, ExpiresAt: snapshot.ExpiresAt}
 			return nil
 		})
 		if callbackErr != nil {
@@ -202,6 +219,6 @@ func (h *operatingHandlers) filterStocktakeWorkerLocations(c *gin.Context, candi
 	return rows, nil
 }
 
-func stocktakeWorkerText(value string, max int) bool {
+func operatingWorkerText(value string, max int) bool {
 	return utf8.ValidString(value) && strings.TrimSpace(value) != "" && !strings.ContainsRune(value, '\x00') && utf8.RuneCountInString(value) <= max
 }

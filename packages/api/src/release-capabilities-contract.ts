@@ -285,6 +285,7 @@ export const releasePages = [
   { path: "/workforce/supplier-staff", capability: "supplier_collaboration" },
   { path: "/recover-password", capability: "baseline" },
   { path: "/workforce/shared-shipments", capability: "supplier_collaboration" },
+  { path: "/pharmacy/working-receiving", capability: "unreleased" },
   { path: "/pharmacy/working-stocktakes", capability: "pharmacy_setup" },
   { path: "/pharmacy/low-stock", capability: "pharmacy_low_stock" },
   { path: "/pharmacy/ward-indents", capability: "pharmacy_ward_indents" },
@@ -362,6 +363,7 @@ export const releasePanels = [
   { key: "pharmacy.catalogue_mapping_library", capability: "unreleased" },
   { key: "pharmacy.catalogue_mapping_history", capability: "unreleased" },
   { key: "pharmacy.catalogue_mapping_revision", capability: "unreleased" },
+  { key: "pharmacy.receiving_locations", capability: "unreleased" },
 ] as const;
 const identifier = z
   .string()

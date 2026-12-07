@@ -1,0 +1,55 @@
+# Receiving worker discovery candidate
+
+Related: #2011 RET01-21. See the
+[specification](../superpowers/specs/2026-12-07-receiving-worker-discovery.md).
+Domains 01/02 and full native worker acceptance remain incomplete.
+
+## Test-first evidence
+
+- SDK missing export: `/private/tmp/receiving-directory-sdk-red.log`.
+  The receiving reader plus existing stocktake reader subsequently passed 34 tests.
+- Missing UI/shortcut modules:
+  `/private/tmp/receiving-directory-ui-red.log` and
+  `/private/tmp/receiving-shortcut-red.log`.
+- Missing canonical page/panel enforcement:
+  `/private/tmp/receiving-directory-panel-red.log`: one intended failure, five
+  existing directory tests passed. Adding the actual availability gates yields ten
+  passing new directory/shortcut tests, including unavailable release suppression.
+- Real owner route RED on `063ceff4`:
+  [47768146500](https://github.com/tesserix/helivanta/actions/runs/47768146500).
+  All four new `TestReceivingWorker*` cases reached the absent route and failed
+  their required response (actual 404). Existing stocktake current-duty discovery
+  remained passing. Logs: `/private/tmp/receiving-directory-owner-red.log`.
+  This is a test candidate branch, not a release.
+
+## Local checks actually run
+
+Node/Vitest/jsdom and no-emit validation only, without local applications,
+containers or Go builds/tests:
+
+- API scoped Vitest: receiving directory, stocktake directory, receiving owner SDK,
+  operating assignments and release capabilities: 60 passing tests.
+- Shell scoped Vitest: receiving directory/shortcut, stocktake directory/shortcut,
+  receiving duty and dashboard release/navigation: 48 passing tests before the
+  additional panel-lock case; new directory/shortcut cases now 10 passing tests.
+- `pnpm --filter @helivanta/api type-check` and shell `type-check` passed before the
+  explicit panel-gate addition; repeat for the final candidate in hosted CI.
+- Scoped ESLint, Prettier, `git diff --check`, operating-assignment generator check,
+  and release manifest tests (three cases) passed at their recorded stage.
+- The release generator correctly refused verification while the registered API
+  inventory lacked the new route. Regenerate through hosted `contractdocs`,
+  retrieve the artifact and commit the resulting inventory before claiming the
+  canonical route references current. Do not hand-edit generated references.
+
+## Pending evidence
+
+The functional owner implementation generalizes the existing bounded/audited
+current-duty directory with fixed task templates and permissions, without new
+schema migrations or grant vocabulary. Focused hosted owner, stocktake,
+receiving-effect, architecture, schema, SDK/UI and static checks are required on
+the exact final candidate. Record results and logs here when inspected.
+
+The API, page and nested directory panel remain canonically `unreleased`.
+Synthetic component fixtures exercise UI behavior only. Full personal worker
+re-login and two-outlet native receipt/recovery acceptance is still pending, as
+are the other Domain 01/02 and licensed drug-source/qualified reviewer gates.

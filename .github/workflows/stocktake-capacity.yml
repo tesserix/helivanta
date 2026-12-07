@@ -42,6 +42,10 @@ on:
       - "apps/shell/app/(workspace)/pharmacy/working-stocktakes/**"
       - "packages/api/src/pharmacy-stocktake*"
       - "packages/api/src/stocktake-worker-locations*"
+      - "packages/api/src/receiving-worker-locations*"
+      - "apps/shell/components/pharmacy/receiving-work*"
+      - "apps/shell/app/(workspace)/pharmacy/working-receiving/**"
+      - "backend/internal/globalapi/receiving_worker_discovery_test.go"
       - "packages/api/src/hospital-stocktake-locations*"
       - "contracts/operating-assignments.json"
       - "contracts/release-capabilities.json"
@@ -323,21 +327,56 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
-      - name: Receiving and stocktake current-duty discovery through Global API
-        working-directory: backend
-        run: go test -race -v -count=1 -timeout=10m ./internal/globalapi -run '^(TestReceivingWorker|TestStocktakeReviewedReads)'
-      - name: Current receiving effects and authority regression
-        working-directory: backend
-        run: go test -race -v -count=1 -timeout=10m ./internal/globalapi -run '^TestIndependentPharmacyReceiver'
-      - name: Registered contract and bounded collection checks
+      - name: Regenerate registered receiving contracts
         working-directory: backend
         run: |
           go run ./cmd/contractdocs
           go run ./cmd/contractdocs -check
-          go test -count=1 ./internal/archtest -run '^(TestEveryCollectionGETIsPaginated|TestDeclaredPermissionsMatchTheApprovedMatrix)$'
       - name: Export generated contract references
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: receiving-worker-contract-references
           path: docs/api/reference
           retention-days: 7
+      - name: Receiving and stocktake current-duty discovery through Global API
+        working-directory: backend
+        run: go test -race -v -count=1 -timeout=10m ./internal/globalapi -run '^(TestReceivingWorker|TestStocktakeReviewedReads)'
+      - name: Current receiving effects and authority regression
+        working-directory: backend
+        run: go test -race -v -count=1 -timeout=10m ./internal/globalapi -run '^TestIndependentPharmacyReceiver'
+      - name: Bounded collection and permission registration
+        working-directory: backend
+        run: go test -count=1 ./internal/archtest -run '^(TestEveryCollectionGETIsPaginated|TestDeclaredPermissionsMatchTheApprovedMatrix)$'
+
+  receiving-worker-web:
+    if: github.event_name == 'pull_request' || inputs.suite == 'receiving-worker'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Account-bound directory and stocktake wire compatibility
+        run: pnpm --filter @helivanta/api exec vitest run src/receiving-worker-locations.test.ts src/stocktake-worker-locations.test.ts src/pharmacy-receiving.test.ts src/release-capabilities.test.ts
+      - name: Named receiving choices, stale authority and dashboard release gating
+        run: pnpm --filter @helivanta/shell exec vitest run components/pharmacy/receiving-worker-workspace.test.tsx components/pharmacy/receiving-work-shortcut.test.tsx components/pharmacy/stocktake-worker-workspace.test.tsx components/pharmacy/stocktake-work-shortcut.test.tsx components/pharmacy/receiver-duty.test.tsx 'app/(workspace)/dashboard/page.release.test.tsx' 'app/(workspace)/dashboard/page.test.tsx'
+      - name: Regenerate references for the exact candidate registry
+        working-directory: backend
+        run: go run ./cmd/contractdocs
+      - name: Canonical schemas, no-emit types and scoped lint
+        run: |
+          pnpm --filter @helivanta/api type-check
+          pnpm --filter @helivanta/shell type-check
+          pnpm --filter @helivanta/api exec eslint src/operating-worker-locations.ts src/stocktake-worker-locations.ts src/receiving-worker-locations.ts src/receiving-worker-locations.test.ts
+          pnpm --filter @helivanta/shell exec eslint components/pharmacy/receiving-worker-workspace.tsx components/pharmacy/receiving-worker-workspace.test.tsx components/pharmacy/receiving-work-shortcut.tsx components/pharmacy/receiving-work-shortcut.test.tsx test/receiving-worker.ts 'app/(workspace)/pharmacy/working-receiving/page.tsx' 'app/(workspace)/dashboard/page.tsx'
+          node scripts/generate-operating-assignments.mjs --check
+          node scripts/generate-release-capabilities.mjs --check
+          node --test scripts/release-capabilities.test.mjs

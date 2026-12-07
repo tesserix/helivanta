@@ -54,8 +54,7 @@ inventory remains1412 surfaces/1241 unclassified; this grants no new staff autho
 Final exactbcb6b926 [owner47842949715](https://github.com/tesserix/helivanta/actions/runs/47842949715)
 passed its owner, SDK contract and scoped lint jobs. The overall run failed only
 because the changed SQL constraint updated migration0088's generated digest;
-the exact hosted `contractdocs` artifact was copied byte-for-byte. A documentation-
-only recheck remains pending. The owner job covers real Postgres/GCS/scanner owner persistence, identical command
+the exact hosted `contractdocs` artifact was copied byte-for-byte. Documentation-only recheck47844207373 passed on7389446a. The owner job covers real Postgres/GCS/scanner owner persistence, identical command
 and next-version races, immutable replay after later previews, audit refusal and
 rollback, tenant/actor/outlet hiding, forced SQL isolation/immutability and forged
 parent/count/hash/state rejection. Its valid SQL control must insert before a

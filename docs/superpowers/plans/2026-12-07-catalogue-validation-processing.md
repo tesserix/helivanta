@@ -1,0 +1,113 @@
+# Resumable all-row processing
+
+Continuation of the [validation design](../specs/2026-12-07-catalogue-validation.md)
+and the complete Domain02 #619/#2012 workflow. Prepared manifests are implemented;
+processing below is not implemented yet. Do not substitute identity results for
+commercial/unit validation, classification, qualified review, sign-off or commit.
+
+## Verified prerequisite
+
+Drug Master's `CatalogueSnapshotSource.WithCatalogueSnapshot` accepts0–100 searches
+and holds the publication lock on one retained app-role source frame through its
+consumer callback. Zero queries obtains a source stamp. No published feed is
+unavailable, not an empty successful catalogue. Nested current-product guards use
+the callback context and reuse that source connection; the consumer's own commit
+remains a separate ordinary tenant transaction and needs its own pool capacity.
+
+Source stamp is canonical `stockproduct.CatalogueSnapshot`: published release count,
+last sequence, India effective date and SHA256 of UTF-8
+`drugmaster-catalogue-v1|{last_sequence}|{published_releases}|{effective_date}`.
+The SQL publication guard assigns sequence only at publication; published releases
+cannot be removed or rewritten. The date comes from the same transaction's
+`now() AT TIME ZONE 'Asia/Kolkata'` as catalogue queries. Both publication and
+midnight effective-date changes invalidate a processing generation. This proves
+published-source consistency, not current legal licence/professional acceptance.
+
+## Next owner endpoints and artifacts
+
+Keep the following compiled-unreleased with the existing manifest routes until
+the complete workflow is accepted. All requests enter through Global API.
+
+- `PUT .../validations/:validation/chunks/:command`: UUIDv7 key, strict body
+  `{expected_offset}`. Current Catalogue Editor plus read permission, exact outlet
+  and original actor admission. Produce the next at most100 retained rows in source
+  order; no client-selected rows, limit or claimed source versions. Original command
+  recovery precedes current source/progress checks after current authorization.
+- `GET` at the same chunk path: current read/outlet/actor admission and an audited
+  immutable original receipt, including bounded row outcomes. No live source lookup
+  is required to recover historical evidence.
+- `GET .../validations/:validation/progress`: current counts derived from committed
+  chunks, with explicit prepared/processing/review_required/source_changed/
+  input_changed/empty states. Processing completion is not import readiness.
+- Cursor-paginated `GET .../validations/:validation/rows`: max100, ascending source
+  position, bound to this actor/outlet/validation. Preserve actual sparse source rows.
+
+Use a new canonical validation-processing contract and shared emitter. Reference
+existing canonical preview concerns/issues and `stockproduct.CatalogueProduct` and
+`CatalogueSnapshot`; do not copy their wire definitions. Row outcomes contain row
+identity/hash, match method, primary status, original/new concerns, optional exact
+owner source and at most20 candidate version IDs with explicit truncation. Do not
+copy raw source cells into each outcome or confuse unattempted lookup with no match.
+
+## Command and concurrency
+
+1. Scoped read binds the original manifest/preview and next100 retained rows. Decode
+   strict input; authorize both current write and read before returning source-rich
+   receipts or querying Drug Master. Check for the original chunk first.
+2. Read current row proposals and compute a bounded ordered fingerprint of every
+   preview row's latest proposal version. Their writes already serialize on the
+   Pharmacy source-state row. First chunk freezes this proposal-root fingerprint;
+   later changes require a new validation, rather than mixing proposal generations.
+3. Prepare at most one search per row, using GTIN or supported similar/prefix name
+   search. Resolve all searches under one source snapshot. Revalidate applicable
+   proposed version IDs through nested `WithCatalogueProducts` on that same frame;
+   source unavailable is503, not an empty match. Recalled/ineligible proposals are
+   held for review. Never let a proposal silently override conflicting valid GTIN.
+4. Refresh current session/read/write admission after source I/O. In the consumer
+   tenant transaction: command advisory lock; original receipt recovery again;
+   manifest row lock; current source/preview/mapping and latest manifest checks;
+   expected offset and full proposal fingerprint recheck; same first-chunk source
+   snapshot and validator version. Persist receipt/outcomes/audit atomically. Keep
+   source publication held through this commit. A failed outer source transaction
+   after a consumer commit is uncertain; recover the original receipt before retry.
+5. Counts are derived from immutable records. Competing keys at the same offset
+   have one winner. Same-key racers recover one receipt. No skipped/duplicate rows,
+   fabricated progress, product/stock writes, module events or accepted empty job.
+
+## Matching and remaining review
+
+Validate current retained inputs without rewriting old previews. Invalid GTIN does
+not fall through to a different medicine. Exact GTIN must agree with supplied pack
+and units. Without it, auto-match only a unique complete structured identity; form,
+strength/composition, pack and issue unit must agree. Truncated/ambiguous/fuzzy or
+unsupported compound descriptions remain human-review candidates. Preserve all
+raw concerns and original parser issues; a row proposal alone does not erase them.
+
+Keep explicit non-drug and tenant-private paths. Identity counts are mutually
+exclusive matched/review-held/invalid totals; source/classification/commercial
+approval is independent. Final processing state is review_required, never ready.
+Qualified review and final sign-off must bind normalized commercial/unit inputs,
+source versions, row/proposal fingerprints and all decisions before owner commands
+can apply attributable effects. Current local SKU concurrency/alias conflicts and
+all financial/classification obligations remain part of that later gate.
+
+## SQL invariants and tests
+
+Expand the still-unapproved/unapplied0088 candidate, not earlier production
+migrations, with append-only forced-RLS chunk and row tables. Bind canonical request
+hash, exact preview/manifest/row provenance, actor, source/proposal fingerprints,
+validator version and exact offsets. Limit one chunk to100 outcomes/4MiB. Parent
+manifest/source locks serialize new commands. Row admission must share the chunk's
+transaction ID. Deferred completion must prove the exact expected source-row window,
+unique rows, row snapshot equality and matched/review/invalid header counts before
+commit. Later inserts cannot extend an already committed chunk. Preserve existing
+purpose/hospital integrity seals, audits and the scanner's narrow worker grants.
+
+First integration regression is `TestCatalogueImportValidationProcessesEveryRowAcrossRecoveredBoundedChunks`:
+101 synthetic rows,100 identity matches and one invalid GTIN; two chunks, original
+recovery, stale offset rejection, complete paginated accounting, foreign denial and
+zero product/events. Repeated synthetic packs test accounting only, not acceptance
+of duplicate business identities. Add source/proposal/authority changes, audit
+rollback, direct SQL tamper, races, structured/fuzzy/pack conflicts and restart
+cases. Then measure real5000-row budgets and build the UI/SDK/Global API journey.
+Licensed provider, qualified reviewer and customer automatch acceptance remain open.

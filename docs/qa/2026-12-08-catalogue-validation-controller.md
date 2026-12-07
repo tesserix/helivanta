@@ -36,7 +36,12 @@ state errors before their corrections.24 controller cases and52 with neighboring
 preview/selection suites now pass. Shell no-emit, scoped ESLint/Prettier,
 `actionlint .github/workflows/medicine-identity.yml` and `git diff --check` passed.
 No local app, database, container, Go test or build ran. Local Node26 differs from
-required Node24; focused hosted catalogue-import UI validation remains pending.
+required Node24. Exact candidate5526cbd8 passed hosted Node24
+[run47883948973](https://github.com/tesserix/helivanta/actions/runs/47883948973):
+205 importer UI cases across14 suites,218 SDK/contract cases across11 suites,
+full shell no-emit, scoped shell lint, API generators/no-emit/lint/format and release
+parity. Actual logs and pnpm cache restoration were inspected. These are focused
+DOM/SDK checks; broad main CI remains separate.
 
 The tests use jsdom and mock the SDK I/O boundary; real SDK transport, scopes,
 wire parsing and native owner SQL are separately evidenced in adjacent QA notes.

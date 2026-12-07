@@ -75,7 +75,7 @@ func TestCatalogueImportValidationMatchingChecksProvidedManufacturerOnExplicitPr
 		{"", "matched"},
 	} {
 		work := validationMatchingFixture(t, map[string]string{"gtin": "", "manufacturer": example.manufacturer, "generic_name": ""})
-		work.proposal = &pharmacymodel.CatalogueImportSelectionSnapshot{ID: uuid.Must(uuid.NewV7()), Version: 1, CatalogueProductVersionID: source.VersionID}
+		work.proposal = &CatalogueImportSelection{ID: uuid.Must(uuid.NewV7()), Version: 1, Source: source, Input: CatalogueImportSelectionInput{VersionID: source.VersionID}}
 		row := resolveValidationWork(work, nil, &source)
 		require.Equal(t, example.status, row.Status)
 		if example.status != "matched" {

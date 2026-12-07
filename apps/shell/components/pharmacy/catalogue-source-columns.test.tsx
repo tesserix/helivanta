@@ -81,7 +81,7 @@ it("reads exact clean CSV source columns without guessing a mapping or exposing 
   expect(controls.read).toHaveBeenCalledWith(scope, source, "", expect.any(AbortSignal));
   expect(view.container.textContent).not.toContain(source.sha256);
   expect(view.container.textContent).not.toContain(source.file_id);
-  expect(screen.getByRole("button", { name: "Stage preview", exact: true })).toBeDisabled();
+  expect(screen.getByText(/does not approve medicines or change stock/i)).toBeVisible();
 });
 
 it("offers manufacturer evidence only after an explicit mapping choice", async () => {
@@ -90,14 +90,23 @@ it("offers manufacturer evidence only after an explicit mapping choice", async (
     outlet_id: scope.outletId,
     preview: null,
   });
-  controls.read.mockResolvedValue({ columns: [{ position: 1, header: "Maker" }] });
+  controls.read.mockResolvedValue({
+    batch_id: source.id,
+    outlet_id: scope.outletId,
+    file_id: source.file_id,
+    source_version: source.source_version,
+    source_sha256: source.sha256,
+    parser_version: "catalogue-source-v1",
+    sheet_name: "",
+    columns: [{ position: 1, header: "Maker" }],
+  });
   mount(source, true);
   const choice = await screen.findByRole("combobox", { name: "Map Maker" });
   expect(choice).toHaveTextContent("Select an option");
   await userEvent.click(choice);
   await userEvent.click(await screen.findByRole("option", { name: "Manufacturer", exact: true }));
   expect(choice).toHaveTextContent("Manufacturer");
-  expect(screen.getByText(/does not approve medicines or change stock/i)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Stage preview", exact: true })).toBeDisabled();
 });
 
 it("requires an explicit scanned XLSX worksheet and aborts the previous sheet read", async () => {

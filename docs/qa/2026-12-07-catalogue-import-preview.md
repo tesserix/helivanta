@@ -358,3 +358,10 @@ release generation check and diff checks pass. Added a focused hosted
 catalogue-import-ui target and PR path coverage. No local app/build/browser,
 Go compilation, database or container runtime was started. Hosted UI validation
 and actual browser acceptance remain unexecuted at this commit.
+
+Focused UI run47730317248 on4fb8f498 passed75 tests, shell typecheck and
+scoped lint, then failed release generator parity for the Go manifest. The new
+job did not select the repository Go version although generation invokes gofmt;
+local Go1.27.4 parity passed. Added the same go-version-file setup used by the
+existing contract jobs (without an unused build cache). Hosted rerun must confirm
+this diagnosis; generated outputs and canonical bindings are unchanged.

@@ -5688,6 +5688,24 @@
         },
         {
           "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation",
+          "permission": "pharmacy.catalogue.write",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
           "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview",
           "permission": "pharmacy.catalogue.read",
           "authentication_required": true,
@@ -8471,6 +8489,13 @@
           "sql_sha256": "a27c8dbf1e9efeeb7464824768d7e55076769a007fbca132b88ee014a5d4af48",
           "creates_tables": [
             "pharmacy_catalogue_import_selections"
+          ]
+        },
+        {
+          "id": "0088_pharmacy_catalogue_import_validations",
+          "sql_sha256": "edcda80076641919bf094dd3e71482aca5c6058487c544b050e1921ea1207ce2",
+          "creates_tables": [
+            "pharmacy_catalogue_import_validations"
           ]
         }
       ]

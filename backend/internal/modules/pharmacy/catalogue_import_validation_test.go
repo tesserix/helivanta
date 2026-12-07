@@ -2,7 +2,6 @@ package pharmacy_test
 
 import (
 	"encoding/json"
-	"fmt"
 	"testing"
 
 	"github.com/google/uuid"
@@ -10,14 +9,8 @@ import (
 )
 
 func TestCatalogueImportValidationRetainsPreparedManifestAndOriginalReplay(t *testing.T) {
-	s := newCatalogueSourceScenario(t)
-	status, err := s.processor(t, "stream: OK\x00").Process(t.Context(), s.input)
-	require.NoError(t, err)
-	require.Equal(t, "available", status)
-	preview := uuid.Must(uuid.NewV7()).String()
-	previewPath := s.path + "/previews/" + preview
-	mapping := fmt.Sprintf(`{"source_version":%.0f,"expected_preview_version":0,"sheet_name":"","columns":[{"header":"Code","field":"local_code"}]}`, s.progress(t)["source_version"])
-	require.Equal(t, 201, do(s.r, "PUT", previewPath, "editor", mapping).Code)
+	f := newCatalogueValidationFixture(t)
+	s, previewPath, preview := f.source, f.previewPath, f.previewID
 	validation := uuid.Must(uuid.NewV7()).String()
 	path := previewPath + "/validations/" + validation
 	input := `{"preview_version":1,"expected_version":0}`

@@ -33,8 +33,14 @@ applied0084–0087 and reached Kargo Ready/Healthy/Verified, seven deployments2/
 and14 ready containers with zero restarts. Earlier candidate and pending evidence
 above is chronological. No feature availability changed.
 
-Still required for broader delivery: native proposal browser acceptance, additional
-publication/mapping-origin race coverage where relevant, full importer matching,
+Hosted built-Shell proposal acceptance now passes both ownership models, retained
+lost-response recovery and narrow-screen/focus checks; the released proposal flag
+is enabled. See [browser evidence](../../qa/2026-12-07-catalogue-proposal-browser.md)
+and the release record above. Native identity/MFA and the full upload/queue journey
+remain separate acceptance gaps.
+
+Still required for broader delivery: additional publication/mapping-origin race
+coverage where relevant, full importer matching,
 non-drug/private identity, commercial/unit normalization, qualified classification
 review, all-row sign-off, atomic commit/reconciliation,5k-row budgets and licensed
 source/qualified supported-model acceptance. This bounded delivery closes none of

@@ -93,7 +93,7 @@ try {
   });
   await proposalRegion.waitFor();
   assert.equal(
-    await proposalRegion.evaluate((element) => element === document.activeElement),
+    await proposalRegion.evaluate((element) => element === element.ownerDocument.activeElement),
     true,
     "Opening a proposal must move focus to its details.",
   );
@@ -191,7 +191,7 @@ try {
   assert.equal(
     await page
       .getByRole("button", { name: "Review source proposal for row 2", exact: true })
-      .evaluate((element) => element === document.activeElement),
+      .evaluate((element) => element === element.ownerDocument.activeElement),
     true,
     "Closing a proposal must return focus to its original row.",
   );

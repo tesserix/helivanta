@@ -30,7 +30,7 @@ test("catalogue proposals release only private preparation and row choices", () 
   assert.equal(candidate?.method, "GET");
   assert.equal(candidate?.capability, capability.key);
   for (const route of release.routes.filter((route) => route.capability === capability.key))
-    assert.match(route.path, /\/catalogue\/import(?:s|\-mappings)(?:\/|$)/);
+    assert.match(route.path, /\/catalogue\/import(?:s|-mappings)(?:\/|$)/);
   for (const route of release.routes.filter((route) =>
     route.path.includes("/rows/:row/selections"),
   ))

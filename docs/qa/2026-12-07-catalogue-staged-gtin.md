@@ -22,9 +22,37 @@ leading zeros, a missing mapped cell and preserved ragged-row evidence. The owne
 API test checks persisted row/blocking counts, exact original-command replay and
 foreign-scope denial through a scanned source and real owner persistence.
 
-Hosted green acceptance and deployment are pending. No local Go compilation,
+Exact6903dcc8 [input47834521255](https://github.com/tesserix/helivanta/actions/runs/47834521255)
+passed all22 GTIN cases, mapping-order/missing-cell/source-retention assertions,
+existing CSV/XLSX/mapping/storage suites, bounded CSV fuzzing and wide-record
+allocation evidence. It also passed174 SDK contract cases and static/generator
+checks. [Owner47834527323](https://github.com/tesserix/helivanta/actions/runs/47834527323)
+passed the real scanned-source GTIN persistence/replay/foreign-denial test, full
+focused import suite, Global API/privacy/route checks, existing hospital/operating
+seals, contract documentation and scoped lint with zero issues. Actual logs and
+Go/pnpm cache restoration were inspected. The production release workflow passed;
+runtime reconciliation is pending. No local Go compilation,
 application, database or container runtime was started. No route/schema shape,
 migration, permission, event or release flag changes. Retained-row concerns are
 extensible v1 values; older previews are not reinterpreted. Complete deterministic
 matching, qualified review, all-row validation/sign-off, atomic commit/recovery,
 reconciliation and full Domain01/02 acceptance remain open.
+
+
+## Broad CI findings and correction
+
+Broad CI47834520782 found pre-existing lint issues in the proposal browser helper
+(two browser `document` globals under the Node script config) and an unnecessary
+regex hyphen escape in the release test. The helper now obtains the document from
+the actual evaluated element; the focus assertion remains identical. Scoped script
+ESLint, Node syntax and all15 release-contract tests passed locally. No application
+behavior or release availability changes.
+
+Gitleaks8.30.1 also reproduced one historical finding in2f425a07's price QA note:
+the public phrase `Global API, privacy/route checks` was parsed as an API key.
+The redacted report identified the literal check name `privacy/route`, not a
+credential. Added an anchored exact-value exception to the existing generic rule,
+without path exclusions or rule disabling. Full-history scanning then reported
+zero findings. Stdin probes confirmed an unrelated synthetic key and prefixed/
+suffixed variants still fail detection while only the exact public prose passes.
+The earlier broad result remains failed; a newer exact-head result is required.

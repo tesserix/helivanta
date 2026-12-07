@@ -813,12 +813,16 @@ This correction must ship before enabling a caller of the new source-scan method
 
 ### Proposed durable import batch contract for #619 — next implementation
 
-The following remains the design for the missing complete workflow. The source-intent
-PUT and metadata GET now have a development candidate on the durable batch branch;
-they are not deployed. Upload/scan, mapping, validation, review, sign-off, row effects
-and reconciliation are still missing. Keep all #619 and MI-10–15 requirements,
-including non-drug items and tenant-private missing medicines.
-The existing parser/storage/scan foundations are not a replacement for this work.
+The complete workflow remains unfinished. Source intents, private upload/scan,
+reusable mapping revisions, retained previews and reasoned row proposals are now
+deployed and available through the dedicated Catalogue proposals capability; see
+[release evidence](../../deployment/releases/2026-12-07-catalogue-proposals.md).
+The current route/payload authority is the [Pharmacy contract](../../api/domains/pharmacy.md),
+not the proposed operation list below. Complete all-row validation/matching,
+qualified review, sign-off, row effects and reconciliation remain missing. Keep
+all #619 and MI-10–15 requirements, including non-drug items and tenant-private
+missing medicines. Existing parser/storage/scan/proposal foundations do not
+replace this work.
 
 **Owner and authority.** PharmaConnect owns batches, immutable source intents,
 mapping profiles/revisions, row staging, review decisions, sign-offs and row-effect
@@ -926,14 +930,17 @@ and supported-model/qualified review evidence remain separate required gates.
 
 ### Mapping library implementation status — 2026-12-07
 
-The unreleased import preparation now has immutable reusable profile revisions,
+The released proposal preparation now has immutable reusable profile revisions,
 account-bound opaque save recovery, bounded heads/history, exact current profile
 application and independently authorized same-pharmacy cross-outlet reuse.
 Hosted owner run 47759688789 on 77328590 and selector run 47761208472 on e39b83a1
 passed. The new revision/retirement editor changes name/state/format and ordered
 bindings with a fresh reason, rereads current heads and preserves uncertain
-commands; local affected validation passes, hosted editor validation is pending.
+commands. Hosted editor run47762827688 passed on0cf4fc96; the subsequent proposal
+release includes this preparation UI. Full mapping-library browser acceptance
+remains outstanding.
 See the exact evidence in `docs/qa/2026-12-07-catalogue-import-preview.md`.
-This does not complete matching/proposals, qualified review/sign-off, per-row
-commit/reconciliation, licensed-source acceptance or the full Domain 02 journey.
-No availability value or production migration is activated by this source work.
+Reasoned proposals are now released; automatic matching, qualified review/sign-off,
+per-row commit/reconciliation, licensed-source acceptance and the full Domain02
+journey remain incomplete. The linked release evidence records the specific
+approved migration and availability changes.

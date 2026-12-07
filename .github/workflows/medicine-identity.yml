@@ -348,9 +348,21 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - name: Generate actual candidate route and migration contracts
+        working-directory: backend
+        run: |
+          go run ./cmd/contractdocs
+          go run ./cmd/contractdocs -check
       - name: Real private selection owner and audited empty head
         working-directory: backend
         run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueImportSelectionEmptyHeadIsPrivateAndAudited$'
+      - name: Retain generated candidate contract references
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: catalogue-selection-contracts-${{ github.sha }}
+          path: docs/api/reference/
+          retention-days: 7
   catalogue-import-selection-input:
     if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-selections'
     runs-on: ubuntu-latest

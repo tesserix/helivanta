@@ -30,8 +30,11 @@ checks. [Owner47834527323](https://github.com/tesserix/helivanta/actions/runs/47
 passed the real scanned-source GTIN persistence/replay/foreign-denial test, full
 focused import suite, Global API/privacy/route checks, existing hospital/operating
 seals, contract documentation and scoped lint with zero issues. Actual logs and
-Go/pnpm cache restoration were inspected. The production release workflow passed;
-runtime reconciliation is pending. No local Go compilation,
+Go/pnpm cache restoration were inspected. Signed [Release47835593841](https://github.com/tesserix/helivanta/actions/runs/47835593841)
+deployed6903dcc8 without a new migration or flag change. Kargo verified at14:04:43 UTC;
+all seven deployments reached2/2 ready and all14 running containers matched the
+approved image IDs with zero restarts. Argo was Synced/Healthy and public login200.
+See the [release record](../deployment/releases/2026-12-07-catalogue-proposals.md). No local Go compilation,
 application, database or container runtime was started. No route/schema shape,
 migration, permission, event or release flag changes. Retained-row concerns are
 extensible v1 values; older previews are not reinterpreted. Complete deterministic
@@ -45,7 +48,8 @@ Broad CI47834520782 found pre-existing lint issues in the proposal browser helpe
 (two browser `document` globals under the Node script config) and an unnecessary
 regex hyphen escape in the release test. The helper now obtains the document from
 the actual evaluated element; the focus assertion remains identical. Scoped script
-ESLint, Node syntax and all15 release-contract tests passed locally. No application
+ESLint, Node syntax and all15 release-contract tests passed locally under Node26.14
+(the repository requests Node24; hosted verification remains separate). No application
 behavior or release availability changes.
 
 Gitleaks8.30.1 also reproduced one historical finding in2f425a07's price QA note:

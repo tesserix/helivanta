@@ -186,3 +186,37 @@ This revision adds no migration or flag change. Both repositories remain public.
 Broad CI47830432352 was still pending at observation; no broad-CI success is
 claimed. Production source writes were not exercised. Full Domain01/02 and the
 remaining importer/source/qualified-review acceptance remain incomplete.
+
+
+## Staged GTIN concerns — revision6903dcc8
+
+[Release47835593841](https://github.com/tesserix/helivanta/actions/runs/47835593841)
+succeeded for signed `6903dcc84fac9cea578e197e7c34ba8ca42f285d` from
+[Images47834520884](https://github.com/tesserix/helivanta/actions/runs/47834520884).
+New retained previews identify malformed or non-scalar mapped GTINs without
+rewriting raw evidence. Blank GTINs still permit structured matching. No match,
+review approval or product/stock effect is inferred. See
+[GTIN evidence](../../qa/2026-12-07-catalogue-staged-gtin.md).
+
+| Image | Approved digest |
+| --- | --- |
+| API and workers | `sha256:9ffc9e1cfaaf2ac64a1fa29cd13b1c7a5a51ecba7922cacf7a3b97f8ad21ba1a` |
+| Shell | `sha256:5cf8ae8f7cc54b5cbd10bd1df616e3f7a3bf6f323961b2c73f912975011d778d` |
+
+Freight `334a728f944f80b7ba9377ea7f5bd9c13eda616e`, promotion
+`prod.01m98cxd3qmerspgfa5ckhg0z6.334a728`, retained the existing chart pin.
+The routine migrator completed at14:02:17 UTC. No migration, route, schema shape,
+permission or flag change was introduced. Both repositories were verified public.
+Kargo became Healthy/Ready/Verified at14:04:43 UTC for the exact6903dcc8 freight.
+All seven deployments were desired/updated/ready2/2/2. All14 running containers
+matched the approved actual image IDs, were ready and had zero restarts. All three
+Argo applications were Synced/Healthy. Public login followed its redirect to200.
+The migrator logged `migrations applied` at14:02:03 UTC. No imperative workload
+edit, rollback or production source command was performed.
+
+Exact-revision focused input/contract and owner/Global API/seal/lint checks passed.
+Broad CI47834520782 found script lint and a historical public-prose secret-scan
+false positive. Correctione381871c passed local scoped lint/format,15 release tests,
+syntax and full-history secret scanning. Its broad CI47836659386 was queued while
+the earlier broad run continued. No broad-CI success is claimed. No production
+source/GTIN write was exercised; full importer and Domain01/02 acceptance remain open.

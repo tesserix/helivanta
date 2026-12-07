@@ -1080,3 +1080,28 @@ surfaces,1239 unclassified; no runtime acceptance inferred). Pure unit/component
 checks used isolated dependency links; no local app, browser, database, Go build
 or container runtime was started. The subsequent full hosted native run remains
 required before closing either lost-proof case or the external onboarding PR.
+
+## Native recovery accepted on the readiness revision
+
+[Native run 47795359899](https://github.com/tesserix/helivanta/actions/runs/47795359899)
+on `f6a9dbb98eb84b6df9c4c569c76f521a05a4d0a7` passed. The allowlisted artifact
+records reviewer regression, signup recovery and overall result as `passed`,
+cleanup as `verified`, one runtime attempt and all four runtime services on the
+exact candidate revision. The licence race returned one200 and one409, retained
+the independent decision and recovered its original receipts after API restart.
+Both existing reviewer journeys and all seven registered signup recovery/isolation
+cases completed successfully; signup execution exited zero. Exact IAM, workspace,
+original owner/profile/outlet assertions remain in place. The original two
+lost-proof cases now wait for the actual visible verified workspace overview.
+
+The actual job log was inspected: Go and Node caches restored successfully.
+The public artifact is retained locally at
+`/private/tmp/helivanta-native-47795359899-evidence`; private runtime logs, proof
+values and credentials are not published. Onboarding parent PR71 has green owner
+quality/contracts/container checks at25201fa88f01; its tree is identical to the
+e6819635b2c3 owner revision used by this native run.
+
+This closes the previously failing hosted native signup readiness acceptance.
+Production rollout/migrations, licence/professional acceptance in each supported
+operating model, licensed drug-source rights and the full Domains01/02 matrices
+remain separate unfinished work. No production runtime or release flag changed.

@@ -30,7 +30,11 @@ account request and preview-client suites. Commands: focused `pnpm --filter
 `node scripts/generate-pharmacy-contract.mjs --check`,
 `node scripts/generate-catalogue-import-validation.mjs --check`,
 `actionlint .github/workflows/medicine-identity.yml`, and `git diff --check`.
-Local Node26.14 differs from required Node24; focused hosted validation is pending.
+Local Node26.14 differs from required Node24. Exact source d1fa4e2c passed
+[hosted Node24 run47870671065](https://github.com/tesserix/helivanta/actions/runs/47870671065):
+217 cases across11 SDK/account/contract suites, canonical generators, full API
+lint/format and no-emit. [Contractdocs47870678220](https://github.com/tesserix/helivanta/actions/runs/47870678220)
+also passed. Actual workflow logs and pnpm cache restoration were inspected.
 No local application, database, container, Go test or build ran.
 
 These transport tests mock only HTTP responses and establish client behavior,

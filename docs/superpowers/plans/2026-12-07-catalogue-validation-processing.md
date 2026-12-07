@@ -128,7 +128,8 @@ Licensed provider, qualified reviewer and customer automatch acceptance remain o
   customer/clinical acceptance.
 - Account-bound SDK preparation/chunk command and recovery, progress and bounded
   row reads now pass38 focused cases (95 with neighboring account/preview/wire
-  suites) locally. Hosted Node24 validation remains pending.
+  suites) locally. Hosted Node24 run47870671065 passed217 cases across11 suites,
+  generators, lint/format and no-emit; contractdocs47870678220 also passed.
 - Next: complete browser orchestration and acceptance, then
   commercial/unit/classification/non-drug/private paths,
   qualified decisions, batch sign-off and atomic effects/reconciliation. Preserve

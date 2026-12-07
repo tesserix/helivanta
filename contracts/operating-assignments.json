@@ -240,7 +240,7 @@
         "max": 9007199254740991
       }
     ],
-    "StocktakeDutyLocationChoice": [
+    "OperatingDutyLocationChoice": [
       {
         "name": "owner_tenant_id",
         "type": "uuid"

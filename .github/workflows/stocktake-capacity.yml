@@ -12,6 +12,7 @@ on:
             go,
             web,
             reviewed-reads,
+            receiving-worker,
             browser,
             hospital-browser,
             hospital-source,
@@ -311,3 +312,32 @@ jobs:
         env:
           HELIVANTA_HOSPITAL_STOCKTAKE_CAPACITY: ${{ inputs.suite == 'hospital-capacity' && '1' || '' }}
         run: go test -race -v -count=1 -failfast -timeout=35m ./internal/globalapi -run '^TestPreEmploymentPersonReviewPreservesInactiveJoiner$'
+
+  receiving-worker:
+    if: github.event_name == 'pull_request' || inputs.suite == 'receiving-worker'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Receiving and stocktake current-duty discovery through Global API
+        working-directory: backend
+        run: go test -race -v -count=1 -timeout=10m ./internal/globalapi -run '^(TestReceivingWorker|TestStocktakeReviewedReads)'
+      - name: Current receiving effects and authority regression
+        working-directory: backend
+        run: go test -race -v -count=1 -timeout=10m ./internal/globalapi -run '^TestIndependentPharmacyReceiver'
+      - name: Registered contract and bounded collection checks
+        working-directory: backend
+        run: |
+          go run ./cmd/contractdocs
+          go run ./cmd/contractdocs -check
+          go test -count=1 ./internal/archtest -run '^(TestEveryCollectionGETIsPaginated|TestDeclaredPermissionsMatchTheApprovedMatrix)$'
+      - name: Export generated contract references
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: receiving-worker-contract-references
+          path: docs/api/reference
+          retention-days: 7

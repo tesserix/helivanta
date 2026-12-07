@@ -370,3 +370,5 @@ export * from "./pharmacy-catalogue-mappings";
 export * from "./pharmacy-catalogue-sources";
 
 export * from "./pharmacy-catalogue-import-fields-contract";
+
+export * from "./receiving-worker-locations";

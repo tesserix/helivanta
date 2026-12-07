@@ -1,7 +1,14 @@
 "use client";
 
 import { usePermissions, useReleaseCapabilities, useWorkspaceContext } from "@helivanta/api";
-import { Panel, PanelLink, RequestFailure, visibleZones, type Zone, type ZoneHue } from "@helivanta/ui";
+import {
+  Panel,
+  PanelLink,
+  RequestFailure,
+  visibleZones,
+  type Zone,
+  type ZoneHue,
+} from "@helivanta/ui";
 import { ReceivingWorkShortcut } from "@/components/pharmacy/receiving-work-shortcut";
 import { StocktakeWorkShortcut } from "@/components/pharmacy/stocktake-work-shortcut";
 import { BusinessProfilePrompt } from "@/components/organization/business-profile-prompt";
@@ -106,11 +113,7 @@ export default function Dashboard() {
           retry={workspace.refresh}
         />
       ) : (
-        <Panel
-          role="status"
-          aria-label="Workspace verification"
-          className="mb-6"
-        >
+        <Panel role="status" aria-label="Workspace verification" className="mb-6">
           <h2 className="font-semibold">Checking your workspace</h2>
           <p className="mt-2 text-sm text-muted-foreground">
             Waiting for your current account and workspace to be verified.

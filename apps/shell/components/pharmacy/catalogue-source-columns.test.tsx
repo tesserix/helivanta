@@ -84,6 +84,22 @@ it("reads exact clean CSV source columns without guessing a mapping or exposing 
   expect(screen.getByText(/does not approve medicines or change stock/i)).toBeVisible();
 });
 
+it("offers manufacturer evidence only after an explicit mapping choice", async () => {
+  controls.latest.mockResolvedValue({
+    batch_id: source.id,
+    outlet_id: scope.outletId,
+    preview: null,
+  });
+  controls.read.mockResolvedValue({ columns: [{ position: 1, header: "Maker" }] });
+  mount(source, true);
+  const choice = await screen.findByRole("combobox", { name: "Map Maker" });
+  expect(choice).toHaveTextContent("Select an option");
+  await userEvent.click(choice);
+  await userEvent.click(await screen.findByRole("option", { name: "Manufacturer", exact: true }));
+  expect(choice).toHaveTextContent("Manufacturer");
+  expect(screen.getByText(/does not approve medicines or change stock/i)).toBeVisible();
+});
+
 it("requires an explicit scanned XLSX worksheet and aborts the previous sheet read", async () => {
   let old!: (value: unknown) => void;
   controls.read.mockReturnValueOnce(

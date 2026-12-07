@@ -101,12 +101,18 @@ try {
   await request(context, 'owner', `/v1/pharmacy/pharmacies/${fixture.pharmacy}/outlets/${fixture.outlet}/catalogue/products`, 404);
   const readerContext = await session('reader');
   const reader = await readerContext.newPage();
+  reader.setDefaultTimeout(20_000);
   await reader.goto(pageURL);
   await reader.getByRole('heading', { name: 'Catalogue proposals', exact: true }).waitFor();
+  await reader.getByRole('button', { name: 'Inspect TEST proposal.csv', exact: true }).click();
+  await reader.getByRole('button', { name: 'Show retained rows', exact: true }).click();
+  await reader.getByText('TEST private medicine row', { exact: true }).waitFor();
   assert.equal(await reader.getByRole('button', { name: 'Prepare source', exact: true }).count(), 0);
-  assert.equal(await reader.getByText('TEST private medicine row', { exact: true }).count(), 0);
+  assert.equal(await reader.getByRole('button', { name: 'Review source proposal for row 2', exact: true }).count(), 0);
   await page.screenshot({ path: new URL(`${fixture.ownership}.png`, artifactDir).pathname, fullPage: true });
+  await readerContext.unrouteAll({ behavior: 'wait' });
   await readerContext.close();
+  await context.unrouteAll({ behavior: 'wait' });
   await context.close();
   console.log(JSON.stringify({ ownership: fixture.ownership, retained_preview: true, lost_response_recovered: true, selection_commands: writes.length, reader_and_foreign_denied: true, broad_catalogue_locked: true }));
 } catch (error) {

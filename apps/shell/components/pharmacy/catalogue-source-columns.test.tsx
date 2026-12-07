@@ -104,7 +104,7 @@ it("offers manufacturer evidence only after an explicit mapping choice", async (
   const choice = await screen.findByRole("combobox", { name: "Map Maker" });
   expect(choice).toHaveTextContent("Select an option");
   await userEvent.click(choice);
-  await userEvent.click(await screen.findByRole("option", { name: "Manufacturer", exact: true }));
+  await userEvent.click(await screen.findByRole("option", { name: "Manufacturer" }));
   expect(choice).toHaveTextContent("Manufacturer");
 });
 

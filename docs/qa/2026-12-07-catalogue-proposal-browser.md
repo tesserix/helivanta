@@ -79,8 +79,14 @@ region receives focus when opened; closing restores its original row trigger.
 Proposal text wraps, and account/source/actor/release checks plus retained recovery
 references are unchanged. The native regression now also checks text overflow and
 focus in/out. Both affected component suites passed25 tests locally; Shell no-emit,
-scoped ESLint, Node syntax and actionlint passed. Final hosted layout acceptance
-is pending; earlier recovery success does not establish narrow-screen completion.
+scoped ESLint, Node syntax and actionlint passed. Exact-revision [GREEN47830432366](https://github.com/tesserix/helivanta/actions/runs/47830432366)
+on2f425a07 passed both ownership cases in36.72s with zero retries, including
+viewport/text bounds, focus restoration, lost-response recovery, actor/scope
+denials and persisted no-product/no-stock effects. Both screenshots were visually
+reviewed; see the [retained artifacts](retail02/proposal-recovery-20261207/README.md).
+Exact-revision [web47830439442](https://github.com/tesserix/helivanta/actions/runs/47830439442)
+also passed206 SDK/account and163 component/controller cases, generators,
+no-emit checks and scoped lint. Actual Go/pnpm cache restoration was inspected.
 
 Local checks: `gofmt`, `node --check scripts/verify-catalogue-proposals.mjs`,
 `actionlint .github/workflows/catalogue-proposal-browser.yml`, `git diff --check`.

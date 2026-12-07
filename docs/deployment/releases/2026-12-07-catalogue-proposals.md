@@ -158,3 +158,31 @@ Both repositories were verified public before release. No rollback or imperative
 workload edit was performed. Production source/price writes were not exercised;
 qualified content, complete importer sign-off/commit/reconciliation and full
 Domain01/02 acceptance remain open.
+
+
+## Responsive proposal details — revision2f425a07
+
+[Release47831737190](https://github.com/tesserix/helivanta/actions/runs/47831737190)
+succeeded for signed `2f425a0713c32180230c3491353959d3fa18ec12` from
+[Images47830432363](https://github.com/tesserix/helivanta/actions/runs/47830432363).
+The selected proposal now fits narrow screens and receives/restores keyboard focus.
+Exact-revision hosted browser and web checks passed; see the
+[browser evidence](../../qa/2026-12-07-catalogue-proposal-browser.md).
+
+| Image | Verified running digest |
+| --- | --- |
+| API and workers | `sha256:eb06443df7b9a65f96eaf7e055ba0c07f3548fa0e102f8dc17b6f60014c2f10f` |
+| Shell | `sha256:9c45ae276272b38c7df1d8245002e2765a409de316213ca2b31e56abe21b1ac1` |
+
+Freight `e7e4a3078692d898f4c0112bca1666cc88007039`, promotion
+`prod.01m98bntccs9e8f93qxsq8rtn1.e7e4a30`, retained the existing chart pin.
+Kargo became Healthy/Ready/Verified at13:42:25 UTC.
+Read-only observation verified all seven deployments desired/updated/ready2/2/2,
+and14 running containers ready with the approved actual image IDs and zero
+restarts. Public login followed its redirect and returned200. The routine
+migrator logged `migrations applied` at13:39:34 UTC and completed at13:39:36.
+This revision adds no migration or flag change. Both repositories remain public.
+
+Broad CI47830432352 was still pending at observation; no broad-CI success is
+claimed. Production source writes were not exercised. Full Domain01/02 and the
+remaining importer/source/qualified-review acceptance remain incomplete.

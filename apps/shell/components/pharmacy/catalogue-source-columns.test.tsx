@@ -81,7 +81,7 @@ it("reads exact clean CSV source columns without guessing a mapping or exposing 
   expect(controls.read).toHaveBeenCalledWith(scope, source, "", expect.any(AbortSignal));
   expect(view.container.textContent).not.toContain(source.sha256);
   expect(view.container.textContent).not.toContain(source.file_id);
-  expect(screen.getByText(/does not approve medicines or change stock/i)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Stage preview", exact: true })).toBeDisabled();
 });
 
 it("offers manufacturer evidence only after an explicit mapping choice", async () => {

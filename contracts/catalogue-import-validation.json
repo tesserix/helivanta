@@ -27,29 +27,17 @@
       {
         "name": "status",
         "type": "string",
-        "enum": [
-          "matched",
-          "review_required",
-          "invalid"
-        ]
+        "enum": ["matched", "review_required", "invalid"]
       },
       {
         "name": "match_method",
         "type": "string",
-        "enum": [
-          "none",
-          "gtin",
-          "structured",
-          "proposal"
-        ]
+        "enum": ["none", "gtin", "structured", "proposal"]
       },
       {
         "name": "lookup_status",
         "type": "string",
-        "enum": [
-          "not_attempted",
-          "queried"
-        ]
+        "enum": ["not_attempted", "queried"]
       },
       {
         "name": "proposal_version",
@@ -161,7 +149,8 @@
         "type": "string",
         "enum": [
           "catalogue-identity-v1",
-          "catalogue-identity-v2"
+          "catalogue-identity-v2",
+          "catalogue-identity-v3"
         ]
       },
       {
@@ -263,7 +252,8 @@
         "type": "string",
         "enum": [
           "catalogue-identity-v1",
-          "catalogue-identity-v2"
+          "catalogue-identity-v2",
+          "catalogue-identity-v3"
         ]
       }
     ]

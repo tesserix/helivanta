@@ -81,6 +81,29 @@ After the whole-batch gate, each accepted row and its receipt/audit/event commit
 atomically through the owner command. Retry eligible failed rows only and retain
 prior successful history. No import writes opening stock or clinical/financial data.
 
+## Manufacturer evidence and v3 recovery
+
+The candidate `manufacturer` mapping target preserves the original source cell.
+It does not equate marketing organisations, manufacturer aliases or site licences.
+Only case and surrounding whitespace are ignored when comparing provided text
+with the published owner's manufacturer. Complete structured identity requires
+explicit manufacturer, brand, single-ingredient generic, form, strength, pack size
+and issue unit. Missing manufacturer or generic evidence cannot establish that
+match; conflicting manufacturer evidence holds a GTIN or deliberate proposal too.
+Exact GTIN and explicit proposals retain the existing provided-evidence rules
+rather than requiring every structured field. No clinical or classification
+approval follows a match.
+
+Current processing advances to `catalogue-identity-v3`. Read contracts retain v1,
+v2 and v3; unknown future algorithms remain rejected. The guarded forward
+migration0090 changes only the snapshot version predicate, retains its other
+expressions and same-algorithm SQL guard, and uses5s lock/60s statement timeouts.
+Both earlier algorithms retain their original receipts and provenance; progress
+reports changed input and fresh work needs a new v3 validation. Neither this
+change nor the mapping choice activates identity validation or supplies the
+unfinished qualified review, licensed content, effect/reconciliation or full
+separate non-drug/private paths.
+
 ## Acceptance
 
 First prove missing preparation behavior on a hosted real owner fixture. Then

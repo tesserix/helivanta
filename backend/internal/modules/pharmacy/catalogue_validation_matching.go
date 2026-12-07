@@ -13,7 +13,7 @@ import (
 	"github.com/tesserix/helivanta/pkg/stockproduct"
 )
 
-const catalogueIdentityVersion = "catalogue-identity-v2"
+const catalogueIdentityVersion = "catalogue-identity-v3"
 
 var catalogueStrengthNumber = regexp.MustCompile(`^[0-9]{1,12}(\.[0-9]{1,6})?$`)
 var cataloguePackNumber = regexp.MustCompile(`^[0-9]{1,7}$`)
@@ -69,7 +69,7 @@ func prepareValidationWork(raw CatalogueImportPreviewRow, hash, uploadHash strin
 		validationConcern(&w.row, "item_class", "item_class_requires_owner_review")
 		return w, nil
 	}
-	for _, name := range []string{"brand_name", "generic_name", "dosage_form", "strength", "pack_size", "unit_of_issue", "declared_schedule"} {
+	for _, name := range []string{"brand_name", "manufacturer", "generic_name", "dosage_form", "strength", "pack_size", "unit_of_issue", "declared_schedule"} {
 		cell, ok := w.fields[name]
 		if ok && cell.Kind != "text" && cell.Kind != "number" {
 			validationConcern(&w.row, name, "identity_cell_type_requires_review")
@@ -135,7 +135,7 @@ func validationIdentityConflicts(w catalogueValidationWork, source stockproduct.
 	add := func(field string) {
 		conflicts = append(conflicts, CatalogueImportRowConcern{Field: field, Code: "identity_requires_review"})
 	}
-	for _, pair := range [][2]string{{"brand_name", source.BrandName}, {"dosage_form", source.DoseForm}} {
+	for _, pair := range [][2]string{{"brand_name", source.BrandName}, {"manufacturer", source.Manufacturer}, {"dosage_form", source.DoseForm}} {
 		field, want := pair[0], pair[1]
 		value := strings.TrimSpace(w.fields[field].Text)
 		if (complete && value == "") || (value != "" && !strings.EqualFold(value, want)) {
@@ -160,7 +160,7 @@ func validationIdentityConflicts(w catalogueValidationWork, source stockproduct.
 		add("strength")
 	}
 	generic := strings.TrimSpace(w.fields["generic_name"].Text)
-	if generic != "" && (len(source.Ingredients) != 1 || !strings.EqualFold(generic, source.Ingredients[0].InnName)) {
+	if (complete && generic == "") || (generic != "" && (len(source.Ingredients) != 1 || !strings.EqualFold(generic, source.Ingredients[0].InnName))) {
 		add("generic_name")
 	}
 	schedule := strings.TrimSpace(w.fields["declared_schedule"].Text)

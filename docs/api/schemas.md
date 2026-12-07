@@ -280,6 +280,9 @@ private `catalogueimport/fields_generated.go` recognizer and SDK
 values exactly preserve the former owner switch; labels disclose minor currency
 units and GST basis points without converting or validating imported values.
 
+The vocabulary includes the explicit `manufacturer` identity-evidence target;
+its original text remains a source cell, separate from the Drug Master's owned
+manufacturer field. The mapping UI makes no automatic choice for a matching header.
 The SDK's staging command preflights targets against this vocabulary before
 network I/O. Existing wire inputs/retained receipts still use their published
 string field representation; historical reads are not reinterpreted or rejected

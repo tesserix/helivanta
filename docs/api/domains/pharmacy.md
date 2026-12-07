@@ -3185,11 +3185,11 @@ transaction ID, row hashes, immutable outcomes and matching counts. No partial
 chunk can manufacture progress. The row cursor's internal coordinate encodes source
 ordinal; it is not an event/creation timestamp.
 
-GTIN identity takes precedence. Supplied pack/strength/unit/form/generic/schedule
+GTIN identity takes precedence. Supplied manufacturer/pack/strength/unit/form/generic/schedule
 conflicts, incomplete or ambiguous structured identity, truncation and fuzzy
 candidates stay held. Current row proposals are revalidated through the source
 owner. Strength comparison is exact rational arithmetic with unchanged units;
-there is no automatic scaling or unit-case conversion. The v2 candidate accepts
+there is no automatic scaling or unit-case conversion. The v2 matcher accepts
 an explicit single-ingredient concentration as `500 mg / 5 mL` (synthetic example),
 comparing numerator and denominator values and units independently; equivalent
 ratios or missing denominators remain held. Retained v1 receipts remain readable.
@@ -3198,7 +3198,17 @@ chunk snapshot version constraint to v1/v2; it retains its other expressions and
 the existing same-algorithm-per-validation SQL guard. Progress preserves a stored
 v1 chunk's algorithm and reports `input_changed`; an original chunk GET/replay
 recovers unchanged, while new processing requires a fresh validation intent.
-This candidate and migration still need hosted acceptance and a reviewed release.
+Migration 0089 was deployed through the approved a2bc50f5 release; identity
+availability remains separately locked. The v3 candidate additionally requires
+manufacturer and single-ingredient generic evidence for automatic structured
+identity. A supplied manufacturer conflict holds even a GTIN match or an explicit
+source proposal. The canonical mapping target `manufacturer` retains the original
+cell; operators choose it explicitly, without manufacturer aliases or inferred
+marketing/manufacturing relationships. Migration
+`0090_pharmacy_catalogue_validation_identity_v3` expands only the existing version
+predicate to v1/v2/v3. Retained v1 and v2 receipts remain unchanged, their progress
+reports `input_changed`, and new work requires a fresh v3 validation. Migration0090
+and the v3 candidate still require hosted acceptance and a reviewed release.
 Original input issues and
 concerns remain present. Non-drug/private rows retain an explicit owner-review
 requirement; their complete separate authoring paths are still unfinished.

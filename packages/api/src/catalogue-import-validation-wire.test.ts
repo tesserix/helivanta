@@ -17,7 +17,7 @@ function actual(name: string): unknown {
 }
 
 describe("actual Pharmacy validation responses", () => {
-  it.each(["catalogue-identity-v1", "catalogue-identity-v2"])(
+  it.each(["catalogue-identity-v1", "catalogue-identity-v2", "catalogue-identity-v3"])(
     "accepts retained and current validator envelopes: %s",
     (version) => {
       const chunk = CatalogueValidationChunkContract.parse(actual("last-chunk"));
@@ -33,13 +33,13 @@ describe("actual Pharmacy validation responses", () => {
       expect(
         CatalogueValidationChunkContract.safeParse({
           ...chunk,
-          validator_version: "catalogue-identity-v3",
+          validator_version: "catalogue-identity-v4",
         }).success,
       ).toBe(false);
       expect(
         CatalogueValidationProgressContract.safeParse({
           ...progress,
-          validator_version: "catalogue-identity-v3",
+          validator_version: "catalogue-identity-v4",
         }).success,
       ).toBe(false);
     },

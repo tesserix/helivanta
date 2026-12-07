@@ -74,7 +74,7 @@ function readyKeys(response, subject) {
         !id ||
         id.trim() !== id ||
         id.length > 200 ||
-        /[\u0000-\u001f\u007f]/.test(id)
+        [...id].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)
       )
         invalid();
     }

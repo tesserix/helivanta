@@ -58,6 +58,12 @@ function serve(
   const fetch = vi.fn(async (url: string) => {
     if (url === "/api/v1/iam/me/permissions")
       return Response.json({ data: [], tenant_id: scope.tenantId, subject: scope.subject });
+    if (url === "/api/v1/workforce/workspace-context")
+      return Response.json({
+        tenant_id: scope.tenantId,
+        subject: scope.subject,
+        kind: hospitalCursor ? "hospital" : "pharmacy",
+      });
     if (url === "/api/v1/workspace/release-capabilities")
       return Response.json(releaseSnapshotForTest(scope, ["team_accounts", "pharmacy_setup"]));
     if (url === "/api/v1/iam/me/hospital-pharmacy-stocktake-scopes?limit=20")

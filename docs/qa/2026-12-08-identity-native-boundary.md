@@ -60,3 +60,20 @@ cancelled to prioritize the current candidate; backend correction1b78e17a alread
 has broad-CI success. Neither current native success nor generated-registry parity
 is claimed yet. Current main stays f0bd8079 pending these results; the work remains
 on feat/catalogue-validation-manifests-20261207. No deployment or live flag change.
+
+
+## Stable row identity and account-bound capability read
+
+Run 47904261563 failed because the fixture selected cursor position zero rather
+than source row 2. The fixture now locates that explicit source row and retains
+the non-empty concern assertion. Run 47906990728 on 9ccb4097 passed registry
+generation and reached the final normal-policy capability check in both ownership
+modes, where the test's direct GET lacked the required expected-tenant and
+expected-subject headers. The owner correctly refused it with 409.
+
+The harness now binds that capability read to the original signed owner's tenant
+and subject, matching the SDK contract. Other direct reads, including foreign
+actor denial checks, keep their original headers. No application authorization,
+validation, ordering, eligibility or assertion is relaxed. The hosted rerun is
+pending; this failure does not establish full browser acceptance. Local JavaScript
+syntax, Prettier and diff checks passed without starting an application or build.

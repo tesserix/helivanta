@@ -76,9 +76,13 @@ async function session(actor) {
   return context;
 }
 
-async function request(context, actor, path, status = 200) {
+async function request(context, actor, path, status = 200, headers = {}) {
   const response = await context.request.get(`${fixture.gateway_url}${path}`, {
-    headers: { authorization: `Bearer ${fixture.tokens[actor]}`, "cache-control": "no-store" },
+    headers: {
+      authorization: `Bearer ${fixture.tokens[actor]}`,
+      "cache-control": "no-store",
+      ...headers,
+    },
   });
   assert.equal(response.status(), status, `${actor} ${path}: ${await response.text()}`);
   return response;
@@ -298,7 +302,10 @@ try {
   );
   assert.equal(normalBoundary.status(), 204, await normalBoundary.text());
   const normalCapabilities = await (
-    await request(context, "owner", "/v1/workspace/release-capabilities")
+    await request(context, "owner", "/v1/workspace/release-capabilities", 200, {
+      "x-helivanta-expected-tenant": fixture.tenant_id,
+      "x-helivanta-expected-subject": "user-owner",
+    })
   ).json();
   assert.equal(
     normalCapabilities.capabilities.find((item) => item.key === "pharmacy_catalogue_identity")

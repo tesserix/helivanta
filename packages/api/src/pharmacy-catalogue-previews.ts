@@ -10,7 +10,7 @@ import {
 } from "./pharmacy-contract";
 import type { Page } from "./paged";
 import { onTenantTransition, tenantTransitionPending } from "./tenant-transition";
-import { pharmacyCatalogueImportFieldSchema } from "./pharmacy-catalogue-import-fields-contract";
+import { validateCatalogueImportBindings } from "./pharmacy-catalogue-bindings";
 
 export type PharmacyCataloguePreviewScope = PharmacyScope & AccountRequestScope;
 export type PharmacyCataloguePreviewInput = z.infer<
@@ -58,20 +58,7 @@ function checked(
 }
 export function preparePharmacyCataloguePreviewInput(input: PharmacyCataloguePreviewInput) {
   const body = pharmacyCatalogueImportPreviewInputSchema.parse(input);
-  if (
-    body.columns.some(
-      (binding) => !pharmacyCatalogueImportFieldSchema.safeParse(binding.field).success,
-    )
-  ) {
-    throw new Error("Choose a supported catalogue import field before staging.");
-  }
-  if (
-    !body.columns.some((binding) => binding.field === "local_code") ||
-    new Set(body.columns.map((binding) => binding.header)).size !== body.columns.length ||
-    new Set(body.columns.map((binding) => binding.field)).size !== body.columns.length
-  ) {
-    throw new Error("Map local code once and use each source header and target only once.");
-  }
+  validateCatalogueImportBindings(body.columns);
   return body;
 }
 export async function recordPharmacyCataloguePreview(

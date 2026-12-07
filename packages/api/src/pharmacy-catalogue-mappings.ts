@@ -1,0 +1,168 @@
+import { z } from "zod";
+import { accountScopedRequest, type AccountRequestScope } from "./account-scoped-request";
+import { pharmacyRoot, type PharmacyScope } from "./pharmacy";
+import {
+  pharmacyCatalogueImportMappingInputSchema,
+  pharmacyCatalogueImportMappingRevisionSchema,
+} from "./pharmacy-contract";
+import { validateCatalogueImportBindings } from "./pharmacy-catalogue-bindings";
+import type { Page } from "./paged";
+
+export type PharmacyCatalogueMappingScope = PharmacyScope & AccountRequestScope;
+export type PharmacyCatalogueMappingInput = z.infer<
+  typeof pharmacyCatalogueImportMappingInputSchema
+>;
+export type PharmacyCatalogueMapping = z.infer<typeof pharmacyCatalogueImportMappingRevisionSchema>;
+const identifier = pharmacyCatalogueImportMappingRevisionSchema.shape.id;
+const cursorSchema = z.string().min(1).max(4096);
+const mappingPage = z
+  .object({
+    data: z.array(pharmacyCatalogueImportMappingRevisionSchema).max(50),
+    page: z.object({ has_more: z.boolean(), next_cursor: cursorSchema.nullable() }).strict(),
+  })
+  .strict();
+function id(value: string) {
+  return identifier.parse(value).toLowerCase();
+}
+function root(scope: PharmacyCatalogueMappingScope) {
+  return `${pharmacyRoot({ ...scope, pharmacyId: id(scope.pharmacyId), outletId: id(scope.outletId) })}/catalogue/import-mappings`;
+}
+function requestSignal(signal?: AbortSignal) {
+  const timeout = AbortSignal.timeout(30000);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+function mismatch(): never {
+  throw new Error(
+    "The original catalogue mapping could not be verified. Recover it before saving again.",
+  );
+}
+export function preparePharmacyCatalogueMappingInput(input: PharmacyCatalogueMappingInput) {
+  const body = pharmacyCatalogueImportMappingInputSchema.parse(input);
+  body.name = body.name.trim();
+  body.reason = body.reason.trim();
+  if (
+    !body.name ||
+    body.reason.length < 5 ||
+    /\p{Cc}/u.test(body.name) ||
+    /\p{Cc}/u.test(body.reason) ||
+    new TextEncoder().encode(body.name).length > 100 ||
+    new TextEncoder().encode(body.reason).length > 300
+  )
+    throw new Error(
+      "Use a named mapping with local code and each header and supported target only once.",
+    );
+  validateCatalogueImportBindings(body.columns);
+  return body;
+}
+function checked(scope: PharmacyCatalogueMappingScope, profile: string, raw: unknown) {
+  const receipt = pharmacyCatalogueImportMappingRevisionSchema.parse(raw);
+  z.iso.datetime().parse(receipt.created_at);
+  if (id(receipt.outlet_id) !== id(scope.outletId) || id(receipt.profile_id) !== id(profile))
+    return mismatch();
+  preparePharmacyCatalogueMappingInput({
+    expected_version: receipt.version - 1,
+    name: receipt.name,
+    state: receipt.state,
+    content_type: receipt.content_type,
+    columns: receipt.columns,
+    reason: receipt.reason,
+  });
+  return receipt;
+}
+export async function recordPharmacyCatalogueMapping(
+  scope: PharmacyCatalogueMappingScope,
+  profile: string,
+  command: string,
+  input: PharmacyCatalogueMappingInput,
+  signal?: AbortSignal,
+): Promise<PharmacyCatalogueMapping> {
+  const path = `${root(scope)}/${id(profile)}/revisions/${id(command)}`;
+  const body = preparePharmacyCatalogueMappingInput(input);
+  const receipt = checked(
+    scope,
+    profile,
+    await accountScopedRequest(scope, path, requestSignal(signal), { method: "PUT", body }),
+  );
+  if (
+    id(receipt.id) !== id(command) ||
+    receipt.actor_subject !== scope.subject ||
+    receipt.version !== body.expected_version + 1 ||
+    receipt.name !== body.name ||
+    receipt.state !== body.state ||
+    receipt.content_type !== body.content_type ||
+    receipt.reason !== body.reason ||
+    JSON.stringify(receipt.columns) !== JSON.stringify(body.columns)
+  )
+    return mismatch();
+  return receipt;
+}
+export async function readPharmacyCatalogueMapping(
+  scope: PharmacyCatalogueMappingScope,
+  profile: string,
+  command: string,
+  signal?: AbortSignal,
+): Promise<PharmacyCatalogueMapping> {
+  const path = `${root(scope)}/${id(profile)}/revisions/${id(command)}`;
+  const receipt = checked(
+    scope,
+    profile,
+    await accountScopedRequest(scope, path, requestSignal(signal)),
+  );
+  if (id(receipt.id) !== id(command)) return mismatch();
+  return receipt;
+}
+export async function readPharmacyCatalogueMappingHead(
+  scope: PharmacyCatalogueMappingScope,
+  profile: string,
+  signal?: AbortSignal,
+): Promise<PharmacyCatalogueMapping> {
+  return checked(
+    scope,
+    profile,
+    await accountScopedRequest(
+      scope,
+      `${root(scope)}/${id(profile)}/latest`,
+      requestSignal(signal),
+    ),
+  );
+}
+async function readMappingPage(
+  scope: PharmacyCatalogueMappingScope,
+  profile: string | null,
+  cursor: string | null,
+  signal?: AbortSignal,
+): Promise<Page<PharmacyCatalogueMapping>> {
+  const path = profile === null ? root(scope) : `${root(scope)}/${id(profile)}/revisions`;
+  const params = new URLSearchParams({ limit: "50" });
+  if (cursor !== null) params.set("cursor", cursorSchema.parse(cursor));
+  const page = mappingPage.parse(
+    await accountScopedRequest(scope, `${path}?${params}`, requestSignal(signal)),
+  );
+  const keys = page.data.map((receipt) => {
+    checked(scope, profile ?? receipt.profile_id, receipt);
+    return id(profile === null ? receipt.profile_id : receipt.id);
+  });
+  if (
+    new Set(keys).size !== keys.length ||
+    page.page.has_more !== Boolean(page.page.next_cursor) ||
+    (page.page.has_more && page.data.length === 0) ||
+    (cursor !== null && page.page.next_cursor === cursor)
+  )
+    return mismatch();
+  return page;
+}
+export function readPharmacyCatalogueMappingHeads(
+  scope: PharmacyCatalogueMappingScope,
+  cursor: string | null = null,
+  signal?: AbortSignal,
+) {
+  return readMappingPage(scope, null, cursor, signal);
+}
+export function readPharmacyCatalogueMappingHistory(
+  scope: PharmacyCatalogueMappingScope,
+  profile: string,
+  cursor: string | null = null,
+  signal?: AbortSignal,
+) {
+  return readMappingPage(scope, profile, cursor, signal);
+}

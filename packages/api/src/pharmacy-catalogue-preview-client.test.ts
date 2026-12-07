@@ -96,6 +96,16 @@ it("refuses unsafe identifiers and malformed input before sending bytes", async 
   ).rejects.toThrow();
   expect(apiFetch).not.toHaveBeenCalled();
 });
+it("refuses a control character in an inspected header before staging bytes", async () => {
+  vi.mocked(apiFetch).mockResolvedValue(receipt);
+  await expect(
+    recordPharmacyCataloguePreview(scope, batch, preview, {
+      ...input,
+      columns: [{ header: "Code\u0000", field: "local_code" }],
+    }),
+  ).rejects.toThrow();
+  expect(apiFetch).not.toHaveBeenCalled();
+});
 it("preserves uncertain outcomes without automatic replay or a new command", async () => {
   const failure = new ApiError("internal", "TEST uncertain outcome", 503);
   vi.mocked(apiFetch).mockRejectedValue(failure);

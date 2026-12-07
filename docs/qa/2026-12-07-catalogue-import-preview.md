@@ -743,3 +743,28 @@ an older profile. These Go/database tests await hosted execution. SDK profile
 clients, UI save/select/apply, row matching/review/commit and live acceptance
 remain unfinished. No local Go compilation, application, database or container
 runtime was started.
+
+## Account-bound reusable mapping SDK
+
+The client first failed because its implementation was absent, then the exact
+record, original/head reads and bounded page assertions passed incrementally.
+Adverse cases cover unrelated acknowledgments, origin/profile/command mismatch,
+invalid/duplicate bindings and heads, foreign history, malformed/non-progressing
+pages, account-transition cancellation and uncertain writes without automatic
+replay. Regressions demonstrated control-bearing headers being sent before
+rejection and invalid timestamps being accepted; both now reject. Source and
+profile commands share the same canonical binding validation.
+
+Local focused SDK suite: 158 tests passed across eight files. Affected mapper and
+controller suites: 27 tests passed across two files. API lint, no-emit typecheck,
+formatting, diff and release parity checks passed. Focused hosted workflow now
+includes the profile client suite. These are client boundary/component results,
+not browser or production acceptance. The SDK retains no mapping or file values
+in local storage. UI save/select/apply and provenance remain follow-on work.
+
+Run 47747534861 passed real owner and Global API source/mapping assertions, then
+failed architecture classification of the exact command GET as an unpaginated
+collection. Commit 89682691 identifies that bounded immutable receipt as a
+singleton; actual history remains paginated. The corrected hosted run
+47748321598 is in progress, with lint, SDK/static and committed contract-doc jobs
+already successful; its extended owner suite remains pending.

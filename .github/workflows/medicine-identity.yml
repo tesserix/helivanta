@@ -46,6 +46,8 @@ on:
       - "backend/internal/globalapi/catalogue_import*"
       - "packages/api/src/pharmacy-catalogue-import*"
       - "packages/api/src/pharmacy-catalogue-preview*"
+      - "packages/api/src/pharmacy-catalogue-mappings*"
+      - "packages/api/src/pharmacy-catalogue-bindings*"
       - "packages/api/src/pharmacy-catalogue-source*"
       - "packages/api/src/account-scoped-request*"
       - "backend/pkg/attachments/**"
@@ -135,7 +137,7 @@ jobs:
           node --test scripts/generate-catalogue-import-fields.test.mjs
           node scripts/generate-catalogue-import-fields.mjs --check
       - name: Source intent and progress wire boundaries
-        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-catalogue-import-contract.test.ts src/pharmacy-catalogue-import-preview.test.ts src/pharmacy-catalogue-preview-client.test.ts src/pharmacy-catalogue-source-client.test.ts src/pharmacy-catalogue-source-columns.test.ts src/pharmacy-catalogue-source-columns-client.test.ts src/account-scoped-request.test.ts
+        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-catalogue-import-contract.test.ts src/pharmacy-catalogue-import-preview.test.ts src/pharmacy-catalogue-preview-client.test.ts src/pharmacy-catalogue-mappings.test.ts src/pharmacy-catalogue-source-client.test.ts src/pharmacy-catalogue-source-columns.test.ts src/pharmacy-catalogue-source-columns-client.test.ts src/account-scoped-request.test.ts
       - name: Canonical contract parity and SDK static checks
         run: |
           node scripts/generate-pharmacy-contract.mjs --check

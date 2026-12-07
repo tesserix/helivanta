@@ -3002,7 +3002,12 @@ Competing writes use command/profile transaction locks and scoped unique version
 Migration `0086_pharmacy_catalogue_import_mapping_profiles` adds immutable
 receipts and monotonic heads with forced outlet RLS, actor binding and the
 existing pharmacy purpose seals. Production migration approval remains pending.
-SDK clients and UI save/select/apply remain unimplemented.
+The account-bound SDK can record, recover an exact revision, read the latest
+revision and traverse bounded head/history pages. It verifies outlet/profile/
+command identity, ordered intent and actor on writes; read callers may inspect
+an authorized original actor's revision. It rejects invalid bindings before
+sending, verifies returned revisions, refuses malformed/non-progressing pages
+and does not replay uncertain writes. UI save/select/apply remains unimplemented.
 Same-pharmacy reuse at another outlet must read the original profile under its
 current origin scope and independently authorize the target, preserve the chosen
 revision and require explicit mapping against the target's inspected headers.

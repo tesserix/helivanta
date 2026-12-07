@@ -145,10 +145,10 @@ try {
   const retained = await (
     await request(context, "owner", `${importPath}/previews/${fixture.preview}/rows`)
   ).json();
-  assert.ok(
-    retained.data[0].concerns.length > 0,
-    "proposal must preserve unresolved source concerns",
-  );
+  const originalRow = retained.data.find((row) => row.id === fixture.row);
+  assert.ok(originalRow, "The original physical source row must remain available");
+  assert.equal(originalRow.source_row, 2);
+  assert.ok(originalRow.concerns.length > 0, "proposal must preserve unresolved source concerns");
   await request(context, "reader", `${rowPath}/candidates?q=TEST%20Stock`, 404);
   await request(context, "reader", `${selectionPath}/${history.data[0].id}`, 404);
   await request(context, "foreign", importPath, 404);

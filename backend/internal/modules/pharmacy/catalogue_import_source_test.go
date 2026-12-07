@@ -2,11 +2,9 @@ package pharmacy_test
 
 import (
 	"bytes"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http/httptest"
 	"strings"
@@ -17,8 +15,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
-	"github.com/tesserix/helivanta/internal/modules/pharmacy"
-	"github.com/tesserix/helivanta/pkg/authz"
 	"github.com/tesserix/helivanta/pkg/tenantdb"
 	"github.com/xuri/excelize/v2"
 	"gorm.io/gorm"
@@ -225,22 +221,6 @@ func TestCatalogueImportUploadCannotPublishAfterGrantWithdrawalDuringStorage(t *
 	require.NoError(t, json.Unmarshal(progress.Body.Bytes(), &state))
 	require.Equal(t, "upload_pending", state["source_status"])
 	require.Nil(t, state["uploaded_at"])
-}
-
-type catalogueUploadAuthority struct {
-	withdrawn   atomic.Bool
-	unavailable atomic.Bool
-}
-
-func (a *catalogueUploadAuthority) Resolve(_ context.Context, _, _ string) (authz.PermissionSet, error) {
-	if a.unavailable.Load() {
-		return authz.PermissionSet{}, errors.New("TEST authority unavailable")
-	}
-	permissions := []authz.Permission{pharmacy.PermCatalogueRead, pharmacy.PermAccessManage}
-	if !a.withdrawn.Load() {
-		permissions = append(permissions, pharmacy.PermCatalogueWrite)
-	}
-	return authz.NewPermissionSet(permissions...), nil
 }
 
 func TestCatalogueImportUploadRechecksIAMBeforeAdmittingStoredBytes(t *testing.T) {

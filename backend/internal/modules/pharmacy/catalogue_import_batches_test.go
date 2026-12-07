@@ -1,13 +1,16 @@
 package pharmacy_test
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -214,4 +217,20 @@ func TestCatalogueImportSourceIntentIsImmutableAndHiddenWithoutOutletScope(t *te
 		require.Zero(t, count, "a tenant session alone does not disclose private outlet metadata")
 	}
 	require.Equal(t, 200, do(r, "GET", catalogueImportPath(batch), "editor", "").Code)
+}
+
+type catalogueUploadAuthority struct {
+	withdrawn   atomic.Bool
+	unavailable atomic.Bool
+}
+
+func (a *catalogueUploadAuthority) Resolve(_ context.Context, _, _ string) (authz.PermissionSet, error) {
+	if a.unavailable.Load() {
+		return authz.PermissionSet{}, errors.New("TEST authority unavailable")
+	}
+	permissions := []authz.Permission{pharmacy.PermCatalogueRead, pharmacy.PermAccessManage}
+	if !a.withdrawn.Load() {
+		permissions = append(permissions, pharmacy.PermCatalogueWrite)
+	}
+	return authz.NewPermissionSet(permissions...), nil
 }

@@ -216,3 +216,24 @@ entire preview contract and placed the source reauthorization paragraph in the
 source-upload section. No source/input/event/schema was manually regenerated,
 and the underlying migration bytes remain unchanged. Focused hosted owner checks
 on this integrated child are the required green evidence before accepting the fix.
+
+
+## Merged owner evidence and later lint correction
+
+PR2098 merged at255cb87f and PR2099 at5674cfe2; both are confirmed merged in
+GitHub. The source stack base was fast-forwarded to the existing main commit
+so the already-integrated child is recorded as merged without rewriting history.
+Owner job146299798133 passed both post-storage IAM regression cases in its
+actual logs, plus the source/preview/Global API/privacy/authority-seal checks.
+Registry and hosted SDK contract checks passed. On integrated main,80 selected
+API contract/client/account-scope tests and SDK no-emit TypeScript passed locally.
+
+Later lint job146299798187 failed depguard because the new external source test
+imported its own owner package without that boundary's established test fixture
+arrangement. Moved the unchanged resolver fixture beside the existing source
+harness, which already imports its owner package with the established own-module
+annotation. Source tests now obtain it through their fixture and introduce no
+owner-package import or new depguard exception. Assertions and production behavior
+are unchanged. Hosted revalidation is required; only gofmt/diff checks ran locally.
+Existing dirty SDK edits in the original preview checkout remain uncommitted and
+untouched. Production remains354f74ea; migrations0084/0085 have not been applied.

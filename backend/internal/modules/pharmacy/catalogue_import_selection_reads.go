@@ -79,7 +79,7 @@ func (h *catalogueImportHandlers) searchSelectionCandidates(c *gin.Context) {
 		catalogueImportError(c, err)
 		return
 	}
-	h.catalogueHandlers.searchDrugCatalogue(c)
+	h.searchDrugCatalogue(c)
 }
 
 func catalogueSelectionReceipt(row catalogueSelectionRecord) (*CatalogueImportSelection, error) {

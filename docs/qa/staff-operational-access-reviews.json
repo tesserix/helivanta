@@ -7440,7 +7440,7 @@
         },
         {
           "path": "backend/internal/modules/pharmacy/catalogue_import_selection_reads.go",
-          "sha256": "0e7045646d693102e0fcd01e745a3952fde9d92c21fbbd8c6a8d319fcdf8ddde",
+          "sha256": "760981802e09c2aa79e2abbe097c9461233ead6f10825d11da9a92b63208c4cc",
           "symbol": "func catalogueSelectionParent("
         },
         {
@@ -7473,7 +7473,7 @@
         },
         {
           "path": "backend/internal/modules/pharmacy/catalogue_import_selection_reads.go",
-          "sha256": "0e7045646d693102e0fcd01e745a3952fde9d92c21fbbd8c6a8d319fcdf8ddde",
+          "sha256": "760981802e09c2aa79e2abbe097c9461233ead6f10825d11da9a92b63208c4cc",
           "symbol": "func catalogueSelectionParent("
         },
         {
@@ -7511,7 +7511,7 @@
         },
         {
           "path": "backend/internal/modules/pharmacy/catalogue_import_selection_reads.go",
-          "sha256": "0e7045646d693102e0fcd01e745a3952fde9d92c21fbbd8c6a8d319fcdf8ddde",
+          "sha256": "760981802e09c2aa79e2abbe097c9461233ead6f10825d11da9a92b63208c4cc",
           "symbol": "func catalogueSelectionParent("
         },
         {
@@ -7544,7 +7544,7 @@
         },
         {
           "path": "backend/internal/modules/pharmacy/catalogue_import_selection_reads.go",
-          "sha256": "0e7045646d693102e0fcd01e745a3952fde9d92c21fbbd8c6a8d319fcdf8ddde",
+          "sha256": "760981802e09c2aa79e2abbe097c9461233ead6f10825d11da9a92b63208c4cc",
           "symbol": "func catalogueSelectionParent("
         },
         {

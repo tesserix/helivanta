@@ -42,3 +42,21 @@ app, Go build/test, database or container ran. Normal production eligibility,
 professional assignment, actual qualified/licensed content, live onboarding/login,
 full importer semantics/timing and migration0088 remain outside this fixture proof.
 Domains01/02 remain incomplete.
+
+## Current hosted attempts
+
+Run47901337006 on a36a904c built the shell but failed the tagged Go harness compile:
+release.Config uses URL/Client and the principal accessor is PrincipalFrom. Fixed
+in1a5102ab without changing an application assertion or production implementation.
+Run47902303883 then reached the real owner and refused the fixture's unknown
+product_type mapping (400 invalid_catalogue_mapping). Fixed in24e896ce to use the
+canonical item_class=medicine field for the second row; original missing fields
+and held concerns remain. No classification was invented or validation relaxed.
+
+Current native run47904261563 is live in the built-UI/real-Global-API step. The
+separate boundary47899845943, UI47899847795 and registry47899849621 runs remain
+queued, confirmed through their existing handles. The superseded main CI was
+cancelled to prioritize the current candidate; backend correction1b78e17a already
+has broad-CI success. Neither current native success nor generated-registry parity
+is claimed yet. Current main stays f0bd8079 pending these results; the work remains
+on feat/catalogue-validation-manifests-20261207. No deployment or live flag change.

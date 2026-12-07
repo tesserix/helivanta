@@ -15,6 +15,7 @@ on:
             catalogue-import-contract,
             catalogue-import-ui,
             catalogue-import-selections,
+            catalogue-import-selection-owner,
           ]
         default: all
   pull_request:
@@ -337,6 +338,19 @@ jobs:
       - name: Concurrent trigram index identity and existing migration safety
         run: go test -race -v -count=1 -timeout 20m ./pkg/tenantdb -run 'Concurrent|Migration|Migrate'
 
+  catalogue-import-selection-owner:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-selection-owner'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Real private selection owner and audited empty head
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueImportSelectionEmptyHeadIsPrivateAndAudited$'
   catalogue-import-selection-input:
     if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-selections'
     runs-on: ubuntu-latest

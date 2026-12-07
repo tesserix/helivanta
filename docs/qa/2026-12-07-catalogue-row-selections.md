@@ -46,3 +46,38 @@ workflow target separates SDK/static checks from the strict-input TDD step.
 Native signup scope diagnosis continues independently on main revision 119883a5.
 Neither this candidate nor the native diagnostic work closes Domains 01/02,
 licensed-source rights/reviewer decisions or named production migration approval.
+
+## Hosted strict-input red and green
+
+Run [47780796917](https://github.com/tesserix/helivanta/actions/runs/47780796917)
+on `2a817ede` passed all 121 SDK tests and static checks, and failed the Go
+regressions as intended: missing/duplicate/unknown keys, client approval/source,
+null/nil identities, unsafe versions, malformed text and reason normalization.
+Actual logs are retained in
+`/private/tmp/catalogue-row-selection-input-red-hosted.log`; the Go cache restored
+successfully. The failure was input behavior, not cache restoration.
+
+The custom decoder reuses the existing bounded, UTF-8-validating exact-object
+parser, rejects invalid identity/version/reason values and only assigns a fully
+valid input. Run
+[47781513852](https://github.com/tesserix/helivanta/actions/runs/47781513852)
+on `aa7bf207` passed the original unchanged strict-input tests with the race
+detector, all 121 SDK tests, generator checks, API no-emit typecheck and scoped
+ESLint. Actual logs were inspected and retained in
+`/private/tmp/catalogue-row-selection-input-green-hosted.log` and
+`/private/tmp/catalogue-row-selection-sdk-green-hosted.log`.
+
+Local repeat used `pnpm --filter @helivanta/api type-check` successfully. The
+initial `typecheck` spelling ran no check because that script does not exist;
+that invocation is not evidence. No local Go build/test or runtime was started.
+
+A first real owner regression now stages a private source/preview through the
+existing GCS/scan/owner harness and requires a nullable selection head only for
+the original actor, rejects foreign/reader/unscoped actors and requires audit
+on the actual head read. Its separate hosted owner target precedes route or
+persistence implementation. That next RED remains pending; no server route or
+migration has been implemented or delivered to main.
+
+Native run47776365155 isolated both remaining lost-proof failures to HTTP503
+from workspace-context after valid original-account IAM admission. The detailed
+findings are recorded on main at725e0c55. Full recovery remains unverified.

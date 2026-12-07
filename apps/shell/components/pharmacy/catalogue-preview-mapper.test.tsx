@@ -14,6 +14,8 @@ const controls = vi.hoisted(() => ({
   allowed: true,
   reference: null as PharmacyCataloguePreviewRecovery | null,
   busy: false,
+  refused: false,
+  resetRefused: vi.fn(),
 }));
 vi.mock("@helivanta/api", async (original) => ({
   ...(await original<typeof import("@helivanta/api")>()),
@@ -40,6 +42,8 @@ vi.mock("./use-catalogue-preview-command", () => ({
     error: null,
     busy: controls.busy,
     blocked: false,
+    refused: controls.refused,
+    resetRefused: controls.resetRefused,
     recover: vi.fn(),
     startAnother: vi.fn(),
   }),
@@ -97,6 +101,7 @@ afterEach(() => {
   controls.allowed = true;
   controls.reference = null;
   controls.busy = false;
+  controls.refused = false;
 });
 it("requires explicit mapping or ignore for every header and stages original ordered bindings against verified empty head", async () => {
   mount();
@@ -226,4 +231,62 @@ it("freezes mapping and staging while the original command is pending", async ()
   expect(
     screen.getByText("Checking the original preview command. Keep this tab open."),
   ).toHaveAttribute("role", "status");
+});
+it("freezes an explicitly refused mapping and refreshes the owner head before requesting a reset", async () => {
+  controls.reference = {
+    version: 1,
+    batch_id: source.id,
+    preview_id: source.file_id,
+    source_version: 4,
+    expected_preview_version: 2,
+    intent_hash: "b".repeat(64),
+  };
+  controls.refused = true;
+  controls.resetRefused.mockResolvedValueOnce(true);
+  mount();
+  const reset = await screen.findByRole("button", { name: "Refresh and reset refused mapping" });
+  expect(screen.getByRole("button", { name: "Replay original preview" })).toBeDisabled();
+  expect(screen.getByRole("combobox", { name: "Map Code" })).toBeDisabled();
+  await userEvent.click(reset);
+  expect(controls.head).toHaveBeenCalledTimes(2);
+  expect(controls.resetRefused).toHaveBeenCalledTimes(1);
+  expect(controls.stage).not.toHaveBeenCalled();
+});
+it("does not clear a known refusal when the current preview head cannot be refreshed", async () => {
+  controls.reference = {
+    version: 1,
+    batch_id: source.id,
+    preview_id: source.file_id,
+    source_version: 4,
+    expected_preview_version: 2,
+    intent_hash: "b".repeat(64),
+  };
+  controls.refused = true;
+  controls.head
+    .mockResolvedValueOnce({ batch_id: source.id, outlet_id: scope.outletId, preview: null })
+    .mockRejectedValueOnce(new Error("PRIVATE unavailable"));
+  mount();
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Refresh and reset refused mapping" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Current preview version could not be verified",
+  );
+  expect(controls.resetRefused).not.toHaveBeenCalled();
+  expect(controls.stage).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Replay original preview" })).toBeDisabled();
+});
+it("offers no refusal reset for an uncertain retained original", async () => {
+  controls.reference = {
+    version: 1,
+    batch_id: source.id,
+    preview_id: source.file_id,
+    source_version: 4,
+    expected_preview_version: 2,
+    intent_hash: "b".repeat(64),
+  };
+  mount();
+  expect(await screen.findByRole("button", { name: "Check original preview" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Refresh and reset refused mapping" })).toBeNull();
+  expect(controls.resetRefused).not.toHaveBeenCalled();
 });

@@ -1,14 +1,16 @@
+import { ApiError } from "@helivanta/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { webcrypto } from "node:crypto";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useCataloguePreviewCommand } from "./use-catalogue-preview-command";
 
-const controls = vi.hoisted(() => ({ record: vi.fn(), recover: vi.fn() }));
+const controls = vi.hoisted(() => ({ record: vi.fn(), recover: vi.fn(), readSource: vi.fn() }));
 vi.mock("@helivanta/api", async (original) => ({
   ...(await original<typeof import("@helivanta/api")>()),
   recordPharmacyCataloguePreview: controls.record,
   recoverPharmacyCataloguePreview: controls.recover,
+  readPharmacyCatalogueSource: controls.readSource,
 }));
 const scope = {
   tenantId: "0199e000-0000-7000-8000-000000000001",
@@ -61,6 +63,7 @@ beforeEach(() => {
   sessionStorage.clear();
   controls.record.mockResolvedValue(receipt);
   controls.recover.mockResolvedValue(receipt);
+  controls.readSource.mockResolvedValue({ ...source, source_status: "available" });
 });
 afterEach(() => {
   cleanup();
@@ -190,4 +193,141 @@ it("deduplicates a pending stage and does not accept its late result after accou
   expect(sessionStorage.length).toBe(1);
   await act(() => hook.result.current.recover());
   expect(hook.result.current.receipt).toEqual(receipt);
+});
+it("retains an explicit same-command refusal across reload and only resets it after an explicit current-source check", async () => {
+  controls.record.mockRejectedValueOnce(
+    new ApiError("catalogue_import_conflict", "PRIVATE conflict", 409),
+  );
+  const first = mountHook();
+  await act(() => first.result.current.stage(input));
+  expect(first.result.current.refused).toBe(true);
+  const original = first.result.current.reference;
+  expect(original).not.toBeNull();
+  expect(first.result.current.notice).not.toContain("PRIVATE");
+  expect(sessionStorage.length).toBe(1);
+  first.unmount();
+  const next = mountHook();
+  expect(next.result.current.refused).toBe(true);
+  expect(next.result.current.reference).toEqual(original);
+  await act(() => next.result.current.stage(input));
+  expect(controls.record).toHaveBeenCalledTimes(1);
+  let reset = false;
+  await act(async () => {
+    reset = await next.result.current.resetRefused();
+  });
+  expect(reset).toBe(true);
+  expect(controls.readSource).toHaveBeenCalledWith(scope, source.id, expect.any(AbortSignal));
+  expect(next.result.current.reference).toBeNull();
+  expect(next.result.current.refused).toBe(false);
+  expect(sessionStorage.length).toBe(0);
+  expect(controls.record).toHaveBeenCalledTimes(1);
+});
+it.each([
+  new Error("TEST lost response"),
+  new ApiError("catalogue_import_unavailable", "TEST unavailable", 503),
+  new ApiError("other_conflict", "TEST unrelated conflict", 409),
+  new ApiError("forbidden", "TEST refused access", 403),
+])(
+  "does not reset an uncertain command after an unrecognized write outcome: %s",
+  async (failure) => {
+    controls.record.mockRejectedValueOnce(failure);
+    const hook = mountHook();
+    await act(() => hook.result.current.stage(input));
+    const original = hook.result.current.reference;
+    expect(original).not.toBeNull();
+    expect(hook.result.current.refused).toBe(false);
+    let reset = true;
+    await act(async () => {
+      reset = await hook.result.current.resetRefused();
+    });
+    expect(reset).toBe(false);
+    expect(hook.result.current.reference).toEqual(original);
+    expect(controls.readSource).not.toHaveBeenCalled();
+    expect(sessionStorage.length).toBe(1);
+  },
+);
+it("does not classify a recovery-read conflict as an authoritative write refusal", async () => {
+  controls.record.mockRejectedValueOnce(new Error("TEST lost"));
+  controls.recover.mockRejectedValueOnce(
+    new ApiError("catalogue_import_conflict", "TEST read conflict", 409),
+  );
+  const hook = mountHook();
+  await act(() => hook.result.current.stage(input));
+  await act(() => hook.result.current.recover());
+  expect(hook.result.current.refused).toBe(false);
+  expect(hook.result.current.reference).not.toBeNull();
+  await act(() => hook.result.current.resetRefused());
+  expect(controls.readSource).not.toHaveBeenCalled();
+});
+it("keeps a refused reference until the selected source is current and available", async () => {
+  controls.record.mockRejectedValueOnce(
+    new ApiError("catalogue_import_conflict", "TEST stale", 409),
+  );
+  const hook = mountHook();
+  await act(() => hook.result.current.stage(input));
+  const original = hook.result.current.reference;
+  for (const changed of [
+    { ...source, source_status: "scan_pending" },
+    { ...source, source_status: "available", source_version: 5 },
+    { ...source, source_status: "available", sha256: "b".repeat(64) },
+  ]) {
+    controls.readSource.mockResolvedValueOnce(changed);
+    let reset = true;
+    await act(async () => {
+      reset = await hook.result.current.resetRefused();
+    });
+    expect(reset).toBe(false);
+    expect(hook.result.current.refused).toBe(true);
+    expect(hook.result.current.reference).toEqual(original);
+  }
+  expect(controls.record).toHaveBeenCalledTimes(1);
+  expect(sessionStorage.length).toBe(1);
+});
+it("never clears a replaced browser marker when resetting an explicit refusal", async () => {
+  controls.record.mockRejectedValueOnce(
+    new ApiError("catalogue_import_conflict", "TEST stale", 409),
+  );
+  const hook = mountHook();
+  await act(() => hook.result.current.stage(input));
+  const key = sessionStorage.key(0)!;
+  sessionStorage.setItem(key, "TEST changed marker");
+  let reset = true;
+  await act(async () => {
+    reset = await hook.result.current.resetRefused();
+  });
+  expect(reset).toBe(false);
+  expect(sessionStorage.getItem(key)).toBe("TEST changed marker");
+  expect(hook.result.current.reference).not.toBeNull();
+  expect(hook.result.current.refused).toBe(true);
+});
+it("does not persist a late refusal from a cancelled account operation", async () => {
+  const { beginTenantTransition, cancelTenantTransition } = await import("@helivanta/api");
+  let fail!: (error: unknown) => void;
+  let sent!: () => void;
+  const started = new Promise<void>((done) => {
+    sent = done;
+  });
+  controls.record.mockImplementationOnce(() => {
+    sent();
+    return new Promise((_resolve, reject) => {
+      fail = reject;
+    });
+  });
+  const hook = mountHook();
+  let pending!: Promise<void>;
+  await act(async () => {
+    pending = hook.result.current.stage(input);
+    await started;
+  });
+  act(() => {
+    beginTenantTransition();
+    cancelTenantTransition();
+  });
+  await act(async () => {
+    fail(new ApiError("catalogue_import_conflict", "TEST stale", 409));
+    await pending;
+  });
+  expect(hook.result.current.refused).toBe(false);
+  expect(hook.result.current.reference).not.toBeNull();
+  expect(sessionStorage.getItem(sessionStorage.key(0)!)).not.toContain('"state":"refused"');
 });

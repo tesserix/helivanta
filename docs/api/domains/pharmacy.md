@@ -2950,5 +2950,28 @@ guard; pending commands cannot be discarded. Account transitions/unmount cancel
 work and late results cannot confirm another account's command. Confirmation is
 an inert staged receipt with owner counts, not professional medicine acceptance,
 a stock movement or authorization to commit rows. Reusable profiles, matching,
-qualified review/signoff, row commits/reconciliation, known-refusal correction
-and actual browser acceptance remain unfinished. No feature is activated.
+qualified review/signoff, row commits/reconciliation and actual browser acceptance
+remain unfinished. No feature is activated.
+
+
+### Correct an explicitly refused preview — unreleased candidate
+
+Only a409 `catalogue_import_conflict` returned by the original preview PUT marks
+that exact retained command refused. Prior-receipt lookup precedes monotonic
+source/head admission in both owner transactions; an already committed identical
+command returns its original receipt. Hosted race characterization in
+run47742393982 on f4cc20f5 verifies a refusal cannot later admit an earlier held
+original after another preview advances the head. Permission, read, audit,
+dependency and unrecognized outcomes are not this refusal signal.
+
+The local marker retains an explicit refused disposition without adding source
+text or bindings. Legacy pending markers remain readable. Refused mappings are
+frozen; the operator can still read the original receipt. **Refresh and reset
+refused mapping** explicitly rereads the current head and source, requires the
+selected source to remain available/current and removes only the unchanged local
+refused marker. It clears the local draft and sends no PUT. A changed source
+requires refreshing import history first. New staging remains a separate explicit
+command under current authority and owner compare-and-swap checks. This marker
+is UI recovery state, not authorization or a medicine/stock decision. Unknown
+responses, unrecognized conflicts and unavailable originals retain their original
+reference and have no refusal-reset action. Actual browser acceptance is pending.

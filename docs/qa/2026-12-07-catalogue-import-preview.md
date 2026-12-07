@@ -675,3 +675,31 @@ commits, and the exact old original still refuses. This protects the concurrency
 reason for eventually allowing an explicit correction after a known refusal.
 No local Go compilation/test ran; gofmt/diff checks pass. Hosted owner validation
 is pending, and client refusal/correction behavior is unchanged in this commit.
+
+## Explicit refusal correction
+
+Hosted owner run47742393982 on f4cc20f5 passed the held-original conflict race,
+all importer/source/preview owner tests, Global API regressions, architecture,
+registry parity, scoped lint and123 SDK tests. Inspected the actual race PASS
+and Go/pnpm/lint cache restoration logs before relying on the refusal semantics.
+
+The client initially had no refused state or correction control; new controller
+and component regressions failed on those missing behaviors. It now classifies
+only an original PUT's exact409/catalogue_import_conflict, retaining a strict
+local disposition envelope without source/header/binding text. Pending legacy
+references still recover. Missing/malformed references block work. Frozen refused
+mappings can be reset only by an explicit action after fresh head and current
+source checks; a changed/unavailable source or replaced marker keeps the pointer.
+Reset sends no command, and creating a corrected preview is a separate action.
+A read conflict, lost response,503, unrelated409 or403 cannot acquire this reset
+path. A late refusal from a cancelled account cannot mark another operation.
+
+All136 UI tests across nine files pass, including27 mapper/controller cases.
+Shell no-emit typecheck, scoped ESLint, Prettier and diff checks pass. No SDK,
+server endpoint, database schema, feature eligibility or provider value changed.
+No local application/browser, Go build/test, database or container runtime ran.
+Hosted UI validation of this client commit and actual browser acceptance remain
+pending; profiles, matching, professional review and row effects are unfinished.
+Native run47741857343 on1b2d2343 remains live in its existing runtime startup;
+its complete hosted runtime-policy job is green. Do not restart that run merely
+because an observation or job-log request cannot retrieve in-progress output.

@@ -143,6 +143,33 @@ function Mapper({ scope, source, description }: Props) {
           </Button>
         </>
       )}
+      {command.refused && command.reference && (
+        <>
+          <p className="text-sm">
+            This exact command was refused. Refresh import history if the source changed. Resetting
+            clears only the refused mapping reference and does not stage another preview.
+          </p>
+          <RefreshButton
+            error={command.error ?? head.error}
+            busy={saving || command.blocked || head.isFetching}
+            refresh={async () => {
+              const refreshed = await head.refetch();
+              const latest = refreshed.data?.preview;
+              if (
+                refreshed.isError ||
+                (latest &&
+                  (latest.file_id.toLowerCase() !== source.file_id.toLowerCase() ||
+                    latest.source_sha256 !== source.sha256))
+              )
+                return;
+              if (await command.resetRefused())
+                form.reset({ mapping: description.columns.map(() => "" as const) });
+            }}
+          >
+            Refresh and reset refused mapping
+          </RefreshButton>
+        </>
+      )}
       {command.receipt ? (
         <>
           <p role="status">
@@ -200,7 +227,7 @@ function Mapper({ scope, source, description }: Props) {
             await command.stage(body);
           })}
         >
-          <fieldset disabled={saving || command.blocked} className="space-y-3">
+          <fieldset disabled={saving || command.blocked || command.refused} className="space-y-3">
             {description.columns.map((column, index) => (
               <FormSelectField
                 key={column.position}
@@ -212,7 +239,7 @@ function Mapper({ scope, source, description }: Props) {
                   { value: "ignore", label: "Ignore column" },
                   ...pharmacyCatalogueImportFields,
                 ]}
-                disabled={saving || command.blocked}
+                disabled={saving || command.blocked || command.refused}
               />
             ))}
           </fieldset>
@@ -221,7 +248,9 @@ function Mapper({ scope, source, description }: Props) {
           )}
           <Button
             type="submit"
-            disabled={saving || command.blocked || (!command.reference && unavailable)}
+            disabled={
+              saving || command.blocked || command.refused || (!command.reference && unavailable)
+            }
           >
             {command.reference ? "Replay original preview" : "Stage preview"}
           </Button>

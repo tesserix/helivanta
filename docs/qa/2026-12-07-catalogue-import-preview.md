@@ -656,3 +656,22 @@ Focused hosted UI run47740657849 on6c774e73 passed124 UI tests,123 SDK tests,
 Shell/API type/static checks and canonical release/SDK generation parity. Both
 pnpm caches restored successfully in the inspected logs. No live deployment,
 capability activation or browser acceptance is implied by this hosted result.
+
+## Characterize explicit conflict before offering correction
+
+Inspected preview PUT's two advisory-lock transactions: each resolves an existing
+same-command receipt before checking source/head admission. Original successful
+commands therefore replay their immutable receipt even after later previews.
+Source-state SQL increments source_version on every update and preserves upload
+identity/worksheet metadata; preview versions and snapshots are retained. An
+explicit catalogue_import_conflict from this PUT is distinct from a lost response
+or unavailable read. Permission/audit/dependency failures are not this signal.
+
+Added a real owner characterization: hold an original after its source read,
+commit a different preview at the same expected head, obtain409 for a second exact
+original while the first is still held, release the first and require it also to
+refuse. GET and row GET of the original remain404 after another corrected preview
+commits, and the exact old original still refuses. This protects the concurrency
+reason for eventually allowing an explicit correction after a known refusal.
+No local Go compilation/test ran; gofmt/diff checks pass. Hosted owner validation
+is pending, and client refusal/correction behavior is unchanged in this commit.

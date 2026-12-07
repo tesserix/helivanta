@@ -1010,3 +1010,10 @@ typecheck, scoped ESLint, formatting, 14 release-contract tests, generated relea
 parity and diff checks pass. Hosted and browser acceptance remain pending. The new
 nested panel is classified unreleased in canonical input and regenerated; no
 provider release value, route, migration or live service is changed.
+
+Hosted editor run 47762827688 on 0cf4fc96 succeeded. Inspected logs confirm
+177 UI/controller tests across 13 files, 174 SDK tests and static/release checks,
+with pnpm caches restored in both jobs. The source mapping library now supports
+create, bounded browse/history, current selection, cross-outlet reuse and immutable
+revision/retirement controls. Real browser, production and full importer/domain
+acceptance remain outstanding.

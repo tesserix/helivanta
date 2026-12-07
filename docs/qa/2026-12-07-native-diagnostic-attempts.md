@@ -807,3 +807,25 @@ alerts. This is a one-line test correction using observed hosted failure and
 installed framework evidence; no synthetic red was added. Native revalidation
 remains pending. Cleanup is still reported incomplete; successful restore and
 teardown steps alone do not change that artifact result.
+
+## Identity scope investigation after b708a054
+
+The pinned owner module is 5d42f58382dc. Its private credential projection enters
+`customerIdentityScope`, which requires an active Helivanta-created organization,
+active product, unrevoked enrollment and current native organization proof before
+reading credential/MFA state. It returns 404 at a rejected scope, and current
+logging emits detailed phases only for unavailable errors. The artifact proves a
+404; it does not identify which scope condition was rejected.
+
+Onboarding-service PR #41/commit 62bc041 explicitly restored strict tenant-owned
+projection checks after an unaccepted legacy compatibility expansion. Its accepted
+fresh-tenant requirement (Helivanta #1677) must be preserved. The native flow uses
+a fresh synthetic signup, not a migrated legacy tenant. Do not use an unenrolled
+projection fallback or weaken MFA to make the response-loss cases pass.
+
+The owner local-runtime prerequisites remain in onboarding-service draft PRs
+#71, #72 and #75; the pinned module is two commits newer than #75's current head.
+No external owner code was changed in this investigation. An isolated clean owner
+worktree exists at `/private/tmp/onboarding-signup-status` on main revision
+850dd65 for read-only comparison; it is not the pinned runtime source. Current
+native revalidation is run 47760260700 on 734acc1f, still live when recorded.

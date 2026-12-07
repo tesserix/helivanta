@@ -3038,7 +3038,8 @@ refused command: after a fresh head read the operator may explicitly clear that
 reference and prepare new intent. Storage changes, read failures, unknown writes
 and account transitions cannot clear it. This uses the owner's existing command
 and profile locks; a refused command cannot later commit behind that response.
-It makes no clinical or stock decision, and browser/production acceptance remains pending.
+Hosted editor validation passed in run 47762827688 on 0cf4fc96. It makes no
+clinical or stock decision, and browser/production acceptance remains pending.
 Same-pharmacy reuse at another outlet must read the original profile under its
 current origin scope and independently authorize the target, preserve the chosen
 revision and require explicit mapping against the target's inspected headers.

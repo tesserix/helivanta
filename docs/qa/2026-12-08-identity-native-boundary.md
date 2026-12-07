@@ -8,7 +8,7 @@ routes and the identity panel use that key; no global unreleased override, provi
 edit, database flag fixture or broader grant is introduced. Existing signed owner,
 reader and foreign fixtures retain exactly the original three/read permissions.
 
-Failure-first47893962640 on2ff7d3e5 failed the new boundary assertion because routes
+Failure-first47893962640 on d0b2a1fb failed the new boundary assertion because routes
 still used the generic unreleased marker. The stronger test requires the exact
 named routing, both eligibility locks, normal-provider all-true and missing-flag
 safety, a rejected production fixture config and only the explicitly selected
@@ -30,7 +30,11 @@ after real201, reloads, recovers the original IDs by GET, checks one matched/one
 held result, original row immutability, scoped denial, review-only display and
 viewport bounds. Final SQL requires one preparation/chunk, two outcomes, one
 original source proposal and zero product/stock effects in both ownership modes.
-These assertions are not yet executed; hosted boundary/browser checks are pending.
+The same built browser then switches to a normal (non-development) service with
+every provider flag true: the proposal MVP stays available, identity returns404
+and its UI disappears. The signed test-only control changes no grants or provider
+state; its source is build-tagged. These assertions are not yet executed; hosted
+boundary/browser checks are pending.
 
 Local38 panel/parent cases,17 release SDK/provider cases,15 release-generator cases,
 shell/API no-emit, scoped lint and JS syntax/parity/diff checks passed. No local

@@ -8,6 +8,8 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -17,6 +19,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"github.com/tesserix/helivanta/internal/modules/iam"
 	"github.com/tesserix/helivanta/internal/modules/pharmacy"
@@ -34,6 +37,12 @@ import (
 	"gorm.io/gorm"
 )
 
+type identityBoundaryFlags []byte
+
+func (payload identityBoundaryFlags) RoundTrip(*http.Request) (*http.Response, error) {
+	return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(bytes.NewReader(payload))}, nil
+}
+
 func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 	appURL := os.Getenv("HELIVANTA_PROPOSAL_BROWSER_URL")
 	require.NotEmpty(t, appURL, "the hosted built shell must be running")
@@ -46,6 +55,21 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, policy.Refresh(t.Context()))
 			go policy.Run(t.Context())
+			names, err := policy.Snapshot(t.Context(), uuid.MustParse(testutil.TenantA), "user-owner")
+			require.NoError(t, err)
+			features := map[string]any{}
+			for _, capability := range names.Capabilities {
+				features["helivanta.release."+capability.Key] = map[string]bool{"defaultValue": true}
+			}
+			flags, err := json.Marshal(map[string]any{"features": features})
+			require.NoError(t, err)
+			normal, err := release.New(release.Config{APIHost: "https://normal-release.invalid", ClientKey: "synthetic-browser", HTTPClient: &http.Client{Transport: identityBoundaryFlags(flags)}})
+			require.NoError(t, err)
+			require.NoError(t, normal.Refresh(t.Context()))
+			go normal.Run(t.Context())
+			var activePolicy atomic.Pointer[release.Service]
+			activePolicy.Store(policy)
+
 			var enforce atomic.Bool
 			signer, verifier := testutil.NewSessionSignerForTest(t)
 			admin := []authz.Permission{pharmacy.PermCatalogueRead, pharmacy.PermCatalogueWrite, pharmacy.PermAccessManage}
@@ -55,17 +79,25 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 				Verifier: authn.NewSessionVerifier(verifier), Modules: []platform.Module{iam.New(nil), testutil.CatalogueSourceModule(), pharmacy.New(), workforce.New()},
 				Documents: files, PharmacyEvidenceEnabled: true, ReleasePolicy: policy,
 				ReleaseAdmission: func(method, path string) gin.HandlerFunc {
-					admission := policy.Admission(method, path)
 					return func(c *gin.Context) {
 						if enforce.Load() {
-							admission(c)
+							activePolicy.Load().Admission(method, path)(c)
 							return
 						}
 						c.Next()
 					}
 				},
 			})
-			owner.GET("/v1/workspace/release-capabilities", authn.Middleware(authn.NewSessionVerifier(verifier), revocationState{}), policy.Capabilities)
+			owner.GET("/v1/workspace/release-capabilities", authn.Middleware(authn.NewSessionVerifier(verifier), revocationState{}), func(c *gin.Context) { activePolicy.Load().Capabilities(c) })
+			owner.POST("/v1/_fixture/normal-policy", authn.Middleware(authn.NewSessionVerifier(verifier), revocationState{}), func(c *gin.Context) {
+				principal, ok := authn.Get(c)
+				if !ok || principal.Subject != "user-owner" || principal.TenantID != testutil.TenantA {
+					c.AbortWithStatus(404)
+					return
+				}
+				activePolicy.Store(normal)
+				c.Status(204)
+			})
 			upstream := httptest.NewServer(owner)
 			t.Cleanup(upstream.Close)
 			gateway, err := New(Config{Development: true, Timeout: 10 * time.Second, Upstreams: map[string]string{"platform": upstream.URL, "pharmacy": upstream.URL, "workforce": upstream.URL}})
@@ -135,7 +167,7 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 			require.Len(t, rows.Data, 2)
 			require.NotEmpty(t, rows.Data[0].Concerns)
 			enforce.Store(true)
-			material, err := json.Marshal(map[string]any{"app_url": appURL, "gateway_url": server.URL, "tenant_id": testutil.TenantA, "pharmacy": pharmacyID, "outlet": outletID, "batch": batchID, "preview": previewID, "row": rows.Data[0].ID, "tokens": tokens, "ownership": ownership})
+			material, err := json.Marshal(map[string]any{"app_url": appURL, "gateway_url": server.URL, "control_url": upstream.URL, "tenant_id": testutil.TenantA, "pharmacy": pharmacyID, "outlet": outletID, "batch": batchID, "preview": previewID, "row": rows.Data[0].ID, "tokens": tokens, "ownership": ownership})
 			require.NoError(t, err)
 			workspaceDir, err := filepath.Abs("../../..")
 			require.NoError(t, err)

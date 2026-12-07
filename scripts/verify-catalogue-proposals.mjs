@@ -292,6 +292,37 @@ try {
     path: new URL(`${fixture.ownership}-identity.png`, artifactDir).pathname,
     fullPage: true,
   });
+  const normalBoundary = await context.request.post(
+    `${fixture.control_url}/v1/_fixture/normal-policy`,
+    { headers: { authorization: `Bearer ${fixture.tokens.owner}` } },
+  );
+  assert.equal(normalBoundary.status(), 204, await normalBoundary.text());
+  const normalCapabilities = await (
+    await request(context, "owner", "/v1/workspace/release-capabilities")
+  ).json();
+  assert.equal(
+    normalCapabilities.capabilities.find((item) => item.key === "pharmacy_catalogue_identity")
+      ?.available,
+    false,
+  );
+  assert.equal(
+    normalCapabilities.capabilities.find((item) => item.key === "pharmacy_catalogue_proposals")
+      ?.available,
+    true,
+  );
+  await request(context, "owner", `${validationPath}/${validation}/progress`, 404);
+  await page.reload();
+  await page.getByRole("button", { name: "Inspect TEST proposal.csv", exact: true }).click();
+  await page.getByRole("button", { name: "Show retained rows", exact: true }).waitFor();
+  assert.equal(
+    await page.getByRole("region", { name: "Medicine identity check", exact: true }).count(),
+    0,
+    "Normal eligibility must hide the workflow even with every provider flag on",
+  );
+  await page.screenshot({
+    path: new URL(`${fixture.ownership}-identity-locked.png`, artifactDir).pathname,
+    fullPage: true,
+  });
   await readerContext.unrouteAll({ behavior: "wait" });
   await readerContext.close();
   await context.unrouteAll({ behavior: "wait" });
@@ -310,6 +341,7 @@ try {
       original_rows_preserved: true,
       identity_result: "review_required",
       identity_production_eligibility: false,
+      normal_policy_and_ui_lock: true,
     }),
   );
 } catch (error) {

@@ -980,3 +980,103 @@ and seven-case Playwright discovery pass. The root `pnpm exec eslint` attempt is
 unavailable for script files; those scripts instead received Node parser,
 Prettier and meaningful collector tests. No local runtime/browser/Go build was
 started, and no application authorization, retry policy or deadline changes.
+
+## Native workspace-context failure isolated at 119883a5
+
+Hosted run [47776365155](https://github.com/tesserix/helivanta/actions/runs/47776365155)
+completed with signup recovery failing. Both existing reviewer journeys and the
+licence race/restart checks passed. The public allowlisted evidence was downloaded
+to `/private/tmp/helivanta-native-47776365155-evidence` for inspection.
+
+Both `email_proof_loss` and `password_proof_loss` passed ordinary password
+admission, native MFA enrollment and dashboard navigation. Their direct
+`GET /iam/me/permissions` returned 200 and verified the exact original tenant and
+subject. The following `GET /workforce/workspace-context` returned 503; neither
+case reached `workspace_context_received`. This is an actual failed HTTP read,
+not a tenant/subject assertion mismatch. Its error category remained
+`unclassified` in the closed diagnostic allowlist.
+
+The other five signup cases passed the workspace read with 200 and completed
+scope verification, business profile and outlet setup. The spent-link cases also
+verified the original continuation, refused spent proof and exact alert. Cleanup
+remains `incomplete`; this run does not establish full signup recovery.
+
+Source inspection narrows the next investigation: `workspaceContext` requires
+exactly one initialized Workforce registration and its attributable onboarding
+audit. It fails closed for missing/ambiguous registration or a database failure.
+The external onboarding owner initializes Pharmacy and Workforce asynchronously
+only after the identity claim is ready. The ordinary lost-proof flow can enter
+sign-in without waiting on the private ready receipt used by the normal signup
+flow. Whether the observed 503 is transient admission timing or failed owner
+initialization is not yet proved. Do not infer pharmacy kind from IAM membership,
+weaken registration/audit authority, add unconditional retries or relax the
+original assertions. Establish the actual initialization outcome and prove the
+correct pending/recovery behavior before changing admission.
+
+Read-only production discovery used account `unidevidp@gmail.com`, project
+`tesseracthub-480811`, context
+`gke_tesseracthub-480811_asia-south1_tesseract-prod-in-gke`, namespace `helivanta`.
+API, Global API and Shell still run `354f74ea` with 2/2 ready replicas. Repository
+visibility is PUBLIC. Release 47750025073 remains waiting; no production migration,
+rollout or release-availability mutation followed from these observations.
+
+### Bounded read-only initialization observation
+
+The next native diagnostic retains the original immediate workspace-context
+assertion. Only after an actual503, it records the same allowlisted GET status
+for up to30 seconds, stopping at200. Each read is bounded to5 seconds; no private
+body, identifier, proof or session value enters the evidence. The original503
+still fails even if a later read succeeds. This is observation of whether
+initialization eventually completes, not a product retry, a weakened assertion
+or completed recovery. It distinguishes a pending initialization race from a
+persistent owner failure before changing production admission or UI behavior.
+
+## Delayed initialization proved; bounded readiness consumer
+
+Run [47784480147](https://github.com/tesserix/helivanta/actions/runs/47784480147)
+on3c862699 completed with the original two scope assertions still failing. Both
+lost-proof cases recorded workspace-context200 during the bounded observation,
+while neither reached `workspace_context_received` after the retained original
+assertion. The collector keeps the latest response for a stage, so the final200
+replaces its original503. The code only observes follow-up reads after503 and
+still asserts the original response. This proves eventual availability during
+that window; it does not establish completed signup/outlet recovery. All five
+other cases completed their owner/profile/outlet scopes, and both reviewer
+journeys plus licence race/restart passed. Cleanup remains incomplete. The
+allowlisted artifact is at `/private/tmp/helivanta-native-47784480147-evidence`.
+
+The current change adds bounded read-only workspace readiness to the existing
+SDK hook: only503 with exact `workspace_context_unavailable` is retried, up to
+six additional attempts, five seconds each, delays1/2/4/8/8/8 seconds. Every
+attempt retains the verified tenant/subject and account-transition cancellation.
+No authentication, MFA, provider proof, IAM role/grant or server initialization
+rule changes. Workforce remains the kind owner, anchored by its initial audited
+registration. Unknown kinds are not inferred from permissions or signup data.
+The organization access `ORG-*` separation and fail-closed principles are
+preserved; no open authority or clinical-policy decision is settled here.
+
+The dashboard has a named checking state and a verified workspace overview.
+Its business prompts/working-location controls mount only after a verified kind;
+shared account tools keep the existing canonical navigation/release/permission
+filter, including baseline security. Healthy background permission refresh must
+not unmount the business tree: tests caught a mount/refetch loop in the first
+loading-state implementation; the verified-kind gate fixes it. Tests also caught
+an over-broad account-card suppression, so the original shared-tool policy is
+preserved rather than a private list. The standard Panel component supplies the
+checking surface, as required by the existing UI lint rule.
+
+The native helper now waits for that real visible overview before making the
+original immediate IAM/workspace HTTP, tenant, subject and kind assertions. All
+of those assertions remain exact; no private receipt is recovered for the lost-
+proof cases. A URL change alone is no longer treated as completed UI readiness.
+
+The three new readiness regressions first failed against retry:false. Local
+verification then passed37 SDK/identity/permission cases,101 dashboard and
+workspace/appointment cases and64 shell cases. Additional cases cover bounded
+exhaustion,401/403/404 and unrelated503 refusal, mismatched200, old-tenant retry
+cancellation and background unavailable-kind withholding. API/Shell/E2E no-emit
+checks, scoped ESLint and the unchanged Staff inventory check passed (1405
+surfaces,1239 unclassified; no runtime acceptance inferred). Pure unit/component
+checks used isolated dependency links; no local app, browser, database, Go build
+or container runtime was started. The subsequent full hosted native run remains
+required before closing either lost-proof case or the external onboarding PR.

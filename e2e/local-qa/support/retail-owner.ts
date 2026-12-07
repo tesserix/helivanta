@@ -322,6 +322,9 @@ async function enterCode(page: Page, label: string, secret: string) {
 
 async function assertRetailSession(page: Page, tenant: string) {
   await nativeSignupPhase(page, "scope_check_started");
+  await expect(page.getByRole("region", { name: "Workspace overview", exact: true })).toBeVisible({
+    timeout: 90_000,
+  });
   const permissionResponse = await page.request.get("/api/v1/iam/me/permissions");
   await nativeSignupCheck(permissionResponse, "session_permissions");
   expect(permissionResponse.status()).toBe(200);
@@ -333,6 +336,22 @@ async function assertRetailSession(page: Page, tenant: string) {
   await nativeSignupPhase(page, "session_subject_verified");
   const contextResponse = await page.request.get("/api/v1/workforce/workspace-context");
   await nativeSignupCheck(contextResponse, "workspace_context");
+  if (contextResponse.status() === 503) {
+    // Observe asynchronous initialization without replacing the original assertion.
+    await expect
+      .poll(
+        async () => {
+          const later = await page.request.get("/api/v1/workforce/workspace-context", {
+            timeout: 5_000,
+          });
+          await nativeSignupCheck(later, "workspace_context");
+          return later.status();
+        },
+        { timeout: 30_000, intervals: [1_000, 2_000, 5_000] },
+      )
+      .toBe(200)
+      .catch(() => undefined);
+  }
   expect(contextResponse.status()).toBe(200);
   await nativeSignupPhase(page, "workspace_context_received");
   const workspace = await contextResponse.json();

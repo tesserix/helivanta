@@ -981,7 +981,6 @@ unavailable for script files; those scripts instead received Node parser,
 Prettier and meaningful collector tests. No local runtime/browser/Go build was
 started, and no application authorization, retry policy or deadline changes.
 
-
 ## Native workspace-context failure isolated at 119883a5
 
 Hosted run [47776365155](https://github.com/tesserix/helivanta/actions/runs/47776365155)
@@ -1020,3 +1019,14 @@ Read-only production discovery used account `unidevidp@gmail.com`, project
 API, Global API and Shell still run `354f74ea` with 2/2 ready replicas. Repository
 visibility is PUBLIC. Release 47750025073 remains waiting; no production migration,
 rollout or release-availability mutation followed from these observations.
+
+### Bounded read-only initialization observation
+
+The next native diagnostic retains the original immediate workspace-context
+assertion. Only after an actual503, it records the same allowlisted GET status
+for up to30 seconds, stopping at200. Each read is bounded to5 seconds; no private
+body, identifier, proof or session value enters the evidence. The original503
+still fails even if a later read succeeds. This is observation of whether
+initialization eventually completes, not a product retry, a weakened assertion
+or completed recovery. It distinguishes a pending initialization race from a
+persistent owner failure before changing production admission or UI behavior.

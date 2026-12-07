@@ -3189,7 +3189,17 @@ GTIN identity takes precedence. Supplied pack/strength/unit/form/generic/schedul
 conflicts, incomplete or ambiguous structured identity, truncation and fuzzy
 candidates stay held. Current row proposals are revalidated through the source
 owner. Strength comparison is exact rational arithmetic with unchanged units;
-there is no automatic scaling or unit-case conversion. Original input issues and
+there is no automatic scaling or unit-case conversion. The v2 candidate accepts
+an explicit single-ingredient concentration as `500 mg / 5 mL` (synthetic example),
+comparing numerator and denominator values and units independently; equivalent
+ratios or missing denominators remain held. Retained v1 receipts remain readable.
+Migration `0089_pharmacy_catalogue_validation_versions` expands only the existing
+chunk snapshot version constraint to v1/v2; it retains its other expressions and
+the existing same-algorithm-per-validation SQL guard. Progress preserves a stored
+v1 chunk's algorithm and reports `input_changed`; an original chunk GET/replay
+recovers unchanged, while new processing requires a fresh validation intent.
+This candidate and migration still need hosted acceptance and a reviewed release.
+Original input issues and
 concerns remain present. Non-drug/private rows retain an explicit owner-review
 requirement; their complete separate authoring paths are still unfinished.
 

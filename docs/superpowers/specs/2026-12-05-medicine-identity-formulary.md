@@ -983,10 +983,43 @@ and live availability remain separate approved actions.
 
 The first regression drives `resolveValidationWork`, rather than only a parser,
 and requires the exact published product version and ingredient data for three
-explicit spellings. Ten adverse spellings must retain a strength concern and no
+explicit spellings. Ten adverse spellings must retain the existing general identity concern and no
 source. The focused hosted immutable-input target now also selects the existing
 matching suite. Observe that regression fail before changing implementation;
 then add version/migration/recovery contracts and owner/SDK/browser evidence.
 The initial test/design commit changes no production implementation or flag and
 is not merge-ready. Full concentration, multi-ingredient, professional review,
 import effects/reconciliation and Domain 02 acceptance remain open.
+
+
+### Concentration candidate and first failure evidence
+
+Hosted run 47911052555 on 7a9f531f reproduced all three missing positive matches:
+expected `matched`, actual `review_required`. All adverse cases remained held;
+the test incorrectly expected a field-specific concern, whereas unresolved GTIN
+candidate identity uses the existing general `identity_requires_review` concern.
+The assertion now follows that contract and still requires the held status and
+absence of a source. No production error/concern behavior was changed.
+
+The candidate compares exact positive decimal quantities for each side of a
+single concentration slash, preserving unit case and the unchanged published
+source. It advances the algorithm to v2 and expands the canonical wire enum to
+read v1/v2. Legacy fixture files remain untouched. A five-case SDK suite was
+observed failing only its v2 envelope against the old generated v1-only schema;
+with the regenerated schema all five cases pass, including unknown-v3 refusal.
+
+The append-only 0089 migration preserves the deparsed existing snapshot constraint
+and substitutes only its v1 version predicate with v1/v2 acceptance. It refuses a
+missing/ambiguous/unvalidated predecessor, uses five-second lock and sixty-second
+statement limits and never updates stored evidence. It has no automatic down
+migration: reverting the matcher image leaves v1/v2 schema compatibility in place;
+removing v2 support needs a separately reviewed forward migration after retained
+v2 evidence and consumers are accounted for. No production application is implied.
+
+The owner regression installs retained v1 evidence through the existing forced
+SQL admission/completion controls. It requires original GET and same-ID PUT replay,
+unchanged row outcomes, v1 progress provenance with `input_changed`, refusal of a
+v2 continuation, a fresh explicit validation yielding v2 and foreign-tenant denial.
+Actual migration/owner/lint/registry and full matching checks remain pending.
+Generator parity, five SDK wire tests, gofmt and diff checks passed locally; no
+local application, database, Go compilation or container runtime ran.

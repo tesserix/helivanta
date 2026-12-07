@@ -117,7 +117,7 @@ func TestCatalogueImportValidationMatchingPreservesExactConcentrationIdentity(t 
 			} else {
 				require.Equal(t, "review_required", row.Status)
 				require.Nil(t, row.Source)
-				require.Contains(t, row.Concerns, CatalogueImportRowConcern{Field: "strength", Code: "identity_requires_review"})
+				require.Contains(t, row.Concerns, CatalogueImportRowConcern{Field: "", Code: "identity_requires_review"})
 			}
 		})
 	}

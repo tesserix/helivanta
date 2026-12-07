@@ -160,6 +160,7 @@ func catalogueChunkState(tx *gorm.DB, p authn.Principal, outlet, validation uuid
 	if err := json.Unmarshal(first.Snapshot, &receipt); err != nil {
 		return state, nil, errCatalogueImportUnavailable
 	}
+	state.ValidatorVersion = receipt.ValidatorVersion
 	return state, &receipt, nil
 }
 

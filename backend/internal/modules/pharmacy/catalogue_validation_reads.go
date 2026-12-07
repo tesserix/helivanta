@@ -59,7 +59,6 @@ func validationProgressMetadata(state CatalogueValidationProgress, manifest Cata
 	state.OutletID = manifest.OutletID
 	state.RowCount = manifest.RowCount
 	state.IgnoredBlankRows = parent.IgnoredBlankRows
-	state.ValidatorVersion = catalogueIdentityVersion
 	state.ProcessingComplete = manifest.RowCount > 0 && state.ProcessedRowCount == manifest.RowCount
 	switch {
 	case manifest.RowCount == 0:

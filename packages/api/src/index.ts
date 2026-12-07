@@ -314,6 +314,7 @@ export {
   pharmacyStocktakeCountEntrySchema,
   pharmacyStocktakeDecisionInputSchema,
   pharmacyStocktakeStartInputSchema,
+  pharmacyCatalogueImportMappingInputSchema,
 } from "./pharmacy-contract";
 export {
   pharmacyReorderLevelInputSchema,

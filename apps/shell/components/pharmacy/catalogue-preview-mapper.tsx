@@ -4,6 +4,7 @@ import "@/lib/csp-zod";
 import { useEffect, useId, useSyncExternalStore } from "react";
 import { z } from "zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useWatch } from "react-hook-form";
 import {
   capabilityForPanel,
   pharmacyCatalogueImportFieldSchema,
@@ -14,6 +15,7 @@ import {
   type PharmacyCataloguePreviewScope,
   type PharmacyCataloguePreviewSource,
   type PharmacyCatalogueSourceColumns,
+  type PharmacyCatalogueMappingInput,
 } from "@helivanta/api";
 import {
   FormSelectField,
@@ -26,10 +28,13 @@ import {
 import { Button } from "@tesserix/web";
 import { cataloguePreviewQuery } from "./catalogue-preview-query";
 import { useCataloguePreviewCommand } from "./use-catalogue-preview-command";
+import { CatalogueMappingLibrary } from "./catalogue-mapping-library";
 
 type Props = {
   scope: PharmacyCataloguePreviewScope;
-  source: PharmacyCataloguePreviewSource;
+  source: PharmacyCataloguePreviewSource & {
+    content_type: PharmacyCatalogueMappingInput["content_type"];
+  };
   description: PharmacyCatalogueSourceColumns;
   writable: boolean;
 };
@@ -96,6 +101,7 @@ function Mapper({ scope, source, description }: Props) {
     }),
     { mapping: description.columns.map(() => "" as const) },
   );
+  const mapping = useWatch({ control: form.control, name: "mapping" });
   const receipt = head.data?.preview;
   const unbound =
     !!receipt &&
@@ -273,6 +279,20 @@ function Mapper({ scope, source, description }: Props) {
           Refresh current preview version
         </RefreshButton>
       )}
+      <CatalogueMappingLibrary
+        scope={scope}
+        contentType={source.content_type}
+        columns={description.columns.flatMap((column, index) =>
+          mapping[index] === "ignore"
+            ? []
+            : [{ header: column.header, field: mapping[index] ?? "" }],
+        )}
+        ready={
+          !saving &&
+          mapping.length === description.columns.length &&
+          mapping.every((value) => value !== "")
+        }
+      />
     </section>
   );
 }

@@ -359,6 +359,7 @@ export const releasePanels = [
   { key: "pharmacy.catalogue_source_upload", capability: "unreleased" },
   { key: "pharmacy.catalogue_retained_preview", capability: "unreleased" },
   { key: "pharmacy.catalogue_preview_mapper", capability: "unreleased" },
+  { key: "pharmacy.catalogue_mapping_library", capability: "unreleased" },
 ] as const;
 const identifier = z
   .string()

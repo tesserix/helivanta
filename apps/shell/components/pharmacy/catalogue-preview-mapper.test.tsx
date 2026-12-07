@@ -7,8 +7,15 @@ import { NavigationGuardProvider } from "@helivanta/ui";
 import { CataloguePreviewMapper } from "./catalogue-preview-mapper";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("./catalogue-mapping-library", () => ({
+  CatalogueMappingLibrary: (props: unknown) => {
+    controls.library(props);
+    return null;
+  },
+}));
 const controls = vi.hoisted(() => ({
   stage: vi.fn(),
+  library: vi.fn(),
   head: vi.fn(),
   enabled: true,
   allowed: true,
@@ -59,6 +66,7 @@ const source = {
   file_id: "0199e000-0000-7000-8000-000000000005",
   sha256: "a".repeat(64),
   source_version: 4,
+  content_type: "text/csv" as const,
 };
 const description = {
   batch_id: source.id,
@@ -120,6 +128,13 @@ it("requires explicit mapping or ignore for every header and stages original ord
     columns: [{ header: "Code", field: "local_code" }],
   });
   expect(document.body.textContent).not.toContain(source.sha256);
+  expect(controls.library).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      contentType: "text/csv",
+      columns: [{ header: "Code", field: "local_code" }],
+      ready: true,
+    }),
+  );
 });
 it("refuses duplicate targets with an inline correction and keeps the draft", async () => {
   mount();

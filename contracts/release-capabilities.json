@@ -7409,6 +7409,10 @@
     {
       "key": "pharmacy.catalogue_preview_mapper",
       "capability": "unreleased"
+    },
+    {
+      "key": "pharmacy.catalogue_mapping_library",
+      "capability": "unreleased"
     }
   ],
   "models": {

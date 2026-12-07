@@ -1,0 +1,250 @@
+"use client";
+
+import "@/lib/csp-zod";
+import { useEffect, useId, useState } from "react";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  capabilityForPanel,
+  pharmacyCatalogueImportMappingInputSchema,
+  pharmacyCatalogueImportFields,
+  pharmacyKey,
+  preparePharmacyCatalogueMappingInput,
+  readPharmacyCatalogueMappingHeads,
+  usePermissions,
+  useReleaseCapabilities,
+  type PharmacyCatalogueMappingInput,
+  type PharmacyCatalogueMappingScope,
+} from "@helivanta/api";
+import { Field, RefreshButton, RequestFailure, useLeaveGuard, useZodForm } from "@helivanta/ui";
+import { Button, Input } from "@tesserix/web";
+import { useCatalogueMappingSave } from "./use-catalogue-mapping-save";
+
+type Props = {
+  scope: PharmacyCatalogueMappingScope;
+  contentType: PharmacyCatalogueMappingInput["content_type"];
+  columns: PharmacyCatalogueMappingInput["columns"];
+  ready: boolean;
+};
+export function CatalogueMappingLibrary(props: Props) {
+  const permission = usePermissions();
+  const release = useReleaseCapabilities();
+  if (
+    permission.isLoading ||
+    permission.subject !== props.scope.subject ||
+    permission.tenantId?.toLowerCase() !== props.scope.tenantId.toLowerCase() ||
+    !permission.can("pharmacy.catalogue.read") ||
+    !permission.can("pharmacy.catalogue.write") ||
+    release.isLoading ||
+    release.isTransitioning
+  )
+    return null;
+  if (release.error)
+    return (
+      <RequestFailure
+        message="Reusable mapping availability could not be checked."
+        error={release.error}
+        retry={release.refresh}
+      />
+    );
+  if (
+    !release.available("pharmacy_catalogue") ||
+    !release.available(capabilityForPanel("pharmacy.catalogue_mapping_library"))
+  )
+    return null;
+  return <Library key={JSON.stringify(props.scope)} {...props} />;
+}
+function Library(props: Props) {
+  const [attempt, setAttempt] = useState(0);
+  const list = useInfiniteQuery({
+    queryKey: pharmacyKey(props.scope, "catalogue-mapping-heads", props.scope.subject),
+    queryFn: ({ pageParam, signal }) =>
+      readPharmacyCatalogueMappingHeads(props.scope, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.page.next_cursor ?? undefined,
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+  });
+  const mappings = list.data?.pages.flatMap((page) => page.data) ?? [];
+  return (
+    <section aria-label="Reusable catalogue mappings" className="space-y-4 border-t pt-4">
+      <h5 className="font-semibold">Reusable catalogue mappings</h5>
+      <p className="text-sm text-muted-foreground">
+        Save the current column bindings with a name and reason. Saved mappings contain headers and
+        targets; saving does not stage a preview or approve medicines.
+      </p>
+      <NewMapping key={attempt} {...props} onAnother={() => setAttempt((value) => value + 1)} />
+      {list.isError ? (
+        <RequestFailure
+          message="Saved mappings could not be read. Refresh to check the current library."
+          error={list.error}
+          retry={() => void list.refetch()}
+        />
+      ) : list.isPending ? (
+        <p role="status">Reading saved mappings…</p>
+      ) : mappings.length === 0 ? (
+        <p>No reusable mappings have been saved for this outlet.</p>
+      ) : (
+        <ul className="space-y-3">
+          {mappings.map((mapping) => (
+            <li key={mapping.profile_id} className="rounded-md border p-3">
+              <details>
+                <summary className="cursor-pointer font-medium">
+                  {mapping.name} — version {mapping.version} (
+                  {mapping.state === "active" ? "Active" : "Retired"})
+                </summary>
+                <p className="mt-2 text-sm">
+                  {mapping.content_type === "text/csv" ? "CSV" : "Excel workbook"} ·{" "}
+                  {new Date(mapping.created_at).toLocaleString()}
+                </p>
+                <p className="text-sm">Reason: {mapping.reason}</p>
+                <ul className="mt-2 space-y-1 text-sm">
+                  {mapping.columns.map((binding) => (
+                    <li key={binding.header}>
+                      {binding.header} →{" "}
+                      {pharmacyCatalogueImportFields.find((field) => field.value === binding.field)
+                        ?.label ?? "Unavailable target"}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
+      {list.hasNextPage && (
+        <Button type="button" disabled={list.isFetching} onClick={() => void list.fetchNextPage()}>
+          Load more saved mappings
+        </Button>
+      )}
+      {!list.isPending && (
+        <RefreshButton
+          refresh={() => void list.refetch()}
+          error={list.error}
+          busy={list.isFetching}
+        >
+          Refresh saved mappings
+        </RefreshButton>
+      )}
+      <p className="text-sm text-muted-foreground">
+        Applying a saved revision to a source is not available yet. Continue using explicit
+        source-column mapping.
+      </p>
+    </section>
+  );
+}
+function NewMapping({
+  scope,
+  contentType,
+  columns,
+  ready,
+  onAnother,
+}: Props & { onAnother: () => void }) {
+  const prefix = useId();
+  const command = useCatalogueMappingSave(scope);
+  const cache = useQueryClient();
+  const form = useZodForm(
+    pharmacyCatalogueImportMappingInputSchema.pick({ name: true, reason: true }),
+    { name: "", reason: "" },
+  );
+  useLeaveGuard(
+    (form.formState.isDirty && !command.receipt) || !!command.reference,
+    "the reusable mapping save",
+    command.busy,
+  );
+  useEffect(() => {
+    if (command.receipt)
+      void cache.invalidateQueries({
+        queryKey: pharmacyKey(scope, "catalogue-mapping-heads", scope.subject),
+      });
+  }, [command.receipt, cache, scope]);
+  if (command.receipt)
+    return (
+      <div className="space-y-2">
+        <p role="status">
+          Original mapping saved: {command.receipt.name}, version {command.receipt.version}.
+        </p>
+        <Button type="button" onClick={onAnother}>
+          Save another mapping
+        </Button>
+      </div>
+    );
+  return (
+    <div className="space-y-3">
+      {command.notice && <p role="alert">{command.notice}</p>}
+      {command.reference && (
+        <div className="space-y-2">
+          <p role="status">
+            An original mapping save is unresolved. Check it first, or restore the exact original
+            name, reason and bindings to replay it.
+          </p>
+          <Button
+            type="button"
+            disabled={command.busy || command.blocked}
+            onClick={() => void command.recover()}
+          >
+            Check original mapping save
+          </Button>
+        </div>
+      )}
+      {!ready && (
+        <p role="status">
+          Choose a field or ignore for every source column before saving bindings.
+        </p>
+      )}
+      <form
+        noValidate
+        className="space-y-3"
+        onSubmit={form.handleSubmit(async (values) => {
+          if (!ready || command.busy || command.blocked) return;
+          const input = {
+            ...values,
+            expected_version: 0,
+            state: "active" as const,
+            content_type: contentType,
+            columns,
+          };
+          try {
+            preparePharmacyCatalogueMappingInput(input);
+          } catch {
+            form.setError("root.mapping", {
+              message:
+                "Check the mapping name, reason and bindings. Local code is required and targets must be unique.",
+            });
+            return;
+          }
+          await command.saveNew(input);
+        })}
+      >
+        <Field
+          id={`${prefix}-name`}
+          label="Mapping name"
+          error={form.formState.errors.name?.message}
+        >
+          <Input
+            id={`${prefix}-name`}
+            {...form.register("name")}
+            disabled={command.busy || command.blocked}
+          />
+        </Field>
+        <Field
+          id={`${prefix}-reason`}
+          label="Reason for saving"
+          error={form.formState.errors.reason?.message}
+        >
+          <Input
+            id={`${prefix}-reason`}
+            {...form.register("reason")}
+            disabled={command.busy || command.blocked}
+          />
+        </Field>
+        {form.formState.errors.root?.mapping?.message && (
+          <p role="alert">{form.formState.errors.root.mapping.message}</p>
+        )}
+        <Button type="submit" disabled={!ready || command.busy || command.blocked}>
+          {command.reference ? "Replay original mapping save" : "Save new mapping"}
+        </Button>
+      </form>
+    </div>
+  );
+}

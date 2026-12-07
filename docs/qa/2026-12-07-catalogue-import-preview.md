@@ -793,3 +793,38 @@ Local focused SDK suite: 168 tests / eight files passed. API lint, no-emit
 typecheck, formatting and diff checks passed. New recovery helpers await hosted
 validation. UI save/select/apply and retained source-profile provenance remain
 unfinished; no clinical/stock action or general release is enabled.
+
+## New-profile save and current-library UI candidate
+
+Hosted SDK recovery run 47749867960 on b4adcda2 passed all 168 tests and static
+checks; inspected the actual test and restored pnpm-cache logs.
+
+The explicit source mapper now passes exact ordered chosen bindings and the
+verified source's declared CSV/XLSX media type into an independently classified
+unreleased library panel. New active profiles require an administrative name and
+reason. The panel lists bounded current revisions, labels retired profiles and
+shows original bindings/reasons without exposing raw record IDs. Unavailable
+reads remain errors rather than empty collections. Applying profiles, retaining
+source-profile provenance and history/edit/retirement controls remain unfinished.
+
+The save-controller and component first failed on their missing modules before
+implementation. The controller stores only the opaque account/outlet-scoped
+reference before PUT, confirms through exact original GET, retains uncertain
+outcomes and explicitly replays only the same reconstructed input and IDs.
+Poisoned references, replaced storage markers, late account results and a stale
+handler called twice cannot publish an unrelated receipt or create another save.
+Private names/reasons/headers remain out of the browser recovery marker.
+Confirmed saves refresh the library and release the unsaved-work guard; they do
+not reset source bindings or stage a preview. Permission/release withdrawal
+unmounts private queries, drafts and the pending controller.
+
+Local validation passed 147 component/controller tests across 11 affected files,
+Shell/API no-emit typechecks, scoped ESLint, Prettier, release-manifest parity
+and diff checks. The new tests cover create, paging and retained binding display,
+read failures, release/permission withdrawal, lost responses, remount recovery,
+exact replay, poisoned/replaced markers, account transition and repeated handlers.
+Initial lint found a noncanonical radius and hand-written loaded-data refresh;
+both now use the existing shape scale and RefreshButton. No lint rule was waived.
+No local application, browser, database, Go compilation or container runtime ran.
+Hosted validation and actual browser acceptance of this UI commit remain pending.
+No feature value or production deployment was changed.

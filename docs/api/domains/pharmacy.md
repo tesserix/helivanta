@@ -2797,9 +2797,11 @@ explicit actor-bound retry commands through the account-scoped request boundary.
 They bind original metadata and response identities, preserve uncertain errors
 without automatic replay and discard late responses after account transitions.
 The owner still validates the actual uploaded hash/content; client metadata is
-not source authority. The mapping/review UI and reusable mapping persistence,
-matching/proposals, independent qualified review/sign-off and resumable row effects
-remain unfinished. No availability or professional-policy activation is implied.
+not source authority. Explicit mapping, preview recovery and the reusable mapping
+owner/save-library candidate are described below. Saved-revision application and
+provenance, matching/proposals, independent qualified review/sign-off and resumable
+row effects remain unfinished. No availability or professional-policy activation
+is implied.
 
 ### Released-source column discovery — same development candidate
 
@@ -3007,12 +3009,24 @@ revision and traverse bounded head/history pages. It verifies outlet/profile/
 command identity, ordered intent and actor on writes; read callers may inspect
 an authorized original actor's revision. It rejects invalid bindings before
 sending, verifies returned revisions, refuses malformed/non-progressing pages
-and does not replay uncertain writes. UI save/select/apply remains unimplemented.
+and does not replay uncertain writes.
 For response loss, the SDK creates a strict recovery reference containing only
 profile/revision IDs, expected version and a SHA-256 intent digest. Exact GET
 recovery verifies the original actor, version and canonical ordered input;
 explicit replay must reconstruct the same input. Unknown/unavailable originals
 produce no replacement command. Account transitions also abort digest verification.
+The source mapper's separately classified `unreleased` library panel can save a
+new named active profile from deliberately chosen bindings and the source's
+explicit CSV/XLSX content type. Every source header must first have a target or
+explicit ignore. It lists bounded current revisions, exposes exact retained
+bindings/reasons and labels retired profiles. Saving retains only the opaque
+account/outlet-scoped reference in session storage before sending. Unknown saves
+offer exact original GET recovery or explicit same-input replay; replaced or
+unreadable references block unsafe replacement, and late account results are
+withdrawn. Confirmed saves refresh the library without changing the source form.
+Saved-revision application, source-profile provenance and history/edit/retirement
+controls remain unfinished; the UI exposes no apply action. It makes no clinical
+or stock decision, and browser/production acceptance remains pending.
 Same-pharmacy reuse at another outlet must read the original profile under its
 current origin scope and independently authorize the target, preserve the chosen
 revision and require explicit mapping against the target's inspected headers.

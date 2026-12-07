@@ -58,9 +58,17 @@ The actual synthetic matched row, complete last chunk and completed progress fro
 47861627962 are retained under `packages/api/src/__fixtures__/catalogue-validation`.
 Three SDK wire cases, API no-emit, scoped ESLint/format, generators, actionlint and
 diff checks passed locally. Local Node26.14 differs from required Node24; dedicated
-hosted91e858c8 budget/contract run47866802064 is still running. Its optional5000-row
-measurement is identity-only with repeated synthetic packs, not unique import,
-licensed data, customer automatch or full MI-11 acceptance.
+[hosted91e858c8 budget/contract run47866802064](https://github.com/tesserix/helivanta/actions/runs/47866802064)
+passed all selected owner, SDK/Node24 contract, lint and contractdocs jobs. Actual
+logs, cache restoration and the uploaded `identity-budget.json` were inspected.
+The real owner processed5000 rows in50 immutable chunks in118855ms, against a
+300000ms identity-processing ceiling; setup plus processing took144442ms. It
+retained5000 outcomes, `processing_complete: true`, `state: review_required` and
+zero catalogue products. This repeated-synthetic-pack measurement proves only
+identity processing, not unique import, licensed data, customer automatch or full
+MI-11 acceptance. Normalization, review and commit/reconciliation still need their
+own contribution to the complete importer budget. Branch image checks47867269733
+also passed; branch checks do not establish signed production publication.
 
 No local Go compilation/test/build, application, database or container runtime ran.
 No production migration/flag/source command was executed. Full account-bound SDK/

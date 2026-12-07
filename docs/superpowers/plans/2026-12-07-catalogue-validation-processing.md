@@ -121,10 +121,12 @@ Licensed provider, qualified reviewer and customer automatch acceptance remain o
   races, audit rollback and forced SQL window/count completeness passed561f316c.
 - Actual matched-row, invalid last-chunk and completed-progress responses are retained
   in API fixtures and pass the generated shared wire schemas. Local API no-emit,
-  scoped lint and formatting passed; hosted Node24 checks remain separate.
-- Hosted identity-only5000-row budget run47866802064 is in progress. It does not
-  establish full MI-11 or customer/clinical acceptance even if it passes.
-- Next: inspect that budget; complete the account-bound SDK command/recovery and
+  scoped lint and formatting passed; hosted Node24 contract checks passed47866802064.
+- Hosted identity-only5000-row budget run47866802064 passed:50 chunks in118855ms
+  (144442ms including setup), below300000ms. Actual logs, cache restoration and
+  metrics artifact were inspected. This does not establish full MI-11 or
+  customer/clinical acceptance.
+- Next: complete the account-bound SDK command/recovery and
   browser workflow, then commercial/unit/classification/non-drug/private paths,
   qualified decisions, batch sign-off and atomic effects/reconciliation. Preserve
   all original acceptance criteria and source/reviewer questions.

@@ -373,3 +373,28 @@ revocation and audit-failure regressions now include candidate lookup. No local
 Go compilation, application, database, browser runtime or container validation ran.
 The production Console was reached through native browser fallback; the connector
 attachment error no longer blocks that audited operator step.
+
+## Dedicated availability released
+
+The pending activation above completed on signed526cf34a through
+[Release47815086210](https://github.com/tesserix/helivanta/actions/runs/47815086210).
+Kargo verified at12:05:36 UTC; all seven deployments reached2/2 ready with exact
+approved image IDs and zero restarts. GitOps PR1791 delivered matching policy
+`2026-12-07.pharmacy-catalogue-proposals.v1`; the12:05 catalogue job created the
+new definition disabled while preserving27 existing definitions.
+
+Audited Console command `cd8032aa-87ea-4066-9a55-40c2cff89fac` enabled only the
+proposal capability. Refresh confirmed **Available**. The live Test Pharmacy
+owner/outlet session displayed its navigation, direct page, source-preparation
+controls and successfully loaded empty source history. No live source/proposal
+write was attempted. Full native journey, foreign-scope denial and independent
+reader checks remain unexecuted in production.
+
+Exact526cf34a hosted owner/lint47814951777 and web47814956891 passed. The latter
+ran206 SDK/account and163 component/controller cases plus generators, no-emit
+and scoped lint. Logs and restored caches were inspected. API full no-emit,
+69 Shell/release-zone cases and22 dashboard cases also passed locally without
+starting applications or Go compilation. See the
+[release evidence](../deployment/releases/2026-12-07-catalogue-proposals.md)
+for digests, command and deployment details. This supersedes earlier unavailable
+statements for this bounded proposal feature, not full Domain02 acceptance.

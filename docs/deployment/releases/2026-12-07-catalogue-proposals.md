@@ -3,8 +3,9 @@
 Production revision `229128816da4d164fa2b5e41311577acd640bbe3` was explicitly
 approved by the user with migrations0084–0087 and deployed through
 [Release47805700769](https://github.com/tesserix/helivanta/actions/runs/47805700769).
-No feature availability or professional authority was enabled by this approval.
-The new proposal APIs and panel remain canonically `unreleased`.
+No feature availability or professional authority was enabled by that approval.
+The proposal APIs and panel initially remained canonically `unreleased`; the
+subsequent user-requested activation is recorded below.
 
 The target was namespace `helivanta` in project `tesseracthub-480811`, context
 `gke_tesseracthub-480811_asia-south1_tesseract-prod-in-gke`. Read-only discovery
@@ -65,3 +66,61 @@ work remain incomplete. Synthetic records establish none of those approvals.
 Migration0087 appends immutable evidence and preserves prior operating/hospital
 seals. It has no evidence-erasing down migration. No rollback was attempted;
 future roll-forward, rollback or activation requires its own authorized scope.
+
+## Dedicated proposal activation — 12:05 UTC
+
+The user subsequently requested release of the proposal feature. Signed revision
+`526cf34a400aacb9ba4937eb13a309fda75b9aa7` was published by
+[Images47814914012](https://github.com/tesserix/helivanta/actions/runs/47814914012)
+and approved through
+[Release47815086210](https://github.com/tesserix/helivanta/actions/runs/47815086210).
+The release script verified both signatures and advanced `release/prod` at12:00:27.
+This introduced no migration beyond the previously approved0084–0087. The normal
+migration check logged `migrations applied` at12:03:46 and completed at12:03:51.
+
+| Image | Released digest |
+| --- | --- |
+| API and workers | `sha256:4dbbfd703edc9bc332aca35aadb01e51683a06d23b0278ccb9d939d06fdf7c03` |
+| Shell | `sha256:07c1e78549875f4f2c8f087c467327c401a5d5ab3aa3008e3937c67207864859` |
+
+Kargo Freight `e01ce7f106de156ae644520e004f4e6593ef3679`, promotion
+`prod.01m9862p06jhskz9anh2kc92vy.e01ce7f`, retained chart pin
+`3fbe72f728879570181b20c68657a4fcacc06666` and verified at12:05:36.
+All seven deployments reached desired/updated/ready2/2/2; actual image IDs matched
+the approved digests for12/12 API/worker and2/2 Shell containers, zero restarts.
+The three application Argo resources were Synced/Healthy.
+
+[GitOps PR1791](https://github.com/tesserix/tesserix-k8s/pull/1791) merged as
+`feede382dbb00f0e60c9d9e0b99f96592fd876ef`. The owning onboarding Application
+reconciled its ConfigMap after an Argo refresh request; no provider or workload
+override was applied. The12:05 scheduled catalogue job reported `created:1`,
+`preserved:27`, policy `2026-12-07.pharmacy-catalogue-proposals.v1`.
+Both repositories remained public.
+
+Console enabled only `helivanta.release.pharmacy_catalogue_proposals` through
+confirmed command `cd8032aa-87ea-4066-9a55-40c2cff89fac` at12:05 UTC, with the
+release/run reference and user-request reason. A subsequent refresh showed the
+flag on and **Available**,28 definitions and the matching policy. Existing desired
+values, including old pilot values, were preserved. Broad Catalogue/Stock were
+not released by this change; their expired pilot policies remain enforced.
+
+Live browser verification used the existing synthetic Test Pharmacy/Test Owner
+session and selected synthetic QA outlet. Both direct navigation and the
+PharmaConnect Inventory navigation displayed **Catalogue proposals**. The page
+showed source preparation controls and successfully loaded the empty retained
+source history. No source was uploaded, medicine proposed, professional grant
+added or stock changed. The complete native upload/preview/selection/recovery
+journey, live foreign-scope denial and independent reader session were not run;
+hosted API/component proofs do not stand in for those checks.
+
+Exact-revision hosted
+[owner47814951777](https://github.com/tesserix/helivanta/actions/runs/47814951777)
+passed routed candidate lookup, original-actor/scope and audit/cutoff cases,
+populated migration recovery, release dependency evaluation, existing hospital
+seals, architecture and scoped lint. Actual logs showed restored Go caches.
+[Web47814956891](https://github.com/tesserix/helivanta/actions/runs/47814956891)
+passed206 SDK/account and163 component/controller cases, canonical generators,
+API/Shell no-emit checks and scoped lint; pnpm cache restoration was verified.
+The actual hosted route references were applied verbatim before release; the
+Staff inventory now records1410 surfaces and1239 unclassified. Full Domains01/02,
+licensed/qualified data acceptance and importer completion remain unfinished.

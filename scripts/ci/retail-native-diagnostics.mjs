@@ -15,12 +15,14 @@ import { isHostedRetailCheckout } from "../lib/local-hosted-runtime.mjs";
 import {
   diagnosticServices,
   nativeDiagnosticReportName,
+  nativeDiagnosticSince,
   publicContainerState,
   publicProcessDiagnostics,
   summarizeBootstrap,
 } from "./retail-bootstrap-diagnostics.mjs";
 
 const outputName = nativeDiagnosticReportName(process.argv[2]);
+const since = nativeDiagnosticSince(process.argv[2], process.argv[3]);
 if (!isHostedRetailCheckout())
   throw new Error("Native diagnostics require the isolated hosted checkout");
 const dockerEnv = { ...process.env, DOCKER_CONTEXT: "" };
@@ -80,11 +82,15 @@ if (existsSync(".local-qa/compose-workspace")) {
       const file = path.resolve(`.local-qa/hosted-private-diagnostics/${service}.log`);
       const descriptor = openSync(file, "w", 0o600);
       try {
-        execFileSync("docker", ["logs", "--tail", "4096", ids[0]], {
-          env: dockerEnv,
-          timeout: 10_000,
-          stdio: ["ignore", descriptor, descriptor],
-        });
+        execFileSync(
+          "docker",
+          ["logs", ...(since ? ["--since", since] : []), "--tail", "4096", ids[0]],
+          {
+            env: dockerEnv,
+            timeout: 10_000,
+            stdio: ["ignore", descriptor, descriptor],
+          },
+        );
       } finally {
         closeSync(descriptor);
       }

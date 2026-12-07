@@ -578,6 +578,94 @@ test("password-endpoint diagnostics include bounded continuation stages", () => 
   );
   assert.equal(JSON.stringify(result).includes("PRIVATE"), false);
 });
+test("identity projection diagnostics retain only the broker's fixed failure boundary", () => {
+  const log = [
+    {
+      msg: "identity owner read unavailable",
+      purpose: "status",
+      stage: "projection",
+      subject: "PRIVATE subject",
+      body: "PRIVATE response",
+    },
+    {
+      msg: "identity owner read unavailable",
+      purpose: "status",
+      stage: "status",
+      status: 403,
+      token: "PRIVATE token",
+    },
+    {
+      msg: "identity owner read unavailable",
+      purpose: "profile",
+      stage: "transport",
+      deadline: true,
+      cancelled: false,
+    },
+    { msg: "identity owner read unavailable", purpose: "PRIVATE", stage: "projection" },
+    { msg: "identity owner read unavailable", purpose: "status", stage: "PRIVATE" },
+  ]
+    .map(JSON.stringify)
+    .join("\n");
+  const result = publicProcessDiagnostics(log);
+  assert.deepEqual(result.identityProjectionFailures, [
+    { purpose: "status", stage: "projection", failures: ["contract"] },
+    { purpose: "status", stage: "status", failures: ["http_403"] },
+    { purpose: "profile", stage: "transport", failures: ["deadline"] },
+  ]);
+  assert.equal(JSON.stringify(result).includes("PRIVATE"), false);
+});
+test("native alert diagnostics retain only fixed areas and codes with explicit capture availability", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const log = [
+    {
+      case: "used_email_link",
+      kind: "alerts",
+      available: true,
+      truncated: false,
+      alerts: [{ area: "form", code: "spent_setup_link" }],
+    },
+    { case: "used_password_link", kind: "alerts", available: false, truncated: false, alerts: [] },
+    {
+      case: "used_email_link",
+      kind: "alerts",
+      available: true,
+      truncated: false,
+      alerts: [{ area: "PRIVATE", code: "unclassified" }],
+    },
+    {
+      case: "used_email_link",
+      kind: "alerts",
+      available: true,
+      truncated: false,
+      alerts: [{ area: "other", code: "PRIVATE" }],
+    },
+    {
+      case: "used_email_link",
+      kind: "alerts",
+      available: true,
+      truncated: false,
+      alerts: [{ area: "other", code: "unclassified", text: "PRIVATE proof" }],
+    },
+  ]
+    .map((event) => `HELIVANTA_SIGNUP_RECOVERY ${JSON.stringify(event)}`)
+    .join("\n");
+  const result = summarizeEvidence(log);
+  assert.deepEqual(
+    result.signupRecovery.map(({ case: name, alerts }) => ({ case: name, alerts })),
+    [
+      {
+        case: "used_email_link",
+        alerts: {
+          available: true,
+          truncated: false,
+          items: [{ area: "form", code: "spent_setup_link" }],
+        },
+      },
+      { case: "used_password_link", alerts: { available: false, truncated: false, items: [] } },
+    ],
+  );
+  assert.equal(JSON.stringify(result).includes("PRIVATE"), false);
+});
 
 test("case diagnostic files accept only the seven known native recovery cases", async () => {
   const { nativeDiagnosticReportName } = await import("./retail-bootstrap-diagnostics.mjs");
@@ -588,6 +676,28 @@ test("case diagnostic files accept only the seven known native recovery cases", 
   );
   for (const value of ["PRIVATE", "../result", "signup_loss/other", ""]) {
     assert.throws(() => nativeDiagnosticReportName(value), /Unknown native recovery case/);
+  }
+});
+test("case log windows accept only a current bounded UTC timestamp for a known case", async () => {
+  const { nativeDiagnosticSince } = await import("./retail-bootstrap-diagnostics.mjs");
+  const now = Date.parse("2026-12-07T05:00:00.000Z");
+  assert.equal(
+    nativeDiagnosticSince("email_proof_loss", "2026-12-07T04:55:00.000Z", now),
+    "2026-12-07T04:55:00.000Z",
+  );
+  assert.equal(nativeDiagnosticSince(undefined, undefined, now), undefined);
+  for (const [name, value] of [
+    ["PRIVATE", "2026-12-07T04:55:00.000Z"],
+    [undefined, "2026-12-07T04:55:00.000Z"],
+    ["email_proof_loss", "PRIVATE"],
+    ["email_proof_loss", "2026-12-07T05:00:00.001Z"],
+    ["email_proof_loss", "2026-12-07T03:59:59.999Z"],
+    ["email_proof_loss", "2026-12-07T04:55:00+00:00"],
+  ]) {
+    assert.throws(
+      () => nativeDiagnosticSince(name, value, now),
+      /Invalid native diagnostic window/,
+    );
   }
 });
 

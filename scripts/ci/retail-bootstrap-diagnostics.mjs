@@ -1,4 +1,5 @@
 import { nativeSignupResponseCodes } from "../../e2e/local-qa/support/native-signup-response.ts";
+import { nativeSignupAlertCodes } from "../../e2e/local-qa/support/native-signup-alert.ts";
 import { sanitizeNativeStaffDiagnostic } from "../../e2e/local-qa/support/native-staff-setup-diagnostic.ts";
 import { stripVTControlCharacters } from "node:util";
 import {
@@ -219,6 +220,76 @@ export function nativeDiagnosticReportName(caseName) {
   if (!nativeCases.has(caseName)) throw new Error("Unknown native recovery case");
   return `bootstrap-state.${caseName}.json`;
 }
+export function nativeDiagnosticSince(caseName, value, now = Date.now()) {
+  if (value === undefined) return undefined;
+  const timestamp =
+    typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)
+      ? Date.parse(value)
+      : NaN;
+  if (
+    !nativeCases.has(caseName) ||
+    !Number.isFinite(timestamp) ||
+    timestamp > now ||
+    now - timestamp > 3600000 ||
+    new Date(timestamp).toISOString() !== value
+  )
+    throw new Error("Invalid native diagnostic window");
+  return value;
+}
+function identityProjectionFailures(text) {
+  const purposes = new Set(["status", "membership", "profile", "assignment_candidate"]);
+  const stages = new Set(["credential", "transport", "status", "body", "projection"]);
+  const statuses = new Set([401, 403, 404, 409, 429, 500, 502, 503, 504]);
+  const grouped = new Map();
+  for (const line of text.split("\n")) {
+    if (line.length > 16384) continue;
+    let record;
+    try {
+      record = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (
+      record?.msg !== "identity owner read unavailable" ||
+      !purposes.has(record.purpose) ||
+      !stages.has(record.stage)
+    )
+      continue;
+    let failure = "unclassified";
+    switch (record.stage) {
+      case "credential":
+        failure = "credential";
+        break;
+      case "body":
+        failure = "bounded_response";
+        break;
+      case "projection":
+        failure = "contract";
+        break;
+      case "status":
+        if (statuses.has(record.status)) failure = `http_${record.status}`;
+        break;
+      case "transport":
+        failure =
+          record.deadline === true
+            ? "deadline"
+            : record.cancelled === true
+              ? "cancelled"
+              : "transport";
+        break;
+    }
+    const key = `${record.purpose}:${record.stage}`;
+    const failures = grouped.get(key)?.failures ?? new Set();
+    failures.add(failure);
+    grouped.set(key, { purpose: record.purpose, stage: record.stage, failures });
+  }
+  return [...grouped.values()].map(({ purpose, stage, failures }) => ({
+    purpose,
+    stage,
+    failures: [...failures].sort(),
+  }));
+}
+
 function nativeLoginFailures(text) {
   const stages = new Set([
     "password",
@@ -325,12 +396,14 @@ export function publicProcessDiagnostics(log = "") {
     }
   }
   const identityLookups = identityLookupFailures(text);
+  const identityProjections = identityProjectionFailures(text);
   const nativeLogins = nativeLoginFailures(text);
   const upstream = upstreamFailures(text);
   return {
     ...summarizeBootstrap(text),
     panicFrames: frames,
     ...(identityLookups.length ? { identityLookups } : {}),
+    ...(identityProjections.length ? { identityProjectionFailures: identityProjections } : {}),
     ...(nativeLogins.length ? { nativeLoginFailures: nativeLogins } : {}),
     ...(upstream.length ? { upstreamFailures: upstream } : {}),
   };
@@ -443,6 +516,24 @@ function signupRecoveryDiagnostics(text) {
             Array.isArray(event.views) &&
             event.views.length <= 10 &&
             event.views.every((view) => signupViews.has(view))));
+    if (event.kind === "alerts")
+      valid =
+        exact(["case", "kind", "available", "truncated", "alerts"]) &&
+        typeof event.available === "boolean" &&
+        typeof event.truncated === "boolean" &&
+        Array.isArray(event.alerts) &&
+        event.alerts.length <= 8 &&
+        (event.available || (event.alerts.length === 0 && !event.truncated)) &&
+        event.alerts.every(
+          (alert) =>
+            alert &&
+            !Array.isArray(alert) &&
+            Object.keys(alert).length === 2 &&
+            Object.hasOwn(alert, "area") &&
+            Object.hasOwn(alert, "code") &&
+            ["form", "toast", "dev_overlay", "other"].includes(alert.area) &&
+            nativeSignupAlertCodes.includes(alert.code),
+        );
     if (!valid) continue;
     if (!cases.has(event.case))
       cases.set(event.case, {
@@ -466,6 +557,12 @@ function signupRecoveryDiagnostics(text) {
       if (!current.phases.includes(event.phase)) current.phases.push(event.phase);
       if (event.views) current.views = [...new Set(event.views)];
     }
+    if (event.kind === "alerts")
+      current.alerts = {
+        available: event.available,
+        truncated: event.truncated,
+        items: event.alerts.map(({ area, code }) => ({ area, code })),
+      };
   }
   return [...cases.values()].map((value) => ({
     ...value,

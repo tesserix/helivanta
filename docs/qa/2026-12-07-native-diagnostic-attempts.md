@@ -746,3 +746,42 @@ syntax and diff checks pass. Root `pnpm exec eslint` is unavailable (`eslint`
 command not found); no script-lint success is claimed. Real compose-config tests
 remain hosted-only. No auth behavior, MFA, permission or session policy changed.
 A fresh hosted native run is needed to obtain the retained continuation stage.
+
+## Session-completion evidence and the broker boundary
+
+Run 47749342348 on 782d7e36 finished with runtime-policy, native startup, reviewer
+regressions and licence race/API-restart checks passed. Signup-loss, receipt
+isolation and provisioner-pause cases completed. Email/password-proof loss still
+returned password POST 503 / zitadel_unavailable. Both used-link continuations
+read their bound auth request successfully (200), then failed the unchanged
+no-alert assertion. The sanitized artifact is retained locally under
+`/private/tmp/helivanta-native-47749342348-evidence`; no raw process logs are
+uploaded. Overall native acceptance and cleanup remain incomplete.
+
+The corrected case-time collector now proves the 503 log stage is `complete`,
+not password-session creation. Its cause remained unclassified. Source inspection
+found an existing structured `identity owner read unavailable` broker warning
+with fixed purpose/stage/status/transport flags, which the old textual lookup
+classifier ignored. A regression first returned no such projection; the new
+projection emits only known purpose/stage and fixed cause categories. This does
+not establish which broker failure caused the earlier run or relax any read.
+
+Failure-time UI diagnostics now retain only at most eight fixed alert areas and
+allowlisted message categories; unavailable/truncated capture is explicit. Raw
+alert text is bounded before classification and never emitted. Unknown messages
+remain unclassified. Poisoned areas, codes, extra text and unavailable-but-filled
+payloads are rejected by the public evidence projection. Existing assertions,
+MFA and authorization remain unchanged.
+
+Each observed case records its start in memory. Case diagnostics pass that UTC
+window to read-only Docker logs; only known cases and canonical timestamps up to
+one hour old are accepted. No-case final diagnostics retain their existing full
+tail behavior. The fake-CLI test verifies --since on every log read and fixed
+broker projection, while container discovery still binds the isolated checkout
+and daemon. This prevents previous cases' errors being mistaken for the current
+case. Credentials, private logs and response bodies remain withheld.
+
+All 93 applicable pure/fake-runtime tests in 18 files pass. E2E no-emit typecheck,
+scoped ESLint, Prettier, diff and seven-test Playwright discovery pass. Real
+compose/runtime validation remains hosted; no local app, browser, Go build/test,
+database or container runtime was started. A fresh hosted native run is pending.

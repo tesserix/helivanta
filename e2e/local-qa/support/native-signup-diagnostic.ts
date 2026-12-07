@@ -3,6 +3,7 @@ import { test, type Page, type Response } from "@playwright/test";
 
 import { nativeSignupResponseCode } from "./native-signup-response.ts";
 import { nativeSignupCase } from "./native-signup-case.ts";
+import { nativeSignupAlertCode } from "./native-signup-alert.ts";
 type Phase =
   | "started"
   | "signup_commit_lost"
@@ -26,6 +27,7 @@ type Phase =
   | "ordinary_credentials_submitted"
   | "failed";
 const origin = "http://helivanta.localhost:4301";
+const observedSince = new WeakMap<Page, string>();
 function currentCase() {
   return nativeSignupCase(test.info().title);
 }
@@ -39,6 +41,7 @@ function sourceMatches() {
     "e2e/local-qa/support/native-signup-diagnostic.ts",
     "e2e/local-qa/support/native-signup-case.ts",
     "e2e/local-qa/support/native-signup-response.ts",
+    "e2e/local-qa/support/native-signup-alert.ts",
     "e2e/local-qa/support/native-signup-link.ts",
     "e2e/local-qa/support/retail-provisioner.ts",
     "e2e/local-qa/support/retail-api-restart.ts",
@@ -116,6 +119,7 @@ export async function nativeSignupCheck(
   });
 }
 export function observeNativeSignup(page: Page) {
+  observedSince.set(page, new Date().toISOString());
   const caseName = currentCase();
   const sourceMatch = sourceMatches();
   if (caseName) emit({ case: caseName, kind: "source", sourceMatch });
@@ -181,6 +185,37 @@ async function visibleStates(page: Page): Promise<string[]> {
 export async function nativeSignupPhase(page: Page, phase: Phase) {
   const caseName = currentCase();
   if (!caseName) return;
+  if (phase === "failed") {
+    try {
+      if (page.isClosed()) throw new Error("Closed diagnostic page");
+      const snapshot = await page.getByRole("alert").evaluateAll((elements) => ({
+        truncated: elements.length > 8,
+        alerts: elements.slice(0, 8).map((element) => {
+          const root = element.getRootNode();
+          const area = element.closest("form")
+            ? "form"
+            : element.closest("[data-sonner-toast]")
+              ? "toast"
+              : root instanceof ShadowRoot && root.host.tagName.toLowerCase() === "nextjs-portal"
+                ? "dev_overlay"
+                : "other";
+          return { area, text: (element.textContent ?? "").slice(0, 8193) };
+        }),
+      }));
+      emit({
+        case: caseName,
+        kind: "alerts",
+        available: true,
+        truncated: snapshot.truncated,
+        alerts: snapshot.alerts.map(({ area, text }) => ({
+          area,
+          code: nativeSignupAlertCode(text),
+        })),
+      });
+    } catch {
+      emit({ case: caseName, kind: "alerts", available: false, truncated: false, alerts: [] });
+    }
+  }
   const views = phase === "failed" ? await visibleStates(page).catch(() => ["other"]) : undefined;
   emit({ case: caseName, kind: "phase", phase, ...(views ? { views } : {}) });
   if (
@@ -189,10 +224,15 @@ export async function nativeSignupPhase(page: Page, phase: Phase) {
     process.env.RUNNER_ENVIRONMENT === "github-hosted"
   ) {
     try {
-      execFileSync(process.execPath, ["scripts/ci/retail-native-diagnostics.mjs", caseName], {
-        timeout: 30000,
-        stdio: ["ignore", "ignore", "pipe"],
-      });
+      const since = observedSince.get(page);
+      execFileSync(
+        process.execPath,
+        ["scripts/ci/retail-native-diagnostics.mjs", caseName, ...(since ? [since] : [])],
+        {
+          timeout: 30000,
+          stdio: ["ignore", "ignore", "pipe"],
+        },
+      );
     } catch {
       // Diagnostic capture must preserve the original browser failure.
     }

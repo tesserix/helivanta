@@ -83,10 +83,7 @@ func TestOutletCatalogueSnapshotRefusesUnavailableAndInvalidSourceWithoutCallbac
 	for _, queries := range [][]stockproduct.CatalogueSearch{{{Q: "a"}}, make([]stockproduct.CatalogueSearch, 101)} {
 		require.ErrorIs(t, source.WithCatalogueSnapshot(t.Context(), queries, consumer), stockproduct.ErrInvalidSearch)
 	}
-	nilSource, ok := drugmaster.New().StockProducts(nil).(stockproduct.CatalogueSnapshotSource)
-	require.True(t, ok)
-	require.ErrorIs(t, nilSource.WithCatalogueSnapshot(t.Context(), []stockproduct.CatalogueSearch{{Q: "a"}}, consumer), stockproduct.ErrInvalidSearch)
-	require.ErrorIs(t, nilSource.WithCatalogueSnapshot(t.Context(), nil, consumer), stockproduct.ErrUnavailable)
+	require.Nil(t, drugmaster.New().StockProducts(nil), "A missing owner dependency must retain the existing nil-provider boundary")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	require.ErrorIs(t, source.WithCatalogueSnapshot(ctx, nil, consumer), stockproduct.ErrUnavailable)
@@ -98,7 +95,9 @@ func TestOutletCatalogueSnapshotBlocksPublicationAndDetectsNewRelease(t *testing
 	source := catalogueSnapshot(t, s)
 	loc, err := time.LoadLocation("Asia/Kolkata")
 	require.NoError(t, err)
-	file := raw(t, amoxicillin("snapshot-next", time.Now().In(loc).Format(time.DateOnly), "H", "active"))
+	next := amoxicillin("snapshot-next", time.Now().In(loc).Format(time.DateOnly), "H", "active")
+	next.Products[0].Manufacturer = "TEST Updated Pharma"
+	file := raw(t, next)
 	id, err := drugmaster.Stage(t.Context(), s.stager, file, "TEST source author")
 	require.NoError(t, err)
 	done := make(chan error, 1)
@@ -112,7 +111,7 @@ func TestOutletCatalogueSnapshotBlocksPublicationAndDetectsNewRelease(t *testing
 		require.Eventually(t, func() bool {
 			var waiting int64
 			err := s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
-				return tx.Raw("SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND objid=476001 AND NOT granted").Scan(&waiting).Error
+				return tx.Raw("SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND objid=476001 AND database=(SELECT oid FROM pg_database WHERE datname=current_database()) AND NOT granted").Scan(&waiting).Error
 			})
 			require.NoError(t, err)
 			return waiting > 0

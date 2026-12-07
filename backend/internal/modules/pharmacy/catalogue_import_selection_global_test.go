@@ -87,7 +87,7 @@ func TestCatalogueImportSelectionThroughGlobalAPIRecoversOriginalAndPaginatesPri
 	require.Nil(t, page.Page.NextCursor)
 	call("GET", path, "editor", "", 409, http.Header{"X-Helivanta-Expected-Subject": {"user-other"}})
 	call("GET", sc.root+"?limit=2&cursor=invalid", "editor", "", 400, account)
-	publishSelectionSource(t, s.db, "recalled")
+	testutil.PublishCatalogueSource(t, s.db, "recalled")
 	require.JSONEq(t, first, call("PUT", path, "editor", sc.input, 200, account))
 	input := strings.Replace(sc.input, `"expected_version":0`, `"expected_version":3`, 1)
 	call("PUT", sc.root+"/"+uuid.Must(uuid.NewV7()).String(), "editor", input, 409, account)

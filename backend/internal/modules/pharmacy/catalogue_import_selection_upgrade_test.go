@@ -8,8 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
-	"github.com/tesserix/helivanta/internal/modules/drugmaster" //nolint:depguard // real canonical source publication under test
-	"github.com/tesserix/helivanta/internal/modules/pharmacy"   //nolint:depguard // own owner migration under test
+	"github.com/tesserix/helivanta/internal/modules/pharmacy" //nolint:depguard // own owner migration under test
 	"github.com/tesserix/helivanta/internal/testutil"
 	"github.com/tesserix/helivanta/pkg/tenantdb"
 )
@@ -29,7 +28,7 @@ func (m pharmacyBeforeCatalogueSelections) Migrations() []tenantdb.Migration {
 func TestCatalogueImportSelectionUpgradePreservesPopulatedSourceAndPreview(t *testing.T) {
 	module := pharmacy.New()
 	prior := pharmacyBeforeCatalogueSelections{module}
-	sc := newCatalogueSelectionScenarioWithModules(t, drugmaster.New(), prior)
+	sc := newCatalogueSelectionScenarioWithModules(t, testutil.CatalogueSourceModule(), prior)
 	s := sc.sourceScenario
 	previewPath := strings.Split(sc.root, "/rows/")[0]
 	before := do(s.r, "GET", previewPath, "editor", "")

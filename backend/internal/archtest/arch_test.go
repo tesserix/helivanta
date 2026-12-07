@@ -451,6 +451,9 @@ func TestNoTenantMembershipAllowlist(t *testing.T) {
 // tenant has enough rows, which is #816. Adding an entry here is a
 // decision a reviewer sees.
 var unpaginatedGETAllowlist = map[string]string{
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/latest":   "one nullable original-actor row proposal head; its history is separately cursor-paginated",
+	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/:command": "one immutable original-actor command receipt for the exact preview row; its history is separately cursor-paginated",
+
 	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source/columns":                                             "one immutable source-version and worksheet projection with at most 64 header names/positions; no sample cells, source rows or history",
 	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/latest":                                            "one nullable latest retained preview receipt from a bounded revision lookup; source rows remain separately cursor-paginated",
 	"GET /pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/latest":                                           "one latest revision of an explicitly scoped mapping profile; bounded by its unique head",

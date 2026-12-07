@@ -297,3 +297,29 @@ does not grant operating duty or licensed/qualified review authority.
 The next hosted revision also adds actual populated predecessor-to0087 upgrade,
 editor-loss/read-revocation recovery and mapping-retirement admission checks,
 plus scoped owner lint and architecture checks. Those are not yet accepted.
+
+## Main delivery and broader architecture follow-up
+
+Per the user's direct-main/monitor-afterwards instruction,cb24032f was pushed
+to main while remaining hosted checks ran. APIs and panel remain unreleased;
+no production rollout/migration followed.
+
+[47804307730](https://github.com/tesserix/helivanta/actions/runs/47804307730)
+on that exact revision passed the complete focused owner suite, including routed
+Global API flow, Unicode input/HTTP/SQL, populated0086-to0087 upgrade with retained
+source/preview bytes, current Editor loss/read revocation, mapping retirement,
+audit rollback, immutable/RLS, race and original receipt recovery. Reorder and
+all eight hospital drift cases passed; scoped golangci-lint reported zero issues.
+
+The newly broadened architecture job then correctly failed: the Pharmacy external
+test package directly imported Drug Master for real synthetic publication, and
+the singleton original receipt/nullable head were missing explicit singleton
+registration reasons. Cross-owner fixture setup/publication now lives in the
+existing shared `internal/testutil` support package, following its existing
+cross-owner claim-fixture pattern. It still uses the real Drug Master module and
+independent staging/approval database roles. No production module now imports
+another owner, and no fake catalogue was substituted. The two singleton GETs are
+explicitly described alongside existing singleton registrations; their collection
+history remains a20-row cursor route, proved by actual two-page routed acceptance.
+No architecture assertion was removed or relaxed. Repeat hosted architecture
+and owner acceptance on the correction before reporting the run green.

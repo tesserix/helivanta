@@ -5,41 +5,17 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
-	"github.com/tesserix/helivanta/internal/modules/drugmaster" //nolint:depguard // real canonical source publication under test
-	"github.com/tesserix/helivanta/internal/modules/pharmacy"   //nolint:depguard // own owner contract under test
+	"github.com/tesserix/helivanta/internal/modules/pharmacy" //nolint:depguard // own owner contract under test
 	"github.com/tesserix/helivanta/internal/platform"
-	"github.com/tesserix/helivanta/internal/testinfra"
+	"github.com/tesserix/helivanta/internal/testutil"
 	"github.com/tesserix/helivanta/pkg/stockproduct"
 	"github.com/tesserix/helivanta/pkg/tenantdb"
 )
-
-func publishSelectionSource(t *testing.T, db *tenantdb.DB, status string) {
-	t.Helper()
-	var database string
-	require.NoError(t, db.WithSystem(t.Context(), func(tx *gorm.DB) error { return tx.Raw("SELECT current_database()").Scan(&database).Error }))
-	stager, err := tenantdb.OpenRuntime(t.Context(), testinfra.DrugStagerDSN(t, database))
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, stager.Close()) })
-	approver, err := tenantdb.OpenRuntime(t.Context(), testinfra.DrugApproverDSN(t, database))
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, approver.Close()) })
-	from := "2020-01-01"
-	if status != "active" {
-		location, err := time.LoadLocation("Asia/Kolkata")
-		require.NoError(t, err)
-		from = time.Now().In(location).Format(time.DateOnly)
-	}
-	raw := []byte(fmt.Sprintf(`{"country":"IN","source":{"name":"TEST-source","licence_ref":"TEST-LICENCE","version":%q},"molecules":[{"inn_name":"Testmolecule"}],"formulations":[{"code":"TEST-CAPSULE","valid_from":"2020-01-01","label":"TEST 500 mg capsule","dose_form":"capsule","route":"oral","regulatory_class":"H","ndps":false,"teleconsult_prescribable":true,"ingredients":[{"molecule":"Testmolecule","strength_value":500,"strength_unit":"mg"}]}],"products":[{"code":"TEST-PACK","formulation":"TEST-CAPSULE","valid_from":%q,"brand_name":"TEST Stock","manufacturer":"TEST Manufacturer","pack_size":10,"unit_of_issue":"capsule","gtin":"8901234567890","hsn_code":"30041010","status":%q}]}`, status, from, status))
-	id, err := drugmaster.Stage(t.Context(), stager, raw, "TEST-catalogue-author")
-	require.NoError(t, err)
-	require.NoError(t, drugmaster.Decide(t.Context(), approver, id, raw, "TEST-catalogue-reviewer", true, "TEST independently reviewed source"))
-}
 
 type catalogueSelectionScenario struct {
 	sourceScenario catalogueSourceScenario
@@ -50,7 +26,7 @@ type catalogueSelectionScenario struct {
 
 func newCatalogueSelectionScenario(t *testing.T) catalogueSelectionScenario {
 	t.Helper()
-	return newCatalogueSelectionScenarioWithModules(t, drugmaster.New(), pharmacy.New())
+	return newCatalogueSelectionScenarioWithModules(t, testutil.CatalogueSourceModule(), pharmacy.New())
 }
 
 func newCatalogueSelectionScenarioWithModules(t *testing.T, modules ...platform.Module) catalogueSelectionScenario {
@@ -59,7 +35,7 @@ func newCatalogueSelectionScenarioWithModules(t *testing.T, modules ...platform.
 	status, err := s.processor(t, "stream: OK\x00").Process(t.Context(), s.input)
 	require.NoError(t, err)
 	require.Equal(t, "available", status)
-	publishSelectionSource(t, s.db, "active")
+	testutil.PublishCatalogueSource(t, s.db, "active")
 	search := do(s.r, "GET", "/v1/pharmacy/pharmacies/"+pharmaOrganization+"/outlets/"+pharmaOutlet+"/catalogue/drugmaster?q=Test", "editor", "")
 	require.Equal(t, 200, search.Code, search.Body.String())
 	var found stockproduct.CatalogueSearchResult
@@ -100,7 +76,7 @@ func TestCatalogueImportSelectionRetainsProposalAndOriginalAfterSourceWithdrawal
 	require.Equal(t, "user-editor", receipt.ActorSubject)
 	require.Len(t, receipt.RowSha256, 64)
 	require.Len(t, receipt.UploadSha256, 64)
-	publishSelectionSource(t, s.db, "recalled")
+	testutil.PublishCatalogueSource(t, s.db, "recalled")
 	for _, method := range []string{"GET", "PUT"} {
 		body := ""
 		if method == "PUT" {

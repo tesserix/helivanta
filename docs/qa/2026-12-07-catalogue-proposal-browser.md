@@ -46,7 +46,11 @@ zero catalogue products and zero stock movements.
   added explicit canonical `Workspace.Validate` before initialization. No owner
   validation was changed and no browser result is inferred from this attempt.
 - [47823676568](https://github.com/tesserix/helivanta/actions/runs/47823676568),
-  7f3d27e2: the corrected hosted run is pending terminal acceptance evidence.
+  7f3d27e2: verified workspace, desktop/mobile navigation and source inspection
+  passed; both cases then failed on the script's nonexistent `Inspect preview`
+  label. The actual control is `Show retained rows`. Inspected both components
+  and the downloaded screenshot, then corrected every remaining selection/search/
+  reason/row-panel locator to the actual visible UI. No assertion was removed.
 
 Local checks: `gofmt`, `node --check scripts/verify-catalogue-proposals.mjs`,
 `actionlint .github/workflows/catalogue-proposal-browser.yml`, `git diff --check`.

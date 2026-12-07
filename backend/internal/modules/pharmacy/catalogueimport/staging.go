@@ -31,7 +31,7 @@ type StagedSource struct {
 
 var localCodePattern = regexp.MustCompile(stockproduct.CatalogueSKUPattern)
 
-// StageSource applies the current catalogue owner's local-code rules without writing items.
+// StageSource applies owner local-code and minor-unit bounds without writing items.
 func StageSource(source Source, bindings []ColumnBinding) (StagedSource, error) {
 	mapped, err := MapSource(source, bindings)
 	if err != nil {
@@ -45,6 +45,10 @@ func StageSource(source Source, bindings []ColumnBinding) (StagedSource, error) 
 		Rows:             make([]StagedRow, 0, len(mapped.Rows)),
 	}
 	counts := make(map[string]int, len(mapped.Rows))
+	mappedFields := make(map[string]bool, len(bindings))
+	for _, binding := range bindings {
+		mappedFields[binding.Field] = true
+	}
 	for _, row := range mapped.Rows {
 		next := StagedRow{MappedRow: row}
 		cell, present := row.Fields["local_code"]
@@ -65,6 +69,15 @@ func StageSource(source Source, bindings []ColumnBinding) (StagedSource, error) 
 		}
 		if concern != "" {
 			next.Concerns = append(next.Concerns, RowConcern{Field: "local_code", Code: concern})
+		}
+		for _, field := range stagedPriceFields {
+			if !mappedFields[field] {
+				continue
+			}
+			cell, present := row.Fields[field]
+			if concern := stagedPriceConcern(cell, present); concern != "" {
+				next.Concerns = append(next.Concerns, RowConcern{Field: field, Code: concern})
+			}
 		}
 		staged.Rows = append(staged.Rows, next)
 	}

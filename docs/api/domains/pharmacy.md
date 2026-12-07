@@ -2649,14 +2649,16 @@ current account, permission and exact outlet and fail closed if audit fails.
 The candidate uses existing catalogue permission/object-scope checks for source
 metadata preparation; this does not establish accepted IAM import-duty bindings or
 professional classification/review authority. Those remain required before import
-activation. New source creation is `unreleased`. Retained metadata GET is `baseline`
+activation. New source creation uses `pharmacy_catalogue_proposals`. Retained metadata GET is `baseline`
 availability with its independent authorization/audit checks. No feature eligibility,
 provider value, clinical decision, medicine master, stock or financial record changes.
 
 Candidate migration `0084_pharmacy_catalogue_import_batches` adds immutable private
 source metadata with forced RLS, audit and guarded purpose policies; it verifies the
-existing authority seals before extending their inventory. It is not approved or
-applied in production. Reusable mapping persistence, matching,
+existing authority seals before extending their inventory. It was explicitly
+approved and applied with0085–0087 by production release47805700769 on7 December
+2026; see the [release record](../../deployment/releases/2026-12-07-catalogue-proposals.md).
+Matching,
 qualified review, sign-off, resumable row effects and UI workflow remain required
 by [MI-10–15 and the proposed batch contract](../../superpowers/specs/2026-12-05-medicine-identity-formulary.md).
 Hosted owner/Global API checks are evidence for the tested candidate only.
@@ -2779,13 +2781,31 @@ kind; there is no invented empty-cell kind. A malformed row may have no mapped
 fields while retaining its source issues. Preserve all older previews and the
 original source receipt/version.
 
+Newly staged mapped `purchase_price_minor`, `mrp_minor` and `selling_price_minor`
+cells retain additive price-format concerns. Plain text or numeric cells must
+contain an unsigned whole minor-unit integer from0 through1,000,000,000,000,
+matching the current catalogue MRP/batch purchase-cost bounds. Trimming is used
+only for validation; original text and cell kind remain unchanged. Empty/missing
+mapped prices retain `missing_minor_units`; fractions, signs, exponents, currency
+symbols, separators and overflow retain `invalid_minor_units`. Formula, error,
+date or boolean cells retain `price_cell_type_requires_review`; expressions are
+never evaluated. Unmapped columns are not interpreted as prices. Concern order
+is deterministic and raw values are excluded from concern codes.
+
+This adds concerns to the extensible staged-row payload without changing its
+wire shape or coercing values. Older immutable previews are neither reinterpreted
+nor revalidated; their staging tag does not establish commercial validation.
+These checks do not establish currency, tax, price/discount policy, pack conversion,
+classification, professional approval, sign-off or import eligibility.
+
 Candidate migration `0085_pharmacy_catalogue_import_previews` adds two append-only
 forced-RLS tables. Rows must be admitted in their parent's original transaction,
 with matching actor/time; later row append, update/delete/truncate and incomplete
 parent commits are rejected. Deferred checks enforce exact row/blocking counts.
 The migration verifies and preserves existing operating/hospital authority seals
-before extending their purpose inventory. It has not been approved or applied in
-production. Migration 0084 approval would not implicitly approve 0085.
+before extending their purpose inventory. Production release47805700769 explicitly
+approved and applied0084–0087 together; the release record above retains the
+migrator and deployment evidence.
 
 Hosted run 47704304570 on 47c6a4eb verifies current IAM and outlet-grant withdrawal,
 original-command recovery and races, cross-scope read denial, audit rollback,
@@ -3001,7 +3021,8 @@ inconsistent receipts and audit failure return 503 `catalogue_mapping_unavailabl
 Competing writes use command/profile transaction locks and scoped unique versions.
 Migration `0086_pharmacy_catalogue_import_mapping_profiles` adds immutable
 receipts and monotonic heads with forced outlet RLS, actor binding and the
-existing pharmacy purpose seals. Production migration approval remains pending.
+existing pharmacy purpose seals. It was explicitly approved and applied by
+production release47805700769 with0084–0087.
 The account-bound SDK can record, recover an exact revision, read the latest
 revision and traverse bounded head/history pages. It verifies outlet/profile/
 command identity, ordered intent and actor on writes; read callers may inspect
@@ -3045,8 +3066,9 @@ current origin scope and independently authorize the target, preserve the chosen
 revision and require explicit mapping against the target's inspected headers.
 There is no inference of equivalent headers, worksheet, medicine identity or
 unit conversion. A profile cannot authorize a stage, clinical review or stock
-command. All five routes remain classified `unreleased`; this candidate has no
-production or browser acceptance and does not activate general availability.
+command. All five routes follow `pharmacy_catalogue_proposals` availability.
+The dedicated page is deployed and enabled; complete native profile-editor/reuse
+acceptance remains pending. This does not activate general Catalogue availability.
 
 ### Saved-profile provenance on a preview — unreleased owner candidate
 

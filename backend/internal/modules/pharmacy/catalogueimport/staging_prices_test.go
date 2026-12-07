@@ -26,9 +26,11 @@ func TestStageSourceRetainsExactMinorUnitPriceConcerns(t *testing.T) {
 		{"signed", "+1", "text", "invalid_minor_units"},
 		{"owner overflow", "1000000000001", "number", "invalid_minor_units"},
 		{"integer overflow", "9223372036854775808", "text", "invalid_minor_units"},
-		{"formula is not a price", "250", "formula", "minor_units_not_scalar"},
-		{"boolean is not a price", "1", "boolean", "minor_units_not_scalar"},
-		{"error is not a price", "250", "error", "minor_units_not_scalar"},
+		{"wide bounded overflow", strings.Repeat("9", 4096), "text", "invalid_minor_units"},
+		{"non-ASCII digits need review", "٢٥٠", "text", "invalid_minor_units"},
+		{"formula is not a price", "250", "formula", "price_cell_type_requires_review"},
+		{"boolean is not a price", "1", "boolean", "price_cell_type_requires_review"},
+		{"error is not a price", "250", "error", "price_cell_type_requires_review"},
 	}
 	for _, field := range []string{"purchase_price_minor", "mrp_minor", "selling_price_minor"} {
 		t.Run(field, func(t *testing.T) {
@@ -57,8 +59,26 @@ func TestStageSourceRetainsExactMinorUnitPriceConcerns(t *testing.T) {
 	}
 }
 
+func TestStageSourcePriceConcernsHaveStableOrderAcrossMappingOrder(t *testing.T) {
+	source := Source{SHA256: strings.Repeat("a", 64), Headers: []string{"Code", "Cost", "MRP", "Sale"}, Rows: []Row{{SourceRow: 2, Cells: []Cell{{Text: "TEST-01", Kind: "text"}, {Text: "12.50", Kind: "text"}, {Text: "1e3", Kind: "number"}, {Text: "-1", Kind: "text"}}}}}
+	bindings := []ColumnBinding{{Header: "Code", Field: "local_code"}, {Header: "Cost", Field: "purchase_price_minor"}, {Header: "MRP", Field: "mrp_minor"}, {Header: "Sale", Field: "selling_price_minor"}}
+	first, err := StageSource(source, bindings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Reverse(bindings)
+	second, err := StageSource(source, bindings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []RowConcern{{Field: "purchase_price_minor", Code: "invalid_minor_units"}, {Field: "mrp_minor", Code: "invalid_minor_units"}, {Field: "selling_price_minor", Code: "invalid_minor_units"}}
+	if first.MappingSHA256 != second.MappingSHA256 || !slices.Equal(first.Rows[0].Concerns, want) || !slices.Equal(first.Rows[0].Concerns, second.Rows[0].Concerns) {
+		t.Fatal("mapping order changed retained price concerns")
+	}
+}
+
 func TestStageSourceMissingMappedPriceStaysUnknown(t *testing.T) {
-	source := Source{SHA256: strings.Repeat("a", 64), Headers: []string{"Code", "Price"}, Rows: []Row{{SourceRow: 2, Cells: []Cell{{Text: "TEST-01", Kind: "text"}}, Issues: []Issue{{Code: "short_row", Column: 2}}}}}
+	source := Source{SHA256: strings.Repeat("a", 64), Headers: []string{"Code", "Price"}, Rows: []Row{{SourceRow: 2, Cells: []Cell{{Text: "TEST-01", Kind: "text"}}, Issues: []Issue{{Code: "column_count", Column: 2}}}}}
 	staged, err := StageSource(source, []ColumnBinding{{Header: "Code", Field: "local_code"}, {Header: "Price", Field: "mrp_minor"}})
 	if err != nil || len(staged.Rows) != 1 {
 		t.Fatalf("ragged row was lost: %v", err)

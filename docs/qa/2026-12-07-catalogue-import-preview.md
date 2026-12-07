@@ -497,3 +497,12 @@ expected for the new route. Canonical release generation and check now pass
 against the copied registry, without running the Go generator locally. The
 handler's actual owner/audit assertions and the next committed parity rerun
 remain subject to their hosted outcomes.
+
+Run47733255294/job146347275957 passes both new latest-preview owner tests,
+including nullable head, two revisions and transactional final-audit failure
+recovery. The owner job failed only the centralized unpaginated-GET registry:
+the new singleton read was not declared there. Added it with its one-receipt,
+limit-one revision lookup justification; the route's source rows remain
+separately cursor-paginated. No collection handler or pagination gate is relaxed.
+The same run's contractdocs failure was committed-output parity, now corrected
+by the exact hosted registry in e3a5e1c4. A full focused rerun remains required.

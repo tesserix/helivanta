@@ -92,7 +92,7 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 			call("PUT", root, "application/json", []byte(`{"code":"TEST-MAIN","name":"TEST Proposal outlet","country_code":"IN","timezone":"Asia/Kolkata"}`), 200)
 			call("PUT", root+"/access/user-owner", "application/json", []byte(`{"level":"editor"}`), 200)
 			call("PUT", root+"/access/user-reader", "application/json", []byte(`{"level":"reader"}`), 200)
-			source := []byte("Label\nTEST private medicine row\n")
+			source := []byte("Code,Label\n,TEST private medicine row\n")
 			batchRoot := root + "/catalogue/imports/" + batchID
 			call("PUT", batchRoot, "application/json", fmt.Appendf(nil, `{"file_id":%q,"filename":"TEST proposal.csv","content_type":"text/csv","size":%d,"sha256":"%x"}`, fileID, len(source), sha256.Sum256(source)), 201)
 			call("PUT", batchRoot+"/source", "text/csv", source, 202)
@@ -113,8 +113,9 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 				SourceVersion int64 `json:"source_version"`
 			}
 			require.NoError(t, json.Unmarshal(call("GET", batchRoot, "application/json", nil, 200), &progress))
+			require.Positive(t, progress.SourceVersion)
 			previewRoot := batchRoot + "/previews/" + previewID
-			call("PUT", previewRoot, "application/json", fmt.Appendf(nil, `{"source_version":%d,"expected_preview_version":0,"sheet_name":"","columns":[{"header":"Label","field":"brand_name"}]}`, progress.SourceVersion), 201)
+			call("PUT", previewRoot, "application/json", fmt.Appendf(nil, `{"source_version":%d,"expected_preview_version":0,"sheet_name":"","columns":[{"header":"Code","field":"local_code"},{"header":"Label","field":"brand_name"}]}`, progress.SourceVersion), 201)
 			var rows struct {
 				Data []pharmacy.CatalogueImportPreviewRow `json:"data"`
 			}

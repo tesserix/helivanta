@@ -68,7 +68,7 @@ try {
   await page.getByRole('button', { name: 'Inspect preview', exact: true }).click();
   await page.getByText('TEST private medicine row', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Choose published pack', exact: true }).click();
-  await page.getByLabel('Search published packs').fill('TEST Alpha');
+  await page.getByLabel('Search published packs').fill('TEST Stock');
   const candidates = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith(`/rows/${fixture.row}/candidates`));
   await page.getByRole('button', { name: 'Find candidates', exact: true }).click();
   assert.equal((await candidates).status(), 200);
@@ -91,7 +91,7 @@ try {
   assert.equal(history.data[0].input.formulation_version_id, writes[0].body.formulation_version_id);
   const retained = await (await request(context, 'owner', `${importPath}/previews/${fixture.preview}/rows`)).json();
   assert.ok(retained.data[0].concerns.length > 0, 'proposal must preserve unresolved source concerns');
-  await request(context, 'reader', `${rowPath}/candidates?search=TEST%20Alpha`, 404);
+  await request(context, 'reader', `${rowPath}/candidates?search=TEST%20Stock`, 404);
   await request(context, 'reader', `${selectionPath}/${history.data[0].id}`, 404);
   await request(context, 'foreign', importPath, 404);
   await request(context, 'owner', `/v1/pharmacy/pharmacies/${fixture.pharmacy}/outlets/${fixture.outlet}/catalogue/drugmaster?search=TEST`, 404);

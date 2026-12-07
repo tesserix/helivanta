@@ -44,7 +44,7 @@ func (h *catalogueImportHandlers) listSources(c *gin.Context, params pagination.
 	result := make([]catalogueImportSourcePageRow, 0)
 	err := h.transaction(c.Request.Context(), p, outlet, false, func(tx *gorm.DB) error {
 		query := tx.Model(&catalogueImportBatch{}).Where("tenant_id=? AND outlet_id=?", p.TenantID, outlet)
-		query = tenantdb.ApplyKeyset(query, params, "created_at", "id")
+		query = tenantdb.ApplyKeyset(query, params)
 		var origins []catalogueImportBatch
 		if err := query.Find(&origins).Error; err != nil {
 			return err

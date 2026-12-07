@@ -292,3 +292,13 @@ contractdocs generation/check and its retained artifact are required next. Only
 gofmt, Node generation and diff checks ran locally; no local Go build/test or
 runtime was started. Owner, Global API and SDK collection consumption must be
 verified before calling source-history discovery complete.
+
+
+Hosted run47726650187 reached a compiler error before source-history assertions:
+catalogue_import_list.go called ApplyKeyset with a column-argument signature
+that this repository exposes only through its separate column helper. The
+existing two-argument ApplyKeyset already uses created_at/id, so corrected that
+one call to match the existing preview-row list. Lint, owner and contractdocs
+shared this same compilation failure; the SDK contract job passed. No scope,
+audit, cursor bound or existing assertion changed. Only gofmt/diff checks ran
+locally; the next focused hosted run supplies runtime evidence and registry output.

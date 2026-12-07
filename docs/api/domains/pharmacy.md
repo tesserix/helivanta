@@ -3188,6 +3188,16 @@ requirement; their complete separate authoring paths are still unfinished.
 
 The canonical processing contract is `contracts/catalogue-import-validation.json`.
 A completed identity report says `review_required`; it does not authorize import.
+The account-bound SDK in `pharmacy-catalogue-validations.ts` retains preparation
+and chunk references tied to tenant, subject, pharmacy, outlet, batch, preview and
+validation. Recovery reads the original command and checks its exact intent; an
+explicit chunk retry reuses its original UUID and offset. No request retries
+automatically. Responses must match the requested resource and actor, preserve
+ordered unique rows and agree on offsets, per-status counts and progress state.
+Source/input invalidation stays explicit, independently of processing completion.
+Preparation receipts remain immutable zero-progress history. The canonical tenant
+reference accepts any nonzero UUID; command and resource IDs remain UUIDv7.
+This SDK boundary does not release the routes or implement browser orchestration.
 Full commercial/unit normalization, regulatory classification, qualified review,
 non-drug/private completion, consequential commit/reconciliation and UI acceptance
 remain unfinished; see the

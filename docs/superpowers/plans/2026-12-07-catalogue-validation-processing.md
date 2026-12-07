@@ -126,7 +126,10 @@ Licensed provider, qualified reviewer and customer automatch acceptance remain o
   (144442ms including setup), below300000ms. Actual logs, cache restoration and
   metrics artifact were inspected. This does not establish full MI-11 or
   customer/clinical acceptance.
-- Next: complete the account-bound SDK command/recovery and
-  browser workflow, then commercial/unit/classification/non-drug/private paths,
+- Account-bound SDK preparation/chunk command and recovery, progress and bounded
+  row reads now pass38 focused cases (95 with neighboring account/preview/wire
+  suites) locally. Hosted Node24 validation remains pending.
+- Next: complete browser orchestration and acceptance, then
+  commercial/unit/classification/non-drug/private paths,
   qualified decisions, batch sign-off and atomic effects/reconciliation. Preserve
   all original acceptance criteria and source/reviewer questions.

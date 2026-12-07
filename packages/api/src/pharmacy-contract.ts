@@ -1774,7 +1774,13 @@ export const pharmacyCatalogueImportValidationInputSchema = z
 export const pharmacyCatalogueImportValidationSchema = z
   .object({
     id: identifier,
-    tenant_id: identifier,
+    tenant_id: z
+      .string()
+      .guid()
+      .refine(
+        (value) => value !== "00000000-0000-0000-0000-000000000000",
+        "Choose a valid hospital reference.",
+      ),
     outlet_id: identifier,
     batch_id: identifier,
     preview_id: identifier,

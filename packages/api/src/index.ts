@@ -369,6 +369,7 @@ export * from "./pharmacy-catalogue-previews";
 export * from "./pharmacy-catalogue-mappings";
 export * from "./catalogue-import-selection-contract";
 export * from "./pharmacy-catalogue-selections";
+export * from "./pharmacy-catalogue-validations";
 export * from "./pharmacy-catalogue-sources";
 
 export * from "./pharmacy-catalogue-import-fields-contract";

@@ -98,7 +98,8 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 			if ownership == "hospital_owned" {
 				kind, resource = customercontract.Hospital, v7()
 			}
-			workspace := customercontract.Workspace{TenantID: testutil.TenantA, OrganizationID: "helivanta-" + testutil.TenantA, OwnerSubject: "user-owner", ResourceID: resource, Setup: customercontract.Setup{Name: "TEST Proposal workspace", Kind: kind, CountryCode: customercontract.India, StateCode: customercontract.Odisha}}
+			workspace := customercontract.Workspace{TenantID: testutil.TenantA, OrganizationID: "helivanta-" + testutil.TenantA, OwnerSubject: "user-owner", ExistingOwner: true, ResourceID: resource, Setup: customercontract.Setup{Name: "TEST Proposal workspace", Kind: kind, CountryCode: customercontract.India, StateCode: customercontract.Odisha}}
+			require.NoError(t, workspace.Validate())
 			fixtureContext := tenantdb.WithActor(t.Context(), "synthetic-onboarding-fixture")
 			require.NoError(t, db.WithGuardedTenantCommand(fixtureContext, testutil.TenantA, time.Now().Add(time.Minute), func(*gorm.DB) error { return nil }, func(ctx context.Context) error {
 				return workforce.NewCustomerWorkspaceInitializer(platform.Deps{DB: db, PharmacyEmployers: pharmacy.New().PharmacyEmployers(db)})(ctx, workspace)

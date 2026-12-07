@@ -1107,3 +1107,28 @@ type CatalogueImportMappingRevision struct {
 	ActorSubject string                         `json:"actor_subject" binding:"required,min=1,max=200"`
 	CreatedAt    string                         `json:"created_at"`
 }
+
+type CatalogueImportValidationInput struct {
+	PreviewVersion  int64 `json:"preview_version" binding:"min=1,max=9007199254740991"`
+	ExpectedVersion int64 `json:"expected_version" binding:"min=0,max=9007199254740990"`
+}
+
+type CatalogueImportValidation struct {
+	ID                uuid.UUID                      `json:"id" binding:"required"`
+	TenantID          uuid.UUID                      `json:"tenant_id" binding:"required"`
+	OutletID          uuid.UUID                      `json:"outlet_id" binding:"required"`
+	BatchID           uuid.UUID                      `json:"batch_id" binding:"required"`
+	PreviewID         uuid.UUID                      `json:"preview_id" binding:"required"`
+	ActorSubject      string                         `json:"actor_subject" binding:"required,min=1,max=200"`
+	Version           int64                          `json:"version" binding:"min=1,max=9007199254740991"`
+	PreviewSha256     string                         `json:"preview_sha256"`
+	UploadSha256      string                         `json:"upload_sha256"`
+	RowCount          int                            `json:"row_count" binding:"min=0,max=10000"`
+	ProcessedRowCount int                            `json:"processed_row_count" binding:"min=0,max=10000"`
+	MatchedRowCount   int                            `json:"matched_row_count" binding:"min=0,max=10000"`
+	ReviewRowCount    int                            `json:"review_row_count" binding:"min=0,max=10000"`
+	RejectedRowCount  int                            `json:"rejected_row_count" binding:"min=0,max=10000"`
+	State             string                         `json:"state" binding:"required,oneof=prepared"`
+	Input             CatalogueImportValidationInput `json:"input"`
+	CreatedAt         string                         `json:"created_at"`
+}

@@ -1763,3 +1763,34 @@ export const pharmacyCatalogueImportMappingRevisionSchema = z
     created_at: z.string(),
   })
   .strict();
+
+export const pharmacyCatalogueImportValidationInputSchema = z
+  .object({
+    preview_version: z.number().int().min(1).max(9007199254740991),
+    expected_version: z.number().int().min(0).max(9007199254740990),
+  })
+  .strict();
+
+export const pharmacyCatalogueImportValidationSchema = z
+  .object({
+    id: identifier,
+    tenant_id: identifier,
+    outlet_id: identifier,
+    batch_id: identifier,
+    preview_id: identifier,
+    actor_subject: z.string().min(1).max(200, "Use at most 200 characters."),
+    version: z.number().int().min(1).max(9007199254740991),
+    preview_sha256: z.string().regex(new RegExp("^[a-f0-9]{64}$"), "Use the required format."),
+    upload_sha256: z.string().regex(new RegExp("^[a-f0-9]{64}$"), "Use the required format."),
+    row_count: z.number().int().min(0).max(10000),
+    processed_row_count: z.number().int().min(0).max(10000),
+    matched_row_count: z.number().int().min(0).max(10000),
+    review_row_count: z.number().int().min(0).max(10000),
+    rejected_row_count: z.number().int().min(0).max(10000),
+    state: z.enum(["prepared"]),
+    input: pharmacyCatalogueImportValidationInputSchema,
+    created_at: z
+      .string()
+      .datetime({ offset: true, message: "Use a valid date and time with a timezone." }),
+  })
+  .strict();

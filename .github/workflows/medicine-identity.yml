@@ -11,6 +11,7 @@ on:
             template-owner,
             template-contract,
             catalogue-import-input,
+            catalogue-import-validation-input,
             catalogue-import-owner,
             catalogue-import-contract,
             catalogue-import-ui,
@@ -419,3 +420,17 @@ jobs:
           pnpm --filter @helivanta/api exec eslint src/pharmacy-catalogue-selections.ts src/pharmacy-catalogue-selections.test.ts
           pnpm --dir apps/shell exec tsc --noEmit --incremental false
           pnpm --dir apps/shell exec eslint components/pharmacy/use-catalogue-selection-command.ts components/pharmacy/use-catalogue-selection-command.test.tsx components/pharmacy/catalogue-row-selection.tsx components/pharmacy/catalogue-row-selection.test.tsx components/pharmacy/catalogue-preview-reader.tsx components/pharmacy/catalogue-preview-reader.test.tsx
+
+  catalogue-import-validation-input:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-validation-input'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Strict immutable validation preparation input
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueImportValidationInput'

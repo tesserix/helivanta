@@ -283,3 +283,17 @@ tesserix-k8s change if it goes ahead.
   `iam_members` subject's READY u2f factors, less the `iam_security_keys`
   registry, by the rule sign-in uses. It exits 0 only at zero legacy keys, and
   never reports zero when a lookup fails.
+
+### Inventory validation and operational evidence
+
+The [cutover runbook](../../runbooks/security-key-cutover.md) requires one
+authorized global database snapshot, private exports and a complete native scan.
+Malformed factor envelopes, states and U2F IDs now fail closed; the pinned
+Zitadel v4.19.5 omitted-result encoding remains a valid empty list. The regression
+was reproduced before the fix; the focused Node suite passes 19 tests, including
+13 malformed-response cases. A focused hosted workflow checks the same suite on
+Node 24 without production credentials.
+
+No production zero count has been recorded here. The owner removal's supported
+Helivanta audit-write path remains unverified, so the runbook stops before that
+credential mutation. This evidence does not complete D4 or authorize D5 deletion.

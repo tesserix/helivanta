@@ -6,17 +6,9 @@
 // A key is legacy when it is a READY u2f factor whose id is not in
 // iam_security_keys, the same rule sign-in applies (loginclient/sufficiency.go).
 //
-// Export the two files with a role that can read past forced RLS, in a
-// read-only transaction:
-//
-//   export PGOPTIONS='-c default_transaction_read_only=on'
-//   psql "$HELIVANTA_DB_ADMIN_URL" -At -c "SELECT DISTINCT subject FROM iam_members ORDER BY 1" > members.txt
-//   psql "$HELIVANTA_DB_ADMIN_URL" -At -F, -c "SELECT subject, key_id FROM iam_security_keys ORDER BY 1, 2" > registered.csv
-//
-// Then, with a Zitadel service user that can read every Helivanta user:
-//
-//   ZITADEL_ISSUER=https://auth.tesserix.app ZITADEL_PAT=... \
-//     node scripts/security-key-inventory.mjs members.txt registered.csv
+// Export both files from one authorized global read-only snapshot, then use
+// an existing approved Zitadel read credential. See the private-evidence and
+// cutover gates in docs/runbooks/security-key-cutover.md.
 //
 // Exit 0: zero legacy keys. Exit 2: legacy keys found (listed). Exit 1: the
 // count could not be completed, which is never reported as zero.
@@ -46,6 +38,50 @@ export function parseRegistered(text) {
   return keys;
 }
 
+function readyKeys(response, subject) {
+  const object = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  const invalid = () => {
+    throw new Error(`user ${subject}: auth factor response is invalid`);
+  };
+  const types = ["otp", "u2f", "otpSms", "otpEmail"];
+  const states = new Set([
+    "AUTH_FACTOR_STATE_UNSPECIFIED",
+    "AUTH_FACTOR_STATE_NOT_READY",
+    "AUTH_FACTOR_STATE_READY",
+    "AUTH_FACTOR_STATE_REMOVED",
+  ]);
+  if (
+    !object(response) ||
+    Object.keys(response).some((key) => key !== "result") ||
+    (response.result !== undefined && !Array.isArray(response.result))
+  )
+    invalid();
+  // Zitadel's repeated result is omitted for an empty response; that encoding is valid.
+  const factors = response.result ?? [];
+  for (const factor of factors) {
+    if (
+      !object(factor) ||
+      !states.has(factor.state) ||
+      Object.keys(factor).some((key) => key !== "state" && !types.includes(key))
+    )
+      invalid();
+    const present = types.filter((type) => Object.hasOwn(factor, type));
+    if (present.length !== 1 || !object(factor[present[0]])) invalid();
+    if (present[0] === "u2f") {
+      const id = factor.u2f.id;
+      if (
+        typeof id !== "string" ||
+        !id ||
+        id.trim() !== id ||
+        id.length > 200 ||
+        /[\u0000-\u001f\u007f]/.test(id)
+      )
+        invalid();
+    }
+  }
+  return factors.filter((factor) => factor.state === "AUTH_FACTOR_STATE_READY" && factor.u2f);
+}
+
 // get(path) and search(path, orgID) return parsed JSON, or null for a 404.
 // Any other failure throws, so an unreadable user stops the count.
 export async function inventory({ members, registered, get, search }) {
@@ -71,9 +107,7 @@ export async function inventory({ members, registered, get, search }) {
       org,
     );
     if (factors === null) throw new Error(`user ${subject}: auth factors not found`);
-    const keys = (factors.result ?? []).filter(
-      (f) => f.state === "AUTH_FACTOR_STATE_READY" && f.u2f?.id,
-    );
+    const keys = readyKeys(factors, subject);
     if (keys.length) report.withKeys++;
     for (const key of keys) {
       if (registered.has(`${subject},${key.u2f.id}`)) report.registeredKeys++;

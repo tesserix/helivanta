@@ -477,7 +477,8 @@ SDK reader and the owner handler only after these behavioral reds. SDK rejects
 wrong empty-head scope, wrong nested lineage, unknown private fields, unavailable
 or absent requests and late switched-account replies. All107 selected SDK tests
 across seven files pass; API no-emit typecheck/generator parity, scoped lint,
-gofmt, release parity and diff checks pass.
+gofmt and diff checks pass. Release parity requires the hosted route index;
+its initial local check failed on the newly unregistered route.
 
 Expanded owner assertions require immutable first receipts after later staging,
 source-file independence, no-store, missing-parent404, valid ungranted/foreign
@@ -488,3 +489,11 @@ recovery for empty/populated heads, including rollback of the earlier source
 audit when the preview audit fails. These Go additions await hosted execution;
 no Go compilation/tests/database ran locally. Also corrected a synthetic UI
 pending-source fixture to the canonical initial scan attempt1.
+
+Copied the exact deterministic contractdocs output from run47733255294 on
+400da078 (local artifact directory `/private/tmp/helivanta-contractdocs-400da078`).
+The hosted generation/check steps succeeded; committed-output parity failed as
+expected for the new route. Canonical release generation and check now pass
+against the copied registry, without running the Go generator locally. The
+handler's actual owner/audit assertions and the next committed parity rerun
+remain subject to their hosted outcomes.

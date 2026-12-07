@@ -340,7 +340,10 @@ jobs:
           retention-days: 7
       - name: Receiving and stocktake current-duty discovery through Global API
         working-directory: backend
-        run: go test -race -v -count=1 -timeout=10m ./internal/globalapi -run '^(TestReceivingWorker|TestStocktakeReviewedReads)'
+        run: go test -race -v -count=1 -timeout=10m ./internal/globalapi -run '^(TestReceivingWorker|TestStocktakeReviewedReads|TestHospitalScopePickersIgnoreIndependentEmployerAccounts)'
+      - name: Hospital directory shared query and private error regressions
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/modules/iam -run '^(TestHospitalWorkDiscoveryDependencyErrorsReleaseNoPrivateDetails|TestHospitalWorkScopesAdmitOnlyTheirOwnPurposeTemplates)$'
       - name: Current receiving effects and authority regression
         working-directory: backend
         run: go test -race -v -count=1 -timeout=10m ./internal/globalapi -run '^TestIndependentPharmacyReceiver'

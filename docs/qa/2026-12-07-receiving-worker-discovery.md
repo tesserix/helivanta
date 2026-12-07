@@ -53,3 +53,13 @@ The API, page and nested directory panel remain canonically `unreleased`.
 Synthetic component fixtures exercise UI behavior only. Full personal worker
 re-login and two-outlet native receipt/recovery acceptance is still pending, as
 are the other Domain 01/02 and licensed drug-source/qualified reviewer gates.
+
+## Initial functional candidate compilation correction
+
+[47770763917](https://github.com/tesserix/helivanta/actions/runs/47770763917)
+on aae33718 stopped at hosted contract generation: the renamed query/text helpers
+still had two call sites in `hospital_work_scopes.go`. They are updated to the
+same generalized helpers, preserving their behavior. Focused validation now also
+includes the hospital scope-picker Global API test and the two IAM hospital
+purpose/dependency-error tests. This failed candidate supplies no owner/runtime
+acceptance. Logs: `/private/tmp/receiving-directory-owner-aae33718.log`.

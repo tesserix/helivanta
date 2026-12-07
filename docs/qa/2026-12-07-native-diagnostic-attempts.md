@@ -908,3 +908,29 @@ Native run 47764803546 on 868ea9e5 remains active and uses the diagnostic-only
 owner pin. The next queued native run must verify the exact functional pin and
 both original/unproved-browser spent-link assertions. No signup case is promoted
 to passing from these store tests, and no production rollout is claimed.
+
+## Diagnostic 868ea9e5 completed; functional wakeup candidate now running
+
+[47764803546](https://github.com/tesserix/helivanta/actions/runs/47764803546)
+completed with runtime policy, reviewer journeys and licence race/restart passing,
+and native signup recovery failing. Artifact downloaded privately to
+`/private/tmp/helivanta-native-47764803546-evidence`.
+
+The per-case `email_proof_loss` and `password_proof_loss` diagnostics now identify
+`identity-owner.identityScopeDenials:["scope_organization_record"]`, alongside
+API `identityProjectionFailures` purpose/status with `http_404`. The ordinary
+password responses remain 503 `zitadel_unavailable`. This narrows the refused
+scope to the organization record; it does not authorize bypassing that check or
+prove why the record was unavailable. No subject, token or tenant value is
+included in this diagnostic summary.
+
+The original signup-loss/receipt-isolation/provisioner-pause recovery cases still
+complete. Spent-email/password original owner continuations reach dashboard,
+verified scope, saved profile/outlet and bound GET 200 before the second-browser
+assertion fails. This run predates the centralized application-alert selector and
+new spent-proof checkpoints in 1746d363. Cleanup remains recorded `incomplete`.
+
+The queued functional wakeup/alert candidate
+[47766462999](https://github.com/tesserix/helivanta/actions/runs/47766462999)
+on 3414d5bb has now begun building its native runtime. Do not replace it with an
+unrelated main-branch push or infer acceptance before inspecting its evidence.

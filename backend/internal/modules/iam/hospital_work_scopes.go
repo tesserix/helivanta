@@ -97,7 +97,7 @@ func (h *hospitalWorkScopeHandlers) scan(c *gin.Context, page pagination.Params)
 		respond.Error(c, 409, "session_changed", "Your signed-in account changed. Reload before choosing a department.")
 		return nil, nil
 	}
-	if !stocktakeWorkerQuery(c) {
+	if !operatingWorkerQuery(c) {
 		respond.Error(c, 400, "invalid_request", "Choose one current department page.")
 		return nil, nil
 	}
@@ -202,7 +202,7 @@ func (h *hospitalWorkScopeHandlers) filter(c *gin.Context, candidates []hospital
 			if err != nil {
 				return err
 			}
-			if !stocktakeWorkerText(hospitalName, 150) || !stocktakeWorkerText(departmentName, 120) || !stocktakeWorkerText(definition.Name, 200) {
+			if !operatingWorkerText(hospitalName, 150) || !operatingWorkerText(departmentName, 120) || !operatingWorkerText(definition.Name, 200) {
 				return authz.ErrScopedAuthorizationUnavailable
 			}
 			if err := h.db.WithTenantCommand(commandCtx, p.TenantID, func(tx *gorm.DB) error {

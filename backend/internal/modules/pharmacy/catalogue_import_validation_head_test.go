@@ -31,9 +31,9 @@ func TestCatalogueImportValidationHeadDiscoversLatestOriginalReceipt(t *testing.
 	require.NoError(t, json.Unmarshal(empty.Body.Bytes(), &head))
 	require.Equal(t, int64(0), head.Version)
 	require.JSONEq(t, "null", string(head.Validation))
-	require.Equal(t, testutil.TenantA.String(), head.TenantID)
-	require.Equal(t, pharmaOutlet.String(), head.OutletID)
-	require.Equal(t, s.input.BatchID.String(), head.BatchID)
+	require.Equal(t, testutil.TenantA, head.TenantID)
+	require.Equal(t, pharmaOutlet, head.OutletID)
+	require.Equal(t, s.input.BatchID, head.BatchID)
 	require.Equal(t, f.previewID, head.PreviewID)
 	require.Equal(t, "user-editor", head.ActorSubject)
 	var original string

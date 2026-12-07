@@ -935,7 +935,7 @@ The SDK regression first failed at the same-outlet pre-send guard (one failure,
 path and receipt outlet bound to the target. Exact recovery and write
 acknowledgments reject a substituted origin. All 48 preview-client tests pass
 locally. The owner regression is hosted in run 47759008366 on d58ae668;
-its actual failure and the follow-up green validation remain to be inspected.
+inspected logs confirm expected 201 versus actual 404 after successful origin setup.
 
 The owner uses the existing outlet-access guard and same verified pharmacy ID,
 temporarily exposes only the origin profile under RLS, and always restores target
@@ -945,3 +945,10 @@ target-reader stage, original recovery after origin revocation, refusal of new
 commands and revocation during held source IO. No new grant vocabulary, migration,
 route, release value or clinical/stock action is introduced. The cross-outlet UI
 selector, browser acceptance and production acceptance remain unfinished.
+
+Hosted cross-outlet run 47759688789 on 77328590 succeeded. Actual logs confirm
+both independent-origin/target and held-source origin-revocation tests passed,
+along with the real Global API, architecture and authority-seal regressions,
+scoped lint, generated contract docs and 173 SDK tests. Go/pnpm caches restored.
+Local scoped SDK lint, no-emit typecheck, formatting, gofmt and diff checks also
+passed. The origin selector and live/browser acceptance remain unfinished.

@@ -3081,6 +3081,6 @@ Cancelled, locked or account-changed selection reads cannot populate another for
 The cross-outlet origin selector remains unfinished; the owner and SDK candidate
 retain separate origin and target IDs. A revoked origin blocks new admission,
 while target-authorized recovery still returns the immutable accepted receipt
-without refreshing origin labels or bindings. Hosted cross-outlet validation and
-browser acceptance remain pending. These references do
+without refreshing origin labels or bindings. Hosted cross-outlet owner/SDK validation passed in run 47759688789 on
+77328590; browser acceptance remains pending. These references do
 not authorize medicine matching, qualified review, sign-off or row effects.

@@ -365,3 +365,28 @@ job did not select the repository Go version although generation invokes gofmt;
 local Go1.27.4 parity passed. Added the same go-version-file setup used by the
 existing contract jobs (without an unused build cache). Hosted rerun must confirm
 this diagnosis; generated outputs and canonical bindings are unchanged.
+
+The Go-version correction is confirmed by green focused run47730593294 on
+a8baadf2:75 UI tests, shell typecheck/lint and canonical release parity pass.
+
+## Gated source-header inspection UI
+
+The missing inspector module first failed test resolution. After implementing
+CSV inspection, its rendered-header test passed. The history selection test then
+failed on the missing Inspect button before integration. Available sources now
+open the separately unreleased inspector. XLSX requires an explicit scanned
+worksheet; CSV uses its canonical empty selector. Account/source-version/sheet
+query keys and cancellation prevent late results from replacing current headers.
+No mapping is guessed and no write is exposed. Refused refreshes hide cached
+headers and offer no retry; other failures use safe prose and explicit recovery.
+The retained history now reuses shared LoadMore as specified by frontend standards.
+
+All82 focused UI tests across four files pass, including exact CSV selection,
+XLSX change/cancellation, source-version cancellation, permission/release/pending
+refusal, cached-header withdrawal, explicit outage retry and header text escaping.
+Shell no-emit TypeScript, scoped ESLint, formatting, release generator parity and
+diff checks pass. The first typecheck caught incomplete synthetic source fields;
+completed them from the canonical DTO rather than weakening its type. Hosted
+validation for this inspector commit and actual browser acceptance remain pending.
+The existing native run47725896310 has completed runtime startup and is executing
+reviewer journeys; it has not yet established the seven recovery outcomes.

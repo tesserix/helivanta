@@ -2798,7 +2798,7 @@ explicit actor-bound retry commands through the account-scoped request boundary.
 They bind original metadata and response identities, preserve uncertain errors
 without automatic replay and discard late responses after account transitions.
 The owner still validates the actual uploaded hash/content; client metadata is
-not source authority. The importer UI, selectable header discovery and reusable mapping persistence,
+not source authority. The upload/mapping/review UI and reusable mapping persistence,
 matching/proposals, independent qualified review/sign-off and resumable row effects
 remain unfinished. No availability or professional-policy activation is implied.
 
@@ -2836,3 +2836,17 @@ The first real HTTP assertion in run 47706807027 failed with expected 200/actual
 preview/source/Global API/authority-seal regressions. Its generated registry
 artifact is retained and the new read is explicitly unreleased. Expanded private
 read denial, selector, audit and storage-failure cases remain pending.
+
+### Source-history inspection UI — unreleased candidate
+
+The Catalogue workspace now presents retained source preparation history through
+its bounded SDK reader. History is baseline recovery inside the gated Catalogue
+workspace and retains current account/read authority. Header inspection is a
+separate `unreleased` panel binding, matching the existing column-read route.
+Only an available source can be selected. CSV uses its empty worksheet selector;
+XLSX requires explicit selection from the exact scanned worksheet names, including
+when there is only one. Headers are displayed as text, without inferred mappings,
+sample cells, medicine acceptance or stock effects. Source version/worksheet/account
+changes isolate and abort earlier queries. Read failures hide cached headers;
+refusals offer no outage retry. This does not enable importer creation, professional
+review, reusable mappings or row commits, and has no production/browser acceptance.

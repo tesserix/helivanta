@@ -21,6 +21,7 @@ on:
       - "apps/shell/components/pharmacy/drug-catalogue-picker*"
       - "apps/shell/components/pharmacy/catalogue-panel*"
       - "apps/shell/components/pharmacy/catalogue-source-history*"
+      - "apps/shell/components/pharmacy/catalogue-source-columns*"
       - "apps/shell/components/pharmacy/pharmacy-workspace.test.tsx"
       - "apps/shell/components/pharmacy/template-catalogue-panel*"
       - "apps/shell/components/pharmacy/template-editor*"
@@ -82,11 +83,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Account-bound catalogue history and workspace integration
-        run: pnpm --filter @helivanta/shell exec vitest run components/pharmacy/catalogue-source-history.test.tsx components/pharmacy/catalogue-panel.test.tsx components/pharmacy/pharmacy-workspace.test.tsx
+        run: pnpm --filter @helivanta/shell exec vitest run components/pharmacy/catalogue-source-columns.test.tsx components/pharmacy/catalogue-source-history.test.tsx components/pharmacy/catalogue-panel.test.tsx components/pharmacy/pharmacy-workspace.test.tsx
       - name: Catalogue history static and release checks
         run: |
           pnpm --filter @helivanta/shell type-check
-          pnpm --filter @helivanta/shell exec eslint components/pharmacy/catalogue-source-history.tsx components/pharmacy/catalogue-source-history.test.tsx components/pharmacy/catalogue-panel.tsx
+          pnpm --filter @helivanta/shell exec eslint components/pharmacy/catalogue-source-columns.tsx components/pharmacy/catalogue-source-columns.test.tsx components/pharmacy/catalogue-source-history.tsx components/pharmacy/catalogue-source-history.test.tsx components/pharmacy/catalogue-panel.tsx
           node scripts/generate-release-capabilities.mjs --check
   catalogue-import-input:
     if: github.event_name != 'workflow_dispatch' || (inputs.target == 'all' || inputs.target == 'catalogue-import-input')

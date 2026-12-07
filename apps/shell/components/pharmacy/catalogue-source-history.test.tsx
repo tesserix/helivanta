@@ -6,6 +6,8 @@ import { CatalogueSourceHistoryPanel } from "./catalogue-source-history";
 
 const controls = vi.hoisted(() => ({
   read: vi.fn(),
+  columns: vi.fn(),
+  inspection: false,
   refresh: vi.fn(),
   allowed: true,
   loading: false,
@@ -18,6 +20,7 @@ const controls = vi.hoisted(() => ({
 vi.mock("@helivanta/api", async (original) => ({
   ...(await original<typeof import("@helivanta/api")>()),
   readPharmacyCatalogueSources: controls.read,
+  readPharmacyCatalogueSourceColumns: controls.columns,
   usePermissions: () => ({
     tenantId: controls.tenant,
     subject: controls.subject,
@@ -29,7 +32,9 @@ vi.mock("@helivanta/api", async (original) => ({
     isTransitioning: controls.transitioning,
     error: controls.availabilityError ? new Error("PRIVATE availability trace") : null,
     available: (key: string) =>
-      controls.enabled && ["pharmacy_catalogue", "baseline"].includes(key),
+      controls.enabled &&
+      (["pharmacy_catalogue", "baseline"].includes(key) ||
+        (controls.inspection && key === "unreleased")),
     refresh: controls.refresh,
   }),
 }));
@@ -70,6 +75,7 @@ function mount(current = scope) {
   return { ...render(tree()), tree };
 }
 beforeEach(() => {
+  controls.inspection = false;
   controls.allowed = true;
   controls.loading = false;
   controls.transitioning = false;
@@ -218,4 +224,21 @@ it("renders untrusted file labels as text", async () => {
   const view = mount();
   expect(await screen.findByText(filename)).toBeVisible();
   expect(view.container.querySelector("img")).toBeNull();
+});
+
+it("opens only an available source for gated header inspection", async () => {
+  controls.inspection = true;
+  controls.read.mockResolvedValue(
+    page([{ ...source, source_status: "available", sheet_names: [] }]),
+  );
+  controls.columns.mockResolvedValue({ columns: [{ position: 1, header: "TEST local code" }] });
+  mount();
+  await userEvent.click(await screen.findByRole("button", { name: `Inspect ${source.filename}` }));
+  expect(await screen.findByText("TEST local code")).toBeVisible();
+  expect(controls.columns).toHaveBeenCalledWith(
+    scope,
+    expect.objectContaining({ id: source.id }),
+    "",
+    expect.any(AbortSignal),
+  );
 });

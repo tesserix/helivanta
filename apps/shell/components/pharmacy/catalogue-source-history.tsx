@@ -1,6 +1,8 @@
 "use client";
 
 import "@/lib/csp-zod";
+import { useState } from "react";
+import { CatalogueSourceColumns } from "./catalogue-source-columns";
 import {
   capabilityForPanel,
   formatZonedDateTime,
@@ -12,7 +14,7 @@ import {
   type PharmacyCatalogueSource,
   type PharmacyCatalogueSourceScope,
 } from "@helivanta/api";
-import { Panel, RefreshButton, RequestFailure } from "@helivanta/ui";
+import { LoadMore, Panel, RefreshButton, RequestFailure } from "@helivanta/ui";
 import { Button } from "@tesserix/web";
 
 const statusLabels: Record<PharmacyCatalogueSource["source_status"], string> = {
@@ -78,6 +80,9 @@ function SourceHistory({
   scope: PharmacyCatalogueSourceScope;
   timeZone: string;
 }) {
+  const release = useReleaseCapabilities();
+  const [selected, setSelected] = useState<string | null>(null);
+  const inspect = release.available(capabilityForPanel("pharmacy.catalogue_source_columns"));
   const history = usePagedQuery(
     pharmacyKey(scope, "catalogue", "source-history", scope.subject),
     (cursor, signal) => readPharmacyCatalogueSources(scope, cursor, signal),
@@ -87,6 +92,10 @@ function SourceHistory({
     new Set(history.items.map((row) => row.id.toLowerCase())).size !== history.items.length ||
     new Set(history.items.map((row) => row.file_id.toLowerCase())).size !== history.items.length;
   const failed = history.isError || repeated;
+  const selectedSource =
+    inspect && !failed && !history.isPending
+      ? history.items.find((row) => row.id === selected && row.source_status === "available")
+      : undefined;
   const busy = history.isPending || history.isRefreshing || history.isFetchingMore;
   return (
     <Panel flush aria-labelledby="catalogue-source-history-heading">
@@ -141,6 +150,11 @@ function SourceHistory({
                 <th scope="col" className="p-3">
                   Created ({timeZone})
                 </th>
+                {inspect && (
+                  <th scope="col" className="p-3">
+                    Inspect
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -158,18 +172,36 @@ function SourceHistory({
                       {formatZonedDateTime(row.created_at, timeZone)}
                     </time>
                   </td>
+                  {inspect && (
+                    <td className="p-3">
+                      {row.source_status === "available" && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          aria-label={`Inspect ${row.filename}`}
+                          aria-pressed={selected === row.id}
+                          onClick={() => setSelected(selected === row.id ? null : row.id)}
+                        >
+                          {selected === row.id ? "Close source" : "Inspect source"}
+                        </Button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      {!history.isPending && !failed && history.hasMore && (
-        <div className="border-t p-3">
-          <Button variant="outline" disabled={busy} onClick={history.loadMore}>
-            Load more import sources
-          </Button>
-        </div>
+      {selectedSource && <CatalogueSourceColumns scope={scope} source={selectedSource} />}
+      {!history.isPending && !failed && (
+        <LoadMore
+          hasMore={history.hasMore}
+          isLoading={busy}
+          onClick={history.loadMore}
+          label="Load more import sources"
+        />
       )}
     </Panel>
   );

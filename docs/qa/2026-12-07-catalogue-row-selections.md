@@ -81,3 +81,39 @@ migration has been implemented or delivered to main.
 Native run47776365155 isolated both remaining lost-proof failures to HTTP503
 from workspace-context after valid original-account IAM admission. The detailed
 findings are recorded on main at725e0c55. Full recovery remains unverified.
+
+## Private owner head implementation in progress
+
+Run47782316049 onb83f37d5 failed the real owner test at the intended assertion:
+expected200 for an original actor's selection head, actual404. Existing source
+upload, scan and preview setup had succeeded. The log is retained at
+`/private/tmp/catalogue-row-selection-owner-red-hosted.log`.
+
+Candidate227382e8 adds the private head handler and append-only migration0087.
+The handler requires exact original preview/row actor and current outlet read
+admission, queries retained state and audits even a nullable head. Migration0087
+preserves predecessor operating/hospital seals, adds forced tenant/outlet/actor
+RLS and append-only/source-lineage/row-version constraints. No PUT route or new
+catalogue/stock effect is implemented yet. Migration0087 is a candidate and has
+no production approval; keep it off main until the complete selection slice.
+
+Run47783290677 on7fbb1a5e is the hosted head/migration acceptance attempt.
+The hosted workflow runs the actual contractdocs generator and its check, then
+exports the generated candidate reference artifacts for incorporation. Local
+release generation emitted the new compiled binding; its check correctly refused
+the stale unregenerated registry inventory. Do not hand-edit that inventory or
+claim registry parity before applying the actual hosted outputs.
+
+Candidatecac87117 adds the next proposal/replay regression with real Drug Master
+staging and independent publication identities, using synthetic content only.
+It requires recovery after withdrawal, changed-intent refusal and no catalogue
+product/Pharmacy event. That new regression has not yet run. Full source/preview/
+mapping fences, concurrency, audit rollback, history, Global API and UI acceptance
+remain required before the slice is delivered.
+
+Hazard/acceptance note: a retained source candidate could be mistaken for a
+reviewed medicine or authorize a stockable item. The only supported receipt state
+is `proposed`; the selection table is immutable and original-actor private; no
+product/stock/event writer is invoked. Wrong-row, stale-source and audit-failure
+cases must prove refusal at the real owner boundary. Qualified pharmacist review,
+source rights and any later review/commit permission stay independently required.

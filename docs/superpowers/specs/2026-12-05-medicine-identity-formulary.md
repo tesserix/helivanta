@@ -944,3 +944,102 @@ Reasoned proposals are now released; automatic matching, qualified review/sign-o
 per-row commit/reconciliation, licensed-source acceptance and the full Domain02
 journey remain incomplete. The linked release evidence records the specific
 approved migration and availability changes.
+
+
+## Proposed exact concentration identity continuation (#619 / MI-01 / MI-11)
+
+The current `validationSameStrength` admits only one numeric value and unit and
+holds every source ingredient with `per_value` or `per_unit`. Extend the retained
+identity processor to compare a single ingredient's explicit numerator and
+explicit denominator against the exact published version. The import spelling is
+`<value> <unit> / <per-value> <per-unit>`; whitespace around the one slash is
+optional. Both numeric values use the existing bounded decimal grammar and exact
+rational comparison. Both units remain case-sensitive. Decimal representation
+may differ; numeric values and each unit must equal the source independently.
+Do not divide to a ratio, scale either unit, infer a missing denominator or turn
+a combination product into a single-ingredient match. Existing simple strengths
+continue to require a source with neither denominator field.
+
+Drug Master retains the sole ingredient/formulation/pack owner; PharmaConnect
+only records a private identity result against that published version. This
+changes no prescription, classification, clinical rule, stock or professional
+authority. Existing tenant/outlet/actor checks, publication admission and review
+requirements remain. A mistaken match could hide a different concentration:
+unit-case, independent numerator/denominator, different pack, ratio-equivalent,
+missing/zero/malformed denominator and combination-product cases must stay held.
+Fixtures use named TEST records and supply no treatment or real clinical data.
+
+This is a new identity algorithm, not a silent redefinition of retained v1
+receipts. Before implementation ships, advance the validator to
+`catalogue-identity-v2`, add canonical Go/Zod read compatibility for retained v1
+and new v2 receipts, and append a guarded forward migration for the immutable
+chunk snapshot's version constraint. Do not edit an applied migration or rewrite
+old outcomes. Original chunk GET recovery must remain byte-equivalent. Existing
+v1 processing cannot append a v2 chunk: progress reports `input_changed`, new work
+uses a new explicitly versioned validation intent and old evidence is retained.
+Verify these transitions with real owner persistence and SDK fixtures before
+release. API and shell need compatible validators before activation; migration
+and live availability remain separate approved actions.
+
+The first regression drives `resolveValidationWork`, rather than only a parser,
+and requires the exact published product version and ingredient data for three
+explicit spellings. Ten adverse spellings must retain the existing general identity concern and no
+source. The focused hosted immutable-input target now also selects the existing
+matching suite. Observe that regression fail before changing implementation;
+then add version/migration/recovery contracts and owner/SDK/browser evidence.
+The initial test/design commit changes no production implementation or flag and
+is not merge-ready. Full concentration, multi-ingredient, professional review,
+import effects/reconciliation and Domain 02 acceptance remain open.
+
+
+### Concentration candidate and first failure evidence
+
+Hosted run 47911052555 on 7a9f531f reproduced all three missing positive matches:
+expected `matched`, actual `review_required`. All adverse cases remained held;
+the test incorrectly expected a field-specific concern, whereas unresolved GTIN
+candidate identity uses the existing general `identity_requires_review` concern.
+The assertion now follows that contract and still requires the held status and
+absence of a source. No production error/concern behavior was changed.
+
+The candidate compares exact positive decimal quantities for each side of a
+single concentration slash, preserving unit case and the unchanged published
+source. It advances the algorithm to v2 and expands the canonical wire enum to
+read v1/v2. Legacy fixture files remain untouched. A five-case SDK suite was
+observed failing only its v2 envelope against the old generated v1-only schema;
+with the regenerated schema all five cases pass, including unknown-v3 refusal.
+
+The append-only 0089 migration preserves the deparsed existing snapshot constraint
+and substitutes only its v1 version predicate with v1/v2 acceptance. It refuses a
+missing/ambiguous/unvalidated predecessor, uses five-second lock and sixty-second
+statement limits and never updates stored evidence. It has no automatic down
+migration: reverting the matcher image leaves v1/v2 schema compatibility in place;
+removing v2 support needs a separately reviewed forward migration after retained
+v2 evidence and consumers are accounted for. No production application is implied.
+
+The owner regression installs retained v1 evidence through the existing forced
+SQL admission/completion controls. It requires original GET and same-ID PUT replay,
+unchanged row outcomes, v1 progress provenance with `input_changed`, refusal of a
+v2 continuation, a fresh explicit validation yielding v2 and foreign-tenant denial.
+Actual migration/owner/lint/registry and full matching checks remain pending.
+Generator parity, five SDK wire tests, gofmt and diff checks passed locally; no
+local application, database, Go compilation or container runtime ran.
+
+
+### Hosted concentration candidate evidence
+
+The missing-match red was 47911052555 on 7a9f531f. Candidate 4a86b502 passed
+focused matching/input/release/architecture run 47913360050 and the owner, SDK and
+lint jobs of 47913367377. Its actual SQL version test retained v1 row outcomes,
+recovered the same GET/PUT receipt, reported v1/input_changed, refused a mixed v2
+continuation, accepted a fresh v2 intent and denied a foreign actor. The SDK job
+passed 220 cases; actual Go/pnpm cache restoration and job logs were inspected.
+
+The initial registry job generated the 0089 inventory entry but correctly refused
+uncommitted output. Its uploaded inventory was copied byte-for-byte in 3d8afcbb;
+registry run 47914020115 then passed generation, check and committed parity.
+Built-browser run 47914952425 on 3d8afcbb passed both independent and hospital-owned
+proposal/identity recovery, retained-row and normal-production-lock assertions.
+This fixture still uses its existing simple-strength source; exact concentration
+parsing is established by the matcher test, not claimed as a concentration browser
+fixture. No production migration or capability change occurred. Full importer,
+qualified source/review, clinical consumers and Domains 01/02 remain unfinished.

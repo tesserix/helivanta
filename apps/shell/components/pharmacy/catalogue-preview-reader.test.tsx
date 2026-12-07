@@ -42,7 +42,9 @@ vi.mock("@helivanta/api", async (original) => ({
     isTransitioning: false,
     error: null,
     available: (key: string) =>
-      key === "unreleased" ? controls.validationEnabled : controls.enabled,
+      key === "pharmacy_catalogue_identity"
+        ? controls.validationEnabled
+        : key !== "unreleased" && controls.enabled,
   }),
 }));
 const scope = {

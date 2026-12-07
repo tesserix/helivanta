@@ -13,7 +13,7 @@ import (
 	"github.com/tesserix/helivanta/pkg/stockproduct"
 )
 
-const catalogueIdentityVersion = "catalogue-identity-v1"
+const catalogueIdentityVersion = "catalogue-identity-v2"
 
 var catalogueStrengthNumber = regexp.MustCompile(`^[0-9]{1,12}(\.[0-9]{1,6})?$`)
 var cataloguePackNumber = regexp.MustCompile(`^[0-9]{1,7}$`)
@@ -104,17 +104,30 @@ func prepareValidationWork(raw CatalogueImportPreviewRow, hash, uploadHash strin
 }
 
 func validationSameStrength(raw string, source stockproduct.CatalogueProduct) bool {
-	parts := strings.Fields(raw)
-	if len(parts) != 2 || !catalogueStrengthNumber.MatchString(parts[0]) || len(source.Ingredients) != 1 {
+	if len(source.Ingredients) != 1 {
 		return false
 	}
 	ingredient := source.Ingredients[0]
-	if parts[1] != ingredient.StrengthUnit || ingredient.PerValue != nil || ingredient.PerUnit != nil {
+	if ingredient.PerValue == nil && ingredient.PerUnit == nil {
+		return validationSameQuantity(raw, ingredient.StrengthValue, ingredient.StrengthUnit)
+	}
+	if ingredient.PerValue == nil || ingredient.PerUnit == nil {
+		return false
+	}
+	parts := strings.Split(raw, "/")
+	return len(parts) == 2 &&
+		validationSameQuantity(parts[0], ingredient.StrengthValue, ingredient.StrengthUnit) &&
+		validationSameQuantity(parts[1], *ingredient.PerValue, *ingredient.PerUnit)
+}
+
+func validationSameQuantity(raw, value, unit string) bool {
+	parts := strings.Fields(raw)
+	if len(parts) != 2 || parts[1] != unit || !catalogueStrengthNumber.MatchString(parts[0]) || !catalogueStrengthNumber.MatchString(value) {
 		return false
 	}
 	left, lok := new(big.Rat).SetString(parts[0])
-	right, rok := new(big.Rat).SetString(ingredient.StrengthValue)
-	return lok && rok && left.Cmp(right) == 0
+	right, rok := new(big.Rat).SetString(value)
+	return lok && rok && left.Sign() > 0 && right.Sign() > 0 && left.Cmp(right) == 0
 }
 
 func validationIdentityConflicts(w catalogueValidationWork, source stockproduct.CatalogueProduct, complete bool) []CatalogueImportRowConcern {

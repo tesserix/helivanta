@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "policy_version": "2026-12-07.pharmacy-catalogue-proposals.v1",
+  "policy_version": "2026-12-08.pharmacy-catalogue-identity.v1",
   "capabilities": [
     {
       "key": "onboarding",
@@ -255,6 +255,16 @@
         "pharmacy_setup"
       ],
       "eligible": true,
+      "review_after": "2027-02-16"
+    },
+    {
+      "key": "pharmacy_catalogue_identity",
+      "owner": "pharmacy",
+      "dependencies": [
+        "pharmacy_catalogue_proposals"
+      ],
+      "eligible": false,
+      "pilot_eligible": false,
       "review_after": "2027-02-16"
     }
   ],
@@ -6927,37 +6937,37 @@
     {
       "method": "PUT",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation",
-      "capability": "unreleased"
+      "capability": "pharmacy_catalogue_identity"
     },
     {
       "method": "GET",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation",
-      "capability": "unreleased"
+      "capability": "pharmacy_catalogue_identity"
     },
     {
       "method": "PUT",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/chunks/:command",
-      "capability": "unreleased"
+      "capability": "pharmacy_catalogue_identity"
     },
     {
       "method": "GET",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/chunks/:command",
-      "capability": "unreleased"
+      "capability": "pharmacy_catalogue_identity"
     },
     {
       "method": "GET",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/progress",
-      "capability": "unreleased"
+      "capability": "pharmacy_catalogue_identity"
     },
     {
       "method": "GET",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/rows",
-      "capability": "unreleased"
+      "capability": "pharmacy_catalogue_identity"
     },
     {
       "method": "GET",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/latest",
-      "capability": "unreleased"
+      "capability": "pharmacy_catalogue_identity"
     }
   ],
   "pages": [
@@ -7557,7 +7567,7 @@
     },
     {
       "key": "pharmacy.catalogue_identity_validation",
-      "capability": "unreleased"
+      "capability": "pharmacy_catalogue_identity"
     }
   ],
   "models": {

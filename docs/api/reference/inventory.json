@@ -8544,6 +8544,11 @@
             "pharmacy_catalogue_import_validation_chunks",
             "pharmacy_catalogue_import_validation_rows"
           ]
+        },
+        {
+          "id": "0089_pharmacy_catalogue_validation_versions",
+          "sql_sha256": "46b940c73a48285d466fb6e0abcc7263b07e204acb913ab500e535dd169f0a5d",
+          "creates_tables": []
         }
       ]
     },

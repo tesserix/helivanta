@@ -79,3 +79,23 @@ jobs:
             artifacts/catalogue-proposals/*.png
             ${{ runner.temp }}/catalogue-proposal-web.log
           retention-days: 7
+  registry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache: true
+          cache-dependency-path: backend/go.sum
+      - name: Capture exact owner registry for browser evidence
+        run: |
+          go -C backend run ./cmd/contractdocs
+          go -C backend run ./cmd/contractdocs -check
+      - name: Retain actual generated registry
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: catalogue-browser-registry-${{ github.sha }}
+          path: docs/api/reference
+          retention-days: 7

@@ -57,7 +57,7 @@ export const CatalogueValidationChunkContract = z
     matched_row_count: z.number().int().min(0).max(100),
     review_row_count: z.number().int().min(0).max(100),
     rejected_row_count: z.number().int().min(0).max(100),
-    validator_version: z.enum(["catalogue-identity-v1"]),
+    validator_version: z.enum(["catalogue-identity-v1", "catalogue-identity-v2"]),
     proposal_sha256: z
       .string()
       .regex(new RegExp("^[a-f0-9]{64}$", "u"), "Use a valid identifier.")
@@ -91,7 +91,7 @@ export const CatalogueValidationProgressContract = z
       "empty",
     ]),
     source_snapshot: stockproduct.CatalogueSnapshotContract.optional(),
-    validator_version: z.enum(["catalogue-identity-v1"]),
+    validator_version: z.enum(["catalogue-identity-v1", "catalogue-identity-v2"]),
   })
   .strict();
 export type CatalogueValidationProgress = z.infer<typeof CatalogueValidationProgressContract>;

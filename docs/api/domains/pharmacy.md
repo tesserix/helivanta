@@ -3139,8 +3139,8 @@ not authorize medicine matching, qualified review, sign-off or row effects.
 
 Migration0088, `pharmacy_catalogue_import_validations`, prepares an immutable
 validation identity for one exact retained preview. It is a development candidate;
-the migration has not been applied in production. Preparation routes remain classified
-`unreleased`, independently of the enabled Catalogue proposals workspace:
+the migration has not been applied in production. Preparation routes remain bound to compiled-ineligible
+`pharmacy_catalogue_identity`, independently of the enabled Catalogue proposals workspace:
 
 - `PUT .../catalogue/imports/:batch/previews/:preview/validations/:validation`
   requires Catalogue Editor and the original preview actor with a current exact
@@ -3189,7 +3189,17 @@ GTIN identity takes precedence. Supplied pack/strength/unit/form/generic/schedul
 conflicts, incomplete or ambiguous structured identity, truncation and fuzzy
 candidates stay held. Current row proposals are revalidated through the source
 owner. Strength comparison is exact rational arithmetic with unchanged units;
-there is no automatic scaling or unit-case conversion. Original input issues and
+there is no automatic scaling or unit-case conversion. The v2 candidate accepts
+an explicit single-ingredient concentration as `500 mg / 5 mL` (synthetic example),
+comparing numerator and denominator values and units independently; equivalent
+ratios or missing denominators remain held. Retained v1 receipts remain readable.
+Migration `0089_pharmacy_catalogue_validation_versions` expands only the existing
+chunk snapshot version constraint to v1/v2; it retains its other expressions and
+the existing same-algorithm-per-validation SQL guard. Progress preserves a stored
+v1 chunk's algorithm and reports `input_changed`; an original chunk GET/replay
+recovers unchanged, while new processing requires a fresh validation intent.
+This candidate and migration still need hosted acceptance and a reviewed release.
+Original input issues and
 concerns remain present. Non-drug/private rows retain an explicit owner-review
 requirement; their complete separate authoring paths are still unfinished.
 
@@ -3206,7 +3216,9 @@ Preparation receipts remain immutable zero-progress history. The canonical tenan
 reference accepts any nonzero UUID; command and resource IDs remain UUIDv7.
 The retained-preview panel `pharmacy.catalogue_identity_validation` connects the
 account-bound browser controller and bounded result reads. Its canonical panel
-classification and every validation route remain `unreleased`. It requires the
+classification and every validation route use `pharmacy_catalogue_identity`,
+which is production- and pilot-ineligible. Only the guarded synthetic development
+fixture can exercise this named capability; provider desired values cannot release it. It requires the
 current account, Catalogue Read, exact preview/outlet/batch and original actor;
 new work additionally requires Catalogue Write and the current source version.
 Permission/release/account loss hides results or stops writes as applicable.

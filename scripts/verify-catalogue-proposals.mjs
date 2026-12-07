@@ -12,6 +12,10 @@ const importPath = `/v1/pharmacy/pharmacies/${fixture.pharmacy}/outlets/${fixtur
 const rowPath = `${importPath}/previews/${fixture.preview}/rows/${fixture.row}`;
 const selectionPath = `${rowPath}/selections`;
 const writes = [];
+const validationPath = `${importPath}/previews/${fixture.preview}/validations`;
+const identityWrites = [];
+let dropPreparationResponse = true;
+let dropChunkResponse = true;
 let dropSelectionResponse = true;
 let activePage;
 
@@ -54,14 +58,31 @@ async function session(actor) {
         return;
       }
     }
+    if (actor === "owner" && path.startsWith(`${validationPath}/`) && request.method() === "PUT") {
+      assert.equal(request.headers()["x-helivanta-expected-tenant"], fixture.tenant_id);
+      assert.equal(request.headers()["x-helivanta-expected-subject"], "user-owner");
+      assert.equal(response.status(), 201, await response.text());
+      identityWrites.push({ path, body: request.postDataJSON(), receipt: await response.json() });
+      const chunk = path.includes("/chunks/");
+      if ((chunk && dropChunkResponse) || (!chunk && dropPreparationResponse)) {
+        if (chunk) dropChunkResponse = false;
+        else dropPreparationResponse = false;
+        await route.abort("failed");
+        return;
+      }
+    }
     await route.fulfill({ response });
   });
   return context;
 }
 
-async function request(context, actor, path, status = 200) {
+async function request(context, actor, path, status = 200, headers = {}) {
   const response = await context.request.get(`${fixture.gateway_url}${path}`, {
-    headers: { authorization: `Bearer ${fixture.tokens[actor]}`, "cache-control": "no-store" },
+    headers: {
+      authorization: `Bearer ${fixture.tokens[actor]}`,
+      "cache-control": "no-store",
+      ...headers,
+    },
   });
   assert.equal(response.status(), status, `${actor} ${path}: ${await response.text()}`);
   return response;
@@ -128,10 +149,10 @@ try {
   const retained = await (
     await request(context, "owner", `${importPath}/previews/${fixture.preview}/rows`)
   ).json();
-  assert.ok(
-    retained.data[0].concerns.length > 0,
-    "proposal must preserve unresolved source concerns",
-  );
+  const originalRow = retained.data.find((row) => row.id === fixture.row);
+  assert.ok(originalRow, "The original physical source row must remain available");
+  assert.equal(originalRow.source_row, 2);
+  assert.ok(originalRow.concerns.length > 0, "proposal must preserve unresolved source concerns");
   await request(context, "reader", `${rowPath}/candidates?q=TEST%20Stock`, 404);
   await request(context, "reader", `${selectionPath}/${history.data[0].id}`, 404);
   await request(context, "foreign", importPath, 404);
@@ -195,6 +216,120 @@ try {
     true,
     "Closing a proposal must return focus to its original row.",
   );
+  assert.equal(
+    await reader.getByRole("region", { name: "Medicine identity check", exact: true }).count(),
+    0,
+    "Another actor must not open the original private identity workflow",
+  );
+  let identity = page.getByRole("region", { name: "Medicine identity check", exact: true });
+  await identity.getByRole("button", { name: "Prepare identity check", exact: true }).click();
+  await identity
+    .getByText("The original check could not be confirmed.", { exact: false })
+    .waitFor();
+  assert.equal(identityWrites.length, 1);
+  const validation = identityWrites[0].receipt.id;
+  await page.reload();
+  await page.getByRole("button", { name: "Inspect TEST proposal.csv", exact: true }).click();
+  identity = page.getByRole("region", { name: "Medicine identity check", exact: true });
+  await identity.getByRole("button", { name: "Check saved identity status", exact: true }).click();
+  await identity.getByRole("button", { name: "Run identity check", exact: true }).waitFor();
+  assert.equal(identityWrites.length, 1, "Preparation recovery must not allocate another write");
+  await identity.getByRole("button", { name: "Run identity check", exact: true }).click();
+  await identity
+    .getByText("The original check could not be confirmed.", { exact: false })
+    .waitFor();
+  assert.equal(identityWrites.length, 2);
+  assert.deepEqual(identityWrites[1].body, { expected_offset: 0 });
+  await page.reload();
+  await page.getByRole("button", { name: "Inspect TEST proposal.csv", exact: true }).click();
+  identity = page.getByRole("region", { name: "Medicine identity check", exact: true });
+  await identity.getByRole("button", { name: "Check saved identity status", exact: true }).click();
+  await identity.getByText("Identity check finished. Review required.", { exact: true }).waitFor();
+  assert.equal(
+    identityWrites.length,
+    2,
+    "Chunk recovery must use the original GET and create no new identity",
+  );
+  await identity.getByRole("button", { name: "Show identity results", exact: true }).click();
+  await identity.getByText("Identity matched; review required", { exact: true }).waitFor();
+  await identity.getByText("Needs correction", { exact: true }).waitFor();
+  assert.equal(await identity.getByRole("button", { name: /approve|commit|import/i }).count(), 0);
+  const progress = await (
+    await request(context, "owner", `${validationPath}/${validation}/progress`)
+  ).json();
+  assert.equal(progress.processing_complete, true);
+  assert.equal(progress.state, "review_required");
+  assert.equal(progress.row_count, 2);
+  assert.equal(progress.processed_row_count, 2);
+  assert.equal(progress.matched_row_count, 1);
+  assert.equal(progress.rejected_row_count, 1);
+  const outcomes = await (
+    await request(context, "owner", `${validationPath}/${validation}/rows?limit=100`)
+  ).json();
+  assert.deepEqual(
+    outcomes.data.map((row) => [row.source_row, row.status]),
+    [
+      [2, "invalid"],
+      [3, "matched"],
+    ],
+  );
+  const afterIdentity = await (
+    await request(context, "owner", `${importPath}/previews/${fixture.preview}/rows`)
+  ).json();
+  assert.deepEqual(
+    afterIdentity.data,
+    retained.data,
+    "Identity outcomes must preserve original raw rows and concerns",
+  );
+  await request(context, "reader", `${validationPath}/${validation}`, 404);
+  await request(context, "foreign", `${validationPath}/${validation}/rows`, 404);
+  await identity.scrollIntoViewIfNeeded();
+  const identityBounds = await identity.boundingBox();
+  assert.ok(
+    identityBounds &&
+      viewport &&
+      identityBounds.x >= 0 &&
+      identityBounds.x + identityBounds.width <= viewport.width + 1,
+    "Identity controls must fit the viewport independently of scrollable results",
+  );
+  await page.screenshot({
+    path: new URL(`${fixture.ownership}-identity.png`, artifactDir).pathname,
+    fullPage: true,
+  });
+  const normalBoundary = await context.request.post(
+    `${fixture.control_url}/v1/_fixture/normal-policy`,
+    { headers: { authorization: `Bearer ${fixture.tokens.owner}` } },
+  );
+  assert.equal(normalBoundary.status(), 204, await normalBoundary.text());
+  const normalCapabilities = await (
+    await request(context, "owner", "/v1/workspace/release-capabilities", 200, {
+      "x-helivanta-expected-tenant": fixture.tenant_id,
+      "x-helivanta-expected-subject": "user-owner",
+    })
+  ).json();
+  assert.equal(
+    normalCapabilities.capabilities.find((item) => item.key === "pharmacy_catalogue_identity")
+      ?.available,
+    false,
+  );
+  assert.equal(
+    normalCapabilities.capabilities.find((item) => item.key === "pharmacy_catalogue_proposals")
+      ?.available,
+    true,
+  );
+  await request(context, "owner", `${validationPath}/${validation}/progress`, 404);
+  await page.reload();
+  await page.getByRole("button", { name: "Inspect TEST proposal.csv", exact: true }).click();
+  await page.getByRole("button", { name: "Show retained rows", exact: true }).waitFor();
+  assert.equal(
+    await page.getByRole("region", { name: "Medicine identity check", exact: true }).count(),
+    0,
+    "Normal eligibility must hide the workflow even with every provider flag on",
+  );
+  await page.screenshot({
+    path: new URL(`${fixture.ownership}-identity-locked.png`, artifactDir).pathname,
+    fullPage: true,
+  });
   await readerContext.unrouteAll({ behavior: "wait" });
   await readerContext.close();
   await context.unrouteAll({ behavior: "wait" });
@@ -207,6 +342,13 @@ try {
       selection_commands: writes.length,
       reader_and_foreign_denied: true,
       broad_catalogue_locked: true,
+      synthetic_identity_preparation_recovered: true,
+      synthetic_identity_chunk_recovered: true,
+      identity_commands: identityWrites.length,
+      original_rows_preserved: true,
+      identity_result: "review_required",
+      identity_production_eligibility: false,
+      normal_policy_and_ui_lock: true,
     }),
   );
 } catch (error) {

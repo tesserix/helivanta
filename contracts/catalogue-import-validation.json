@@ -160,7 +160,8 @@
         "name": "validator_version",
         "type": "string",
         "enum": [
-          "catalogue-identity-v1"
+          "catalogue-identity-v1",
+          "catalogue-identity-v2"
         ]
       },
       {
@@ -261,7 +262,8 @@
         "name": "validator_version",
         "type": "string",
         "enum": [
-          "catalogue-identity-v1"
+          "catalogue-identity-v1",
+          "catalogue-identity-v2"
         ]
       }
     ]

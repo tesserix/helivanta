@@ -121,3 +121,26 @@ an operator's configuration. Never use a flag as proof of tenant membership,
 employment, professional authority or access to another tenant's staff. Provider
 credentials stay on the server; browsers receive only account-bound capability
 snapshots with a maximum 60-second lifetime.
+
+
+## Identity preparation policy revision
+
+Policy `2026-12-08.pharmacy-catalogue-identity.v1` adds
+`pharmacy_catalogue_identity`, depending on `pharmacy_catalogue_proposals`, for
+private preparation, chunk processing/recovery, progress/rows and the retained
+identity panel. Both `eligible` and `pilot_eligible` remain false. It is not import
+approval, clinical qualification or stock authority. Source availability, actor,
+permission and resource checks remain independent of capability availability.
+
+A normal service cannot release it through provider values, even when all flags
+are true. The existing guarded `DevelopmentFixture` can enable its explicit named
+key for the signed, synthetic built-browser/real-API test. The global unreleased
+marker and unrelated catalogue/stock capabilities remain closed. This fixture is
+not production availability or live sign-in/qualified-content acceptance.
+
+The strict snapshot set grows from28 to29 keys, so the canonical policy epoch is
+revised explicitly. API and shell builds must use the same policy revision;
+old/unknown-policy snapshots continue to fail closed. Plan a coordinated API/shell
+rollout and client reload under the feature-flag runbook; no live deployment or
+provider desired-value change is part of this source revision. An absent new
+disabled flag must not interrupt the previously released proposal MVP.

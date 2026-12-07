@@ -82,3 +82,43 @@ func TestCatalogueImportValidationMatchingRequiresCompleteUniqueStructuredEviden
 	require.Nil(t, nonDrug.query)
 	require.Equal(t, "review_required", nonDrug.row.Status)
 }
+
+func TestCatalogueImportValidationMatchingPreservesExactConcentrationIdentity(t *testing.T) {
+	denominator, denominatorUnit := "5.00", "mL"
+	source := validationMatchingSource()
+	source.DoseForm, source.UnitOfIssue, source.PackSize = "solution", "mL", 100
+	source.Ingredients[0].PerValue, source.Ingredients[0].PerUnit = &denominator, &denominatorUnit
+	for _, example := range []struct {
+		name, strength string
+		matched        bool
+	}{
+		{"exact", "500 mg / 5 mL", true},
+		{"decimal representation", "500.000 mg / 5.0 mL", true},
+		{"slash spacing", "500 mg/5 mL", true},
+		{"different denominator", "500 mg / 10 mL", false},
+		{"ratio equivalence is not identity", "100 mg / 1 mL", false},
+		{"numerator scaling", "0.5 g / 5 mL", false},
+		{"denominator scaling", "500 mg / 0.005 L", false},
+		{"unit case", "500 mg / 5 ml", false},
+		{"missing denominator", "500 mg", false},
+		{"implicit denominator", "500 mg / mL", false},
+		{"zero denominator", "500 mg / 0 mL", false},
+		{"denominator exponent", "500 mg / 5e0 mL", false},
+		{"multiple denominators", "500 mg / 5 mL / 1 dose", false},
+	} {
+		t.Run(example.name, func(t *testing.T) {
+			work := validationMatchingFixture(t, map[string]string{"strength": example.strength, "dosage_form": "solution", "unit_of_issue": "mL", "pack_size": "100"})
+			row := resolveValidationWork(work, &stockproduct.CatalogueSearchResult{Data: []stockproduct.CatalogueProduct{source}, Matching: "gtin"}, nil)
+			if example.matched {
+				require.Equal(t, "matched", row.Status)
+				require.NotNil(t, row.Source)
+				require.Equal(t, source.VersionID, row.Source.VersionID)
+				require.Equal(t, source.Ingredients, row.Source.Ingredients)
+			} else {
+				require.Equal(t, "review_required", row.Status)
+				require.Nil(t, row.Source)
+				require.Contains(t, row.Concerns, CatalogueImportRowConcern{Field: "", Code: "identity_requires_review"})
+			}
+		})
+	}
+}

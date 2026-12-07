@@ -34,7 +34,9 @@ async function expectReadyOwnerContinuation(page: Page) {
     );
     await nativeSignupCheck(active, "continuation_request");
     expect(active.status()).toBe(200);
-    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(
+      page.getByRole("alert").and(page.locator(":not(#__next-route-announcer__)")),
+    ).toHaveCount(0);
   }
 }
 test.beforeEach(async ({ page }) => {

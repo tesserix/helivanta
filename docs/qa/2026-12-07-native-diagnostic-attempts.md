@@ -785,3 +785,25 @@ All 93 applicable pure/fake-runtime tests in 18 files pass. E2E no-emit typechec
 scoped ESLint, Prettier, diff and seven-test Playwright discovery pass. Real
 compose/runtime validation remains hosted; no local app, browser, Go build/test,
 database or container runtime was started. A fresh hosted native run is pending.
+
+## Native run 47755598526 on b708a054
+
+Reviewer journeys and the licence concurrency/API-restart checks passed. Signup
+loss, receipt isolation and provisioner pause completed. Email-proof and
+password-proof response loss failed ordinary password admission with 503
+`zitadel_unavailable`. Their independent case-window API logs identify the
+identity-owner status projection returning HTTP 404 during native completion.
+This is no longer evidence of failed password verification or a transport outage.
+The identity owner fails closed; no MFA, admission or scope check is bypassed.
+The precise rejected enrollment condition remains unverified.
+
+Both used-link cases completed their original workspace and received 200 from
+the bound continuation request, then failed the zero-alert assertion with only
+an empty alert in the sanitized capture. The installed Next.js app-router
+announcer source creates an empty `role="alert"` with ID
+`__next-route-announcer__` on first load. The continuation assertion now excludes
+only that exact framework announcer and continues to refuse all application
+alerts. This is a one-line test correction using observed hosted failure and
+installed framework evidence; no synthetic red was added. Native revalidation
+remains pending. Cleanup is still reported incomplete; successful restore and
+teardown steps alone do not change that artifact result.

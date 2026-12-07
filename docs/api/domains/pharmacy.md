@@ -2976,9 +2976,9 @@ is UI recovery state, not authorization or a medicine/stock decision. Unknown
 responses, unrecognized conflicts and unavailable originals retain their original
 reference and have no refusal-reset action. Actual browser acceptance is pending.
 
-### Reusable column-mapping library — proposed owner continuation
+### Reusable column-mapping library — unreleased owner candidate
 
-The next #619 artifact is an immutable outlet-owned mapping-profile revision,
+The #619 owner candidate retains an immutable outlet-owned mapping-profile revision,
 with generated profile/command UUIDv7 identities, expected version, administrative
 name, active/retired state, exact CSV/XLSX content type, ordered canonical column
 bindings and a recorded reason. It contains no file values or medicine facts.
@@ -2986,13 +2986,27 @@ PharmaConnect owns these records. Current catalogue read/editor outlet grants
 continue to govern disclosure/writes; no new assignment, management privilege,
 clinical authority or broad tenant access is introduced.
 
-The proposed scoped prefix is `/catalogue/import-mappings/:profile` under the
+The scoped prefix is `/catalogue/import-mappings/:profile` under the
 existing verified pharmacy/outlet. `PUT /revisions/:command` creates/replays an
-immutable revision; `GET /revisions/:command` audits exact recovery. Follow-on
-bounded head/history reads and UI save/select/apply use the same owner boundary.
+immutable revision; `GET /revisions/:command` audits exact recovery. `GET /latest`
+reads its current revision, while paginated `GET /revisions` retains history.
+The paginated parent collection returns current heads using each profile's
+original creation anchor, so later revisions do not reorder an issued cursor.
+Lists accept only `limit` and `cursor`; singleton reads accept no selectors.
+Every returned revision requires a successful read audit in its transaction.
+Identical same-actor command replay returns the original receipt even after a
+later revision or retirement; changed intent and stale versions return 409
+`catalogue_mapping_conflict`. Missing originals return 404; unavailable storage,
+inconsistent receipts and audit failure return 503 `catalogue_mapping_unavailable`.
+Competing writes use command/profile transaction locks and scoped unique versions.
+Migration `0086_pharmacy_catalogue_import_mapping_profiles` adds immutable
+receipts and monotonic heads with forced outlet RLS, actor binding and the
+existing pharmacy purpose seals. Production migration approval remains pending.
+SDK clients and UI save/select/apply remain unimplemented.
 Same-pharmacy reuse at another outlet must read the original profile under its
 current origin scope and independently authorize the target, preserve the chosen
 revision and require explicit mapping against the target's inspected headers.
 There is no inference of equivalent headers, worksheet, medicine identity or
 unit conversion. A profile cannot authorize a stage, clinical review or stock
-command. Draft endpoints/models here are not implemented routes or availability.
+command. All five routes remain classified `unreleased`; this candidate has no
+production or browser acceptance and does not activate general availability.

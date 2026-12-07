@@ -716,3 +716,30 @@ file contents or medicine/classification facts and uses current outlet access.
 The new route is intentionally absent before implementation. No local Go test or
 build was run; gofmt/diff checks pass. Focused hosted red evidence and the owner
 implementation follow; no reusable-profile availability is claimed.
+
+## Reusable mapping owner candidate
+
+Hosted red run 47743890442 on d36777f6 failed at the intended first create:
+expected 201, actual 404. Commit b9c977b6 adds five unreleased scoped routes,
+strict canonical input and immutable revisions with auditable recovery, current
+heads and bounded history. Migration 0086 adds forced outlet RLS, actor binding,
+monotonic heads and existing pharmacy purpose seals. It has not been applied to
+production; migration approval remains pending.
+
+Local focused SDK validation passed 124 tests across seven files and both mapping
+generator tests. API lint, formatting, no-emit typecheck, canonical generators,
+gofmt and diff checks passed. Hosted run 47747534861 passed the SDK/static job;
+the owner suite remains in progress. Its lint job found the missing depguard
+exception for the owning module's own parser package, now corrected consistently
+with existing source/preview imports. Its contract documentation job generated
+and checked the inventory, uploaded the artifact, then failed because generated
+files were not committed. The actual artifact is copied in this change; release
+manifest parity now passes. Generated reference formatting remains generator-owned.
+
+Additional owner characterization covers competing commands, concurrent exact
+replay, every read refusing disclosure on audit failure, failed writes preserving
+the old head, and cursor traversal remaining stable across a newer revision of
+an older profile. These Go/database tests await hosted execution. SDK profile
+clients, UI save/select/apply, row matching/review/commit and live acceptance
+remain unfinished. No local Go compilation, application, database or container
+runtime was started.

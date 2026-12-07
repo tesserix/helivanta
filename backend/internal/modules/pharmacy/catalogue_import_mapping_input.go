@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/tesserix/helivanta/internal/modules/pharmacy/catalogueimport"
+	"github.com/tesserix/helivanta/internal/modules/pharmacy/catalogueimport" //nolint:depguard // owning module's canonical mapping vocabulary
 )
 
 var errCatalogueMappingInput = errors.New("invalid reusable catalogue mapping")

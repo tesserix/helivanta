@@ -460,9 +460,9 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
-      - name: Strict immutable validation preparation input
+      - name: Strict immutable validation input and identity matching
         working-directory: backend
         run: |
-          go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueImportValidationInput'
+          go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueImportValidation(Input|Matching)'
           go test -race -v -count=1 ./internal/release -run '^TestCatalogueValidation'
           go test -race -v -count=1 ./internal/archtest -run '^TestEveryCollectionGETIsPaginated$'

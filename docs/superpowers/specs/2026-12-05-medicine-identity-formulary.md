@@ -944,3 +944,49 @@ Reasoned proposals are now released; automatic matching, qualified review/sign-o
 per-row commit/reconciliation, licensed-source acceptance and the full Domain02
 journey remain incomplete. The linked release evidence records the specific
 approved migration and availability changes.
+
+
+## Proposed exact concentration identity continuation (#619 / MI-01 / MI-11)
+
+The current `validationSameStrength` admits only one numeric value and unit and
+holds every source ingredient with `per_value` or `per_unit`. Extend the retained
+identity processor to compare a single ingredient's explicit numerator and
+explicit denominator against the exact published version. The import spelling is
+`<value> <unit> / <per-value> <per-unit>`; whitespace around the one slash is
+optional. Both numeric values use the existing bounded decimal grammar and exact
+rational comparison. Both units remain case-sensitive. Decimal representation
+may differ; numeric values and each unit must equal the source independently.
+Do not divide to a ratio, scale either unit, infer a missing denominator or turn
+a combination product into a single-ingredient match. Existing simple strengths
+continue to require a source with neither denominator field.
+
+Drug Master retains the sole ingredient/formulation/pack owner; PharmaConnect
+only records a private identity result against that published version. This
+changes no prescription, classification, clinical rule, stock or professional
+authority. Existing tenant/outlet/actor checks, publication admission and review
+requirements remain. A mistaken match could hide a different concentration:
+unit-case, independent numerator/denominator, different pack, ratio-equivalent,
+missing/zero/malformed denominator and combination-product cases must stay held.
+Fixtures use named TEST records and supply no treatment or real clinical data.
+
+This is a new identity algorithm, not a silent redefinition of retained v1
+receipts. Before implementation ships, advance the validator to
+`catalogue-identity-v2`, add canonical Go/Zod read compatibility for retained v1
+and new v2 receipts, and append a guarded forward migration for the immutable
+chunk snapshot's version constraint. Do not edit an applied migration or rewrite
+old outcomes. Original chunk GET recovery must remain byte-equivalent. Existing
+v1 processing cannot append a v2 chunk: progress reports `input_changed`, new work
+uses a new explicitly versioned validation intent and old evidence is retained.
+Verify these transitions with real owner persistence and SDK fixtures before
+release. API and shell need compatible validators before activation; migration
+and live availability remain separate approved actions.
+
+The first regression drives `resolveValidationWork`, rather than only a parser,
+and requires the exact published product version and ingredient data for three
+explicit spellings. Ten adverse spellings must retain a strength concern and no
+source. The focused hosted immutable-input target now also selects the existing
+matching suite. Observe that regression fail before changing implementation;
+then add version/migration/recovery contracts and owner/SDK/browser evidence.
+The initial test/design commit changes no production implementation or flag and
+is not merge-ready. Full concentration, multi-ingredient, professional review,
+import effects/reconciliation and Domain 02 acceptance remain open.

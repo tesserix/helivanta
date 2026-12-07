@@ -192,3 +192,14 @@ Only the unapproved/unapplied0088 candidate is amended. Recheck its owner/advers
 SQL tests, original date-ownership guard and migration seals, regenerate the
 hosted migration digest, and retain exact source/timing evidence. No deployed
 migration or production policy is changed by this correction.
+
+
+Source admission correction c29bf579 passed the owner job in47877252384, including
+original clock ownership, missing/mismatched SQL context, all source-window/row
+and source/proposal/recovery cases, routed source API and existing hospital seals.
+The fresh5000-row run47877259951 passed152281ms identity-only (175807ms including
+setup). Both historical workflow conclusions retain their expected old-registry
+drift failure; updated contractdocs47877870784 passed. No test was weakened.
+Next: monitor current broad CI and complete browser orchestration, followed by
+all normalization/classification/review/sign-off/commit/reconciliation and licensed/
+qualified acceptance. Migration0088 and the full domains remain unapproved/incomplete.

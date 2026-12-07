@@ -47,8 +47,9 @@ validation in47873312618 passed218 cases across11 suites.
 
 Broad main CI47868596876 separately failed `TestOnlyTheBlockRuleReadsSafetyIncidents`:
 the earlier validation chunk admission trigger duplicates Drug Master's
-`Asia/Kolkata` date calculation inside Pharmacy. That ownership regression remains
-open; no assertion or timezone guard has been weakened. It is separate from this
-read-only discovery change. Browser orchestration, native browser/Global
+`Asia/Kolkata` date calculation inside Pharmacy. That separate ownership regression was corrected through the
+[owner admission binding](2026-12-08-catalogue-source-admission.md), retaining the
+original timezone assertion and SQL integrity checks. Its focused correction does
+not establish broad-CI success or release this read-only discovery change. Browser orchestration, native browser/Global
 API acceptance, migration0088 application, licensed/qualified content, complete
 importer budgets/sign-off/effects and Domains01/02 remain incomplete.

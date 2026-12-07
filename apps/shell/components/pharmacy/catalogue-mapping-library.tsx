@@ -21,6 +21,7 @@ import {
   RefreshButton,
   RequestFailure,
   SelectControl,
+  useConfirmLeave,
   useLeaveGuard,
   useZodForm,
 } from "@helivanta/ui";
@@ -29,6 +30,7 @@ import { useCatalogueMappingSave } from "./use-catalogue-mapping-save";
 import { CatalogueMappingDetails } from "./catalogue-mapping-details";
 import { CatalogueMappingHistory } from "./catalogue-mapping-history";
 import { useCatalogueMappingSelection } from "./use-catalogue-mapping-selection";
+import { CatalogueMappingRevision } from "./catalogue-mapping-revision";
 
 type Props = {
   scope: PharmacyCatalogueMappingScope;
@@ -68,6 +70,7 @@ export function CatalogueMappingLibrary(props: Props) {
   return <Library key={JSON.stringify(props.scope)} {...props} />;
 }
 function Library(props: Props) {
+  const confirmLeave = useConfirmLeave();
   const [attempt, setAttempt] = useState(0);
   const [origin, setOrigin] = useState(props.scope.outletId);
   const prefix = useId();
@@ -98,7 +101,7 @@ function Library(props: Props) {
           id={`${prefix}-origin`}
           value={origin}
           disabled={!props.canApply || outlets.isFetching || outlets.isError}
-          onValueChange={setOrigin}
+          onValueChange={(value) => confirmLeave(() => setOrigin(value))}
           options={[
             { value: props.scope.outletId, label: "Current outlet" },
             ...(!outlets.isError
@@ -139,25 +142,35 @@ function Library(props: Props) {
         <Button
           type="button"
           disabled={!props.canApply}
-          onClick={() => setOrigin(props.scope.outletId)}
+          onClick={() => confirmLeave(() => setOrigin(props.scope.outletId))}
         >
           Browse current outlet mappings
         </Button>
       )}
       {resolved && (
-        <MappingBrowser key={origin} {...props} scope={{ ...props.scope, outletId: origin }} />
+        <MappingBrowser
+          key={origin}
+          {...props}
+          scope={{ ...props.scope, outletId: origin }}
+          editable={origin === props.scope.outletId}
+        />
       )}
     </section>
   );
 }
-function MappingBrowser(props: Props) {
+function MappingBrowser(props: Props & { editable: boolean }) {
   const selection = useCatalogueMappingSelection(props);
   const [selected, setSelected] = useState<PharmacyCatalogueMapping | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
+  const revisionOpener = useRef<HTMLButtonElement | null>(null);
+  const [revising, setRevising] = useState<string | null>(null);
+  const confirmLeave = useConfirmLeave();
   const release = useReleaseCapabilities();
   const historyAvailable = release.available(
     capabilityForPanel("pharmacy.catalogue_mapping_history"),
   );
+  const revisionAvailable =
+    props.editable && release.available(capabilityForPanel("pharmacy.catalogue_mapping_revision"));
   const list = useInfiniteQuery({
     queryKey: pharmacyKey(props.scope, "catalogue-mapping-heads", props.scope.subject),
     queryFn: ({ pageParam, signal }) =>
@@ -223,6 +236,22 @@ function MappingBrowser(props: Props) {
                   View history of {mapping.name}
                 </Button>
               )}
+              {revisionAvailable && (
+                <Button
+                  type="button"
+                  className="mt-2"
+                  disabled={!props.canApply || selection.busy}
+                  onClick={(event) => {
+                    const target = event.currentTarget;
+                    confirmLeave(() => {
+                      revisionOpener.current = target;
+                      setRevising(mapping.profile_id);
+                    });
+                  }}
+                >
+                  Revise mapping {mapping.name}
+                </Button>
+              )}
             </li>
           ))}
         </ul>
@@ -248,6 +277,17 @@ function MappingBrowser(props: Props) {
           onClose={() => {
             setSelected(null);
             opener.current?.focus();
+          }}
+        />
+      )}
+      {revising && revisionAvailable && (
+        <CatalogueMappingRevision
+          key={revising}
+          scope={props.scope}
+          profileId={revising}
+          onClose={() => {
+            setRevising(null);
+            revisionOpener.current?.focus();
           }}
         />
       )}

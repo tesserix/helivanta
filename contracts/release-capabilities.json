@@ -7417,6 +7417,10 @@
     {
       "key": "pharmacy.catalogue_mapping_history",
       "capability": "unreleased"
+    },
+    {
+      "key": "pharmacy.catalogue_mapping_revision",
+      "capability": "unreleased"
     }
   ],
   "models": {

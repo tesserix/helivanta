@@ -123,6 +123,9 @@ it("browses and freshly verifies another outlet's mapping without moving the tar
   expect(screen.getByLabelText("Mapping name", { exact: true })).toBeVisible();
   expect(controls.save).not.toHaveBeenCalled();
   expect(controls.saveScope).toHaveBeenLastCalledWith(scope);
+  expect(
+    screen.queryByRole("button", { name: "Revise mapping TEST origin layout" }),
+  ).not.toBeInTheDocument();
   controls.origins.mockRejectedValue(new Error("TEST private origin failure"));
   await user.click(screen.getByRole("button", { name: "Refresh mapping outlets" }));
   expect(
@@ -187,6 +190,9 @@ it("rereads a displayed profile before offering its bindings to the source mappe
   await waitFor(() => expect(controls.apply).toHaveBeenCalledWith(mapping));
   expect(controls.head).toHaveBeenCalledWith(scope, mapping.profile_id, expect.any(AbortSignal));
   expect(controls.save).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Revise mapping TEST reusable CSV" }));
+  expect(await screen.findByRole("heading", { name: "Revise reusable mapping" })).toHaveFocus();
+  expect(controls.head).toHaveBeenCalledTimes(2);
 });
 it.each(["permission", "release"])(
   "withdraws the library before reading when %s is unavailable",

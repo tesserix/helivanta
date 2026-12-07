@@ -977,3 +977,36 @@ checks. All 163 affected UI/controller tests across 12 files and 174 SDK tests a
 eight files pass locally. Hosted validation remains pending. No route,
 migration or availability value changes; editing/retirement and actual browser
 and production acceptance remain unfinished.
+
+Hosted selector run 47761208472 on e39b83a1 succeeded. Inspected logs confirm
+163 UI/controller tests and 174 SDK tests plus static/release checks, with pnpm
+caches restored. This does not establish browser or production acceptance.
+
+## Mapping revision and retirement editor candidate
+
+The profile-specific controller regression first failed on missing revision-save
+behavior. The form first failed on its missing component, and library integration
+failed on its missing Revise action. The new unreleased editor rereads the current
+head under current account/outlet read authority before enabling changes. Only
+the current target outlet offers revision controls; cross-outlet libraries remain
+read-only. Name/state/format and ordered bindings are explicit editable values,
+a fresh reason is required, and duplicate or unsupported targets refuse a save.
+Retirement/reactivation append immutable history and do not change earlier
+previews. Opening focuses the heading; closing restores its control. Scope moves
+honor the registered unsaved/in-flight guard.
+
+Revision commands retain only the profile/command IDs, expected version and
+intent digest under an account/outlet/profile-specific marker, separate from
+new-profile saves. Exact original GET recovery and reconstructed replay preserve
+unknown writes. Only the owner's explicit write conflict permits a later explicit
+reset after a successful current-head refresh. The owner command/profile locks
+serialize that refusal behind any earlier same-command attempt. No unavailable
+read, changed/replaced marker, account transition or unknown response clears the
+original. Reload loses in-memory refusal proof and requires recovery or exact
+replay again; there is no persisted client assertion of server refusal.
+
+All 177 affected UI/controller tests across 13 files pass locally. Shell no-emit
+typecheck, scoped ESLint, formatting, 14 release-contract tests, generated release
+parity and diff checks pass. Hosted and browser acceptance remain pending. The new
+nested panel is classified unreleased in canonical input and regenerated; no
+provider release value, route, migration or live service is changed.

@@ -3,7 +3,7 @@ import { webcrypto } from "node:crypto";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useCatalogueMappingSave } from "./use-catalogue-mapping-save";
-import { beginTenantTransition, cancelTenantTransition } from "@helivanta/api";
+import { ApiError, beginTenantTransition, cancelTenantTransition } from "@helivanta/api";
 
 const controls = vi.hoisted(() => ({ record: vi.fn(), recover: vi.fn() }));
 vi.mock("@helivanta/api", async (original) => ({
@@ -26,9 +26,9 @@ const input = {
   reason: "TEST private reason",
 };
 const receipt = { id: "TEST verified original" };
-function mountHook() {
+function mountHook(profile?: string) {
   const client = new QueryClient();
-  return renderHook(() => useCatalogueMappingSave(scope), {
+  return renderHook(() => useCatalogueMappingSave(scope, profile), {
     wrapper: ({ children }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     ),
@@ -39,6 +39,78 @@ beforeEach(() => {
   sessionStorage.clear();
   controls.record.mockResolvedValue(receipt);
   controls.recover.mockResolvedValue(receipt);
+});
+it("retains and recovers an uncertain revision at its original profile and expected version", async () => {
+  const profile = "0199e000-0000-7000-8000-000000000099";
+  const revised = { ...input, expected_version: 3, state: "retired" as const };
+  controls.record.mockRejectedValueOnce(new Error("TEST uncertain retirement"));
+  const first = mountHook(profile);
+  await act(() => first.result.current.saveRevision(revised));
+  const original = first.result.current.reference!;
+  expect(original.profile_id).toBe(profile);
+  expect(original.expected_version).toBe(3);
+  await act(() => first.result.current.saveRevision({ ...revised, expected_version: 4 }));
+  expect(controls.record).toHaveBeenCalledTimes(1);
+  await act(() => first.result.current.saveNew(input));
+  expect(controls.record).toHaveBeenCalledTimes(1);
+  first.unmount();
+  const next = mountHook(profile);
+  expect(next.result.current.reference).toEqual(original);
+  await act(() => next.result.current.saveRevision(revised));
+  expect(controls.record).toHaveBeenLastCalledWith(
+    scope,
+    profile,
+    original.revision_id,
+    revised,
+    expect.any(AbortSignal),
+  );
+  expect(next.result.current.receipt).toEqual(receipt);
+  expect(sessionStorage.length).toBe(0);
+});
+it("keeps pending revisions isolated between profiles and from new mappings", async () => {
+  const profile = "0199e000-0000-7000-8000-000000000099";
+  controls.record.mockRejectedValueOnce(new Error("TEST uncertain retirement"));
+  const first = mountHook(profile);
+  await act(() => first.result.current.saveRevision({ ...input, expected_version: 1 }));
+  const original = first.result.current.reference;
+  const other = mountHook(scope.outletId);
+  const create = mountHook();
+  expect(other.result.current.reference).toBeNull();
+  expect(create.result.current.reference).toBeNull();
+  await act(() => create.result.current.saveRevision({ ...input, expected_version: 1 }));
+  expect(controls.record).toHaveBeenCalledTimes(1);
+  expect(first.result.current.reference).toEqual(original);
+});
+it.each([409, 404, 503])(
+  "resets only an explicitly refused mapping revision, not an uncertain %s",
+  async (status) => {
+    const profile = "0199e000-0000-7000-8000-000000000099";
+    controls.record.mockRejectedValueOnce(
+      new ApiError("catalogue_mapping_conflict", "TEST", status),
+    );
+    const hook = mountHook(profile);
+    await act(() => hook.result.current.saveRevision({ ...input, expected_version: 1 }));
+    expect(hook.result.current.refused).toBe(status === 409);
+    let reset = false;
+    await act(async () => {
+      reset = await hook.result.current.resetRefused();
+    });
+    expect(reset).toBe(status === 409);
+    expect(hook.result.current.reference === null).toBe(status === 409);
+  },
+);
+it("does not clear a replaced refused revision reference", async () => {
+  controls.record.mockRejectedValueOnce(new ApiError("catalogue_mapping_conflict", "TEST", 409));
+  const hook = mountHook(scope.outletId);
+  await act(() => hook.result.current.saveRevision({ ...input, expected_version: 1 }));
+  sessionStorage.setItem(sessionStorage.key(0)!, "TEST replaced pointer");
+  let reset = true;
+  await act(async () => {
+    reset = await hook.result.current.resetRefused();
+  });
+  expect(reset).toBe(false);
+  expect(hook.result.current.reference).not.toBeNull();
+  expect(sessionStorage.getItem(sessionStorage.key(0)!)).toBe("TEST replaced pointer");
 });
 afterEach(() => {
   cleanup();

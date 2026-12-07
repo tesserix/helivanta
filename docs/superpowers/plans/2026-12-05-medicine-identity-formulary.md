@@ -100,3 +100,17 @@ licensed or live case to Pass.
 
 These keep the full goal open; they do not prevent independent source, contract,
 UI, import and synthetic hosted implementation work.
+
+### Mapping library implementation status — 2026-12-07
+
+The unreleased import preparation now has immutable reusable profile revisions,
+account-bound opaque save recovery, bounded heads/history, exact current profile
+application and independently authorized same-pharmacy cross-outlet reuse.
+Hosted owner run 47759688789 on 77328590 and selector run 47761208472 on e39b83a1
+passed. The new revision/retirement editor changes name/state/format and ordered
+bindings with a fresh reason, rereads current heads and preserves uncertain
+commands; local affected validation passes, hosted editor validation is pending.
+See the exact evidence in `docs/qa/2026-12-07-catalogue-import-preview.md`.
+This does not complete matching/proposals, qualified review/sign-off, per-row
+commit/reconciliation, licensed-source acceptance or the full Domain 02 journey.
+No availability value or production migration is activated by this source work.

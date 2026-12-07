@@ -923,3 +923,17 @@ failed audit, response loss and process restart. Measure actual 5,000-row valida
 and commit against #619's five/ten-minute budgets; a parser benchmark does not prove
 them. The first-five-customer 90% automatch metric, licensed/current Indian source
 and supported-model/qualified review evidence remain separate required gates.
+
+### Mapping library implementation status — 2026-12-07
+
+The unreleased import preparation now has immutable reusable profile revisions,
+account-bound opaque save recovery, bounded heads/history, exact current profile
+application and independently authorized same-pharmacy cross-outlet reuse.
+Hosted owner run 47759688789 on 77328590 and selector run 47761208472 on e39b83a1
+passed. The new revision/retirement editor changes name/state/format and ordered
+bindings with a fresh reason, rereads current heads and preserves uncertain
+commands; local affected validation passes, hosted editor validation is pending.
+See the exact evidence in `docs/qa/2026-12-07-catalogue-import-preview.md`.
+This does not complete matching/proposals, qualified review/sign-off, per-row
+commit/reconciliation, licensed-source acceptance or the full Domain 02 journey.
+No availability value or production migration is activated by this source work.

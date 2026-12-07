@@ -3027,8 +3027,18 @@ current account/outlet read authority, including original names/reasons after
 rename or retirement. Failures hide cached revisions; paging and refresh are
 explicit. Opening history focuses its heading, and closing returns focus to the
 profile's history control. Same-outlet selection and preview provenance are
-described below. Edit/retirement controls remain unfinished. It makes no clinical
-or stock decision, and browser/production acceptance remains pending.
+described below. The separately classified `unreleased` revision editor is offered
+for the current target outlet only, after a fresh current-head read. It edits the
+name, state, CSV/XLSX format and bounded ordered header/target bindings with a
+new reason; retirement and reactivation append history. Each revision uses the
+original expected version and a profile-specific opaque recovery reference.
+Unknown writes require original GET recovery or exact-input replay. Only an
+explicit 409 `catalogue_mapping_conflict` from the verified write can establish a
+refused command: after a fresh head read the operator may explicitly clear that
+reference and prepare new intent. Storage changes, read failures, unknown writes
+and account transitions cannot clear it. This uses the owner's existing command
+and profile locks; a refused command cannot later commit behind that response.
+It makes no clinical or stock decision, and browser/production acceptance remains pending.
 Same-pharmacy reuse at another outlet must read the original profile under its
 current origin scope and independently authorize the target, preserve the chosen
 revision and require explicit mapping against the target's inspected headers.

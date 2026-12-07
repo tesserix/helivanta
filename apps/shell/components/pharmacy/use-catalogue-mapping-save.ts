@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import {
+  ApiError,
   createPharmacyCatalogueMappingRecovery,
   newPharmacyId,
   onTenantTransition,
@@ -18,13 +19,27 @@ import {
   type PharmacyCatalogueMappingScope,
 } from "@helivanta/api";
 
-export function useCatalogueMappingSave(scope: PharmacyCatalogueMappingScope) {
-  const storageKey = JSON.stringify(pharmacyKey(scope, "catalogue-mapping-save", scope.subject));
+export function useCatalogueMappingSave(scope: PharmacyCatalogueMappingScope, profileId?: string) {
+  const storageKey = JSON.stringify(
+    profileId
+      ? pharmacyKey(
+          scope,
+          "catalogue-mapping-revision-save",
+          scope.subject,
+          profileId.toLowerCase(),
+        )
+      : pharmacyKey(scope, "catalogue-mapping-save", scope.subject),
+  );
   const [initial] = useState(() => {
     try {
       const encoded = sessionStorage.getItem(storageKey);
       const reference =
         encoded === null ? null : pharmacyCatalogueMappingRecoverySchema.parse(JSON.parse(encoded));
+      if (profileId) {
+        pharmacyCatalogueMappingRecoverySchema.shape.profile_id.parse(profileId);
+        if (reference && reference.profile_id.toLowerCase() !== profileId.toLowerCase())
+          throw new Error("Mapping reference changed profile.");
+      }
       return { reference, encoded, blocked: false };
     } catch {
       return { reference: null, encoded: null, blocked: true };
@@ -35,6 +50,8 @@ export function useCatalogueMappingSave(scope: PharmacyCatalogueMappingScope) {
   const stored = useRef(initial.encoded);
   const [receipt, setReceipt] = useState<PharmacyCatalogueMapping | null>(null);
   const confirmed = useRef(false);
+  const refusedOriginal = useRef(false);
+  const [refused, setRefused] = useState(false);
   const [notice, setNotice] = useState<string | null>(
     initial.blocked
       ? "The original mapping reference could not be read. Keep this tab and check browser storage access."
@@ -43,7 +60,12 @@ export function useCatalogueMappingSave(scope: PharmacyCatalogueMappingScope) {
   const inFlight = useRef(false);
   const controller = useRef(new AbortController());
   const mutation = useMutation({
-    mutationKey: pharmacyKey(scope, "catalogue-mapping-save-command", scope.subject),
+    mutationKey: pharmacyKey(
+      scope,
+      "catalogue-mapping-save-command",
+      scope.subject,
+      profileId ?? "new",
+    ),
     mutationFn: (operation: () => Promise<void>) => operation(),
     retry: false,
     gcTime: 0,
@@ -81,6 +103,8 @@ export function useCatalogueMappingSave(scope: PharmacyCatalogueMappingScope) {
     stored.current = null;
     retained.current = null;
     confirmed.current = true;
+    refusedOriginal.current = false;
+    setRefused(false);
     setReference(null);
     setReceipt(original);
   }
@@ -106,26 +130,28 @@ export function useCatalogueMappingSave(scope: PharmacyCatalogueMappingScope) {
       inFlight.current = false;
     }
   }
-  return {
-    reference,
-    receipt,
-    notice,
-    blocked: initial.blocked,
-    busy: mutation.isPending,
-    saveNew: (input: PharmacyCatalogueMappingInput) =>
-      run(async (signal) => {
-        if (input.expected_version !== 0) throw new Error("A new mapping starts at version zero.");
-        const original =
-          retained.current ??
-          (await createPharmacyCatalogueMappingRecovery(
-            newPharmacyId(),
-            newPharmacyId(),
-            input,
-            signal,
-          ));
-        const body = await verifyPharmacyCatalogueMappingRecoveryInput(original, input, signal);
-        signal.throwIfAborted();
-        retain(original);
+  function save(input: PharmacyCatalogueMappingInput, revision: boolean) {
+    return run(async (signal) => {
+      if (refusedOriginal.current) return;
+      if (
+        revision !== Boolean(profileId) ||
+        (revision ? input.expected_version < 1 : input.expected_version !== 0)
+      )
+        throw new Error("Choose the original mapping and expected version.");
+      const original =
+        retained.current ??
+        (await createPharmacyCatalogueMappingRecovery(
+          profileId ?? newPharmacyId(),
+          newPharmacyId(),
+          input,
+          signal,
+        ));
+      if (profileId && original.profile_id.toLowerCase() !== profileId.toLowerCase())
+        throw new Error("Mapping reference changed profile.");
+      const body = await verifyPharmacyCatalogueMappingRecoveryInput(original, input, signal);
+      signal.throwIfAborted();
+      retain(original);
+      try {
         await recordPharmacyCatalogueMapping(
           scope,
           original.profile_id,
@@ -133,9 +159,61 @@ export function useCatalogueMappingSave(scope: PharmacyCatalogueMappingScope) {
           body,
           signal,
         );
-        signal.throwIfAborted();
-        await confirm(original, signal);
-      }),
+      } catch (error) {
+        if (
+          revision &&
+          !signal.aborted &&
+          error instanceof ApiError &&
+          error.status === 409 &&
+          error.code === "catalogue_mapping_conflict"
+        ) {
+          refusedOriginal.current = true;
+          setRefused(true);
+        }
+        throw error;
+      }
+      signal.throwIfAborted();
+      await confirm(original, signal);
+    });
+  }
+  return {
+    reference,
+    receipt,
+    notice,
+    blocked: initial.blocked,
+    refused,
+    busy: mutation.isPending,
+    saveNew: (input: PharmacyCatalogueMappingInput) => save(input, false),
+    saveRevision: (input: PharmacyCatalogueMappingInput) => save(input, true),
+    resetRefused: async () => {
+      if (
+        !refusedOriginal.current ||
+        inFlight.current ||
+        confirmed.current ||
+        !retained.current ||
+        controller.current.signal.aborted
+      )
+        return false;
+      try {
+        if (sessionStorage.getItem(storageKey) !== stored.current)
+          throw new Error("Mapping reference changed.");
+        sessionStorage.removeItem(storageKey);
+        if (sessionStorage.getItem(storageKey) !== null)
+          throw new Error("Mapping reference could not be cleared.");
+        stored.current = null;
+        retained.current = null;
+        refusedOriginal.current = false;
+        setReference(null);
+        setRefused(false);
+        setNotice(null);
+        return true;
+      } catch {
+        setNotice(
+          "The refused mapping reference could not be cleared. Keep this tab and check browser storage access.",
+        );
+        return false;
+      }
+    },
     recover: () =>
       run(async (signal) => {
         const original = retained.current;

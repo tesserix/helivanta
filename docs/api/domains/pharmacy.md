@@ -3008,6 +3008,11 @@ command identity, ordered intent and actor on writes; read callers may inspect
 an authorized original actor's revision. It rejects invalid bindings before
 sending, verifies returned revisions, refuses malformed/non-progressing pages
 and does not replay uncertain writes. UI save/select/apply remains unimplemented.
+For response loss, the SDK creates a strict recovery reference containing only
+profile/revision IDs, expected version and a SHA-256 intent digest. Exact GET
+recovery verifies the original actor, version and canonical ordered input;
+explicit replay must reconstruct the same input. Unknown/unavailable originals
+produce no replacement command. Account transitions also abort digest verification.
 Same-pharmacy reuse at another outlet must read the original profile under its
 current origin scope and independently authorize the target, preserve the chosen
 revision and require explicit mapping against the target's inspected headers.

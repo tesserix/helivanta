@@ -768,3 +768,28 @@ collection. Commit 89682691 identifies that bounded immutable receipt as a
 singleton; actual history remains paginated. The corrected hosted run
 47748321598 is in progress, with lint, SDK/static and committed contract-doc jobs
 already successful; its extended owner suite remains pending.
+
+## Confirmed hosted owner and SDK evidence
+
+Run 47748321598 on 89682691 completed successfully. Inspected actual PASS logs
+for original profile/replay, competing commands and exact replay, audit-failure
+non-disclosure/rollback, stable head paging, retirement/history, Global API,
+collection pagination and existing reorder/hospital authority seals. All focused
+lint, SDK/static and committed contract-doc jobs passed.
+
+Run 47749089512 on 5682d9b8 completed successfully: 158 SDK tests and 136 UI tests
+plus static/canonical checks passed. Actual logs show both pnpm caches restored.
+
+SDK recovery first failed on its missing function. It now creates a strict
+opaque reference (profile/revision IDs, expected version, SHA-256 intent digest),
+verifies reconstructed exact input and reads only that immutable revision.
+Changed name/reason/state/version/header order, poisoned markers and another
+actor's receipt fail verification. Unavailable originals perform no writes.
+Account transitions withdraw receipts even during WebCrypto digest verification.
+No file values, bindings, administrative names or private reasons enter the
+reference; caller-controlled private draft retention is not implemented.
+
+Local focused SDK suite: 168 tests / eight files passed. API lint, no-emit
+typecheck, formatting and diff checks passed. New recovery helpers await hosted
+validation. UI save/select/apply and retained source-profile provenance remain
+unfinished; no clinical/stock action or general release is enabled.

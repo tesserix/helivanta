@@ -7,6 +7,7 @@ import {
 } from "./pharmacy-contract";
 import { validateCatalogueImportBindings } from "./pharmacy-catalogue-bindings";
 import type { Page } from "./paged";
+import { onTenantTransition, tenantTransitionPending } from "./tenant-transition";
 
 export type PharmacyCatalogueMappingScope = PharmacyScope & AccountRequestScope;
 export type PharmacyCatalogueMappingInput = z.infer<
@@ -165,4 +166,119 @@ export function readPharmacyCatalogueMappingHistory(
   signal?: AbortSignal,
 ) {
   return readMappingPage(scope, profile, cursor, signal);
+}
+
+export const pharmacyCatalogueMappingRecoverySchema = z
+  .object({
+    version: z.literal(1),
+    profile_id: identifier,
+    revision_id: identifier,
+    expected_version: pharmacyCatalogueImportMappingInputSchema.shape.expected_version,
+    intent_hash: z.string().regex(/^[a-f0-9]{64}$/),
+  })
+  .strict();
+export type PharmacyCatalogueMappingRecovery = z.infer<
+  typeof pharmacyCatalogueMappingRecoverySchema
+>;
+async function mappingIntentHash(
+  profile: string,
+  input: PharmacyCatalogueMappingInput,
+  signal?: AbortSignal,
+) {
+  signal?.throwIfAborted();
+  const body = preparePharmacyCatalogueMappingInput(input);
+  const bytes = new TextEncoder().encode(
+    JSON.stringify({
+      version: 1,
+      profile_id: id(profile),
+      input: {
+        expected_version: body.expected_version,
+        name: body.name,
+        state: body.state,
+        content_type: body.content_type,
+        columns: body.columns.map(({ header, field }) => ({ header, field })),
+        reason: body.reason,
+      },
+    }),
+  );
+  let digest: ArrayBuffer;
+  try {
+    digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  } catch {
+    signal?.throwIfAborted();
+    throw new Error("The original catalogue mapping could not be checked. Try again.");
+  }
+  signal?.throwIfAborted();
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+export async function createPharmacyCatalogueMappingRecovery(
+  profile: string,
+  command: string,
+  input: PharmacyCatalogueMappingInput,
+  signal?: AbortSignal,
+): Promise<PharmacyCatalogueMappingRecovery> {
+  const body = preparePharmacyCatalogueMappingInput(input);
+  const revision = id(command);
+  return {
+    version: 1,
+    profile_id: id(profile),
+    revision_id: revision,
+    expected_version: body.expected_version,
+    intent_hash: await mappingIntentHash(profile, body, signal),
+  };
+}
+export async function verifyPharmacyCatalogueMappingRecoveryInput(
+  reference: unknown,
+  input: PharmacyCatalogueMappingInput,
+  signal?: AbortSignal,
+): Promise<PharmacyCatalogueMappingInput> {
+  const retained = pharmacyCatalogueMappingRecoverySchema.parse(reference);
+  const body = preparePharmacyCatalogueMappingInput(input);
+  if (
+    body.expected_version !== retained.expected_version ||
+    (await mappingIntentHash(retained.profile_id, body, signal)) !== retained.intent_hash
+  )
+    return mismatch();
+  return body;
+}
+export async function recoverPharmacyCatalogueMapping(
+  scope: PharmacyCatalogueMappingScope,
+  reference: unknown,
+  signal?: AbortSignal,
+): Promise<PharmacyCatalogueMapping> {
+  const retained = pharmacyCatalogueMappingRecoverySchema.parse(reference);
+  const transition = new AbortController();
+  const combined = AbortSignal.any([transition.signal, requestSignal(signal)]);
+  const unsubscribe = onTenantTransition(() => {
+    if (tenantTransitionPending()) transition.abort();
+  });
+  try {
+    const receipt = await readPharmacyCatalogueMapping(
+      scope,
+      retained.profile_id,
+      retained.revision_id,
+      combined,
+    );
+    if (
+      receipt.actor_subject !== scope.subject ||
+      receipt.version !== retained.expected_version + 1
+    )
+      return mismatch();
+    await verifyPharmacyCatalogueMappingRecoveryInput(
+      retained,
+      {
+        expected_version: receipt.version - 1,
+        name: receipt.name,
+        state: receipt.state,
+        content_type: receipt.content_type,
+        columns: receipt.columns,
+        reason: receipt.reason,
+      },
+      combined,
+    );
+    combined.throwIfAborted();
+    return receipt;
+  } finally {
+    unsubscribe();
+  }
 }

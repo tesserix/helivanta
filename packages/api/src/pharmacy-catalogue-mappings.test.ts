@@ -44,7 +44,119 @@ const receipt = {
 };
 afterEach(() => {
   vi.resetAllMocks();
+  vi.unstubAllGlobals();
   cancelTenantTransition();
+});
+it("retains an opaque mapping reference and recovers only its original revision", async () => {
+  const { webcrypto } = await import("node:crypto");
+  vi.stubGlobal("crypto", webcrypto);
+  const client = await import("./pharmacy-catalogue-mappings");
+  const reference = await client.createPharmacyCatalogueMappingRecovery(profile, command, input);
+  expect(reference).toEqual({
+    version: 1,
+    profile_id: profile,
+    revision_id: command,
+    expected_version: 0,
+    intent_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
+  });
+  expect(JSON.stringify(reference)).not.toContain("TEST");
+  expect(JSON.stringify(reference)).not.toContain("Code");
+  expect(await client.verifyPharmacyCatalogueMappingRecoveryInput(reference, input)).toEqual(input);
+  vi.mocked(apiFetch).mockResolvedValue(receipt);
+  expect(await client.recoverPharmacyCatalogueMapping(scope, reference)).toEqual(receipt);
+  expect(vi.mocked(apiFetch).mock.calls[0]![0]).toContain(
+    `/import-mappings/${profile}/revisions/${command}`,
+  );
+  expect(vi.mocked(apiFetch).mock.calls[0]![1]?.method).toBeUndefined();
+});
+it.each([
+  { name: "TEST different name" },
+  { state: "retired" as const },
+  { reason: "TEST different reason" },
+  { expected_version: 1 },
+  { columns: [{ header: "Other", field: "local_code" }] },
+])("refuses recovery of changed original mapping intent", async (change) => {
+  const { webcrypto } = await import("node:crypto");
+  vi.stubGlobal("crypto", webcrypto);
+  const client = await import("./pharmacy-catalogue-mappings");
+  const reference = await client.createPharmacyCatalogueMappingRecovery(profile, command, input);
+  await expect(
+    client.verifyPharmacyCatalogueMappingRecoveryInput(reference, { ...input, ...change }),
+  ).rejects.toThrow();
+  vi.mocked(apiFetch).mockResolvedValue({ ...receipt, ...change });
+  await expect(client.recoverPharmacyCatalogueMapping(scope, reference)).rejects.toThrow();
+  expect(apiFetch).toHaveBeenCalledTimes(1);
+});
+it("does not recover another actor's receipt or leak extra values from a poisoned marker", async () => {
+  const { webcrypto } = await import("node:crypto");
+  vi.stubGlobal("crypto", webcrypto);
+  const client = await import("./pharmacy-catalogue-mappings");
+  const reference = await client.createPharmacyCatalogueMappingRecovery(profile, command, input);
+  await expect(
+    client.recoverPharmacyCatalogueMapping(scope, { ...reference, columns: input.columns }),
+  ).rejects.toThrow();
+  expect(apiFetch).not.toHaveBeenCalled();
+  vi.mocked(apiFetch).mockResolvedValue({ ...receipt, actor_subject: "TEST-other" });
+  await expect(client.recoverPharmacyCatalogueMapping(scope, reference)).rejects.toThrow();
+});
+it("retains an unavailable original without any recovery write or replacement identity", async () => {
+  const { webcrypto } = await import("node:crypto");
+  vi.stubGlobal("crypto", webcrypto);
+  const client = await import("./pharmacy-catalogue-mappings");
+  const reference = await client.createPharmacyCatalogueMappingRecovery(profile, command, input);
+  for (const status of [404, 409, 503]) {
+    const failure = new ApiError("TEST-unavailable", "TEST original unavailable", status);
+    vi.mocked(apiFetch).mockRejectedValueOnce(failure);
+    await expect(client.recoverPharmacyCatalogueMapping(scope, reference)).rejects.toBe(failure);
+  }
+  expect(apiFetch).toHaveBeenCalledTimes(3);
+  expect(vi.mocked(apiFetch).mock.calls.every(([, options]) => options?.method === undefined)).toBe(
+    true,
+  );
+});
+it("binds recovery to exact ordered headers and canonical administrative text", async () => {
+  const { webcrypto } = await import("node:crypto");
+  vi.stubGlobal("crypto", webcrypto);
+  const client = await import("./pharmacy-catalogue-mappings");
+  const original = {
+    ...input,
+    columns: [...input.columns, { header: "Label", field: "brand_name" }],
+  };
+  const reference = await client.createPharmacyCatalogueMappingRecovery(profile, command, original);
+  await expect(
+    client.verifyPharmacyCatalogueMappingRecoveryInput(reference, {
+      ...original,
+      columns: original.columns.toReversed(),
+    }),
+  ).rejects.toThrow();
+  expect(
+    await client.verifyPharmacyCatalogueMappingRecoveryInput(reference, {
+      ...original,
+      name: `  ${original.name}  `,
+    }),
+  ).toEqual(original);
+  expect(apiFetch).not.toHaveBeenCalled();
+});
+it("withdraws a recovered revision if the account changes during digest verification", async () => {
+  const { webcrypto } = await import("node:crypto");
+  vi.stubGlobal("crypto", webcrypto);
+  const client = await import("./pharmacy-catalogue-mappings");
+  const reference = await client.createPharmacyCatalogueMappingRecovery(profile, command, input);
+  let finish!: (value: ArrayBuffer) => void;
+  const digest = vi.fn(
+    () =>
+      new Promise<ArrayBuffer>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  vi.stubGlobal("crypto", { subtle: { digest } });
+  vi.mocked(apiFetch).mockResolvedValue(receipt);
+  const pending = client.recoverPharmacyCatalogueMapping(scope, reference);
+  await vi.waitFor(() => expect(digest).toHaveBeenCalledTimes(1));
+  beginTenantTransition();
+  cancelTenantTransition();
+  finish(new ArrayBuffer(32));
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
 });
 it("records exact mapping intent through the account-bound Global API", async () => {
   vi.mocked(apiFetch).mockResolvedValue(receipt);

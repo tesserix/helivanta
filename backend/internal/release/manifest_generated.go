@@ -1356,6 +1356,7 @@ var routeCapabilities = map[string]string{"POST /v1/workforce/hospitals/:hospita
 	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview":                                               "unreleased",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview":                                               "baseline",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows":                                          "baseline",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/latest":                   "unreleased",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source/columns":                                                  "unreleased",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/latest":                                                 "baseline",
 	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/revisions/:command":                                    "unreleased",

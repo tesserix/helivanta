@@ -255,3 +255,24 @@ exposed the existing catalogue-import-contract job as an explicit standalone
 workflow-dispatch choice. Push/PR behavior, permissions, job contents and all
 existing targets are unchanged. The corrected hosted target validates the new
 SDK helper without restarting unchanged owner/database acceptance.
+
+
+## Source-history discovery, test-first candidate
+
+Modern CataloguePanel has no durable import-history UI; current source routes
+recover only a known batch ID. The proposed collection read is the next required
+UI foundation. PharmaConnect remains the data owner. Reuse the published batch
+source DTO and existing verified tenant/actor/parent/outlet read authority through
+Global API, ResourceListRoute actor/resource-bound cursors (max100) and the current
+created_at/id history index. No SQL migration, guessed permission or professional
+policy is needed. Only cursor/limit query parameters are supported. Read current
+source progress, not the immutable initial upload-pending snapshot; audit every
+returned source in the same owner transaction and fail503 if required audit/IAM
+is unavailable. Storage/body/row/mapping content is outside this read.
+
+Added hosted test-first HTTP cases for empty/nonempty collections, nonoverlapping
+limit2 continuation, current scan state/version, cursor account/outlet binding,
+invalid limits/filters, current scope/permission/withdrawal and audit outage. The
+endpoint is not implemented or registered yet; red execution is expected. No local
+Go compilation/test/runtime, app, database or container was started; only gofmt
+and diff checks ran. Full upload/mapping/review/commit UI remains incomplete.

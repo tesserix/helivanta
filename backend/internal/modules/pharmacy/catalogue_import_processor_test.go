@@ -14,6 +14,7 @@ import (
 
 	"github.com/tesserix/helivanta/internal/modules/pharmacy"                           //nolint:depguard // external test importing its own owner
 	pharmacycontract "github.com/tesserix/helivanta/internal/modules/pharmacy/contract" //nolint:depguard // own data-only contract
+	"github.com/tesserix/helivanta/internal/platform"
 	"github.com/tesserix/helivanta/internal/testinfra"
 	"github.com/tesserix/helivanta/internal/testutil"
 	"github.com/tesserix/helivanta/pkg/attachments"
@@ -34,9 +35,9 @@ func newCatalogueSourceScenario(t *testing.T) catalogueSourceScenario {
 	t.Helper()
 	return newCatalogueSourceScenarioWithResolver(t, nil)
 }
-func newCatalogueSourceScenarioWithResolver(t *testing.T, resolver authz.Resolver) catalogueSourceScenario {
+func newCatalogueSourceScenarioWithResolver(t *testing.T, resolver authz.Resolver, modules ...platform.Module) catalogueSourceScenario {
 	t.Helper()
-	r, db, cloud := catalogueImportSourceHarnessWithResolver(t, resolver)
+	r, db, cloud := catalogueImportSourceHarnessWithResolver(t, resolver, modules...)
 	path, batch, file, _ := createCatalogueSource(t, r, catalogueSourceCSV, "text/csv")
 	result := uploadCatalogueSource(r, path, "editor", "text/csv", catalogueSourceCSV)
 	require.Equal(t, 202, result.Code, result.Body.String())

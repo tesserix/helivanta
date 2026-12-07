@@ -58,6 +58,30 @@ func TestCatalogueImportValidationMatchingRequiresStructuredManufacturerAndIngre
 	row := resolveValidationWork(work, &stockproduct.CatalogueSearchResult{Data: []stockproduct.CatalogueProduct{source}, Matching: "gtin"}, nil)
 	require.Equal(t, "review_required", row.Status, "GTIN must not discard conflicting manufacturer evidence")
 	require.Nil(t, row.Source)
+
+	work = validationMatchingFixture(t, map[string]string{"gtin": "", "manufacturer": "  test MANUFACTURER  "})
+	row = resolveValidationWork(work, &stockproduct.CatalogueSearchResult{Data: []stockproduct.CatalogueProduct{source}, Matching: "similar"}, nil)
+	require.Equal(t, "matched", row.Status, "case and surrounding whitespace do not change the explicit manufacturer")
+
+	work = validationMatchingFixture(t, map[string]string{"manufacturer": "", "generic_name": ""})
+	row = resolveValidationWork(work, &stockproduct.CatalogueSearchResult{Data: []stockproduct.CatalogueProduct{source}, Matching: "gtin"}, nil)
+	require.Equal(t, "matched", row.Status, "a unique GTIN retains the existing optional structured-evidence rules")
+}
+
+func TestCatalogueImportValidationMatchingChecksProvidedManufacturerOnExplicitProposals(t *testing.T) {
+	source := validationMatchingSource()
+	for _, example := range []struct{ manufacturer, status string }{
+		{"OTHER manufacturer", "review_required"},
+		{"", "matched"},
+	} {
+		work := validationMatchingFixture(t, map[string]string{"gtin": "", "manufacturer": example.manufacturer, "generic_name": ""})
+		work.proposal = &pharmacymodel.CatalogueImportSelectionSnapshot{ID: uuid.Must(uuid.NewV7()), Version: 1, CatalogueProductVersionID: source.VersionID}
+		row := resolveValidationWork(work, nil, &source)
+		require.Equal(t, example.status, row.Status)
+		if example.status != "matched" {
+			require.Nil(t, row.Source, "an explicit proposal cannot discard manufacturer contradictions")
+		}
+	}
 }
 
 func TestCatalogueImportValidationMatchingRefusesConflictsAndImplicitUnitConversions(t *testing.T) {

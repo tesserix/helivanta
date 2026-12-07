@@ -12,6 +12,7 @@ on:
             template-contract,
             catalogue-import-input,
             contract-docs,
+            catalogue-snapshot,
             catalogue-import-validation-input,
             catalogue-import-validation-owner,
             catalogue-import-owner,
@@ -292,7 +293,7 @@ jobs:
           pnpm --dir e2e type-check
           pnpm --dir e2e lint
   catalogue-source:
-    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all'
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-snapshot'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -305,6 +306,7 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - name: Current pack identity through Global API and owner persistence
+        if: inputs.target != 'catalogue-snapshot'
         run: go test -race -v -count=1 -timeout 30m ./internal/globalapi -run '^TestOutletMedicineImportThroughGlobalAPIPinsIdentityAndRejectsStaleOrUnauthorizedCommands$'
       - name: Published catalogue search and composition
         run: go test -race -v -count=1 -timeout 15m ./internal/modules/drugmaster

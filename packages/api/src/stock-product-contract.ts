@@ -262,6 +262,22 @@ export const CatalogueSearchResultContract = z
   .strict();
 export type CatalogueSearchResult = z.infer<typeof CatalogueSearchResultContract>;
 
+export const CatalogueSnapshotContract = z
+  .object({
+    published_releases: z.number().int().min(1).max(9007199254740991),
+    last_sequence: z.number().int().min(1).max(9007199254740991),
+    effective_date: z
+      .string()
+      .regex(new RegExp("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "u"), "Use a valid identifier.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    sha256: z
+      .string()
+      .regex(new RegExp("^[a-f0-9]{64}$", "u"), "Use a valid identifier.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+  })
+  .strict();
+export type CatalogueSnapshot = z.infer<typeof CatalogueSnapshotContract>;
+
 export const catalogueDoseForms = [
   "tablet",
   "capsule",

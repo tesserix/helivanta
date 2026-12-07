@@ -54,3 +54,13 @@ type FormulationSource interface {
 }
 
 var ErrInvalidSearch = errors.New("enter a 2 to 200 character query, supported matching mode and complete filters; similar names require at least three letters")
+
+// CatalogueSnapshotSource resolves up to100 searches against one published source
+// and India effective date while holding publication through the consumer callback.
+// Empty searches obtain only the source stamp. Zero published releases is unavailable,
+// not an empty successful catalogue. Propagate the callback context for nested guards.
+// Consumer commits are independent; recover their receipt on an uncertain return.
+type CatalogueSnapshotSource interface {
+	CatalogueBatchSource
+	WithCatalogueSnapshot(context.Context, []CatalogueSearch, func(context.Context, CatalogueSnapshot, []CatalogueSearchResult) error) error
+}

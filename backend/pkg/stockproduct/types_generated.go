@@ -88,6 +88,13 @@ type CatalogueSearchResult struct {
 	Truncated bool               `json:"truncated"`
 }
 
+type CatalogueSnapshot struct {
+	PublishedReleases int64  `json:"published_releases"`
+	LastSequence      int64  `json:"last_sequence"`
+	EffectiveDate     string `json:"effective_date"`
+	Sha256            string `json:"sha256"`
+}
+
 const CatalogueDecimalPattern = "^[0-9]{1,8}(\\.[0-9]{1,6})?$"
 const CatalogueSKUPattern = "^[A-Z0-9][A-Z0-9._-]{0,39}$"
 

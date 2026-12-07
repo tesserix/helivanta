@@ -378,6 +378,30 @@
         "name": "truncated",
         "type": "bool"
       }
+    ],
+    "CatalogueSnapshot": [
+      {
+        "name": "published_releases",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "last_sequence",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "effective_date",
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      },
+      {
+        "name": "sha256",
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
     ]
   }
 }

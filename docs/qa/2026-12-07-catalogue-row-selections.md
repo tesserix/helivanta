@@ -117,3 +117,37 @@ is `proposed`; the selection table is immutable and original-actor private; no
 product/stock/event writer is invoked. Wrong-row, stale-source and audit-failure
 cases must prove refusal at the real owner boundary. Qualified pharmacist review,
 source rights and any later review/commit permission stay independently required.
+
+## Owner proposal/recovery acceptance and history stage
+
+Run47783290677 rejected migration0087 before any route assertion: PostgreSQL
+reported22P02 because the JSON subtraction expression needed parentheses.
+Candidate528848fa corrected the expression. Run47784339785 then passed the
+private empty-head/audit test and failed proposal creation at the intended404
+versus201 assertion, after real Drug Master publication and source staging.
+
+Run [47785622312](https://github.com/tesserix/helivanta/actions/runs/47785622312)
+on082a6b89 passed both owner tests with the race detector. It exercised real
+Drug Master author/reviewer publication, retained proposals, original GET/PUT
+recovery after recall, changed-command-content refusal, current-source refusal,
+forced actor privacy on the head and no catalogue product or Pharmacy event.
+Logs were inspected at `/private/tmp/catalogue-selection-proposal-green-attempt.log`;
+the Go cache restored successfully. This is synthetic integration evidence,
+not approved medicine content or production acceptance.
+
+The handler rechecks current outlet/actor, preview/source generations, current
+mapping authority and row version inside the source-held commit. A concurrent
+accepted identical command can still be recovered if source resolution later
+fails. No approval, product, stock or event writer is invoked. New migration0087
+is append-only; rollback by dropping retained evidence is unsupported. Any future
+production problem requires a separately authorized roll-forward/recovery plan.
+
+Run47786663488 on5ac7f122 failed the added history assertion with404 instead
+of200; head/proposal/replay had reached that stage successfully. The next
+candidate adds audited actor-private history using the standard keyset route
+(maximum20), including audit for empty reads. Additional real-owner coverage now
+checks same/different-command races, audit failure/recovery, forced scope,
+immutability and newer-preview refusal while preserving original receipts.
+Those additional checks and preserved operating/hospital seals are still pending.
+Contract references must be taken from the actual final hosted generator output;
+UI, full Global API acceptance and the rest of Domain02 remain unfinished.

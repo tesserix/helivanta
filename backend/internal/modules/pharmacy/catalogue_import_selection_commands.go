@@ -21,7 +21,7 @@ import (
 
 func catalogueSelectionPrior(tx *gorm.DB, p authn.Principal, outlet, row, command uuid.UUID, hash string) (*CatalogueImportSelection, error) {
 	var record catalogueSelectionRecord
-	err := tx.Where("tenant_id=? AND outlet_id=? AND id=? AND actor_subject=?", p.TenantID, outlet, command, p.Subject).Take(&record).Error
+	err := tx.Select(catalogueSelectionColumns).Where("tenant_id=? AND outlet_id=? AND id=? AND actor_subject=?", p.TenantID, outlet, command, p.Subject).Take(&record).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}

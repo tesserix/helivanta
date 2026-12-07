@@ -11,7 +11,11 @@ import (
 
 	"github.com/tesserix/helivanta/internal/platform/respond"
 	"github.com/tesserix/helivanta/pkg/authn"
+	"github.com/tesserix/helivanta/pkg/pagination"
+	"github.com/tesserix/helivanta/pkg/tenantdb"
 )
+
+const catalogueSelectionColumns = "id,tenant_id,outlet_id,row_id,actor_subject,expected_version,version,preview_version,request_hash,snapshot,created_at"
 
 type catalogueSelectionRecord struct {
 	ID, TenantID, OutletID, RowID uuid.UUID
@@ -91,7 +95,7 @@ func (h *catalogueImportHandlers) getSelectionHead(c *gin.Context) {
 			return err
 		}
 		var record catalogueSelectionRecord
-		err := tx.Where("tenant_id=? AND outlet_id=? AND row_id=? AND actor_subject=?", p.TenantID, outlet, row, p.Subject).
+		err := tx.Select(catalogueSelectionColumns).Where("tenant_id=? AND outlet_id=? AND row_id=? AND actor_subject=?", p.TenantID, outlet, row, p.Subject).
 			Order("version DESC").Take(&record).Error
 		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
@@ -138,7 +142,7 @@ func (h *catalogueImportHandlers) getSelection(c *gin.Context) {
 			return err
 		}
 		var record catalogueSelectionRecord
-		if err := tx.Where("tenant_id=? AND outlet_id=? AND row_id=? AND id=? AND actor_subject=?", p.TenantID, outlet, row, command, p.Subject).Take(&record).Error; err != nil {
+		if err := tx.Select(catalogueSelectionColumns).Where("tenant_id=? AND outlet_id=? AND row_id=? AND id=? AND actor_subject=?", p.TenantID, outlet, row, command, p.Subject).Take(&record).Error; err != nil {
 			return err
 		}
 		var err error
@@ -156,4 +160,57 @@ func (h *catalogueImportHandlers) getSelection(c *gin.Context) {
 		return
 	}
 	respond.OK(c, receipt)
+}
+
+type catalogueSelectionPageRow struct {
+	CatalogueImportSelection
+	recordedAt time.Time
+}
+
+func (r catalogueSelectionPageRow) PageKey() (time.Time, uuid.UUID) {
+	return r.recordedAt, r.ID
+}
+
+func (h *catalogueImportHandlers) listSelections(c *gin.Context, params pagination.Params) ([]catalogueSelectionPageRow, error) {
+	p, outlet, ok := catalogueScope(c)
+	if !ok {
+		return nil, nil
+	}
+	batch, preview, row, ok := catalogueSelectionIDs(c)
+	if !ok {
+		return nil, nil
+	}
+	for key := range c.Request.URL.Query() {
+		if key != "limit" && key != "cursor" {
+			respond.Error(c, 400, "invalid_query", "Selection history supports only limit and cursor.")
+			return nil, nil
+		}
+	}
+	result := make([]catalogueSelectionPageRow, 0)
+	err := h.transaction(c.Request.Context(), p, outlet, false, func(tx *gorm.DB) error {
+		if err := catalogueSelectionParent(tx, p, outlet, batch, preview, row); err != nil {
+			return err
+		}
+		var records []catalogueSelectionRecord
+		query := tx.Model(&catalogueSelectionRecord{}).Where("tenant_id=? AND outlet_id=? AND row_id=? AND actor_subject=?", p.TenantID, outlet, row, p.Subject)
+		if err := tenantdb.ApplyKeyset(query, params).Select(catalogueSelectionColumns).Find(&records).Error; err != nil {
+			return err
+		}
+		for _, record := range records {
+			receipt, err := catalogueSelectionReceipt(record)
+			if err != nil {
+				return err
+			}
+			if receipt.BatchID != batch || receipt.PreviewID != preview {
+				return errCatalogueImportUnavailable
+			}
+			result = append(result, catalogueSelectionPageRow{CatalogueImportSelection: *receipt, recordedAt: record.CreatedAt})
+		}
+		return auditCatalogueSelectionRead(tx, p, row)
+	})
+	if err != nil {
+		catalogueImportError(c, err)
+		return nil, nil
+	}
+	return result, nil
 }

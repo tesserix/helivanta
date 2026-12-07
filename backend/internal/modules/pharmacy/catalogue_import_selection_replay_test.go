@@ -40,7 +40,15 @@ func publishSelectionSource(t *testing.T, db *tenantdb.DB, status string) {
 	require.NoError(t, drugmaster.Decide(t.Context(), approver, id, raw, "TEST-catalogue-reviewer", true, "TEST independently reviewed source"))
 }
 
-func TestCatalogueImportSelectionRetainsProposalAndOriginalAfterSourceWithdrawal(t *testing.T) {
+type catalogueSelectionScenario struct {
+	sourceScenario catalogueSourceScenario
+	product        stockproduct.CatalogueProduct
+	root, input    string
+	row            uuid.UUID
+}
+
+func newCatalogueSelectionScenario(t *testing.T) catalogueSelectionScenario {
+	t.Helper()
 	s := newCatalogueSourceScenarioWithResolver(t, nil, drugmaster.New(), pharmacy.New())
 	status, err := s.processor(t, "stream: OK\x00").Process(t.Context(), s.input)
 	require.NoError(t, err)
@@ -65,8 +73,14 @@ func TestCatalogueImportSelectionRetainsProposalAndOriginalAfterSourceWithdrawal
 	require.NoError(t, json.Unmarshal(rows.Body.Bytes(), &page))
 	require.Len(t, page.Data, 1)
 	root := path + "/rows/" + page.Data[0].ID.String() + "/selections"
-	command := uuid.Must(uuid.NewV7())
 	input := fmt.Sprintf(`{"preview_version":1,"expected_version":0,"version_id":%q,"formulation_version_id":%q,"reason":"TEST deliberate proposal"}`, source.VersionID, source.FormulationVersionID)
+	return catalogueSelectionScenario{sourceScenario: s, product: source, root: root, input: input, row: page.Data[0].ID}
+}
+
+func TestCatalogueImportSelectionRetainsProposalAndOriginalAfterSourceWithdrawal(t *testing.T) {
+	sc := newCatalogueSelectionScenario(t)
+	s, source, root, input := sc.sourceScenario, sc.product, sc.root, sc.input
+	command := uuid.Must(uuid.NewV7())
 	before := selectionPharmacyEvents(t, s.db)
 	proposed := do(s.r, "PUT", root+"/"+command.String(), "editor", input)
 	require.Equal(t, 201, proposed.Code, proposed.Body.String())
@@ -76,7 +90,7 @@ func TestCatalogueImportSelectionRetainsProposalAndOriginalAfterSourceWithdrawal
 	require.Equal(t, "proposed", receipt.State)
 	require.EqualValues(t, 1, receipt.Version)
 	require.Equal(t, source, receipt.Source)
-	require.Equal(t, page.Data[0].ID, receipt.RowID)
+	require.Equal(t, sc.row, receipt.RowID)
 	require.Equal(t, "user-editor", receipt.ActorSubject)
 	require.Len(t, receipt.RowSha256, 64)
 	require.Len(t, receipt.UploadSha256, 64)

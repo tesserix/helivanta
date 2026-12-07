@@ -248,3 +248,10 @@ UI integration and native/server acceptance remain separate work. Hosted run
 checks, including the unchanged post-storage IAM admission/recovery regressions.
 Specific production approval for migrations0084/0085 was requested asynchronously
 against signed b7100f98; no approval response or production migration is recorded.
+
+The first post-helper dispatch47722772280 selected parser/input checks, whose
+condition excludes the SDK contract job. Cancelled that redundant dispatch and
+exposed the existing catalogue-import-contract job as an explicit standalone
+workflow-dispatch choice. Push/PR behavior, permissions, job contents and all
+existing targets are unchanged. The corrected hosted target validates the new
+SDK helper without restarting unchanged owner/database acceptance.

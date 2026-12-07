@@ -12,6 +12,7 @@ on:
             template-contract,
             catalogue-import-input,
             catalogue-import-owner,
+            catalogue-import-contract,
           ]
         default: all
   pull_request:
@@ -82,7 +83,7 @@ jobs:
         working-directory: backend
         run: go test -run '^$' -fuzz '^FuzzCSVReturnsOnlyBoundedSourcesOrNoPartialData$' -fuzztime=10s -parallel=2 ./internal/modules/pharmacy/catalogueimport
   catalogue-import-contract:
-    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner'
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner' || inputs.target == 'catalogue-import-contract'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

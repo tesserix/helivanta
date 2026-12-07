@@ -23,7 +23,34 @@ the existing `column_count` issue while retaining the missing-price assertion.
 Implementation additionally tests bounded4096-byte overflow, non-ASCII digits,
 stable concern order across reordered mappings, missing mapped values and ignored
 unmapped columns. Owner tests require retained rows/blocking counts and identical
-original replay receipts. Hosted green acceptance is pending.
+original replay receipts.
+
+## Hosted acceptance and production
+
+Exact d9611479 [input47826259856](https://github.com/tesserix/helivanta/actions/runs/47826259856)
+passed all63 per-field cases, missing-mapped-price and stable-order assertions,
+the existing CSV/XLSX/mapping/storage suite, wide-record allocation check and
+bounded CSV fuzzing. [Owner47826265626](https://github.com/tesserix/helivanta/actions/runs/47826265626)
+passed all three actual scanned-source/owner preview persistence cases, original
+replay, the complete focused import suite, Global API, privacy/route checks,
+existing hospital/operating seals and scoped lint with zero issues.
+[Selection47826342075](https://github.com/tesserix/helivanta/actions/runs/47826342075)
+passed proposal recovery/current-source boundaries, release dependency tests and
+full architecture. Actual logs and Go/pnpm cache restoration were inspected.
+
+Hosted `go run ./cmd/contractdocs` and `-check` passed; all three downloaded
+reference files are byte-identical to the committed versions. Release generator
+and Staff inventory parity passed (1410 surfaces,1239 unclassified). Local checks
+were gofmt, Node syntax, actionlint and diff checks; no local Go compilation or
+runtime was started.
+
+Signed [Release47827190294](https://github.com/tesserix/helivanta/actions/runs/47827190294)
+deployed d9611479 without a new migration or flag change. Kargo verified at
+13:15:53 UTC; all seven application deployments reached2/2 ready and all14
+containers matched approved image IDs with zero restarts. The13:15 catalogue job
+preserved28 definitions. See the
+[release record](../deployment/releases/2026-12-07-catalogue-proposals.md).
+No production source/price command was executed for this acceptance.
 
 No route, schema shape, event, database migration or feature eligibility changes.
 Older previews remain historical evidence rather than proof of price validation.

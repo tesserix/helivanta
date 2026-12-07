@@ -127,3 +127,34 @@ API/Shell no-emit checks and scoped lint; pnpm cache restoration was verified.
 The actual hosted route references were applied verbatim before release; the
 Staff inventory now records1410 surfaces and1239 unclassified. Full Domains01/02,
 licensed/qualified data acceptance and importer completion remain unfinished.
+
+## Exact staged price concerns — 13:15 UTC
+
+Under the user's continuing Domain01/02 main-delivery authorization,
+[Release47827190294](https://github.com/tesserix/helivanta/actions/runs/47827190294)
+deployed signed `d9611479291ca2110ee9bd0ac0f7e2d9a6ab2ea9` from
+[Images47826259982](https://github.com/tesserix/helivanta/actions/runs/47826259982).
+New previews retain explicit concerns for missing, fractional/formatted,
+out-of-bound or non-scalar mapped minor-unit prices. Original raw values and
+immutable receipts remain; no price, stock or financial effect is created.
+See [validation evidence](../../qa/2026-12-07-catalogue-staged-prices.md).
+
+| Image | Verified digest |
+| --- | --- |
+| API and workers | `sha256:ee59e9cbf72d775b9e0827cfaf6fea8a184267ee7617556684bcd75c8e9c6fbc` |
+| Shell | `sha256:d9465c5814c58e7e7012ae44c6ba703d2aca7e444480bd01f06787186c2d8ee6` |
+
+Freight `9a6f0d7e32d9b214d134a6574c132997fefc098a`, promotion
+`prod.01m98a2xphcs4kg260psav77n1.9a6f0d7`, retained the existing chart pin.
+Kargo became Healthy/Ready/Verified at13:15:53 UTC. All seven deployments were
+desired/updated/ready2/2/2;12/12 API/worker and2/2 Shell containers matched actual
+approved image IDs and were ready with zero restarts. Public login returned200.
+
+No SQL migration or migration registration changed. The routine migrator logged
+`migrations applied` at13:13:07 and completed at13:13:22; no new migration was
+introduced. No provider value changed; the13:15 scheduled catalogue reconciliation
+reported `created:0`, `preserved:28` under the unchanged proposal policy.
+Both repositories were verified public before release. No rollback or imperative
+workload edit was performed. Production source/price writes were not exercised;
+qualified content, complete importer sign-off/commit/reconciliation and full
+Domain01/02 acceptance remain open.

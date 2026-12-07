@@ -51,15 +51,46 @@ zero catalogue products and zero stock movements.
   label. The actual control is `Show retained rows`. Inspected both components
   and the downloaded screenshot, then corrected every remaining selection/search/
   reason/row-panel locator to the actual visible UI. No assertion was removed.
+- [47826273364](https://github.com/tesserix/helivanta/actions/runs/47826273364),
+  d9611479: hospital-owned case passed, including persistence/no-effect checks.
+  Independent browser assertions and screenshot completed, but context shutdown
+  disposed an API request while a route callback was active; that case remained
+  failed. Teardown now waits for all route callbacks rather than ignoring errors.
+  Reader assertions additionally await the allowed retained preview, then verify
+  absent upload/proposal controls. Candidate/receipt actor denials are unchanged.
+- [47827675461](https://github.com/tesserix/helivanta/actions/runs/47827675461),
+  99dfba9a: both ownership models passed in34.27s, zero case retries. Real owner
+  rows retained one original proposal each and zero catalogue products/stock
+  movements. Logs and allowlisted screenshots were inspected. Browser evidence
+  remains separate from native identity/MFA, full upload/queue acknowledgement,
+  qualified content, import review/sign-off and production transaction acceptance.
+
+## Narrow-screen regression
+
+The successful recovery screenshot exposed proposal details clipped by the
+staged-rows table's horizontal width. New layout assertion
+[RED47828007112](https://github.com/tesserix/helivanta/actions/runs/47828007112)
+on03c440fb passed the independent case and failed the390px hospital-owned case
+with `Proposal details must fit the viewport independently of the source table`.
+
+The correction keeps original cells in their horizontally scrollable table and
+renders the selected proposal immediately after that table. The named detail
+region receives focus when opened; closing restores its original row trigger.
+Proposal text wraps, and account/source/actor/release checks plus retained recovery
+references are unchanged. The native regression now also checks text overflow and
+focus in/out. Both affected component suites passed25 tests locally; Shell no-emit,
+scoped ESLint, Node syntax and actionlint passed. Final hosted layout acceptance
+is pending; earlier recovery success does not establish narrow-screen completion.
 
 Local checks: `gofmt`, `node --check scripts/verify-catalogue-proposals.mjs`,
 `actionlint .github/workflows/catalogue-proposal-browser.yml`, `git diff --check`.
 Root `pnpm exec eslint` was unavailable; no successful ESLint result is asserted.
 No local application, database, container runtime, Go test or build was started.
 
-No product behavior, API/schema, migration, professional grant or release flag
-changed in this acceptance work. Production remains on the signed526cf34a
-[activated release](../deployment/releases/2026-12-07-catalogue-proposals.md).
+The layout correction changes proposal presentation only. No API/schema,
+migration, professional grant or release flag changes. The separately accepted
+price-concern update deployed signed d9611479 through the
+[release record](../deployment/releases/2026-12-07-catalogue-proposals.md).
 Qualified source/classification review, full native import journey, sign-off,
 atomic row effects/retry, reconciliation, performance/customer metrics and full
 Domain01/02 acceptance remain open.

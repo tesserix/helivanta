@@ -1023,3 +1023,23 @@ v2 continuation, a fresh explicit validation yielding v2 and foreign-tenant deni
 Actual migration/owner/lint/registry and full matching checks remain pending.
 Generator parity, five SDK wire tests, gofmt and diff checks passed locally; no
 local application, database, Go compilation or container runtime ran.
+
+
+### Hosted concentration candidate evidence
+
+The missing-match red was 47911052555 on 7a9f531f. Candidate 4a86b502 passed
+focused matching/input/release/architecture run 47913360050 and the owner, SDK and
+lint jobs of 47913367377. Its actual SQL version test retained v1 row outcomes,
+recovered the same GET/PUT receipt, reported v1/input_changed, refused a mixed v2
+continuation, accepted a fresh v2 intent and denied a foreign actor. The SDK job
+passed 220 cases; actual Go/pnpm cache restoration and job logs were inspected.
+
+The initial registry job generated the 0089 inventory entry but correctly refused
+uncommitted output. Its uploaded inventory was copied byte-for-byte in 3d8afcbb;
+registry run 47914020115 then passed generation, check and committed parity.
+Built-browser run 47914952425 on 3d8afcbb passed both independent and hospital-owned
+proposal/identity recovery, retained-row and normal-production-lock assertions.
+This fixture still uses its existing simple-strength source; exact concentration
+parsing is established by the matcher test, not claimed as a concentration browser
+fixture. No production migration or capability change occurred. Full importer,
+qualified source/review, clinical consumers and Domains 01/02 remain unfinished.

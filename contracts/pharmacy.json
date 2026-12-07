@@ -4879,25 +4879,25 @@
           "name": "processed_row_count",
           "type": "int",
           "min": 0,
-          "max": 10000
+          "max": 0
         },
         {
           "name": "matched_row_count",
           "type": "int",
           "min": 0,
-          "max": 10000
+          "max": 0
         },
         {
           "name": "review_row_count",
           "type": "int",
           "min": 0,
-          "max": 10000
+          "max": 0
         },
         {
           "name": "rejected_row_count",
           "type": "int",
           "min": 0,
-          "max": 10000
+          "max": 0
         },
         {
           "name": "state",

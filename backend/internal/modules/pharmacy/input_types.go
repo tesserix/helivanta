@@ -1124,10 +1124,10 @@ type CatalogueImportValidation struct {
 	PreviewSha256     string                         `json:"preview_sha256"`
 	UploadSha256      string                         `json:"upload_sha256"`
 	RowCount          int                            `json:"row_count" binding:"min=0,max=10000"`
-	ProcessedRowCount int                            `json:"processed_row_count" binding:"min=0,max=10000"`
-	MatchedRowCount   int                            `json:"matched_row_count" binding:"min=0,max=10000"`
-	ReviewRowCount    int                            `json:"review_row_count" binding:"min=0,max=10000"`
-	RejectedRowCount  int                            `json:"rejected_row_count" binding:"min=0,max=10000"`
+	ProcessedRowCount int                            `json:"processed_row_count" binding:"min=0,max=0"`
+	MatchedRowCount   int                            `json:"matched_row_count" binding:"min=0,max=0"`
+	ReviewRowCount    int                            `json:"review_row_count" binding:"min=0,max=0"`
+	RejectedRowCount  int                            `json:"rejected_row_count" binding:"min=0,max=0"`
 	State             string                         `json:"state" binding:"required,oneof=prepared"`
 	Input             CatalogueImportValidationInput `json:"input"`
 	CreatedAt         string                         `json:"created_at"`

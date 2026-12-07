@@ -12,6 +12,7 @@ on:
             template-contract,
             catalogue-import-input,
             catalogue-import-validation-input,
+            catalogue-import-validation-owner,
             catalogue-import-owner,
             catalogue-import-contract,
             catalogue-import-ui,
@@ -61,6 +62,7 @@ on:
       - "backend/internal/globalapi/catalogue_import*"
       - "packages/api/src/pharmacy-catalogue-import*"
       - "packages/api/src/pharmacy-catalogue-preview*"
+      - "packages/api/src/pharmacy-catalogue-validation*"
       - "packages/api/src/pharmacy-catalogue-mappings*"
       - "packages/api/src/pharmacy-catalogue-bindings*"
       - "packages/api/src/pharmacy-catalogue-source*"
@@ -132,7 +134,7 @@ jobs:
         working-directory: backend
         run: go test -run '^$' -fuzz '^FuzzCSVReturnsOnlyBoundedSourcesOrNoPartialData$' -fuzztime=10s -parallel=2 ./internal/modules/pharmacy/catalogueimport
   catalogue-import-contract:
-    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner' || inputs.target == 'catalogue-import-contract' || inputs.target == 'catalogue-import-ui' || inputs.target == 'catalogue-import-input'
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner' || inputs.target == 'catalogue-import-validation-owner' || inputs.target == 'catalogue-import-contract' || inputs.target == 'catalogue-import-ui' || inputs.target == 'catalogue-import-input'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -152,7 +154,7 @@ jobs:
           node --test scripts/generate-catalogue-import-fields.test.mjs
           node scripts/generate-catalogue-import-fields.mjs --check
       - name: Source intent and progress wire boundaries
-        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-catalogue-import-contract.test.ts src/pharmacy-catalogue-import-preview.test.ts src/pharmacy-catalogue-preview-client.test.ts src/pharmacy-catalogue-mappings.test.ts src/pharmacy-catalogue-source-client.test.ts src/pharmacy-catalogue-source-columns.test.ts src/pharmacy-catalogue-source-columns-client.test.ts src/account-scoped-request.test.ts
+        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-catalogue-import-contract.test.ts src/pharmacy-catalogue-import-preview.test.ts src/pharmacy-catalogue-validation-contract.test.ts src/pharmacy-catalogue-preview-client.test.ts src/pharmacy-catalogue-mappings.test.ts src/pharmacy-catalogue-source-client.test.ts src/pharmacy-catalogue-source-columns.test.ts src/pharmacy-catalogue-source-columns-client.test.ts src/account-scoped-request.test.ts
       - name: Canonical contract parity and SDK static checks
         run: |
           node scripts/generate-pharmacy-contract.mjs --check
@@ -160,7 +162,7 @@ jobs:
           pnpm --filter @helivanta/api format:check
           pnpm --filter @helivanta/api type-check
   catalogue-import-lint:
-    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner' || inputs.target == 'catalogue-import-selection-owner'
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner' || inputs.target == 'catalogue-import-validation-owner' || inputs.target == 'catalogue-import-selection-owner'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -177,7 +179,7 @@ jobs:
           working-directory: backend
           args: --timeout=10m ./internal/modules/pharmacy/... ./internal/globalapi/...
   catalogue-import-owner:
-    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner'
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner' || inputs.target == 'catalogue-import-validation-owner'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -188,7 +190,14 @@ jobs:
           cache-dependency-path: backend/go.sum
       - name: Durable catalogue source intent and account isolation
         working-directory: backend
-        run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogue(Import.*|TemplateHTTPInput)$'
+        env:
+          VALIDATION_TARGET: ${{ inputs.target }}
+        run: |
+          if [ "$VALIDATION_TARGET" = 'catalogue-import-validation-owner' ]; then
+            go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueImportValidation'
+          else
+            go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogue(Import.*|TemplateHTTPInput)$'
+          fi
       - name: Real owner source intent through the Global API
         working-directory: backend
         run: go test -race -v -count=1 ./internal/globalapi -run '^TestCatalogueImportSourceIntentThroughGlobalAPI$'
@@ -303,7 +312,7 @@ jobs:
       - name: Source reference wire models
         run: go test -race -v -count=1 ./pkg/stockproduct
   contract-docs:
-    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner'
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner' || inputs.target == 'catalogue-import-validation-owner'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:

@@ -189,3 +189,29 @@ real hosted owner tests. All195 catalogue SDK tests passed after public exports;
 API and Shell no-emit checks and scoped ESLint passed. No application or local Go
 runtime/build was started. The named candidate/history UI and full Global API,
 release lock and native importer acceptance are still pending.
+
+## Hosted browser green and integrated main readiness
+
+Run [47790506099](https://github.com/tesserix/helivanta/actions/runs/47790506099)
+on616ef7a0 passed199 SDK/contract/account-scope cases and43 browser recovery/
+preview cases, generator checks, API/Shell typechecks and scoped ESLint on hosted
+Node24. Actual job146531303816 logs were inspected through the GitHub connector;
+the Node cache restored successfully. No Go owner rerun was required for that
+browser-only target.
+
+Main readiness fixf6a9dbb9 was integrated into the candidate at7f7f7429 without
+conflicts. The backend is byte-identical to the owner-tested92e6ed5f; local release
+manifest parity still passes. The integrated local run passed219 SDK and65
+selection/preview/dashboard cases. Staff inventory check correctly refuses the
+changed module.go authority source basis from0087 registration; source re-review
+and inventory regeneration remain pending. The remaining plan explicitly includes
+Unicode reason validation parity before UI exposure, actual named proposal/
+history controls, Global API and broader cutoffs.
+
+Full native run
+[47795359899](https://github.com/tesserix/helivanta/actions/runs/47795359899)
+on mainf6a9dbb9 is active for the real delayed-initialization fix. Its runtime
+policy passed; the native runtime was observed building. Do not duplicate it or
+infer recovery completion while it is live. Production was not mutated. The
+specific prior release782d7e3 with migrations0084/0085/0086 remains subject to the
+outstanding named approval; it does not authorize candidate migration0087.

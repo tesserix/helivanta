@@ -2798,8 +2798,8 @@ They bind original metadata and response identities, preserve uncertain errors
 without automatic replay and discard late responses after account transitions.
 The owner still validates the actual uploaded hash/content; client metadata is
 not source authority. Explicit mapping, preview recovery and the reusable mapping
-owner/save-library candidate are described below. Saved-revision application and
-provenance, matching/proposals, independent qualified review/sign-off and resumable
+owner/save-library and same-outlet selection candidates are described below.
+Cross-outlet reuse, matching/proposals, independent qualified review/sign-off and resumable
 row effects remain unfinished. No availability or professional-policy activation
 is implied.
 
@@ -3028,8 +3028,8 @@ Its separately classified history view reads bounded immutable revisions under
 current account/outlet read authority, including original names/reasons after
 rename or retirement. Failures hide cached revisions; paging and refresh are
 explicit. Opening history focuses its heading, and closing returns focus to the
-profile's history control. Saved-revision application, source-profile provenance
-and edit/retirement controls remain unfinished; the UI exposes no apply action. It makes no clinical
+profile's history control. Same-outlet selection and preview provenance are
+described below. Edit/retirement controls and cross-outlet reuse remain unfinished. It makes no clinical
 or stock decision, and browser/production acceptance remains pending.
 Same-pharmacy reuse at another outlet must read the original profile under its
 current origin scope and independently authorize the target, preserve the chosen
@@ -3061,7 +3061,19 @@ hashes and retains only its opaque IDs/version beside the existing marker. The
 v1 manual fingerprint remains unchanged. No source values or profile labels enter
 the recovery marker. Go/runtime compatibility awaits hosted validation.
 
-Profile application in the UI and reuse from another outlet remain unfinished.
-An origin-profile read and target-outlet command need independent current scope
+The library can explicitly choose a current active profile for this outlet.
+Selection rereads the exact displayed revision; version/identity/state/format
+changes require refresh. Saved headers must occur once in the inspected source
+and preserve their order. Only their chosen targets populate the positional form;
+other headers remain unclassified until the operator chooses a target or ignore.
+The preview remains an explicit separate command. Its profile reference is
+retained in the staged receipt and exact recovery marker. Editing selected
+bindings blocks staging until the operator restores them or explicitly chooses
+manual mapping; detachment preserves the entered fields and sends no command.
+An unresolved original cannot acquire a different profile. After reload, its
+opaque retained profile reference accompanies only exact reconstructed replay.
+Cancelled, locked or account-changed selection reads cannot populate another form.
+
+Reuse from another outlet remains unfinished. An origin-profile read and target-outlet command need independent current scope
 and authority before cross-outlet reuse can be introduced. These references do
 not authorize medicine matching, qualified review, sign-off or row effects.

@@ -1,4 +1,4 @@
-import type { PharmacyCataloguePreviewRecovery } from "@helivanta/api";
+import type { PharmacyCataloguePreviewRecovery, PharmacyCatalogueMapping } from "@helivanta/api";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
@@ -8,14 +8,19 @@ import { CataloguePreviewMapper } from "./catalogue-preview-mapper";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("./catalogue-mapping-library", () => ({
-  CatalogueMappingLibrary: (props: unknown) => {
+  CatalogueMappingLibrary: (props: { onApply: (mapping: PharmacyCatalogueMapping) => void }) => {
     controls.library(props);
-    return null;
+    return controls.applyProfile ? (
+      <button type="button" onClick={() => props.onApply(controls.applyProfile!)}>
+        Use saved test mapping
+      </button>
+    ) : null;
   },
 }));
 const controls = vi.hoisted(() => ({
   stage: vi.fn(),
   library: vi.fn(),
+  applyProfile: null as PharmacyCatalogueMapping | null,
   head: vi.fn(),
   enabled: true,
   allowed: true,
@@ -110,6 +115,109 @@ afterEach(() => {
   controls.reference = null;
   controls.busy = false;
   controls.refused = false;
+  controls.applyProfile = null;
+});
+it("applies exact saved bindings without guessing ignores and stages their immutable provenance", async () => {
+  controls.applyProfile = {
+    id: "0199e000-0000-7000-8000-000000000006",
+    profile_id: "0199e000-0000-7000-8000-000000000007",
+    outlet_id: scope.outletId,
+    version: 1,
+    name: "TEST reviewed CSV",
+    state: "active",
+    content_type: "text/csv",
+    columns: [{ header: "Code", field: "local_code" }],
+    reason: "TEST exact headers",
+    actor_subject: scope.subject,
+    created_at: "2026-12-07T00:00:00Z",
+  };
+  mount();
+  await userEvent.click(await screen.findByRole("button", { name: "Use saved test mapping" }));
+  expect(screen.getByRole("combobox", { name: "Map Code" })).toHaveTextContent("Local code");
+  await userEvent.click(screen.getByRole("button", { name: "Stage preview" }));
+  expect(controls.stage).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("combobox", { name: "Map __proto__.private" }));
+  await userEvent.click(await screen.findByRole("option", { name: "Ignore column" }));
+  await userEvent.click(screen.getByRole("button", { name: "Stage preview" }));
+  expect(controls.stage).toHaveBeenCalledWith({
+    source_version: 4,
+    expected_preview_version: 0,
+    sheet_name: "",
+    columns: [{ header: "Code", field: "local_code" }],
+    mapping_profile: {
+      outlet_id: scope.outletId,
+      profile_id: controls.applyProfile.profile_id,
+      revision_id: controls.applyProfile.id,
+      version: 1,
+    },
+  });
+});
+it("reconstructs original saved-profile provenance from a retained preview marker after reload", async () => {
+  const mapping_profile = {
+    outlet_id: scope.outletId,
+    profile_id: "0199e000-0000-7000-8000-000000000007",
+    revision_id: "0199e000-0000-7000-8000-000000000008",
+    version: 3,
+  };
+  controls.reference = {
+    version: 1,
+    batch_id: source.id,
+    preview_id: "0199e000-0000-7000-8000-000000000006",
+    source_version: 4,
+    expected_preview_version: 2,
+    intent_hash: "a".repeat(64),
+    mapping_profile,
+  };
+  mount();
+  expect(await screen.findByText(/original preview retains saved mapping version 3/)).toBeVisible();
+  await userEvent.click(screen.getByRole("combobox", { name: "Map Code" }));
+  await userEvent.click(await screen.findByRole("option", { name: "Local code" }));
+  await userEvent.click(screen.getByRole("combobox", { name: "Map __proto__.private" }));
+  await userEvent.click(await screen.findByRole("option", { name: "Ignore column" }));
+  await userEvent.click(screen.getByRole("button", { name: "Replay original preview" }));
+  expect(controls.stage).toHaveBeenCalledWith({
+    source_version: 4,
+    expected_preview_version: 2,
+    sheet_name: "",
+    columns: [{ header: "Code", field: "local_code" }],
+    mapping_profile,
+  });
+  expect(controls.library).toHaveBeenLastCalledWith(expect.objectContaining({ canApply: false }));
+});
+it("requires explicit detachment before changed saved bindings can stage as a manual mapping", async () => {
+  controls.applyProfile = {
+    id: "0199e000-0000-7000-8000-000000000006",
+    profile_id: "0199e000-0000-7000-8000-000000000007",
+    outlet_id: scope.outletId,
+    version: 1,
+    name: "TEST original CSV",
+    state: "active",
+    content_type: "text/csv",
+    columns: [{ header: "Code", field: "local_code" }],
+    reason: "TEST original bindings",
+    actor_subject: scope.subject,
+    created_at: "2026-12-07T00:00:00Z",
+  };
+  mount();
+  await userEvent.click(await screen.findByRole("button", { name: "Use saved test mapping" }));
+  await userEvent.click(screen.getByRole("combobox", { name: "Map Code" }));
+  await userEvent.click(await screen.findByRole("option", { name: "Brand name" }));
+  expect(screen.getByRole("button", { name: "Stage preview" })).toBeDisabled();
+  expect(await screen.findByText(/bindings differ from the saved revision/)).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Use manual mapping" }));
+  expect(screen.getByRole("combobox", { name: "Map Code" })).toHaveTextContent("Brand name");
+  await userEvent.click(screen.getByRole("combobox", { name: "Map __proto__.private" }));
+  await userEvent.click(await screen.findByRole("option", { name: "Local code" }));
+  await userEvent.click(screen.getByRole("button", { name: "Stage preview" }));
+  expect(controls.stage).toHaveBeenCalledWith({
+    source_version: 4,
+    expected_preview_version: 0,
+    sheet_name: "",
+    columns: [
+      { header: "Code", field: "brand_name" },
+      { header: "__proto__.private", field: "local_code" },
+    ],
+  });
 });
 it("requires explicit mapping or ignore for every header and stages original ordered bindings against verified empty head", async () => {
   mount();

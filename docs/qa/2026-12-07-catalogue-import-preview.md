@@ -894,3 +894,31 @@ rollback/retry tests passed. Actual logs also confirm 172 SDK tests, current
 Global API/architecture/authority-seal regressions, canonical docs and scoped lint
 passed, with Go/pnpm caches restored. UI application and cross-outlet reuse remain
 unfinished; these checks do not activate any release value or live acceptance.
+
+## Same-outlet saved mapping selection UI
+
+The selection controller first failed on its missing module, the library failed
+on its missing Use action, and the mapper failed because no profile application
+callback or field population existed. Selection now rereads the exact current
+head before applying the displayed revision. Changed identity/version/bindings,
+inactive state, MIME mismatch, missing/reordered/repeated source headers and
+unavailable reads cannot apply. Account transitions and a preview becoming locked
+withdraw late selections. No selection starts a preview or profile write.
+
+The mapper fills only the selected profile's exact targets using positional form
+paths. Extra source columns remain blank and need an explicit target or ignore.
+Staging retains the chosen opaque revision reference. Changing saved bindings
+blocks staging until explicit manual detachment, which preserves current fields.
+Pending previews keep their original profile metadata from the recovery marker,
+including after reload; they cannot select a replacement profile. Refused reset
+and preparing another confirmed preview clear the old selection. The same owner
+profile/reference remains authoritative at staging; there is no clinical or stock
+approval in a header selection.
+
+All 162 affected UI/controller tests pass across 12 files, including fresh head
+selection, context cancellation, explicit ignored columns, profile-bound staging,
+marker reconstruction after reload and manual detachment. Shell no-emit typecheck,
+scoped ESLint, formatting, release parity and diff checks pass. Focused hosted CI
+now includes the selection controller. No endpoint, schema, release value or live
+runtime changed in this UI slice. Hosted validation and actual browser acceptance
+remain pending; cross-outlet reuse and editing/retiring profiles are unfinished.

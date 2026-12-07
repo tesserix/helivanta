@@ -20,12 +20,16 @@ import { Button, Input } from "@tesserix/web";
 import { useCatalogueMappingSave } from "./use-catalogue-mapping-save";
 import { CatalogueMappingDetails } from "./catalogue-mapping-details";
 import { CatalogueMappingHistory } from "./catalogue-mapping-history";
+import { useCatalogueMappingSelection } from "./use-catalogue-mapping-selection";
 
 type Props = {
   scope: PharmacyCatalogueMappingScope;
   contentType: PharmacyCatalogueMappingInput["content_type"];
   columns: PharmacyCatalogueMappingInput["columns"];
   ready: boolean;
+  headers: readonly string[];
+  canApply: boolean;
+  onApply: (mapping: PharmacyCatalogueMapping) => void;
 };
 export function CatalogueMappingLibrary(props: Props) {
   const permission = usePermissions();
@@ -56,6 +60,7 @@ export function CatalogueMappingLibrary(props: Props) {
   return <Library key={JSON.stringify(props.scope)} {...props} />;
 }
 function Library(props: Props) {
+  const selection = useCatalogueMappingSelection(props);
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<PharmacyCatalogueMapping | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -82,6 +87,13 @@ function Library(props: Props) {
         targets; saving does not stage a preview or approve medicines.
       </p>
       <NewMapping key={attempt} {...props} onAnother={() => setAttempt((value) => value + 1)} />
+      {selection.notice && <p role="alert">{selection.notice}</p>}
+      {selection.busy && <p role="status">Checking the selected mapping revision…</p>}
+      {!props.canApply && (
+        <p role="status">
+          Recover or finish the current preview before choosing another saved mapping.
+        </p>
+      )}
       {list.isError ? (
         <RequestFailure
           message="Saved mappings could not be read. Refresh to check the current library."
@@ -97,6 +109,24 @@ function Library(props: Props) {
           {mappings.map((mapping) => (
             <li key={mapping.profile_id} className="rounded-md border p-3">
               <CatalogueMappingDetails mapping={mapping} />
+              <Button
+                type="button"
+                className="mt-2"
+                disabled={
+                  !props.canApply ||
+                  selection.busy ||
+                  mapping.state !== "active" ||
+                  mapping.content_type !== props.contentType
+                }
+                onClick={() => void selection.select(mapping)}
+              >
+                Use mapping {mapping.name}
+              </Button>
+              {mapping.content_type !== props.contentType && (
+                <p className="text-sm text-muted-foreground">
+                  This mapping uses a different source format.
+                </p>
+              )}
               {historyAvailable && (
                 <Button
                   type="button"
@@ -138,8 +168,8 @@ function Library(props: Props) {
         />
       )}
       <p className="text-sm text-muted-foreground">
-        Applying a saved revision to a source is not available yet. Continue using explicit
-        source-column mapping.
+        Using a saved mapping fills matching header choices. Review every column before staging a
+        preview.
       </p>
     </section>
   );

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NavigationGuardProvider } from "@helivanta/ui";
 import { afterEach, expect, it, vi } from "vitest";
@@ -9,6 +9,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 const controls = vi.hoisted(() => ({
   list: vi.fn(),
   history: vi.fn(),
+  head: vi.fn(),
+  apply: vi.fn(),
   save: vi.fn(),
   enabled: true,
   allowed: true,
@@ -35,6 +37,7 @@ vi.mock("@helivanta/api", async (original) => ({
   }),
   readPharmacyCatalogueMappingHeads: controls.list,
   readPharmacyCatalogueMappingHistory: controls.history,
+  readPharmacyCatalogueMappingHead: controls.head,
 }));
 vi.mock("./use-catalogue-mapping-save", () => ({
   useCatalogueMappingSave: () => ({
@@ -63,6 +66,9 @@ function mount() {
           contentType="text/csv"
           columns={[{ header: "Code", field: "local_code" }]}
           ready
+          headers={["Code", "Label"]}
+          canApply
+          onApply={controls.apply}
         />
       </NavigationGuardProvider>
     </QueryClientProvider>,
@@ -89,6 +95,33 @@ it("saves deliberately named current bindings without staging or applying a prof
     columns: [{ header: "Code", field: "local_code" }],
     reason: "TEST reviewed legacy headers",
   });
+});
+it("rereads a displayed profile before offering its bindings to the source mapper", async () => {
+  const mapping = {
+    id: "0199e000-0000-7000-8000-000000000004",
+    profile_id: "0199e000-0000-7000-8000-000000000005",
+    outlet_id: scope.outletId,
+    version: 1,
+    name: "TEST reusable CSV",
+    state: "active" as const,
+    content_type: "text/csv" as const,
+    columns: [{ header: "Code", field: "local_code" }],
+    reason: "TEST original headers",
+    actor_subject: scope.subject,
+    created_at: "2026-12-07T00:00:00Z",
+  };
+  controls.list.mockResolvedValue({
+    data: [mapping],
+    page: { has_more: false, next_cursor: null },
+  });
+  controls.head.mockResolvedValue(mapping);
+  mount();
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Use mapping TEST reusable CSV" }),
+  );
+  await waitFor(() => expect(controls.apply).toHaveBeenCalledWith(mapping));
+  expect(controls.head).toHaveBeenCalledWith(scope, mapping.profile_id, expect.any(AbortSignal));
+  expect(controls.save).not.toHaveBeenCalled();
 });
 it.each(["permission", "release"])(
   "withdraws the library before reading when %s is unavailable",

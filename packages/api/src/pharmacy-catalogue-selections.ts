@@ -34,7 +34,9 @@ const pageSchema = z
     page: z.object({ has_more: z.boolean(), next_cursor: cursorSchema.nullable() }).strict(),
   })
   .strict();
-const recoverySchema = CatalogueImportSelectionInputContract.omit({ reason: true })
+export const pharmacyCatalogueSelectionRecoverySchema = CatalogueImportSelectionInputContract.omit({
+  reason: true,
+})
   .extend({
     version: z.literal(1),
     command_id: identifier,
@@ -42,6 +44,7 @@ const recoverySchema = CatalogueImportSelectionInputContract.omit({ reason: true
     request_sha256: z.string().regex(/^[a-f0-9]{64}$/),
   })
   .strict();
+const recoverySchema = pharmacyCatalogueSelectionRecoverySchema;
 export type PharmacyCatalogueSelectionRecovery = z.infer<typeof recoverySchema>;
 const id = (value: string) => identifier.parse(value).toLowerCase();
 function mismatch(): never {

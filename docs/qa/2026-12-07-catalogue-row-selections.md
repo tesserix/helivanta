@@ -151,3 +151,41 @@ immutability and newer-preview refusal while preserving original receipts.
 Those additional checks and preserved operating/hospital seals are still pending.
 Contract references must be taken from the actual final hosted generator output;
 UI, full Global API acceptance and the rest of Domain02 remain unfinished.
+
+## Expanded owner green and browser recovery controller
+
+Run [47787910913](https://github.com/tesserix/helivanta/actions/runs/47787910913)
+on92e6ed5f passed all selection input/owner tests with the race detector, plus
+actual `TestReorderScopeReplayConcurrencyAndHistory` and all eight stocktake
+hospital integrity-drift cases. Logs at
+`/private/tmp/catalogue-selection-owner-92e6ed5f-green.log` confirm test execution
+and cache restoration. The run proved bounded private history, same-command
+concurrency, competing next-version refusal, audit-failure disclosure denial and
+write rollback, original recovery after audit restoration, forced scope,
+immutable rows and newer-preview refusal preserving original receipts.
+
+The actual generated reference artifact from that run was downloaded to
+`/private/tmp/catalogue-selection-contracts-47787910913` and applied verbatim to
+`docs/api/reference/`. The local release generator check now passes against the
+registered routes/migration. All four selection API routes remain unreleased.
+
+The new browser recovery controller retains the eight opaque reference fields
+before transport, never reason/raw cells/source content. A refused-version wrapper
+adds only a fixed local control state; the original reference remains unchanged.
+It requires explicit current-source/preview checks before clearing that state.
+Unknown outcomes, current-scope404, persistence/clear failure, malformed or changed
+storage and late account/row results cannot start a replacement command.
+SDK original-retry verification still checks the full normalized input hash.
+
+The first hook suite failed because the module was absent. Its first implementation
+then failed seven cases because a UUIDv4 was used where v7 is required; switching
+to the existing Pharmacy ID generator corrected that behavior. A later original-
+actor binding regression failed before the explicit preview/actor binding guard
+was added. A separate fixture-constructor ordering mistake was corrected; it is
+not product behavior. The final local run passed12 controller cases and31 adjacent
+preview cases. The controller tests mock the verified SDK boundary; actual DTO,
+intent-hash, transition and transport checks are covered separately by the SDK and
+real hosted owner tests. All195 catalogue SDK tests passed after public exports;
+API and Shell no-emit checks and scoped ESLint passed. No application or local Go
+runtime/build was started. The named candidate/history UI and full Global API,
+release lock and native importer acceptance are still pending.

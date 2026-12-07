@@ -396,9 +396,14 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Canonical source composition and private row recovery
-        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-catalogue-selections.test.ts src/pharmacy-catalogue-mappings.test.ts src/pharmacy-catalogue-preview-client.test.ts src/account-scoped-request.test.ts
+        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-catalogue src/account-scoped-request.test.ts
+      - name: Opaque browser proposal recovery and adjacent preview controls
+        run: pnpm --dir apps/shell exec vitest run components/pharmacy/use-catalogue-selection-command.test.tsx components/pharmacy/use-catalogue-preview-command.test.tsx components/pharmacy/catalogue-preview-reader.test.tsx
       - name: Generated selection source and SDK static checks
         run: |
           node scripts/generate-catalogue-import-selections.mjs --check
+          node scripts/generate-release-capabilities.mjs --check
           pnpm --filter @helivanta/api type-check
           pnpm --filter @helivanta/api exec eslint src/pharmacy-catalogue-selections.ts src/pharmacy-catalogue-selections.test.ts
+          pnpm --dir apps/shell exec tsc --noEmit --incremental false
+          pnpm --dir apps/shell exec eslint components/pharmacy/use-catalogue-selection-command.ts components/pharmacy/use-catalogue-selection-command.test.tsx

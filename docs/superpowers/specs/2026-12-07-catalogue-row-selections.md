@@ -37,7 +37,7 @@ actor, command ID, version, canonical row/upload fingerprints, original input,
 server time and the exact canonical source snapshot, with state `proposed` only.
 Keep raw staged cells in their existing immutable owner record.
 
-Proposed Global API surfaces, all explicitly unreleased:
+Bounded Global API surfaces:
 
 - PUT/GET `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/:command`.
 - GET the same row's `selections/latest` for a nullable current head.
@@ -101,3 +101,32 @@ classification review, all-row sign-off, atomic per-row commit/reconciliation,
 5k-row budgets and real matching metrics remain separate unfinished requirements.
 Production migration and release still require named approval. Synthetic source
 fixtures do not establish source rights or qualified content acceptance.
+
+## Dedicated proposal availability
+
+The user requested production availability after release22912881 deployed the
+proposal implementation. Introduce `pharmacy_catalogue_proposals`, dependent only
+on `pharmacy_setup`, for private source preparation, mapping, staged rows and
+reasoned proposals. The separate `/pharmacy/catalogue-proposals` workspace reuses
+current named pharmacy/outlet selection and the existing read/Editor permissions.
+Catalogue and Stock remain ineligible; no product-adoption, classification approval
+or stock command is reclassified by this change. Page, dashboard/navigation and
+nested panels use the canonical release binding. Off/loading/error/account changes
+withhold new controls and requests while retained browser references survive.
+
+Pack lookup for this workflow uses GET on the exact preview row's `candidates`
+resource, with current outlet read and original preview actor admission plus an
+audit before the existing canonical published search. It returns at most20 ranked
+candidates with explicit truncation; the maker refines the query. It has no
+product/stock effects and does not authorize a proposal by itself. The SDK sends
+expected-account headers through Global API. Original selection GET/head/history
+become baseline continuations with unchanged current resource/actor admission;
+new candidate search and writes require the proposal feature. The broader existing
+medicine catalogue search retains its existing release binding.
+
+No database migration or new service is required. The generated release contract and the
+chart-owned reviewed catalogue must agree. The normal reconciler creates the
+missing provider definition disabled, preserving every existing value. The
+user-authorized enable uses the audited Console command after the compatible
+application/catalogue deployment. Source rights, qualified review and full importer
+completion remain separate; unavailable published data is explicit.

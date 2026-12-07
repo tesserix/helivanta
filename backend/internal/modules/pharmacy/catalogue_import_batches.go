@@ -62,6 +62,7 @@ func catalogueImportRoutes(s *platform.Router, h *catalogueHandlers, files *atta
 	s.GET("/catalogue/imports/:batch/previews/:preview", PermCatalogueRead, owner.getPreview)
 	platform.ResourceListRoute(s, "/catalogue/imports/:batch/previews/:preview/rows", PermCatalogueRead, 100, owner.listPreviewRows)
 	s.GET("/catalogue/imports/:batch/previews/:preview/rows/:row/selections/latest", PermCatalogueRead, owner.getSelectionHead)
+	s.GET("/catalogue/imports/:batch/previews/:preview/rows/:row/candidates", PermCatalogueRead, owner.searchSelectionCandidates)
 	s.PUT("/catalogue/imports/:batch/previews/:preview/rows/:row/selections/:command", PermCatalogueWrite, owner.putSelection)
 	s.GET("/catalogue/imports/:batch/previews/:preview/rows/:row/selections/:command", PermCatalogueRead, owner.getSelection)
 	platform.ResourceListRoute(s, "/catalogue/imports/:batch/previews/:preview/rows/:row/selections", PermCatalogueRead, 20, owner.listSelections)

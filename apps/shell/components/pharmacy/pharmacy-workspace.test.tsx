@@ -211,11 +211,19 @@ function mockPharmacy(
 }
 
 it("opens private catalogue proposals independently of the broad catalogue", async () => {
-  const fetcher = mockPharmacy("editor", 0, "IN", [], ["team_accounts", "pharmacy_setup", "pharmacy_catalogue_proposals"]);
+  const fetcher = mockPharmacy(
+    "editor",
+    0,
+    "IN",
+    [],
+    ["team_accounts", "pharmacy_setup", "pharmacy_catalogue_proposals"],
+  );
   renderWorkspace("catalogue-proposals");
   expect(await screen.findByRole("heading", { name: "Catalogue import history" })).toBeVisible();
   expect(screen.getByRole("heading", { name: "Prepare catalogue source" })).toBeVisible();
-  expect(fetcher.mock.calls.some(([url]) => /\/catalogue\/products|\/stock\//.test(url))).toBe(false);
+  expect(fetcher.mock.calls.some(([url]) => /\/catalogue\/products|\/stock\//.test(url))).toBe(
+    false,
+  );
 });
 
 it("keeps proposal work dark when its release flag is off", async () => {
@@ -226,7 +234,13 @@ it("keeps proposal work dark when its release flag is off", async () => {
 });
 
 it("shows retained proposal sources to an outlet reader without upload controls", async () => {
-  mockPharmacy("reader", 0, "IN", [], ["team_accounts", "pharmacy_setup", "pharmacy_catalogue_proposals"]);
+  mockPharmacy(
+    "reader",
+    0,
+    "IN",
+    [],
+    ["team_accounts", "pharmacy_setup", "pharmacy_catalogue_proposals"],
+  );
   renderWorkspace("catalogue-proposals");
   expect(await screen.findByRole("heading", { name: "Catalogue import history" })).toBeVisible();
   expect(screen.queryByRole("heading", { name: "Prepare catalogue source" })).toBeNull();

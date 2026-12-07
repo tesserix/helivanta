@@ -42,11 +42,7 @@ export function CatalogueMappingRevision(props: Props) {
         retry={release.refresh}
       />
     );
-  if (
-    !release.available("pharmacy_catalogue") ||
-    !release.available(capabilityForPanel("pharmacy.catalogue_mapping_revision"))
-  )
-    return null;
+  if (!release.available(capabilityForPanel("pharmacy.catalogue_mapping_revision"))) return null;
   return <Current key={JSON.stringify([props.scope, props.profileId])} {...props} />;
 }
 function Current(props: Props) {

@@ -10,7 +10,6 @@ const controls = vi.hoisted(() => ({
   read: vi.fn(),
   columns: vi.fn(),
   latest: vi.fn(),
-  inspection: false,
   refresh: vi.fn(),
   allowed: true,
   loading: false,
@@ -36,9 +35,7 @@ vi.mock("@helivanta/api", async (original) => ({
     isTransitioning: controls.transitioning,
     error: controls.availabilityError ? new Error("PRIVATE availability trace") : null,
     available: (key: string) =>
-      controls.enabled &&
-      (["pharmacy_catalogue", "baseline"].includes(key) ||
-        (controls.inspection && key === "unreleased")),
+      controls.enabled && ["pharmacy_catalogue_proposals", "baseline"].includes(key),
     refresh: controls.refresh,
   }),
 }));
@@ -86,7 +83,6 @@ beforeEach(() => {
     outlet_id: scope.outletId,
     preview: null,
   });
-  controls.inspection = false;
   controls.allowed = true;
   controls.loading = false;
   controls.transitioning = false;
@@ -238,7 +234,6 @@ it("renders untrusted file labels as text", async () => {
 });
 
 it("opens only an available source for gated header inspection", async () => {
-  controls.inspection = true;
   controls.read.mockResolvedValue(
     page([{ ...source, source_status: "available", sheet_names: [] }]),
   );

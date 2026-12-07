@@ -40,11 +40,7 @@ export function CatalogueMappingHistory(props: Props) {
         retry={release.refresh}
       />
     );
-  if (
-    !release.available("pharmacy_catalogue") ||
-    !release.available(capabilityForPanel("pharmacy.catalogue_mapping_history"))
-  )
-    return null;
+  if (!release.available(capabilityForPanel("pharmacy.catalogue_mapping_history"))) return null;
   return <History key={JSON.stringify([props.scope, props.profile.profile_id])} {...props} />;
 }
 function History({ scope, profile, onClose }: Props) {

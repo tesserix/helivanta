@@ -83,7 +83,7 @@ export async function searchPharmacyCatalogueSelectionCandidates(
   const result = CatalogueSearchResultContract.parse(
     await accountScopedRequest(
       current,
-      `${pharmacyRoot(current)}/catalogue/drugmaster?${new URLSearchParams({ q })}`,
+      `${root(current).replace(/\/selections$/, "")}/candidates?${new URLSearchParams({ q })}`,
       signalForRequest(signal),
     ),
   );

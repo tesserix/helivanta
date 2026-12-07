@@ -21,6 +21,7 @@ import {
   BriefcaseMedical,
   Factory,
   FileText,
+  FilePenLine,
   FileScan,
   Fingerprint,
   FlaskConical,
@@ -299,6 +300,13 @@ export const ZONES: Zone[] = [
         label: "Product catalogue",
         href: "/pharmacy/catalogue",
         icon: BookOpen,
+        permission: "pharmacy.catalogue.read",
+      },
+      {
+        section: "Inventory",
+        label: "Catalogue proposals",
+        href: "/pharmacy/catalogue-proposals",
+        icon: FilePenLine,
         permission: "pharmacy.catalogue.read",
       },
       {

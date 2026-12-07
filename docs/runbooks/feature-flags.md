@@ -451,3 +451,24 @@ restored normal scheduled reconciliation. See the
 for the live owner save/edit/disable tests, audited QA-fixture provenance and
 separate hosted evidence for both ownership models. This record grants no roles
 and does not release Catalogue, Stock, Reports, ordering or financial workflows.
+
+### Catalogue proposals
+
+`pharmacy_catalogue_proposals` is the dedicated private preparation/proposal
+capability, dependent on `pharmacy_setup`. Its page is **Catalogue proposals** at
+`/pharmacy/catalogue-proposals`; navigation and dashboard shortcuts use that same
+canonical classification and catalogue-read permission. Existing outlet readers
+inspect retained sources; current catalogue writers with the exact outlet Editor
+grant prepare uploads, mappings, previews and reasoned proposed pack selections.
+An independent reviewer/clinical or stock authority is not granted. Catalogue and
+Stock remain release locked. This does not complete the importer or approve data.
+
+The chart-owned catalogue creates the new definition disabled. After deploying
+the matching application and catalogue, use Console's ordinary Enable/confirm/
+reason flow for this exact flag. Verify its effective availability with
+`pharmacy_setup`, refresh Helivanta and check the page/Global API under an
+authorized current outlet. Disabling the flag withdraws the proposal page and new
+work controls; it does not erase browser recovery references or accepted evidence.
+Original selection receipt/head/history GETs retain current account/outlet/actor
+authorization independently of provider availability. Re-enable and explicitly
+recover an original command rather than generating a replacement.

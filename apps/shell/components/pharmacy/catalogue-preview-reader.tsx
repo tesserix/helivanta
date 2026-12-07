@@ -43,11 +43,7 @@ export function CataloguePreviewReader({ scope, source, timeZone = "UTC" }: Prop
         retry={release.refresh}
       />
     );
-  if (
-    !release.available("pharmacy_catalogue") ||
-    !release.available(capabilityForPanel("pharmacy.catalogue_retained_preview"))
-  )
-    return null;
+  if (!release.available(capabilityForPanel("pharmacy.catalogue_retained_preview"))) return null;
   return (
     <LatestPreview
       key={JSON.stringify([

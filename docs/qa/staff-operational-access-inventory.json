@@ -9968,11 +9968,11 @@
         "registration_sha256": "ef3b35252a7a993cc926ca4cd53df95bf4ad654da46b1b16e60dc033e74a9182",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified tenant, exact pharmacy/outlet, private upload batch, original preview/row and original preview actor. Current outlet read admission is required; a new proposal additionally requires the existing catalogue-write permission and exact outlet Editor grant.",
-        "rationale": "A retained catalogue-source proposal and its recovery/history belong to owner catalogue preparation, not an operating Staff duty or independent pharmacist approval. The registered read/write permissions intersect the existing scoped catalogue transaction and original preview actor. Forced tenant/outlet/actor RLS, parent foreign keys, immutable snapshots and audited reads prevent broader disclosure. Commands recheck current membership, permissions, exact outlet and mapping-origin authority, source/preview generations and optimistic row revision while holding the published canonical source through commit. Only proposed evidence is appended; no catalogue product, stock movement, review approval or event is written. Operating/hospital-purpose restrictions remain explicit and predecessor seals are checked before migration0087 extension. API and panel are unreleased. This is source review, not a declaration of deployed, professional or clinical acceptance.",
+        "rationale": "A retained catalogue-source proposal and its recovery/history belong to owner catalogue preparation, not an operating Staff duty or independent pharmacist approval. The registered read/write permissions intersect the existing scoped catalogue transaction and original preview actor. Forced tenant/outlet/actor RLS, parent foreign keys, immutable snapshots and audited reads prevent broader disclosure. Commands recheck current membership, permissions, exact outlet and mapping-origin authority, source/preview generations and optimistic row revision while holding the published canonical source through commit. Only proposed evidence is appended; no catalogue product, stock movement, review approval or event is written. Operating/hospital-purpose restrictions remain explicit and predecessor seals are checked before migration0087 extension. API and panel are unreleased. This is source review, not a declaration of deployed, professional or clinical acceptance. Source rechecked for dedicated proposal activation on 2026-12-07: the import router adds an exact-row candidate GET. Its handler admits the same original preview actor/outlet and commits a read audit before delegating to the existing bounded published-source search. Existing proposal/read authority remains unchanged; baseline original reads still enforce current permission and exact resource scope. Release availability grants no role or operational authority.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/pharmacy/catalogue_import_batches.go",
-            "sha256": "de00fd688cca975e3c8a78037765e670088aa50e5b5c7889507c1f59723817b0",
+            "sha256": "e446adbc484257690b0b711fb842ad920fd7eed9a3c485dde48baa151ac8c764",
             "symbol": "func catalogueImportRoutes("
           },
           {
@@ -9982,7 +9982,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/catalogue_import_selection_reads.go",
-            "sha256": "f6af7a16875a8c55aab08a2a40f16d6d6ec60e363d261e429cb529874b5e537e",
+            "sha256": "0e7045646d693102e0fcd01e745a3952fde9d92c21fbbd8c6a8d319fcdf8ddde",
             "symbol": "func catalogueSelectionParent("
           },
           {
@@ -10016,11 +10016,11 @@
         "registration_sha256": "854958caed2229286fe6da40bc9e64cd9086a2bc7e6eefbf64ad067a54eaefd3",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified tenant, exact pharmacy/outlet, private upload batch, original preview/row and original preview actor. Current outlet read admission is required; a new proposal additionally requires the existing catalogue-write permission and exact outlet Editor grant.",
-        "rationale": "A retained catalogue-source proposal and its recovery/history belong to owner catalogue preparation, not an operating Staff duty or independent pharmacist approval. The registered read/write permissions intersect the existing scoped catalogue transaction and original preview actor. Forced tenant/outlet/actor RLS, parent foreign keys, immutable snapshots and audited reads prevent broader disclosure. Commands recheck current membership, permissions, exact outlet and mapping-origin authority, source/preview generations and optimistic row revision while holding the published canonical source through commit. Only proposed evidence is appended; no catalogue product, stock movement, review approval or event is written. Operating/hospital-purpose restrictions remain explicit and predecessor seals are checked before migration0087 extension. API and panel are unreleased. This is source review, not a declaration of deployed, professional or clinical acceptance.",
+        "rationale": "A retained catalogue-source proposal and its recovery/history belong to owner catalogue preparation, not an operating Staff duty or independent pharmacist approval. The registered read/write permissions intersect the existing scoped catalogue transaction and original preview actor. Forced tenant/outlet/actor RLS, parent foreign keys, immutable snapshots and audited reads prevent broader disclosure. Commands recheck current membership, permissions, exact outlet and mapping-origin authority, source/preview generations and optimistic row revision while holding the published canonical source through commit. Only proposed evidence is appended; no catalogue product, stock movement, review approval or event is written. Operating/hospital-purpose restrictions remain explicit and predecessor seals are checked before migration0087 extension. API and panel are unreleased. This is source review, not a declaration of deployed, professional or clinical acceptance. Source rechecked for dedicated proposal activation on 2026-12-07: the import router adds an exact-row candidate GET. Its handler admits the same original preview actor/outlet and commits a read audit before delegating to the existing bounded published-source search. Existing proposal/read authority remains unchanged; baseline original reads still enforce current permission and exact resource scope. Release availability grants no role or operational authority.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/pharmacy/catalogue_import_batches.go",
-            "sha256": "de00fd688cca975e3c8a78037765e670088aa50e5b5c7889507c1f59723817b0",
+            "sha256": "e446adbc484257690b0b711fb842ad920fd7eed9a3c485dde48baa151ac8c764",
             "symbol": "func catalogueImportRoutes("
           },
           {
@@ -10030,7 +10030,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/catalogue_import_selection_reads.go",
-            "sha256": "f6af7a16875a8c55aab08a2a40f16d6d6ec60e363d261e429cb529874b5e537e",
+            "sha256": "0e7045646d693102e0fcd01e745a3952fde9d92c21fbbd8c6a8d319fcdf8ddde",
             "symbol": "func catalogueSelectionParent("
           },
           {
@@ -10064,11 +10064,11 @@
         "registration_sha256": "16643d83cf7b2ef78a2a26fbca957d19cc9ecf94b996992d9323696b70b116fc",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified tenant, exact pharmacy/outlet, private upload batch, original preview/row and original preview actor. Current outlet read admission is required; a new proposal additionally requires the existing catalogue-write permission and exact outlet Editor grant.",
-        "rationale": "A retained catalogue-source proposal and its recovery/history belong to owner catalogue preparation, not an operating Staff duty or independent pharmacist approval. The registered read/write permissions intersect the existing scoped catalogue transaction and original preview actor. Forced tenant/outlet/actor RLS, parent foreign keys, immutable snapshots and audited reads prevent broader disclosure. Commands recheck current membership, permissions, exact outlet and mapping-origin authority, source/preview generations and optimistic row revision while holding the published canonical source through commit. Only proposed evidence is appended; no catalogue product, stock movement, review approval or event is written. Operating/hospital-purpose restrictions remain explicit and predecessor seals are checked before migration0087 extension. API and panel are unreleased. This is source review, not a declaration of deployed, professional or clinical acceptance.",
+        "rationale": "A retained catalogue-source proposal and its recovery/history belong to owner catalogue preparation, not an operating Staff duty or independent pharmacist approval. The registered read/write permissions intersect the existing scoped catalogue transaction and original preview actor. Forced tenant/outlet/actor RLS, parent foreign keys, immutable snapshots and audited reads prevent broader disclosure. Commands recheck current membership, permissions, exact outlet and mapping-origin authority, source/preview generations and optimistic row revision while holding the published canonical source through commit. Only proposed evidence is appended; no catalogue product, stock movement, review approval or event is written. Operating/hospital-purpose restrictions remain explicit and predecessor seals are checked before migration0087 extension. API and panel are unreleased. This is source review, not a declaration of deployed, professional or clinical acceptance. Source rechecked for dedicated proposal activation on 2026-12-07: the import router adds an exact-row candidate GET. Its handler admits the same original preview actor/outlet and commits a read audit before delegating to the existing bounded published-source search. Existing proposal/read authority remains unchanged; baseline original reads still enforce current permission and exact resource scope. Release availability grants no role or operational authority.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/pharmacy/catalogue_import_batches.go",
-            "sha256": "de00fd688cca975e3c8a78037765e670088aa50e5b5c7889507c1f59723817b0",
+            "sha256": "e446adbc484257690b0b711fb842ad920fd7eed9a3c485dde48baa151ac8c764",
             "symbol": "func catalogueImportRoutes("
           },
           {
@@ -10078,7 +10078,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/catalogue_import_selection_reads.go",
-            "sha256": "f6af7a16875a8c55aab08a2a40f16d6d6ec60e363d261e429cb529874b5e537e",
+            "sha256": "0e7045646d693102e0fcd01e745a3952fde9d92c21fbbd8c6a8d319fcdf8ddde",
             "symbol": "func catalogueSelectionParent("
           },
           {
@@ -13515,11 +13515,11 @@
         "registration_sha256": "8841c262d7f7cc9dcca19935fa704de449861c55d57fa52b1f3ed5c24c7ddeb2",
         "authority_kind": "governance_recovery",
         "resource_scope": "Verified tenant, exact pharmacy/outlet, private upload batch, original preview/row and original preview actor. Current outlet read admission is required; a new proposal additionally requires the existing catalogue-write permission and exact outlet Editor grant.",
-        "rationale": "A retained catalogue-source proposal and its recovery/history belong to owner catalogue preparation, not an operating Staff duty or independent pharmacist approval. The registered read/write permissions intersect the existing scoped catalogue transaction and original preview actor. Forced tenant/outlet/actor RLS, parent foreign keys, immutable snapshots and audited reads prevent broader disclosure. Commands recheck current membership, permissions, exact outlet and mapping-origin authority, source/preview generations and optimistic row revision while holding the published canonical source through commit. Only proposed evidence is appended; no catalogue product, stock movement, review approval or event is written. Operating/hospital-purpose restrictions remain explicit and predecessor seals are checked before migration0087 extension. API and panel are unreleased. This is source review, not a declaration of deployed, professional or clinical acceptance.",
+        "rationale": "A retained catalogue-source proposal and its recovery/history belong to owner catalogue preparation, not an operating Staff duty or independent pharmacist approval. The registered read/write permissions intersect the existing scoped catalogue transaction and original preview actor. Forced tenant/outlet/actor RLS, parent foreign keys, immutable snapshots and audited reads prevent broader disclosure. Commands recheck current membership, permissions, exact outlet and mapping-origin authority, source/preview generations and optimistic row revision while holding the published canonical source through commit. Only proposed evidence is appended; no catalogue product, stock movement, review approval or event is written. Operating/hospital-purpose restrictions remain explicit and predecessor seals are checked before migration0087 extension. API and panel are unreleased. This is source review, not a declaration of deployed, professional or clinical acceptance. Source rechecked for dedicated proposal activation on 2026-12-07: the import router adds an exact-row candidate GET. Its handler admits the same original preview actor/outlet and commits a read audit before delegating to the existing bounded published-source search. Existing proposal/read authority remains unchanged; baseline original reads still enforce current permission and exact resource scope. Release availability grants no role or operational authority.",
         "authority_sources": [
           {
             "path": "backend/internal/modules/pharmacy/catalogue_import_batches.go",
-            "sha256": "de00fd688cca975e3c8a78037765e670088aa50e5b5c7889507c1f59723817b0",
+            "sha256": "e446adbc484257690b0b711fb842ad920fd7eed9a3c485dde48baa151ac8c764",
             "symbol": "func catalogueImportRoutes("
           },
           {
@@ -13529,7 +13529,7 @@
           },
           {
             "path": "backend/internal/modules/pharmacy/catalogue_import_selection_reads.go",
-            "sha256": "f6af7a16875a8c55aab08a2a40f16d6d6ec60e363d261e429cb529874b5e537e",
+            "sha256": "0e7045646d693102e0fcd01e745a3952fde9d92c21fbbd8c6a8d319fcdf8ddde",
             "symbol": "func catalogueSelectionParent("
           },
           {

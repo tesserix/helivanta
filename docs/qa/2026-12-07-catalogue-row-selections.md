@@ -341,3 +341,35 @@ digests, with14/14 actual containers ready and zero restarts. See the
 [release evidence](../deployment/releases/2026-12-07-catalogue-proposals.md).
 Availability remains unreleased; no production proposal UI/API acceptance or
 complete Domain02 acceptance is inferred.
+
+## User-requested dedicated availability
+
+After the22912881 rollout, the user explicitly requested release of the proposal
+feature. The new capability/page exposes private preparation/proposals independently
+of the broad Catalogue and Stock locks, with current permissions/grants unchanged.
+It adds an exact original-row candidate read rather than rebinding the general
+catalogue search. Original selection GETs become baseline recovery continuations.
+The chart-owned definition still starts disabled; its actual Console enable and
+subsequent application acceptance remain pending until the new release is deployed.
+
+Red evidence: the new canonical eligibility test failed with an absent capability;
+the SDK still used the broad catalogue search; all three new workspace cases
+failed before the dedicated view existed. Hosted
+[47809868133](https://github.com/tesserix/helivanta/actions/runs/47809868133)
+on9424de59 reproduced missing row lookup (expected200, actual404); caches restored.
+Local corrected checks pass15 release-contract cases,36 selection/account cases,
+60 workspace cases,75 affected preparation/proposal component cases and58 navigation
+cases. The nav tests caught a duplicate catalogue icon; it now has its own proposal
+icon, and existing explicit navigation expectations include the new entry. A history
+fixture now models the dedicated flag, so it proves broad Catalogue is unnecessary.
+All behavioral assertions remain, including original concerns, account/cursor bounds,
+read-only controls, dark feature state and absence of product/stock queries.
+
+Shell/API no-emit and scoped lint passed before final hosted generation. The new
+route requires actual hosted contract artifacts before final generator/inventory
+parity. New Go checks exercise actual GrowthBook dependency evaluation without
+releasing broad Catalogue/Stock, and baseline original-read bindings. Current read
+revocation and audit-failure regressions now include candidate lookup. No local
+Go compilation, application, database, browser runtime or container validation ran.
+The production Console was reached through native browser fallback; the connector
+attachment error no longer blocks that audited operator step.

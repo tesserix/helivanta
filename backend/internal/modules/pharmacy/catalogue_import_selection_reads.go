@@ -61,6 +61,27 @@ func auditCatalogueSelectionRead(tx *gorm.DB, p authn.Principal, row uuid.UUID) 
 	return tx.Exec(`INSERT INTO audit_events(tenant_id,actor_subject,action,resource_type,resource_id)VALUES(?,?,'catalogue_import_selection_read','pharmacy_catalogue_import_preview_rows',?)`, p.TenantID, p.Subject, row).Error
 }
 
+func (h *catalogueImportHandlers) searchSelectionCandidates(c *gin.Context) {
+	p, outlet, ok := catalogueScope(c)
+	if !ok {
+		return
+	}
+	batch, preview, row, ok := catalogueSelectionIDs(c)
+	if !ok {
+		return
+	}
+	if err := h.transaction(c.Request.Context(), p, outlet, false, func(tx *gorm.DB) error {
+		if err := catalogueSelectionParent(tx, p, outlet, batch, preview, row); err != nil {
+			return err
+		}
+		return auditCatalogueSelectionRead(tx, p, row)
+	}); err != nil {
+		catalogueImportError(c, err)
+		return
+	}
+	h.catalogueHandlers.searchDrugCatalogue(c)
+}
+
 func catalogueSelectionReceipt(row catalogueSelectionRecord) (*CatalogueImportSelection, error) {
 	var receipt CatalogueImportSelection
 	if err := json.Unmarshal(row.Snapshot, &receipt); err != nil {

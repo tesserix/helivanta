@@ -43,11 +43,7 @@ export function CatalogueSourceUploadPanel({
         retry={release.refresh}
       />
     );
-  if (
-    !release.available("pharmacy_catalogue") ||
-    !release.available(capabilityForPanel("pharmacy.catalogue_source_upload"))
-  )
-    return null;
+  if (!release.available(capabilityForPanel("pharmacy.catalogue_source_upload"))) return null;
   return (
     <SourceUpload
       key={JSON.stringify([

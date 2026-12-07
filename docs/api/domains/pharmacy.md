@@ -3100,3 +3100,32 @@ while target-authorized recovery still returns the immutable accepted receipt
 without refreshing origin labels or bindings. Hosted cross-outlet owner/SDK validation passed in run 47759688789 on
 77328590; browser acceptance remains pending. These references do
 not authorize medicine matching, qualified review, sign-off or row effects.
+
+## Catalogue proposals availability
+
+The dedicated `/pharmacy/catalogue-proposals` workspace composes private source
+preparation, retained previews and proposed row selections under
+`pharmacy_catalogue_proposals`, dependent on `pharmacy_setup`. Existing catalogue
+read/write permissions and exact current outlet grants remain required; proposed
+rows additionally belong to their original preview actor. The general Catalogue,
+product adoption, classification approval and Stock bindings are unchanged.
+
+GET `…/catalogue/imports/:batch/previews/:preview/rows/:row/candidates` admits that
+exact private row and commits a read audit before using Drug Master's existing
+bounded published-pack search. The existing canonical q/form/strength/matching
+query contract and20-result/truncation behavior apply; unavailable data remains
+explicit. The proposal SDK uses this row-scoped route through Global API with
+expected-account headers. New search, uploads, mapping/preview commands and
+selection PUTs need the proposal feature. Original selection GET/head/history are
+baseline continuations retaining current tenant/outlet/actor authorization, audit
+and immutable evidence, including after source withdrawal or feature disablement.
+
+The page and all preparation panels follow the same canonical availability; off,
+loading, transition or unavailable release state withholds their controls/queries.
+Retained browser recovery references are not cleared when the page closes. A
+current reader has no upload/write controls. Stock and catalogue effect writers
+are not called by this workspace; a retained selection remains `proposed` only.
+See the [row contract](../../superpowers/specs/2026-12-07-catalogue-row-selections.md)
+and [operator enable procedure](../../runbooks/feature-flags.md#catalogue-proposals).
+Licensed source rights, qualified review and complete importer acceptance remain
+independent requirements.

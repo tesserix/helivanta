@@ -78,11 +78,7 @@ export function CataloguePreviewMapper(props: Props) {
         retry={release.refresh}
       />
     );
-  if (
-    !release.available("pharmacy_catalogue") ||
-    !release.available(capabilityForPanel("pharmacy.catalogue_preview_mapper"))
-  )
-    return null;
+  if (!release.available(capabilityForPanel("pharmacy.catalogue_preview_mapper"))) return null;
   if (!ready) return <p role="status">Checking original preview recovery…</p>;
   const { source, description, scope } = props;
   if (

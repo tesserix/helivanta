@@ -50,6 +50,8 @@ func TestCatalogueImportSelectionThroughGlobalAPIRecoversOriginalAndPaginatesPri
 	require.NoError(t, json.Unmarshal([]byte(call("GET", candidates, "editor", "", 200)), &search))
 	require.Len(t, search.Data, 1)
 	require.Contains(t, string(search.Data[0]), sc.product.VersionID.String())
+	call("GET", candidates+"&q=Other", "editor", "", 400)
+	call("GET", candidates, "editor", "", 409, http.Header{"X-Helivanta-Expected-Subject": {"user-other"}})
 	for _, actor := range []string{"reader", "sibling", "foreign"} {
 		call("GET", candidates, actor, "", 404)
 	}

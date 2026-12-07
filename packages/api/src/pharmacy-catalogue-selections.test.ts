@@ -129,9 +129,7 @@ it("searches bounded canonical published packs under the expected account withou
   vi.mocked(apiFetch).mockResolvedValue(result);
   expect(await searchPharmacyCatalogueSelectionCandidates(scope, " TEST item ")).toEqual(result);
   const [path, options] = vi.mocked(apiFetch).mock.calls[0]!;
-  expect(path).toBe(
-    `${root.replace(/\/selections$/, "")}/candidates?q=TEST+item`,
-  );
+  expect(path).toBe(`${root.replace(/\/selections$/, "")}/candidates?q=TEST+item`);
   expect(options?.method).toBeUndefined();
   expect(options?.cache).toBe("no-store");
   expect(new Headers(options?.headers).get("X-Helivanta-Expected-Subject")).toBe(scope.subject);

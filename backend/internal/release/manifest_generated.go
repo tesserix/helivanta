@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-const PolicyVersion = "2026-11-25.pharmacy-retail-pilot.v1"
+const PolicyVersion = "2026-12-07.pharmacy-catalogue-proposals.v1"
 
 var definitions = []Definition{{Key: "onboarding", Eligible: true, PilotEligible: false, Dependencies: []string{}},
 	{Key: "team_accounts", Eligible: true, PilotEligible: false, Dependencies: []string{}},
@@ -34,7 +34,8 @@ var definitions = []Definition{{Key: "onboarding", Eligible: true, PilotEligible
 	{Key: "unreleased", Eligible: false, PilotEligible: false, Dependencies: []string{}},
 	{Key: "pharmacy_stocktake", Eligible: true, PilotEligible: false, Dependencies: []string{"pharmacy_setup"}},
 	{Key: "pharmacy_low_stock", Eligible: true, PilotEligible: false, Dependencies: []string{"pharmacy_setup"}},
-	{Key: "pharmacy_ward_indents", Eligible: false, PilotEligible: false, Dependencies: []string{"pharmacy_counter"}}}
+	{Key: "pharmacy_ward_indents", Eligible: false, PilotEligible: false, Dependencies: []string{"pharmacy_counter"}},
+	{Key: "pharmacy_catalogue_proposals", Eligible: true, PilotEligible: false, Dependencies: []string{"pharmacy_setup"}}}
 var routeCapabilities = map[string]string{"POST /v1/workforce/hospitals/:hospital/staff/:id/mfa-recoveries/:command/cancel": "baseline",
 	"POST /v1/workforce/pharmacies/:pharmacy/staff/:id/mfa-recoveries/:command/cancel": "baseline",
 	"POST /v1/workforce/suppliers/:supplier/staff/:id/mfa-recoveries/:command/cancel":  "baseline",
@@ -1348,25 +1349,26 @@ var routeCapabilities = map[string]string{"POST /v1/workforce/hospitals/:hospita
 	"POST /v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/cancellation":                                                    "staff_login_invitations",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/operating-readiness":                                                                      "pharmacy_setup",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/reorder-products/:id/consumption":                                               "pharmacy_reports",
-	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch":                                                                 "unreleased",
+	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch":                                                                 "pharmacy_catalogue_proposals",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports":                                                                        "baseline",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch":                                                                 "baseline",
-	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source":                                                          "unreleased",
-	"POST /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source/retry/:attempt":                                          "unreleased",
-	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview":                                               "unreleased",
+	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source":                                                          "pharmacy_catalogue_proposals",
+	"POST /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source/retry/:attempt":                                          "pharmacy_catalogue_proposals",
+	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview":                                               "pharmacy_catalogue_proposals",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview":                                               "baseline",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows":                                          "baseline",
-	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/latest":                   "unreleased",
-	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/:command":                 "unreleased",
-	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections":                          "unreleased",
-	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/:command":                 "unreleased",
-	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source/columns":                                                  "unreleased",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/latest":                   "baseline",
+	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/:command":                 "pharmacy_catalogue_proposals",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections":                          "baseline",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/:command":                 "baseline",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source/columns":                                                  "pharmacy_catalogue_proposals",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/latest":                                                 "baseline",
-	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/revisions/:command":                                    "unreleased",
-	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/latest":                                                "unreleased",
-	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings":                                                                "unreleased",
-	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/revisions":                                             "unreleased",
-	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/revisions/:command":                                    "unreleased"}
+	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/revisions/:command":                                    "pharmacy_catalogue_proposals",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/latest":                                                "pharmacy_catalogue_proposals",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings":                                                                "pharmacy_catalogue_proposals",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/revisions":                                             "pharmacy_catalogue_proposals",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/revisions/:command":                                    "pharmacy_catalogue_proposals",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/candidates":                          "pharmacy_catalogue_proposals"}
 var internalRouteCapabilities = map[string]string{"POST /v1/supply/internal/trading-source/check": "baseline",
 	"POST /v1/supply/internal/relationship/check": "baseline",
 	"POST /internal/v1/mediconnect/current-claim": "baseline",

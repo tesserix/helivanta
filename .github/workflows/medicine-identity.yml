@@ -27,6 +27,8 @@ on:
       - "apps/shell/components/pharmacy/catalogue-source-columns*"
       - "apps/shell/components/pharmacy/catalogue-preview*"
       - "apps/shell/components/pharmacy/catalogue-row-selection*"
+      - "apps/shell/components/pharmacy/catalogue-proposals*"
+      - "apps/shell/app/(workspace)/pharmacy/catalogue-proposals/**"
       - "apps/shell/components/pharmacy/use-catalogue-selection-command*"
       - "apps/shell/components/pharmacy/catalogue-mapping-*"
       - "apps/shell/components/pharmacy/use-catalogue-mapping-*"
@@ -42,6 +44,7 @@ on:
       - "contracts/pharmacy.json"
       - "contracts/catalogue-import-fields.json"
       - "contracts/catalogue-import-selections.json"
+      - "contracts/release-capabilities.json"
       - "scripts/generate-catalogue-import-selections.mjs"
       - "packages/api/src/catalogue-import-selection-contract.ts"
       - "packages/api/src/pharmacy-catalogue-selections*"
@@ -359,6 +362,9 @@ jobs:
       - name: Real private selection owner and audited empty head
         working-directory: backend
         run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueImportSelection'
+      - name: Actual proposal release dependency and recovery boundaries
+        working-directory: backend
+        run: go test -race -count=1 ./internal/release
       - name: Preserve existing pharmacy operating and hospital seals
         working-directory: backend
         run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^Test(StocktakeHospitalAuthorityIntegrityRejectsDrift|ReorderScopeReplayConcurrencyAndHistory)$'
@@ -404,7 +410,7 @@ jobs:
       - name: Canonical source composition and private row recovery
         run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-catalogue src/account-scoped-request.test.ts
       - name: Opaque browser proposal recovery and adjacent preview controls
-        run: pnpm --dir apps/shell exec vitest run components/pharmacy/use-catalogue-selection-command.test.tsx components/pharmacy/use-catalogue-preview-command.test.tsx components/pharmacy/catalogue-preview-reader.test.tsx components/pharmacy/catalogue-row-selection.test.tsx
+        run: pnpm --dir apps/shell exec vitest run components/pharmacy/use-catalogue-selection-command.test.tsx components/pharmacy/use-catalogue-preview-command.test.tsx components/pharmacy/catalogue-preview-reader.test.tsx components/pharmacy/catalogue-row-selection.test.tsx components/pharmacy/catalogue-source-history.test.tsx components/pharmacy/catalogue-source-upload.test.tsx components/pharmacy/catalogue-source-columns.test.tsx components/pharmacy/catalogue-preview-mapper.test.tsx components/pharmacy/catalogue-mapping-library.test.tsx components/pharmacy/catalogue-mapping-revision.test.tsx components/pharmacy/pharmacy-workspace.test.tsx
       - name: Generated selection source and SDK static checks
         run: |
           node scripts/generate-catalogue-import-selections.mjs --check

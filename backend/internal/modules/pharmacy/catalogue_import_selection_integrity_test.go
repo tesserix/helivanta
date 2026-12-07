@@ -70,7 +70,7 @@ func TestCatalogueImportSelectionAuditFailureRefusesDisclosureAndRollsBack(t *te
 	first := do(s.r, "PUT", root+"/"+command, "editor", input)
 	require.Equal(t, 201, first.Code, first.Body.String())
 	require.NoError(t, s.db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_selection_audit_failure", SQL: `CREATE FUNCTION test_selection_audit_failure()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF NEW.resource_type='pharmacy_catalogue_import_selections' OR NEW.action='catalogue_import_selection_read' THEN RAISE EXCEPTION 'TEST private selection audit failure';END IF;RETURN NEW;END $$;CREATE TRIGGER test_selection_audit_failure BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION test_selection_audit_failure();`}}))
-	for _, path := range []string{root + "/" + command, root + "/latest", root + "?limit=1"} {
+	for _, path := range []string{root + "/" + command, root + "/latest", root + "?limit=1", strings.TrimSuffix(root, "/selections") + "/candidates?q=Test"} {
 		got := do(s.r, "GET", path, "editor", "")
 		require.Equal(t, 503, got.Code, got.Body.String())
 		require.NotContains(t, got.Body.String(), sc.product.BrandName)
@@ -182,7 +182,7 @@ func TestCatalogueImportSelectionReadRecoverySurvivesEditorLossAndStopsAtReadRev
 	recovered := do(s.r, "GET", path, "editor", "")
 	require.Equal(t, 200, recovered.Code, recovered.Body.String())
 	require.JSONEq(t, created.Body.String(), recovered.Body.String())
-	for _, route := range []string{path, sc.root + "/latest", sc.root + "?limit=2"} {
+	for _, route := range []string{path, sc.root + "/latest", sc.root + "?limit=2", strings.TrimSuffix(sc.root, "/selections") + "/candidates?q=Test"} {
 		got := do(s.r, "GET", route, "editor", "")
 		require.Equal(t, 200, got.Code, got.Body.String())
 	}
@@ -192,7 +192,7 @@ func TestCatalogueImportSelectionReadRecoverySurvivesEditorLossAndStopsAtReadRev
 	}
 	revoked := do(s.r, "DELETE", "/v1/pharmacy/pharmacies/"+pharmaOrganization+"/outlets/"+pharmaOutlet+"/access/user-editor", "editor", "")
 	require.Equal(t, 200, revoked.Code, revoked.Body.String())
-	for _, route := range []string{path, sc.root + "/latest", sc.root + "?limit=2"} {
+	for _, route := range []string{path, sc.root + "/latest", sc.root + "?limit=2", strings.TrimSuffix(sc.root, "/selections") + "/candidates?q=Test"} {
 		got := do(s.r, "GET", route, "editor", "")
 		require.Equal(t, 404, got.Code, got.Body.String())
 		require.NotContains(t, got.Body.String(), sc.product.BrandName)

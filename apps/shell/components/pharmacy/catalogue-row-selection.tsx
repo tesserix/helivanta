@@ -69,11 +69,7 @@ export function CatalogueRowSelection(props: Props) {
         retry={release.refresh}
       />
     );
-  if (
-    !release.available("pharmacy_catalogue") ||
-    !release.available(capabilityForPanel("pharmacy.catalogue_row_selection"))
-  )
-    return null;
+  if (!release.available(capabilityForPanel("pharmacy.catalogue_row_selection"))) return null;
   return (
     <RowSelection
       key={JSON.stringify([props.scope, props.preview])}

@@ -58,11 +58,7 @@ export function CatalogueSourceHistoryPanel({
         />
       </Panel>
     );
-  if (
-    !release.available("pharmacy_catalogue") ||
-    !release.available(capabilityForPanel("pharmacy.catalogue_import_history"))
-  )
-    return null;
+  if (!release.available(capabilityForPanel("pharmacy.catalogue_import_history"))) return null;
   return (
     <SourceHistory
       key={JSON.stringify([

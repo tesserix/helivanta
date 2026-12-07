@@ -49,11 +49,7 @@ export function CatalogueSourceColumns({
         retry={release.refresh}
       />
     );
-  if (
-    !release.available("pharmacy_catalogue") ||
-    !release.available(capabilityForPanel("pharmacy.catalogue_source_columns"))
-  )
-    return null;
+  if (!release.available(capabilityForPanel("pharmacy.catalogue_source_columns"))) return null;
   if (source.source_status !== "available" || source.sheet_names == null)
     return <p role="status">This source is not ready for inspection. Refresh import history.</p>;
   return (

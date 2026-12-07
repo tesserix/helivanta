@@ -32,6 +32,7 @@ import {
 } from "@helivanta/ui";
 import { SourceFulfilment } from "../suppliers/source-fulfilment";
 import { CataloguePanel } from "./catalogue-panel";
+import { CatalogueProposalsPanel } from "./catalogue-proposals-panel";
 import { OverviewTiles, WaitingTile } from "./overview-tiles";
 import { AccountsPanel } from "./accounts-panel";
 import { StockPanel } from "./stock-panel";
@@ -75,6 +76,7 @@ type PharmacyView =
   | "receiving"
   | "safety"
   | "catalogue"
+  | "catalogue-proposals"
   | "accounts"
   | "setup";
 const DESCRIPTIONS: Record<PharmacyView, string> = {
@@ -99,6 +101,8 @@ const DESCRIPTIONS: Record<PharmacyView, string> = {
   receiving: "Register manufacturer lots, receive them into quarantine and record movements.",
   safety: "Batches nearing expiry or under a safety concern, and their release decisions.",
   catalogue: "Product identities and their history for this pharmacy.",
+  "catalogue-proposals":
+    "Private source preparation and proposed medicine identities for this outlet.",
   accounts: "Supplier bills, payments, adjustments and outstanding balances.",
   setup: "Pharmacies, outlets, hospital links and who can work at each outlet.",
 };
@@ -579,6 +583,16 @@ function OutletPharmacy({
           timeZone={outlet.timezone}
           defaultCurrency={countryProfile(outlet.country_code)?.currency ?? ""}
           writable={access.data?.level === "editor"}
+        />
+      ) : view === "catalogue-proposals" ? (
+        <CatalogueProposalsPanel
+          scope={{ ...scope, subject }}
+          timeZone={outlet.timezone}
+          writable={
+            access.data?.level === "editor" &&
+            can("pharmacy.catalogue.read") &&
+            can("pharmacy.catalogue.write")
+          }
         />
       ) : view === "catalogue" ? (
         <CataloguePanel

@@ -63,7 +63,7 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 			}
 			flags, err := json.Marshal(map[string]any{"features": features})
 			require.NoError(t, err)
-			normal, err := release.New(release.Config{APIHost: "https://normal-release.invalid", ClientKey: "synthetic-browser", HTTPClient: &http.Client{Transport: identityBoundaryFlags(flags)}})
+			normal, err := release.New(release.Config{URL: "https://normal-release.invalid", ClientKey: "synthetic-browser", Client: &http.Client{Transport: identityBoundaryFlags(flags)}})
 			require.NoError(t, err)
 			require.NoError(t, normal.Refresh(t.Context()))
 			go normal.Run(t.Context())
@@ -90,7 +90,7 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 			})
 			owner.GET("/v1/workspace/release-capabilities", authn.Middleware(authn.NewSessionVerifier(verifier), revocationState{}), func(c *gin.Context) { activePolicy.Load().Capabilities(c) })
 			owner.POST("/v1/_fixture/normal-policy", authn.Middleware(authn.NewSessionVerifier(verifier), revocationState{}), func(c *gin.Context) {
-				principal, ok := authn.Get(c)
+				principal, ok := authn.PrincipalFrom(c)
 				if !ok || principal.Subject != "user-owner" || principal.TenantID != testutil.TenantA {
 					c.AbortWithStatus(404)
 					return

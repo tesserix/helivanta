@@ -28,14 +28,14 @@ Node/Vitest/jsdom and no-emit validation only, without local applications,
 containers or Go builds/tests:
 
 - API scoped Vitest: receiving directory, stocktake directory, receiving owner SDK,
-  operating assignments and release capabilities: 60 passing tests.
+  and release capabilities: 60 passing tests.
 - Shell scoped Vitest: receiving directory/shortcut, stocktake directory/shortcut,
   receiving duty and dashboard release/navigation: 48 passing tests before the
   additional panel-lock case; new directory/shortcut cases now 10 passing tests.
 - `pnpm --filter @helivanta/api type-check` and shell `type-check` passed before the
   explicit panel-gate addition; repeat for the final candidate in hosted CI.
 - Scoped ESLint, Prettier, `git diff --check`, operating-assignment generator check,
-  and release manifest tests (three cases) passed at their recorded stage.
+  and release manifest tests (14 cases) passed at their recorded stage.
 - The release generator correctly refused verification while the registered API
   inventory lacked the new route. Regenerate through hosted `contractdocs`,
   retrieve the artifact and commit the resulting inventory before claiming the
@@ -79,3 +79,33 @@ The owner current-duty/receiving-effects/hospital regression tests and the web
 job are still running at this checkpoint. The main push is authorized while
 checks remain pending; it is not passing evidence or a production rollout.
 Final shell no-emit typecheck and scoped ESLint also passed after panel gating.
+
+## Hosted web/static GREEN
+
+The `receiving-worker-web` job of run 47771305576 on 7919b3a8 passed. Actual
+completed logs were inspected and saved to
+`/private/tmp/receiving-directory-web-7919b3a8-green.log`: 60 SDK tests/four files,
+49 UI tests/seven files, both API/shell no-emit typechecks, scoped ESLint,
+operating-assignment and release generator checks, and 14 canonical release
+manifest tests. The Node pnpm cache restored successfully; Go caching was disabled
+in this web job. No cache defect is inferred. The actual owner/race job is still
+pending, so these results do not establish current-duty runtime acceptance.
+
+Main advanced normally from 3414d5bb to 3308b070 under the user's direct-main
+fast-track authorization while required checks were pending. Repository
+visibility remains PUBLIC. Image run 47771751707 and main CI 47771751714 were
+triggered. No production release or flag activation followed from that push.
+
+## Owner regression assertion correction
+
+Run 47771305576 passed the new two-outlet/current-Staff/graph/revocation and exact
+account/bounded-query cases, including exact-duty disclosure audits and zero
+stock effects, plus the hospital picker and all existing stocktake current-duty
+regressions. The remaining new case passed audit-failure withholding and returned
+the correct HTTP 401 on credential revocation, then failed because the assertion
+expected `session_changed` instead of the established `credentials_revoked`.
+Correct only that expected code; retain the 401 and private-response checks.
+No authorization behavior changes. Completed logs:
+`/private/tmp/receiving-directory-owner-7919b3a8-failed.log`.
+The job's later hospital IAM, receiving-effects and architecture steps were
+skipped after this failure; do not promote those to passing.

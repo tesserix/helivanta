@@ -109,7 +109,8 @@ application and independently authorized same-pharmacy cross-outlet reuse.
 Hosted owner run 47759688789 on 77328590 and selector run 47761208472 on e39b83a1
 passed. The new revision/retirement editor changes name/state/format and ordered
 bindings with a fresh reason, rereads current heads and preserves uncertain
-commands; local affected validation passes, hosted editor validation is pending.
+commands. Hosted editor run 47762827688 on 0cf4fc96 passed 177 UI and 174 SDK/static
+checks; this remains distinct from native importer acceptance.
 See the exact evidence in `docs/qa/2026-12-07-catalogue-import-preview.md`.
 This does not complete matching/proposals, qualified review/sign-off, per-row
 commit/reconciliation, licensed-source acceptance or the full Domain 02 journey.

@@ -162,5 +162,5 @@ func TestReceivingWorkerWithholdsNamesWhenAuditFailsOrCredentialsEnd(t *testing.
 	require.NoError(t, f.db.WithSystem(f.ctx, func(tx *gorm.DB) error {
 		return iam.NewRevocationChecker(f.db).RevokeTx(tx, "user-receiver", time.Now().UTC().Truncate(time.Microsecond), "sign_out", "user-receiver")
 	}))
-	require.Contains(t, f.call("GET", receivingDirectory, "receiver", nil, 401), "session_changed")
+	require.Contains(t, f.call("GET", receivingDirectory, "receiver", nil, 401), "credentials_revoked")
 }

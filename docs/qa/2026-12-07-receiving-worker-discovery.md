@@ -109,3 +109,37 @@ No authorization behavior changes. Completed logs:
 `/private/tmp/receiving-directory-owner-7919b3a8-failed.log`.
 The job's later hospital IAM, receiving-effects and architecture steps were
 skipped after this failure; do not promote those to passing.
+
+## Current Staff source-review inventory
+
+Monitoring main CI 47766462521 on 3414d5bb found the web job stopped at the Staff
+source inventory, after all 15 inventory regression tests passed. Its existing
+review pinned backend/go.mod before the new identity-owner version. The current
+receiving slice additionally changes the directory registration helper in IAM.
+This is source-review drift, not a cache or runtime authorization failure.
+
+Re-established exact reviewed file bases by SHA-256 against Git history:
+
+- IAM operating_duties.go at 6581f6d6: only the directory registration-call rename.
+  Administrative transaction and employer-access bodies are unchanged.
+- backend/go.mod at dd264c3d: only the owner replacement pin 5d42f58382dc →
+  e6819635b2c3. Complete owner diff has five files: tagged local Staff wiring,
+  bounded account-denial logging, proof-progress retry wakeups and their tests.
+  Native MFA/recovery/provider authority packages are byte-identical. Keep the
+  nine reviewed MFA classifications and their remaining obligations.
+- Pharmacy module.go at 7ac401cd: only mapping-schema embed and migration 0086
+  registration. Purchase-tax routes/export authority are unchanged; this review
+  grants no migration approval or legal acceptance.
+
+Re-reviewed the 23 affected source-review rows and classified the receiving and
+stocktake current-duty directories explicitly. Pinned source paths cover scan/
+filtering, exact-duty consumption, current Staff/link/source basis, canonical
+permissions and guarded private employer/outlet names. Existing classifications
+and remaining runtime obligations are retained, not mass-promoted.
+
+Regenerated `staff-operational-access-inventory.json` from its reviewed input;
+`--check` now passes: 1,405 registered surfaces, 1,239 still unclassified. No runtime
+acceptance is asserted. All 15 ledger regression tests pass. The focused web job
+now includes that existing regression suite and drift check, so future pin or
+source changes cannot hide behind narrower SDK/UI checks. No inventory checker,
+authorization rule or classification gate is relaxed.

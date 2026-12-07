@@ -383,3 +383,5 @@ jobs:
           node scripts/generate-operating-assignments.mjs --check
           node scripts/generate-release-capabilities.mjs --check
           node --test scripts/release-capabilities.test.mjs
+          node --test scripts/staff-operational-access-inventory.test.mjs
+          node scripts/staff-operational-access-inventory.mjs --check

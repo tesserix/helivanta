@@ -11,10 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
-	pharmacy "github.com/tesserix/helivanta/internal/modules/pharmacy" //nolint:depguard // own processing owner under test
+	pharmacy "github.com/tesserix/helivanta/internal/modules/pharmacy"                  //nolint:depguard // own processing owner under test
+	pharmacycontract "github.com/tesserix/helivanta/internal/modules/pharmacy/contract" //nolint:depguard // own data-only contract
 	"github.com/tesserix/helivanta/internal/testutil"
 	"github.com/tesserix/helivanta/pkg/attachments"
-	pharmacycontract "github.com/tesserix/helivanta/pkg/pharmacy"
 )
 
 func catalogueProcessingFixture(t *testing.T, csv string) (catalogueSourceScenario, string) {

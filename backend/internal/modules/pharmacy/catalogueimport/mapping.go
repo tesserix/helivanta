@@ -77,15 +77,6 @@ func MapSource(source Source, bindings []ColumnBinding) (MappedSource, error) {
 	return result, nil
 }
 
-func mappingField(field string) bool {
-	switch field {
-	case "local_code", "item_class", "brand_name", "generic_name", "dosage_form", "strength", "pack_size", "unit_of_issue", "gtin", "declared_schedule", "hsn_code", "gst_rate_bp", "purchase_price_minor", "mrp_minor", "selling_price_minor", "reorder_level", "is_preferred", "is_stocked", "discount_rule":
-		return true
-	default:
-		return false
-	}
-}
-
 func validMappingSource(source Source) bool {
 	digest, err := hex.DecodeString(source.SHA256)
 	if err != nil || len(digest) != sha256.Size || source.SHA256 != strings.ToLower(source.SHA256) || source.IgnoredBlankRows < 0 || source.IgnoredBlankRows > maxRows || len(source.Rows) > maxRows-source.IgnoredBlankRows {

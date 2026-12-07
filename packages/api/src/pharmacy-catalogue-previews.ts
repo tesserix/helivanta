@@ -8,6 +8,7 @@ import {
   pharmacyCatalogueImportPreviewRowSchema,
 } from "./pharmacy-contract";
 import type { Page } from "./paged";
+import { pharmacyCatalogueImportFieldSchema } from "./pharmacy-catalogue-import-fields-contract";
 
 export type PharmacyCataloguePreviewScope = PharmacyScope & AccountRequestScope;
 export type PharmacyCataloguePreviewInput = z.infer<
@@ -62,6 +63,13 @@ export async function recordPharmacyCataloguePreview(
 ): Promise<PharmacyCataloguePreview> {
   const path = root(scope, batch, preview);
   const body = pharmacyCatalogueImportPreviewInputSchema.parse(input);
+  if (
+    body.columns.some(
+      (binding) => !pharmacyCatalogueImportFieldSchema.safeParse(binding.field).success,
+    )
+  ) {
+    throw new Error("Choose a supported catalogue import field before staging.");
+  }
   const receipt = checked(
     scope,
     batch,

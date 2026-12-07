@@ -2908,3 +2908,15 @@ are not exported, logged or retained in browser storage. This panel remains
 `unreleased` inside the existing account/read-authorized Catalogue workspace.
 No mapping, medicine review, profile persistence or stock command is enabled.
 Hosted and actual-browser validation of this reader remain separate acceptance.
+
+### Canonical mapping targets
+
+The existing19 MapSource target fields and their selectable labels now originate
+in `contracts/catalogue-import-fields.json`. Its generator supplies the owner
+recognizer and typed SDK choices, including explicit minor currency units and
+GST basis points. All previously accepted/rejected target names retain the same
+server behavior. SDK staging rejects an unsupported target before any request,
+with safe correction prose and no automatic recovery/write. This does not change
+the wire model or reinterpret historical receipts, and it does not validate raw
+mapped monetary, tax, schedule or medicine values. Qualified review and eventual
+owner writes remain separate, unfinished acceptance.

@@ -366,3 +366,5 @@ export * from "./use-workspace-context";
 export * from "./pharmacy-templates";
 export * from "./pharmacy-catalogue-previews";
 export * from "./pharmacy-catalogue-sources";
+
+export * from "./pharmacy-catalogue-import-fields-contract";

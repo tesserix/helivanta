@@ -181,3 +181,11 @@ it("aborts late latest-preview data across an account switch", async () => {
   finish({ batch_id: batch, outlet_id: scope.outletId, preview: receipt });
   await expect(pending).rejects.toMatchObject({ name: "AbortError" });
 });
+it("rejects unpublished mapping targets before sending the staging command", async () => {
+  const columns = [{ header: "Code", field: "PRIVATE unsupported-target" }];
+  vi.mocked(apiFetch).mockResolvedValue({ ...receipt, columns });
+  await expect(
+    recordPharmacyCataloguePreview(scope, batch, preview, { ...input, columns }),
+  ).rejects.toThrow("Choose a supported catalogue import field before staging.");
+  expect(apiFetch).not.toHaveBeenCalled();
+});

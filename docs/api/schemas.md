@@ -267,3 +267,21 @@ contracts are canonical in `contracts/pharmacy-verification.json`. Run
 Go, Zod and the generated SQL policy-input predicate. The maximum draft interval
 is a representation bound, not a clinical policy. See the
 [unreleased preparation contract](pharmacy-verification-policies.md).
+
+### Catalogue import mapping vocabulary
+
+`contracts/catalogue-import-fields.json` is PharmaConnect's canonical set of
+supported source-to-field targets and UI labels. Run
+`node scripts/generate-catalogue-import-fields.mjs` and `--check`. It emits the
+private `catalogueimport/fields_generated.go` recognizer and SDK
+`pharmacy-catalogue-import-fields-contract.ts` choices/schema. The initial19
+values exactly preserve the former owner switch; labels disclose minor currency
+units and GST basis points without converting or validating imported values.
+
+The SDK's staging command preflights targets against this vocabulary before
+network I/O. Existing wire inputs/retained receipts still use their published
+string field representation; historical reads are not reinterpreted or rejected
+against today's choice list. Vocabulary changes need owner/consumer review;
+this is a repository contract, not an operator-defined medicine or tax policy.
+API typecheck and the focused medicine SDK job verify generation. The input
+target runs parser/race/fuzz acceptance alongside vocabulary/SDK checks.

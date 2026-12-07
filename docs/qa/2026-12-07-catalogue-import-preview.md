@@ -546,3 +546,33 @@ tests and lint. No local app/build/browser, Go compilation/tests, database or
 container runtime ran. Hosted validation on this new commit and actual browser
 acceptance remain unexecuted; mapping/profile/matching/review/row effects remain
 unfinished. Native run47735155638 is still confirmed in runtime startup.
+
+Focused UI run47736219469 on c36792ad passed108 UI tests,107 SDK tests and all
+static/release parity checks for the retained-preview reader.
+
+## Shared mapping vocabulary before the staging UI
+
+Hosted baseline47736518415 on c36792ad passes the parser/attachments race suite,
+wide-record allocation measurement and CSV framing fuzz target before refactoring
+the owner recognizer. Inspected its actual MapSource callers (staging and their
+adverse fixtures), then verified the new canonical values equal the exact old
+switch's19 ordered strings before removing that handwritten function. Its
+replacement is the same generated private switch, with no new runtime import or
+server decision. The dictionary also produces selectable labels and a typed SDK
+schema. Malformed/ambiguous metadata cannot generate either consumer; the first
+unit attempt failed on the missing generator module, then both metadata tests
+passed. No codegen framework or dependency was added.
+
+A staging-client regression first resolved an unsupported-field receipt rather
+than rejecting it. Added preflight against the generated schema before network
+I/O; the same assertion now rejects with safe correction prose and sends no
+request. This changes only client-side early refusal of targets the owner already
+refuses; historical receipt schemas remain unchanged. All108 selected SDK tests,
+API no-emit typecheck/canonical parity, scoped lint, formatting, Go formatting and
+diff checks pass. The SDK/input focused workflow now checks both consumers and
+runs the metadata tests, with repository Go selected for deterministic formatting.
+Only Node/Vitest/type/format tools ran locally: no Go compilation/test/build,
+application, database, browser or container runtime. Hosted post-refactor parser
+acceptance remains pending. This is shared vocabulary for the unfinished mapping
+and staging workflow, not completed medicine review, reusable profiles or row
+commits. Native run47735155638 has completed startup and is in reviewer journeys.

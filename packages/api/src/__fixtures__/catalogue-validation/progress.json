@@ -1,0 +1,21 @@
+{
+  "validation_id": "01a25142-ac16-7f1a-8420-b4220d27d711",
+  "preview_id": "01a25142-ab6d-712f-ab12-6cb4ca4383df",
+  "batch_id": "01a25142-aa89-79be-a224-ba2ba81ecc35",
+  "outlet_id": "0199e000-0000-7000-8000-000000000001",
+  "row_count": 101,
+  "ignored_blank_rows": 0,
+  "processed_row_count": 101,
+  "matched_row_count": 100,
+  "review_row_count": 0,
+  "rejected_row_count": 1,
+  "processing_complete": true,
+  "state": "review_required",
+  "source_snapshot": {
+    "published_releases": 1,
+    "last_sequence": 1,
+    "effective_date": "2026-12-07",
+    "sha256": "3ca73d94e0a2d3bf01d40652b58b01a60911f4c8bb87a66a83667a3eddb5463e"
+  },
+  "validator_version": "catalogue-identity-v1"
+}

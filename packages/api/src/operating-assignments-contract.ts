@@ -150,7 +150,7 @@ export const OperatingLocationChoiceContract = z
   .strict();
 export type OperatingLocationChoice = z.infer<typeof OperatingLocationChoiceContract>;
 
-export const StocktakeDutyLocationChoiceContract = z
+export const OperatingDutyLocationChoiceContract = z
   .object({
     owner_tenant_id: identifier,
     duty_id: identifier,
@@ -199,8 +199,10 @@ export const StocktakeDutyLocationChoiceContract = z
     expires_at: z.string().datetime({ offset: true }),
   })
   .strict();
-export type StocktakeDutyLocationChoice = z.infer<typeof StocktakeDutyLocationChoiceContract>;
+export type OperatingDutyLocationChoice = z.infer<typeof OperatingDutyLocationChoiceContract>;
 
+export const StocktakeDutyLocationChoiceContract = OperatingDutyLocationChoiceContract;
+export type StocktakeDutyLocationChoice = OperatingDutyLocationChoice;
 export const operatingDutyTemplates: readonly OperatingDutyTemplate[] = [
   {
     key: "supply.inventory_receiver.v1",

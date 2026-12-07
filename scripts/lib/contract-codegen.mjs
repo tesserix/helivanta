@@ -66,6 +66,8 @@ export function emitModels(models, kindSchema) {
             '.refine(value=>[...value].every(char=>{const code=char.charCodeAt(0);return code>=32 && code!==127;}),"Remove control characters.")';
         if (base === "string" && f.no_nul)
           schema += `.refine(value=>!value.includes(String.fromCharCode(0)), "Use a valid identifier.")`;
+        if (base === "string" && f.max_utf8_bytes !== undefined)
+          schema += `.refine(value=>new TextEncoder().encode(value).length<=${f.max_utf8_bytes}, "Use at most ${f.max_utf8_bytes} UTF-8 bytes.")`;
         if (f.format === "clock")
           schema += '.regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/,"Use a 24-hour time such as 18:30.")';
         if (f.format === "date")

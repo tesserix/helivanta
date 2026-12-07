@@ -2352,6 +2352,70 @@
       "type": "object"
     }
   },
+  "helivanta.in.pharmacy.catalogue_source_changed.v1": {
+    "source": "backend/internal/modules/pharmacy/contract/catalogue_source.go:22",
+    "go_type": "CatalogueSourceChangedData",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "batch_id": {
+          "type": "string"
+        },
+        "file_id": {
+          "type": "string"
+        },
+        "outlet_id": {
+          "type": "string"
+        },
+        "scan_attempt": {
+          "type": "integer"
+        },
+        "source_version": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "outlet_id",
+        "batch_id",
+        "file_id",
+        "scan_attempt",
+        "source_version",
+        "status"
+      ],
+      "type": "object"
+    }
+  },
+  "helivanta.in.pharmacy.catalogue_source_scan_requested.v1": {
+    "source": "backend/internal/modules/pharmacy/contract/catalogue_source.go:5",
+    "go_type": "CatalogueSourceScanRequestedData",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "batch_id": {
+          "type": "string"
+        },
+        "file_id": {
+          "type": "string"
+        },
+        "outlet_id": {
+          "type": "string"
+        },
+        "scan_attempt": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "outlet_id",
+        "batch_id",
+        "file_id",
+        "scan_attempt"
+      ],
+      "type": "object"
+    }
+  },
   "helivanta.in.pharmacy.catalogue_updated.v1": {
     "source": "backend/internal/modules/pharmacy/contract/events.go:33",
     "go_type": "CatalogueUpdatedData",

@@ -89,6 +89,11 @@ func catalogueRoutes(g *platform.Router, deps platform.Deps) {
 	h.drugCatalogue, _ = deps.StockProducts.(stockproduct.CatalogueSource)
 	s := g.Group("/pharmacies/:pharmacy/outlets/:outlet")
 	s.GET("/catalogue/drugmaster", PermCatalogueRead, h.searchDrugCatalogue)
+	s.PUT("/catalogue/templates/:template/revisions/:command", PermCatalogueWrite, h.putCatalogueTemplateRevision)
+	s.GET("/catalogue/templates/:template/revisions/:command", PermCatalogueRead, h.getCatalogueTemplateRevision)
+	s.GET("/catalogue/templates/:template/revisions/:command/sources", PermCatalogueRead, h.getCatalogueTemplateSnapshot)
+	platform.ResourceListRoute(s, "/catalogue/templates/:template/revisions", PermCatalogueRead, 10, h.listCatalogueTemplateRevisions)
+	platform.ResourceListRoute(s, "/catalogue/templates", PermCatalogueRead, 10, h.listCatalogueTemplates)
 	s.PUT("/catalogue/products/:id/from-drugmaster", PermCatalogueWrite, h.importDrugProduct)
 	s.GET("/access", PermCatalogueRead, h.getAccess)
 	s.GET("/overview", PermCatalogueRead, h.getOverview)
@@ -124,6 +129,7 @@ func catalogueRoutes(g *platform.Router, deps platform.Deps) {
 	}
 	prescriptionImageRoutes(s, h, evidence)
 	licenceEvidenceRoutes(s, h, evidence)
+	catalogueImportRoutes(s, h, evidence)
 }
 
 func decodeCatalogue(c *gin.Context, in any) bool { return decodeCatalogueWithin(c, in, 32768) }

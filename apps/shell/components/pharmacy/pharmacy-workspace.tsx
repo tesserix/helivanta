@@ -11,6 +11,7 @@ import {
   useApiQuery,
   useApiPagedQuery,
   usePermissions,
+  useWorkspaceContext,
   useReleaseCapabilities,
   pharmacyKey,
   pharmacyRoot,
@@ -31,6 +32,7 @@ import {
 } from "@helivanta/ui";
 import { SourceFulfilment } from "../suppliers/source-fulfilment";
 import { CataloguePanel } from "./catalogue-panel";
+import { CatalogueProposalsPanel } from "./catalogue-proposals-panel";
 import { OverviewTiles, WaitingTile } from "./overview-tiles";
 import { AccountsPanel } from "./accounts-panel";
 import { StockPanel } from "./stock-panel";
@@ -74,6 +76,7 @@ type PharmacyView =
   | "receiving"
   | "safety"
   | "catalogue"
+  | "catalogue-proposals"
   | "accounts"
   | "setup";
 const DESCRIPTIONS: Record<PharmacyView, string> = {
@@ -98,6 +101,8 @@ const DESCRIPTIONS: Record<PharmacyView, string> = {
   receiving: "Register manufacturer lots, receive them into quarantine and record movements.",
   safety: "Batches nearing expiry or under a safety concern, and their release decisions.",
   catalogue: "Product identities and their history for this pharmacy.",
+  "catalogue-proposals":
+    "Private source preparation and proposed medicine identities for this outlet.",
   accounts: "Supplier bills, payments, adjustments and outstanding balances.",
   setup: "Pharmacies, outlets, hospital links and who can work at each outlet.",
 };
@@ -136,6 +141,7 @@ function rememberPharmacySelection(storageKey: string, value: z.infer<typeof sel
 
 function TenantPharmacy({ identity, view }: { identity: PharmacyIdentity; view: PharmacyView }) {
   const { can } = usePermissions();
+  const workspace = useWorkspaceContext();
   const storageKey = `helivanta:pharmacy:scope:${identity.tenant_id}`;
   // Read as it is now, not once at mount: a rail link back to this same
   // page drops the address's scope and must land on the latest choice.
@@ -266,8 +272,7 @@ function TenantPharmacy({ identity, view }: { identity: PharmacyIdentity; view: 
           </div>
         }
       />
-      {/* Hospital-wide, so it shows whatever the outlet state is (#576 D2). */}
-      {view === "overview" && can("pharmacy.dispense.read") && (
+      {view === "overview" && workspace.kind === "hospital" && can("pharmacy.dispense.read") && (
         <div className="mb-4">
           <WaitingTile />
         </div>
@@ -453,6 +458,7 @@ function OutletPharmacy({
             key={subject}
             scope={{ ...scope, subject }}
             timeZone={outlet.timezone}
+            showEmpty
             canCancel={access.data?.level === "editor" && can("pharmacy.stock.correct")}
           />
         ) : (
@@ -577,6 +583,16 @@ function OutletPharmacy({
           timeZone={outlet.timezone}
           defaultCurrency={countryProfile(outlet.country_code)?.currency ?? ""}
           writable={access.data?.level === "editor"}
+        />
+      ) : view === "catalogue-proposals" ? (
+        <CatalogueProposalsPanel
+          scope={{ ...scope, subject }}
+          timeZone={outlet.timezone}
+          writable={
+            access.data?.level === "editor" &&
+            can("pharmacy.catalogue.read") &&
+            can("pharmacy.catalogue.write")
+          }
         />
       ) : view === "catalogue" ? (
         <CataloguePanel

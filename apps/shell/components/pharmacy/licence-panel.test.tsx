@@ -143,6 +143,12 @@ describe("Pharmacy licence setup", () => {
     expect(await screen.findByText(/TEST-DL-001 · Approved/)).toBeVisible();
     const request = fetcher.mock.calls.find(([url]) => url.endsWith("/review"));
     expect(request?.[1]?.method).toBe("POST");
+    expect(new Headers(request?.[1]?.headers).get("X-Helivanta-Expected-Tenant")).toBe(
+      scope.tenantId,
+    );
+    expect(new Headers(request?.[1]?.headers).get("X-Helivanta-Expected-Subject")).toBe(
+      "user-reviewer",
+    );
     expect(JSON.parse(String(request?.[1]?.body))).toEqual({
       decision: "approved",
       reason: "TEST inspected the issued original and retained image",

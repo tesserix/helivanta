@@ -77,7 +77,7 @@ type OperatingLocationChoice struct {
 	LocationVersion int64     `json:"location_version"`
 }
 
-type StocktakeDutyLocationChoice struct {
+type OperatingDutyLocationChoice struct {
 	OwnerTenantID       uuid.UUID `json:"owner_tenant_id"`
 	DutyID              uuid.UUID `json:"duty_id"`
 	EmployerID          uuid.UUID `json:"employer_id"`
@@ -94,6 +94,8 @@ type StocktakeDutyLocationChoice struct {
 	AuthorityEpoch      int64     `json:"authority_epoch"`
 	ExpiresAt           time.Time `json:"expires_at"`
 }
+
+type StocktakeDutyLocationChoice = OperatingDutyLocationChoice
 
 var operatingDutyTemplates = []OperatingDutyTemplate{
 	{Key: "supply.inventory_receiver.v1", EmployerKind: "supplier", Label: "Warehouse receiving and stock history", Permissions: []string{"supply.operations.read", "supply.operations.write", "drugmaster.stock_reference.read"}, MaxValidityHours: 8784},

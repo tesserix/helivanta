@@ -71,6 +71,41 @@ export const CatalogueIngredientContract = z
   .strict();
 export type CatalogueIngredient = z.infer<typeof CatalogueIngredientContract>;
 
+export const CatalogueFormulationContract = z
+  .object({
+    formulation_id: identifier,
+    version_id: identifier,
+    valid_from: z
+      .string()
+      .date("Use a valid date.")
+      .refine((value) => value >= "0001-01-01", "Use a valid date.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    label: z
+      .string()
+      .min(1)
+      .max(500, "Use at most 500 characters.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    dose_form: z
+      .string()
+      .min(1)
+      .max(500, "Use at most 500 characters.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    route: z
+      .string()
+      .min(1)
+      .max(500, "Use at most 500 characters.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    regulatory_class: z
+      .string()
+      .min(1)
+      .max(100, "Use at most 100 characters.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    ndps: z.boolean(),
+    ingredients: z.array(CatalogueIngredientContract).min(1).max(20),
+  })
+  .strict();
+export type CatalogueFormulation = z.infer<typeof CatalogueFormulationContract>;
+
 export const CatalogueProductContract = z
   .object({
     product_id: identifier,
@@ -226,6 +261,22 @@ export const CatalogueSearchResultContract = z
   })
   .strict();
 export type CatalogueSearchResult = z.infer<typeof CatalogueSearchResultContract>;
+
+export const CatalogueSnapshotContract = z
+  .object({
+    published_releases: z.number().int().min(1).max(9007199254740991),
+    last_sequence: z.number().int().min(1).max(9007199254740991),
+    effective_date: z
+      .string()
+      .regex(new RegExp("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "u"), "Use a valid identifier.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    sha256: z
+      .string()
+      .regex(new RegExp("^[a-f0-9]{64}$", "u"), "Use a valid identifier.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+  })
+  .strict();
+export type CatalogueSnapshot = z.infer<typeof CatalogueSnapshotContract>;
 
 export const catalogueDoseForms = [
   "tablet",

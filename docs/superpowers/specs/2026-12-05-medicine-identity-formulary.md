@@ -277,6 +277,112 @@ changed content conflicts. Reauthorize recovery reads; no deleted history.
 Reject stale source/policy or ambiguous precedence before effect. Retain
 original historical decisions while current commands use current authority.
 
+## Proposed outlet templates (#988)
+
+This continuation defines the owner contract. PR #2085 now registers the two
+immutable revision-command routes in source and adds append-only persistence;
+its hosted acceptance and authority classification remain pending. History/list
+routes below remain proposed. Source registration is not an available capability,
+clinical approval or completed #988 journey. Current operating authority, UI,
+stock visibility and consumer acceptance remain required before exposure.
+
+PharmaConnect owns a reusable template at verified tenant, pharmacy and outlet
+scope. It is an administrative collection of explicit inventory requirements.
+A surgery-kit indicator labels its intended organization; it does not recommend
+treatment, prescribe, reserve stock, approve substitution or release supply.
+Clinical orders, indents and issued transactions retain their own owner records.
+
+### Intent and identity
+
+The canonical input belongs in `contracts/pharmacy.json`, generated into the
+existing owner Go and browser Zod contracts. An intent contains:
+
+- Required `expected_version` (0 for creation; safe integer thereafter), name
+  (1–100 Unicode scalar values), explicit `state` (`active` or `retired`), explicit boolean
+  `surgery_kit`, calendar `effective_from`, reason (5–300 characters), and 1–100
+  lines. These are technical request bounds, not clinical quantity limits.
+- Each line has `kind: product | generic`, explicit `unit_of_issue` and positive
+  integer `quantity_units` up to 1,000,000,000. Quantities are issue units, never
+  implicit packs, doses or concentrations. Exactly one identity variant is
+  required; references belonging to the other variant are absent or null.
+- A product line pins the UUIDv7 outlet `product_id` and its positive expected
+  `product_version`. Its unit must match that locked owner revision.
+- A generic line pins canonical UUIDv7 `formulation_id` and
+  `formulation_version_id` directly. It does not require a branded local SKU or
+  prior pack adoption. A free-text name or uncurated local item cannot establish
+  this identity. Preserve exact combination strengths, denominators, form and
+  route from the canonical version. Its unit is an explicit requirement that
+  must match the deliberately selected pack before application; never infer a
+  pack or dose conversion from the formulation's name.
+
+Generic expansion must produce an explicitly unresolved formulation requirement.
+It cannot silently select a brand or another product. A later deliberate
+pack selection must retain the exact formulation and unit meaning and pass the
+consumer's current source/clinical/stock gates. Source search similarity is never
+evidence of therapeutic equivalence. These consumer checks remain acceptance
+requirements even after the input schema passes.
+
+Trim administrative labels and issue-unit text; reject embedded ASCII control
+characters. Bound the owning JSON command at 64 KiB, which accommodates the
+maximum 100 lines and their explicit Unicode text limits. State is requested
+configuration intent, not proof that a template is approved or usable. The
+organization's configuration publication/review policy and the consumer's
+clinical authority must be verified before activation; the input alone supplies
+neither.
+Go and browser normalization use the same JavaScript whitespace semantics,
+including trimming BOM and retaining NEL. The canonical identity-variant rules
+generate both the strict Zod discriminated union and Go presence checks; the
+owner additionally validates UUID versions, dates, current references and scope.
+
+### Authority, revisions and recovery
+
+Existing catalogue permissions and current exact-outlet reader/editor access are
+the proposed administrative boundary. Current source grants for
+`pharmacy.catalogue.write` include pharmacist, pharmacy owner and purchasing;
+none establishes professional competence or clinical approval. Verify the actual
+Staff/operational source classification before registering a route. Do not add
+a private role vocabulary, broad administrator fallback or invented Chief role.
+
+The routes below use the Global API and existing outlet prefix `O`. The PUT
+and exact-command GET, bounded history, outlet discovery and retained source
+descriptions are registered in source and classified unreleased. Deployment
+does not activate their availability or establish workflow acceptance:
+
+| Proposed route                                             | Owner behavior                                                                                                                                                  |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUT O/catalogue/templates/{template}/revisions/{command}` | UUIDv7 identities, strict intent and optional actor expectations; current editor plus catalogue-write permission; atomic immutable revision and audited receipt |
+| `GET O/catalogue/templates/{template}/revisions/{command}` | Reauthorize current scope and recover the original receipt after uncertain delivery                                                                             |
+| `GET O/catalogue/templates/{template}/revisions`           | Bounded authorized revision history with actor, reason, effective date and exact item/source snapshots                                                          |
+| `GET O/catalogue/templates`                                | Bounded outlet list with configured versus currently effective revision explicit                                                                                |
+
+Lock current outlet authority and template version in the same transaction.
+Resolve every anchor inside the same owner scope, reject foreign/missing items
+without disclosing them, and reject changed product/source versions before effect.
+For current Drugmaster anchors use its published contract and publication guard,
+never a cross-module table read. Audit failure rolls back the command.
+
+Require an actual outlet calendar date, reject backdating, and preserve planned
+versus effective state. Same command/actor/intent returns its immutable first
+receipt; changed content or expected version conflicts. Recovery does not rerun
+today's business validation against a previously committed historical receipt,
+but still requires current authority. Retirement appends a revision; no history
+is deleted. Applying a template must snapshot its exact revision into the owning
+draft/indent; later template edits never rewrite issued orders.
+
+### Acceptance and delivery boundary
+
+First establish strict Go/Zod input parity with synthetic fixtures: explicit
+false/zero version, positive integer issue quantities, bounded lines, valid
+calendar dates, missing fields and rejected authority/clinical/free-text fields.
+Then prove actual owner transactions: tenant/outlet/role denials, current Staff
+and source checks, duplicate/conflicting commands, concurrent changes, original
+receipt recovery, effective dates and rollback on unavailable audit/authority.
+The UI must show medicine/generic meaning, exact units, stock unavailable versus
+zero, permission/loading/error/conflict/recovery states and actor changes.
+Complete real Global API → owner persistence → UI/consumer acceptance, including
+desktop/mobile, before claiming template delivery. Private licensing evidence,
+discount precedence and bulk-import sign-off remain separate open dependencies.
+
 ## Proposed bulk-import contract (#619)
 
 Keep all original #619 CSV/XLSX, mapping reuse, matching, review, non-drug/private
@@ -400,3 +506,540 @@ regression, using canonical validation and inline errors before a request. Blank
 UI input omits the code; invalid input is not truncated or silently regenerated.
 New-head API/component/browser passing evidence remains pending; this is not an
 available or activated release capability.
+
+### Retained template history
+
+`GET O/catalogue/templates/{template}/revisions` returns the original
+`CatalogueTemplateRevision` receipts in the standard `{data,page}` envelope,
+newest first by persisted `(created_at,id)`. Default and maximum page size are
+10; a limit-plus-one indexed query determines continuation. The cursor binds
+the authenticated actor, route, exact pharmacy/outlet/template and query. Every
+page rechecks current catalogue permission and the exact outlet grant in the
+same owner transaction; a cursor is never authority. Unknown templates are 404.
+Missing/foreign/revoked scope is denied; unavailable reads return the owner
+error rather than a fabricated empty history. Receipts retain original labels,
+units, actor, reason, dates and version references even after withdrawal or
+retirement. Private source-fact arrays are not disclosed by this history API.
+
+This is administrative evidence, with canonical `unreleased` classification.
+It does not choose an effective or approved template, select a pack, resolve a
+brand, grant professional authority or change any inventory/order. Full outlet
+list, approved effective-policy/publication, UI and consumer acceptance remain
+required. Hazards: stale authority or a reused cursor could expose another
+configuration; current scope and actor/resource cursor binding prevent that.
+Synthetic owner tests cover paging, receipt equality, source withdrawal,
+foreign/sibling denial, changed actor/template/outlet, invalid limits and grant
+revocation between pages. Qualified medicine/source/clinical policy remains
+unresolved and inactive (IN-PH-01/02/06); no legal rule is introduced.
+
+### Bounded discovery of requested configurations
+
+`GET O/catalogue/templates` returns the latest recorded canonical receipt for
+each template in `{data,page}`, default/maximum 10. These are requested
+administrative configurations, including retired/future requests; this endpoint
+does not evaluate approved clinical/effective policy. The existing ResourceList
+cursor binds actor, pharmacy/outlet and query. Each page holds current outlet
+read authority and the expected-account assertion. Source withdrawal preserves
+original configuration evidence rather than silently selecting a replacement.
+
+PharmaConnect owns both immutable history and a derived latest-version pointer.
+Migration 0083 adds the pointer with an exact tenant/outlet/template/version FK,
+forced outlet RLS, the four existing restrictive purpose policies and a stable
+creation-time/ID index. An invoker trigger maintains it in the same transaction
+as the existing history insert/audit, including older application writers.
+Rollback leaves no receipt, pointer or insertion audit. The pointer cannot be
+deleted, moved across scope, moved backwards or have its creation anchor changed.
+List reads retrieve at most limit+1 pointers and matching indexed source rows;
+missing source rows fail unavailable, never partial/empty success. Edits retain
+the original creation anchor, so an edited unseen template does not jump above
+a saved discovery cursor. Refreshing sees newly created templates.
+
+The migration verifies predecessor seals, retains the existing lock/statement
+bounds, and backfills existing source history under explicit table-owner maintenance.
+RLS remains enabled. FORCE is suspended only for the already-privileged table
+owner inside the DDL transaction and restored before commit; runtime app sessions
+remain non-owners and cannot observe a committed bypass or new grant. Original-source triggers serialize mixed-version writes with migration
+DDL; latest pointers reference original receipts without copying a second master.
+All original source/recovery seals are checked before changes and re-established
+after forced RLS has been restored. Startup failure rolls the
+migration back; no live imperative migration or source-policy activation is run.
+
+Acceptance covers populated upgrade with the production schema-owner shape,
+idempotent migration, no surviving backfill authority, older-writer continuity,
+stable paging across an intervening revision, same/cross-scope denial, pointer
+immutability and projection-failure/audit rollback with exact retry. Actual
+hosted PostgreSQL results and measured large-list plans remain pending. SDK tests
+cover discovery without manual IDs and refusal of duplicate/misbound templates.
+The feature remains unreleased; publication/effective-policy review and complete
+UI/consumer/supported-model acceptance remain open.
+
+### Original requirement descriptions
+
+`GET O/catalogue/templates/{template}/revisions/{command}/sources` returns a
+canonical `CatalogueTemplateSnapshot`. It holds the exact recorded revision,
+template/outlet and up to 100 ordered `CatalogueTemplateLineSnapshot` entries.
+Each entry pairs the unchanged canonical requirement with its original label,
+local item code (nullable for generic requirements), dose form, route and literal
+composition display. Quantity and issue unit remain the requested inventory
+units; displaying a formulation does not convert them into clinical dose units.
+
+PharmaConnect projects only the source JSON retained by the original command.
+It does not resolve today's master, select a brand, expose source prices,
+private licence fields, contacts or staff fields, or change the stored receipt.
+Current account and exact tenant/pharmacy/outlet/object read authority are checked
+for every disclosure. A source count/reference/version/unit mismatch, malformed
+source or incomplete strength denominator fails unavailable without partial facts.
+Unknown/foreign objects remain indistinguishable and revoked scope is denied.
+The SDK checks canonical schemas, exact target IDs, ordered requirement equality
+and account transitions before a caller can display the descriptions.
+
+This separate additive endpoint preserves original receipt recovery and history
+wire contracts. Canonical Go/Zod source models are generated from pharmacy.json.
+Its classification is unreleased. Human-readable historical evidence is not
+current medicine eligibility, therapeutic substitution or clinical approval;
+source licence/retention rights and qualified operating review remain open.
+
+### Template editor recovery references
+
+The account-scoped SDK exposes a strict recovery reference containing only the
+original template ID, command ID, expected version and SHA-256 digest of the
+canonical normalized input. The digest uses the same normalization as the write
+request, including ordered source requirements, quantities, units, state, dates,
+reason and expected version. It is a consistency check, never authentication or
+authority. Private draft payloads must not be retained in browser storage.
+
+Recovery reads the original command through Global API and verifies the current
+outlet, exact template/command, original actor, next version and full intent
+digest before acknowledging a save. A general history reader can view another
+authorized actor's record; command recovery cannot acknowledge that actor's
+record as this user's pending save. Invalid references fail before a request.
+An absent receipt does not establish that a pending request cannot commit.
+
+Editor consumers must retain the reference before sending, freeze the original
+intent while its outcome is uncertain, scope retained references to the exact
+tenant/account/pharmacy/outlet, and discard visible drafts on scope changes.
+Re-entry after reload must match the retained digest before retrying the same
+command. A replacement, if offered, retains the same template and original
+expected version so compare-and-swap protects against both attempts applying.
+These SDK checks do not themselves implement storage, the editor journey or
+browser acceptance.
+
+### Unreleased template editor
+
+The shell catalogue mounts `pharmacy.template_editor` only under the canonical
+parent catalogue and template-reader classifications, verified account context,
+catalogue-write permission and the current outlet's writable observation. Both
+template panels remain `unreleased`; no live availability value is changed.
+
+The editor offers bounded active local-item lookup with exact local version and
+read-only owner issue unit, or published canonical formulation lookup. Generic
+choices deduplicate identical formulation/version pairs across packs, display
+composition/form/route without adopting a brand, and require the inventory issue
+unit explicitly. Quantities have no inferred dose/pack conversion. Source
+truncation is explicit. Query changes hide old matches. Existing edits use the
+retained original descriptions and references; current masters never silently
+replace their source versions. Only a latest observed template revision offers
+revision editing, and the owner still enforces compare-and-swap.
+
+Before a write, scoped session storage must retain the exact opaque recovery
+reference and canonical intent digest. The submitted intent is cloned and held
+only in memory. Uncertain results freeze edits, retain the original command and
+offer exact recovery/retry; reload requires digest-matching original re-entry.
+An absent receipt does not cancel an in-flight request. Only a definitive first
+4xx refusal before any uncertain attempt permits explicit clearing of its
+reference. Late responses after unmount do not clear references or notify another
+workspace. Scope refusal in a source lookup hides the private workspace.
+
+Hosted owner/Global API persistence and source validation remain independent of
+component evidence. Browser, keyboard/mobile and native identity acceptance for
+this editor and downstream template application remain unexecuted. No clinical
+approval, professional authority, formulary activation, stock issue or prescribing
+consumer is established by recording this administrative configuration.
+
+### CSV source extraction foundation for #619
+
+PharmaConnect's internal `catalogueimport` parser extracts untrusted RFC 4180
+comma-separated UTF-8 input. The technical bounds are 5 MiB of original bytes,
+10,000 data/ignored blank records, 64 columns, 256 bytes per trimmed header and
+4,096 decoded bytes per cell. The data-row limit accommodates the original
+2,000–6,000 item onboarding range; the separate 5,000-row persistence/performance
+acceptance is still required. The parser does not infer a locale delimiter.
+
+Headers must start on the first physical source line and be nonempty, free of
+control characters and unique under trimmed case-insensitive comparison. A UTF-8
+BOM is accepted only as a file prefix. Values retain source text and a `text`
+kind: no numeric, medicine, price, tax, schedule, pack or unit interpretation.
+The standard CSV reader normalizes embedded CRLF to LF; the retained SHA-256
+binds the exact original file bytes, including BOM and original line endings.
+Quoted separators, doubled quotes and multiline values retain their meaning.
+Each extracted record retains its original physical starting line; ignored
+completely blank records are counted explicitly for later reconciliation.
+
+Ragged rows, formula-like cells and invalid control characters remain visible
+as row issues with fixed codes and column positions, without evaluating content
+or silently dropping a source record. Size/encoding/header/quoting failures
+return no partial source and no private cell/header text in error messages.
+Mapping/preview must retain every source row and report explicit exclusions;
+a row issue is not permission to match, approve or commit it.
+
+A framing guard checks column, record and encoded-cell budgets before the
+standard reader can allocate field tables. A rejected 5 MiB delimiter storm has
+a 16 MiB allocation budget; quoted 4,096-byte values remain supported even when
+doubled quotes or CRLF use up to 8,194 encoded field bytes. Standard CSV decoding
+still owns quoting/record validity. Hosted race tests, boundary cases, fuzzing
+and allocation measurement verify this trust boundary independently of service
+or database fixtures.
+
+This is an internal source-extraction foundation, with no HTTP registration,
+file storage/release, tenant authority, stage/commit effect or public wire DTO.
+The eventual caller must authorize/audit private source access in the verified
+account and exact outlet, retain the original private file and digest, and use
+canonical generated models at the API boundary. XLSX extraction, reusable
+mapping, staging, source matching, qualified review/sign-off, per-row commit,
+retry/recovery, private reports and downstream reconciliation remain required
+under the unchanged full #619 scope. No import availability is activated.
+
+### XLSX source extraction continuation for #619
+
+The internal PharmaConnect parser now adds raw workbook extraction using pinned
+Excelize, with no public endpoint or persistence. Preserve numeric lexemes,
+leading-zero text, original source positions, exact file digest and explicit sheet
+selection when a workbook has more than one sheet. Never evaluate formulas or
+adopt cached formula results. Formula cells remain row concerns; formula-derived
+headers and empty/unresolved formula expressions are invalid. Invalid control text and spreadsheet error values remain
+explicit concerns. No medicine identity, unit, price or schedule is inferred.
+
+Apply the existing 5 MiB original-file, 10,000 data-row, 64-column, 256-byte header
+and 4,096-byte cell limits. Workbook technical limits are 128 ZIP entries,
+32 MiB total declared expansion and 16 worksheets. Reject duplicate/unsafe ZIP
+names, encrypted/symlink parts, macros/binary/embedded/ActiveX parts and external
+relationships. Stream-check XML structure and worksheet coordinates before the
+library can materialize sparse rows. Malformed/duplicate/out-of-order coordinates,
+excessive XML nesting and unsupported bounds return no partial source. These are
+supported input limits, not a legal retention or clinical policy.
+
+The hazard is silently changing a medicine code or accepting cached/external
+spreadsheet content, and memory exhaustion before validation. Keep a maintained
+workbook reader for OOXML text/type interpretation; a small streaming preflight
+bounds its inputs. Reject writing a second workbook engine or evaluating formulas.
+Regression tests use synthetic hand-built OOXML, including sparse rejected input
+with a 16 MiB allocation budget. The original hosted missing-functions failure
+and subsequent external-link/header/path/control failures are retained in Actions.
+Only actual completed hosted results establish the corresponding checks.
+
+This is source extraction only. Reusable mappings, private authorized uploads,
+staging/matching, qualified review, sign-off, per-row commit/recovery and a complete
+UI/Global API journey remain required under the unchanged #619 and MI-10–15 scope.
+A parser pass does not establish a licensed Indian dataset or domain completion.
+
+### Reusable column mapping continuation for #619
+
+The internal parser's next step binds exact normalized source header names to a
+closed set of import fields. A reusable mapping follows header names across
+column reordering and rejects missing/renamed headers, repeated headers or target
+fields, unknown targets and the absence of a local-code binding. Unmapped columns
+remain in the retained original source. Their parsing concerns cannot disappear
+when the operator omits a column from the mapped projection.
+
+Map original cell text and its explicit source kind without interpreting medicine
+identity, numeric precision, prices, schedules, tax or units. Keep original row
+positions, source file SHA-256, selected worksheet and ignored blank-row count.
+Copy row concerns so editing a mapped projection cannot mutate retained input.
+Hash sorted header/target bindings with an explicit format version; the binding
+hash is independent of file column order and is not a sign-off fingerprint. Any
+later sign-off must additionally bind exact original file/sheet/source release,
+reviewed normalized data and decisions. No tenant, actor, authority or canonical
+product identifier can be supplied through a mapping target.
+
+The mapping owner remains PharmaConnect. This pure in-memory step has no upload,
+private-file access, persistence, match, catalogue, stock, event or approval
+side effect. Its future caller must reauthorize the verified account and exact
+outlet and persist mapping versions under owner RLS/audit. Canonical wire models,
+staging/validation, private upload/report authorization and the complete mapping
+UI remain required before #619 can be accepted. Reject positional reuse because
+a reordered customer export would silently map a medicine code to another field.
+
+### Private source object namespace for #619
+
+The existing private attachment store reserves `catalogue_import` records only
+under the exact `pharmacy_outlet` owner. An immutable source object key binds the
+verified tenant, exact outlet, import batch UUID, source file UUID, server upload
+date and version. Use the existing quarantine/release bucket separation and
+immutable generations; do not add a stage or customer filename to the key.
+Licence, clinical, staff and other attachment key formats remain unchanged and
+cannot alias a catalogue source even if the same record UUID is supplied.
+
+Key partitioning is not authorization. The eventual upload and release handlers
+must resolve the batch under owner RLS, reauthorize current tenant/outlet scope,
+record attributable audit, validate the original source byte/expansion limits,
+and hold content until a fresh complete clean malware scan. The existing
+PNG/JPEG evidence policy remains unchanged; it does not admit CSV/XLSX. These
+storage keys alone expose no upload endpoint and grant no file release authority.
+
+### Catalogue source scan admission for #619
+
+CSV/XLSX source quarantine processing has a dedicated storage admission method,
+restricted to the `pharmacy_outlet/catalogue_import` namespace and those two exact
+media types. The owning PharmaConnect processor must supply its bounded source
+inspector; absence or refusal fails closed. Storage independently caps sources at
+5 MiB, reads the exact immutable generation and CRC, and requires a complete clean
+malware verdict with current scanner definitions before minting sealed promotion
+proof. Validation diagnostics do not become public scanner errors. Promotion keeps
+the existing exact source generation/hash, create-only destination and immutable
+copy reconciliation. The original image-scanning entry point refuses catalogue
+sources, and the source method cannot change licence/clinical evidence policy.
+
+The owner inspector parses bounded CSV syntax and validates XLSX container and
+worksheet geometry without selecting a sheet. Workbook sheet choice, selected
+cell/header validation and all row concerns remain a separate mapping/staging gate.
+Neither a clean scan nor container admission approves medicine identity, formula
+values, price/tax, unit conversion, classification or import commit. A formula
+concern remains unresolved after file admission. No original source bytes or
+protected error text enter an event, log or command receipt.
+
+This storage/protocol boundary is verified with controlled GCS HTTP and scanner
+protocol fixtures. It is not a real-cloud upload, real-malware scanner, uploaded
+batch endpoint or supported-model browser acceptance. The eventual worker must
+still recheck current batch state, source generation and applicable owner authority
+in its guarded commit, publish through the transactional outbox, and expose honest
+pending/rejected/unavailable states and original-command recovery.
+
+A source inspector receives a separate bounded buffer. If it changes that buffer,
+inspection fails instead of scanning changed bytes under the original object's
+checksum. The scanner retains the original storage bytes, including when an
+inspector retains its argument. The hosted mutation regression first observed a
+nil error for a mutating validator at run 47663931483; keep that failure evidence.
+This correction must ship before enabling a caller of the new source-scan method.
+
+### Proposed durable import batch contract for #619 — next implementation
+
+The complete workflow remains unfinished. Source intents, private upload/scan,
+reusable mapping revisions, retained previews and reasoned row proposals are now
+deployed and available through the dedicated Catalogue proposals capability; see
+[release evidence](../../deployment/releases/2026-12-07-catalogue-proposals.md).
+The current route/payload authority is the [Pharmacy contract](../../api/domains/pharmacy.md),
+not the proposed operation list below. Complete all-row validation/matching,
+qualified review, sign-off, row effects and reconciliation remain missing. Keep
+all #619 and MI-10–15 requirements, including non-drug items and tenant-private
+missing medicines. Existing parser/storage/scan/proposal foundations do not
+replace this work.
+
+**Owner and authority.** PharmaConnect owns batches, immutable source intents,
+mapping profiles/revisions, row staging, review decisions, sign-offs and row-effect
+receipts. Drug master remains the sole canonical medicine/version owner; Workforce,
+IAM and the professional owner supply current scoped authority. The route prefix
+is `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports`, entering
+through Global API. Verify the account preconditions, tenant, exact parent/outlet
+and action on every command/read and again after storage/scanner IO. Out-of-scope
+is 404, absent route permission 403, unavailable required authority/audit 503.
+A supplied ID/header, management role, release value or source-scan receipt grants
+no import, clinical or financial authority. Do not create a module-private access
+grant vocabulary or settle open ORG decisions. Reviewed import preparation/read
+and qualified review/commit bindings must use IAM's owning assignment contracts;
+unavailable professional/policy authority leaves consequential work blocked.
+
+**Proposed operations and recovery.**
+
+- `PUT /:batch` creates an immutable source intent: client UUIDv7 batch/file IDs,
+  bounded passive filename, exact CSV/XLSX MIME, original size and SHA-256. Server
+  derives tenant/outlet/actor/time. Same actor and intent recover the original
+  create result; changed content/actor under the identity conflicts. `GET /:batch`
+  and the paginated collection return authorized current progress, without bytes.
+- `PUT /:batch/source/content` verifies exact intent bytes, ensures create-only
+  quarantine outside locks, then reauthorizes and commits the matching immutable
+  generation plus ID-only scan request in one owner/outbox transaction. An unknown
+  storage result recovers the same object; it never creates another source.
+- The existing dedicated evidence-worker model drains scan requests using the
+  new source-only validator/scan admission. It rereads current batch/source/attempt
+  before committing a release. A superseded generation cannot inherit a verdict.
+  Scanner, storage or audit failure stays pending/unavailable; no accepted scan is
+  fabricated. A released source permits authorized source access, not row commit.
+- `PUT /:batch/mappings/:command` binds explicit worksheet choice, exact source
+  generation/hash, reusable profile revision, bindings and expected batch version.
+  Profiles contain headers/formats, never copied file values or medicine facts.
+  Same-pharmacy reuse across outlets still needs current source-profile and target
+  outlet authority. Another tenant is never an implicit customer/facility scope.
+- `PUT /:batch/validations/:command` durably accepts bounded row staging/matching
+  through the outbox. Return 202 only after the job intent commits. Expose progress
+  and paginated rows; do not present queued work as a finished dry run. Keep one
+  active validation/commit generation per batch, bounded worker concurrency/chunks
+  and the existing retry/dead-letter/recovery owner. No external IO inside locks.
+- `PUT /:batch/rows/:row/decisions/:command` appends attributable corrections and
+  qualified classification decisions tied to the exact raw/mapped/source versions.
+  Consultants cannot resolve professional classification merely by preparing data.
+  Do not invent new statutory schedules, tax rates, credentials or review powers.
+- `PUT /:batch/signoffs/:command` binds a full reviewed preview fingerprint:
+  file/sheet/mapping, normalized values and exact units/currency, row dispositions,
+  master release/version and policy/decision evidence. Changed material invalidates
+  affected sign-off. Unresolved mandatory classification concerns block the whole
+  batch; invalid rows may be explicitly rejected, never silently omitted.
+- `PUT /:batch/commits/:command` rechecks the complete batch gate, then applies
+  accepted rows through the same owner commands used for manual catalogue changes.
+  Each row, attributable audit, event and original effect receipt commit atomically.
+  Persist each row's command identity before execution. Lost response/restart first
+  recovers the same receipt; retries never invent replacement command IDs.
+- `GET /:batch/reconciliation` reads one authorized snapshot. Paginated row reports
+  and private CSV downloads reauthorize and audit disclosure; CSV escaping never
+  changes retained original evidence. Client cancellation does not undo work.
+
+**Rows, data meaning and history.** Retain a row for every original data position,
+including every repeated local code. Use uniqueness on `(tenant,outlet,batch,row)`;
+`UNIQUE(batch,local_code)` would discard one of the duplicate rows that #619 requires
+both to be reported/held. Group duplicates under the owner's canonical code
+normalization while retaining the original cell text/kind. Numeric spreadsheet
+identifiers must not regain guessed leading zeros. Missing values remain unknown.
+Mapping a price column never guesses major/minor units, currency, tax or pack
+conversion. Require explicit reviewed source formats and exact decimal/integer
+conversion; invalid precision/overflow is held. Never parse money as binary floats.
+
+GTIN matching checks current exact pack/formulation and declared pack/unit agreement;
+structured matching retains all distinguishing identity fields. Fuzzy similarity
+is a human-review candidate, not equivalence or approval. Absent master content
+stays unresolved or follows a reviewed tenant-private product/curation command.
+Non-drug items need their own supported item-class/HSN/GST behavior, never fabricated
+molecules/ingredients to fit a drug shape. No import publishes a global master.
+No opening batches/stock, prescription, dispense, invoice, payment or ledger effect
+is authorized by creating catalogue items. Preserve exact original source versions.
+
+Before every remaining row effect, recheck current source/policy and the owner's
+current actor/outlet authority. A source change, revocation or dependency outage
+stops unsafe remaining work and exposes a recoverable state; it does not erase
+previous committed rows, receipts or their historical versions. Revalidation and
+fresh qualified sign-off are required for changed intent. File/mapping/review and
+commit histories are append-only; cancellation never deletes accepted evidence.
+Original-source/report retention needs the owner's approved policy, not an invented
+legal default. Keep raw filenames, cells, commercial values, private reasons and
+credentials out of events, logs and general progress/metric labels.
+
+**UI and acceptance.** Deliver source selection/upload/scan status, worksheet and
+mapping/profile reuse, paginated match/concern review, professional review/sign-off,
+unknown-result recovery, commit progress and complete reconciliation as one usable
+journey. Account/outlet/permission/release changes withdraw private queries, drafts,
+File/blob references and late responses. Include clear held/unavailable/conflict
+states, exact named products/packs/units, keyboard/focus and narrow-screen behavior.
+Do not enable incomplete panels through a broad release flag.
+
+Use real owner persistence/RLS/audit and actual UI → Global API → owner/worker
+acknowledgement in hosted synthetic acceptance. Include the 40 accepted/3 invalid
+preview, duplicate codes, GTIN-pack conflict, absent/mismatched classification,
+non-drug/private products, changed/replayed commands, source/authority changes,
+failed audit, response loss and process restart. Measure actual 5,000-row validation
+and commit against #619's five/ten-minute budgets; a parser benchmark does not prove
+them. The first-five-customer 90% automatch metric, licensed/current Indian source
+and supported-model/qualified review evidence remain separate required gates.
+
+### Mapping library implementation status — 2026-12-07
+
+The released proposal preparation now has immutable reusable profile revisions,
+account-bound opaque save recovery, bounded heads/history, exact current profile
+application and independently authorized same-pharmacy cross-outlet reuse.
+Hosted owner run 47759688789 on 77328590 and selector run 47761208472 on e39b83a1
+passed. The new revision/retirement editor changes name/state/format and ordered
+bindings with a fresh reason, rereads current heads and preserves uncertain
+commands. Hosted editor run47762827688 passed on0cf4fc96; the subsequent proposal
+release includes this preparation UI. Full mapping-library browser acceptance
+remains outstanding.
+See the exact evidence in `docs/qa/2026-12-07-catalogue-import-preview.md`.
+Reasoned proposals are now released; automatic matching, qualified review/sign-off,
+per-row commit/reconciliation, licensed-source acceptance and the full Domain02
+journey remain incomplete. The linked release evidence records the specific
+approved migration and availability changes.
+
+
+## Proposed exact concentration identity continuation (#619 / MI-01 / MI-11)
+
+The current `validationSameStrength` admits only one numeric value and unit and
+holds every source ingredient with `per_value` or `per_unit`. Extend the retained
+identity processor to compare a single ingredient's explicit numerator and
+explicit denominator against the exact published version. The import spelling is
+`<value> <unit> / <per-value> <per-unit>`; whitespace around the one slash is
+optional. Both numeric values use the existing bounded decimal grammar and exact
+rational comparison. Both units remain case-sensitive. Decimal representation
+may differ; numeric values and each unit must equal the source independently.
+Do not divide to a ratio, scale either unit, infer a missing denominator or turn
+a combination product into a single-ingredient match. Existing simple strengths
+continue to require a source with neither denominator field.
+
+Drug Master retains the sole ingredient/formulation/pack owner; PharmaConnect
+only records a private identity result against that published version. This
+changes no prescription, classification, clinical rule, stock or professional
+authority. Existing tenant/outlet/actor checks, publication admission and review
+requirements remain. A mistaken match could hide a different concentration:
+unit-case, independent numerator/denominator, different pack, ratio-equivalent,
+missing/zero/malformed denominator and combination-product cases must stay held.
+Fixtures use named TEST records and supply no treatment or real clinical data.
+
+This is a new identity algorithm, not a silent redefinition of retained v1
+receipts. Before implementation ships, advance the validator to
+`catalogue-identity-v2`, add canonical Go/Zod read compatibility for retained v1
+and new v2 receipts, and append a guarded forward migration for the immutable
+chunk snapshot's version constraint. Do not edit an applied migration or rewrite
+old outcomes. Original chunk GET recovery must remain byte-equivalent. Existing
+v1 processing cannot append a v2 chunk: progress reports `input_changed`, new work
+uses a new explicitly versioned validation intent and old evidence is retained.
+Verify these transitions with real owner persistence and SDK fixtures before
+release. API and shell need compatible validators before activation; migration
+and live availability remain separate approved actions.
+
+The first regression drives `resolveValidationWork`, rather than only a parser,
+and requires the exact published product version and ingredient data for three
+explicit spellings. Ten adverse spellings must retain the existing general identity concern and no
+source. The focused hosted immutable-input target now also selects the existing
+matching suite. Observe that regression fail before changing implementation;
+then add version/migration/recovery contracts and owner/SDK/browser evidence.
+The initial test/design commit changes no production implementation or flag and
+is not merge-ready. Full concentration, multi-ingredient, professional review,
+import effects/reconciliation and Domain 02 acceptance remain open.
+
+
+### Concentration candidate and first failure evidence
+
+Hosted run 47911052555 on 7a9f531f reproduced all three missing positive matches:
+expected `matched`, actual `review_required`. All adverse cases remained held;
+the test incorrectly expected a field-specific concern, whereas unresolved GTIN
+candidate identity uses the existing general `identity_requires_review` concern.
+The assertion now follows that contract and still requires the held status and
+absence of a source. No production error/concern behavior was changed.
+
+The candidate compares exact positive decimal quantities for each side of a
+single concentration slash, preserving unit case and the unchanged published
+source. It advances the algorithm to v2 and expands the canonical wire enum to
+read v1/v2. Legacy fixture files remain untouched. A five-case SDK suite was
+observed failing only its v2 envelope against the old generated v1-only schema;
+with the regenerated schema all five cases pass, including unknown-v3 refusal.
+
+The append-only 0089 migration preserves the deparsed existing snapshot constraint
+and substitutes only its v1 version predicate with v1/v2 acceptance. It refuses a
+missing/ambiguous/unvalidated predecessor, uses five-second lock and sixty-second
+statement limits and never updates stored evidence. It has no automatic down
+migration: reverting the matcher image leaves v1/v2 schema compatibility in place;
+removing v2 support needs a separately reviewed forward migration after retained
+v2 evidence and consumers are accounted for. No production application is implied.
+
+The owner regression installs retained v1 evidence through the existing forced
+SQL admission/completion controls. It requires original GET and same-ID PUT replay,
+unchanged row outcomes, v1 progress provenance with `input_changed`, refusal of a
+v2 continuation, a fresh explicit validation yielding v2 and foreign-tenant denial.
+Actual migration/owner/lint/registry and full matching checks remain pending.
+Generator parity, five SDK wire tests, gofmt and diff checks passed locally; no
+local application, database, Go compilation or container runtime ran.
+
+
+### Hosted concentration candidate evidence
+
+The missing-match red was 47911052555 on 7a9f531f. Candidate 4a86b502 passed
+focused matching/input/release/architecture run 47913360050 and the owner, SDK and
+lint jobs of 47913367377. Its actual SQL version test retained v1 row outcomes,
+recovered the same GET/PUT receipt, reported v1/input_changed, refused a mixed v2
+continuation, accepted a fresh v2 intent and denied a foreign actor. The SDK job
+passed 220 cases; actual Go/pnpm cache restoration and job logs were inspected.
+
+The initial registry job generated the 0089 inventory entry but correctly refused
+uncommitted output. Its uploaded inventory was copied byte-for-byte in 3d8afcbb;
+registry run 47914020115 then passed generation, check and committed parity.
+Built-browser run 47914952425 on 3d8afcbb passed both independent and hospital-owned
+proposal/identity recovery, retained-row and normal-production-lock assertions.
+This fixture still uses its existing simple-strength source; exact concentration
+parsing is established by the matcher test, not claimed as a concentration browser
+fixture. No production migration or capability change occurred. Full importer,
+qualified source/review, clinical consumers and Domains 01/02 remain unfinished.

@@ -898,3 +898,247 @@ type ConsumptionWindow struct {
 	From    string `json:"from"`
 	Through string `json:"through"`
 }
+
+type CatalogueTemplateLineInput struct {
+	Kind                 string     `json:"kind" binding:"required,oneof=product generic"`
+	ProductID            *uuid.UUID `json:"product_id" binding:"omitempty"`
+	ProductVersion       *int64     `json:"product_version" binding:"omitempty,min=1,max=9007199254740991"`
+	FormulationID        *uuid.UUID `json:"formulation_id" binding:"omitempty"`
+	FormulationVersionID *uuid.UUID `json:"formulation_version_id" binding:"omitempty"`
+	QuantityUnits        int64      `json:"quantity_units" binding:"min=1,max=1000000000"`
+	UnitOfIssue          string     `json:"unit_of_issue" binding:"required,min=1,max=40"`
+}
+
+func validCatalogueTemplateLineInputVariant(v CatalogueTemplateLineInput) bool {
+	switch v.Kind {
+	case "product":
+		return v.ProductID != nil && v.ProductVersion != nil && v.FormulationID == nil && v.FormulationVersionID == nil
+	case "generic":
+		return v.FormulationID != nil && v.FormulationVersionID != nil && v.ProductID == nil && v.ProductVersion == nil
+	default:
+		return false
+	}
+}
+
+type CatalogueTemplateInput struct {
+	ExpectedVersion *int64                       `json:"expected_version" binding:"required,min=0,max=9007199254740990"`
+	Name            string                       `json:"name" binding:"required,min=1,max=100"`
+	State           string                       `json:"state" binding:"required,oneof=active retired"`
+	SurgeryKit      *bool                        `json:"surgery_kit" binding:"required"`
+	EffectiveFrom   string                       `json:"effective_from" binding:"required,min=10,max=10"`
+	Reason          string                       `json:"reason" binding:"required,min=5,max=300"`
+	Lines           []CatalogueTemplateLineInput `json:"lines" binding:"required,min=1,max=100,dive"`
+}
+
+type CatalogueTemplateRevision struct {
+	ID            uuid.UUID                    `json:"id" binding:"required"`
+	OutletID      uuid.UUID                    `json:"outlet_id" binding:"required"`
+	TemplateID    uuid.UUID                    `json:"template_id" binding:"required"`
+	Version       int64                        `json:"version" binding:"min=1,max=9007199254740991"`
+	Name          string                       `json:"name" binding:"required,min=1,max=100"`
+	State         string                       `json:"state" binding:"required,oneof=active retired"`
+	SurgeryKit    bool                         `json:"surgery_kit"`
+	EffectiveFrom string                       `json:"effective_from" binding:"required,min=10,max=10"`
+	Reason        string                       `json:"reason" binding:"required,min=5,max=300"`
+	Lines         []CatalogueTemplateLineInput `json:"lines" binding:"required,min=1,max=100,dive"`
+	ActorSubject  string                       `json:"actor_subject" binding:"required,min=1,max=200"`
+	CreatedAt     string                       `json:"created_at"`
+}
+
+type CatalogueTemplateLineSnapshot struct {
+	Requirement CatalogueTemplateLineInput `json:"requirement"`
+	Label       string                     `json:"label" binding:"required,min=1,max=500"`
+	LocalCode   *string                    `json:"local_code" binding:"omitempty,min=1,max=40"`
+	DoseForm    string                     `json:"dose_form" binding:"max=500"`
+	Route       string                     `json:"route" binding:"max=500"`
+	Composition string                     `json:"composition" binding:"max=10000"`
+}
+
+type CatalogueTemplateSnapshot struct {
+	RevisionID uuid.UUID                       `json:"revision_id" binding:"required"`
+	TemplateID uuid.UUID                       `json:"template_id" binding:"required"`
+	OutletID   uuid.UUID                       `json:"outlet_id" binding:"required"`
+	Items      []CatalogueTemplateLineSnapshot `json:"items" binding:"required,min=1,max=100,dive"`
+}
+
+type CatalogueImportSourceInput struct {
+	FileID      uuid.UUID `json:"file_id" binding:"required"`
+	Filename    string    `json:"filename" binding:"required,min=1,max=180"`
+	ContentType string    `json:"content_type" binding:"required,oneof=text/csv application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"`
+	Size        int64     `json:"size" binding:"min=1,max=5242880"`
+	Sha256      string    `json:"sha256" binding:"required,min=64,max=64"`
+}
+
+type CatalogueImportBatchSource struct {
+	ID            uuid.UUID `json:"id" binding:"required"`
+	OutletID      uuid.UUID `json:"outlet_id" binding:"required"`
+	FileID        uuid.UUID `json:"file_id" binding:"required"`
+	Filename      string    `json:"filename" binding:"required,min=1,max=180"`
+	ContentType   string    `json:"content_type" binding:"required,oneof=text/csv application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"`
+	Size          int64     `json:"size" binding:"min=1,max=5242880"`
+	Sha256        string    `json:"sha256" binding:"required,min=64,max=64"`
+	SourceStatus  string    `json:"source_status" binding:"required,oneof=upload_pending scan_pending available rejected scan_error"`
+	ScanAttempt   int64     `json:"scan_attempt" binding:"min=1,max=9007199254740991"`
+	ActorSubject  string    `json:"actor_subject" binding:"required,min=1,max=200"`
+	CreatedAt     string    `json:"created_at"`
+	UpdatedAt     string    `json:"updated_at"`
+	UploadedAt    *string   `json:"uploaded_at" binding:"omitempty"`
+	ScannedAt     *string   `json:"scanned_at" binding:"omitempty"`
+	FailureCode   *string   `json:"failure_code" binding:"omitempty,required,oneof=unsupported_content malware_detected scanner_unavailable storage_unavailable integrity_mismatch"`
+	SourceVersion int64     `json:"source_version" binding:"min=1,max=9007199254740991"`
+	SheetNames    *[]string `json:"sheet_names" binding:"omitempty,max=16,dive"`
+}
+
+type CatalogueImportColumnBinding struct {
+	Header string `json:"header" binding:"required,min=1,max=256"`
+	Field  string `json:"field" binding:"required,min=1,max=64"`
+}
+
+type CatalogueImportMappingReference struct {
+	OutletID   uuid.UUID `json:"outlet_id" binding:"required"`
+	ProfileID  uuid.UUID `json:"profile_id" binding:"required"`
+	RevisionID uuid.UUID `json:"revision_id" binding:"required"`
+	Version    int64     `json:"version" binding:"min=1,max=9007199254740991"`
+}
+
+type CatalogueImportPreviewInput struct {
+	SourceVersion          int64                            `json:"source_version" binding:"min=1,max=9007199254740991"`
+	ExpectedPreviewVersion int64                            `json:"expected_preview_version" binding:"min=0,max=9007199254740990"`
+	SheetName              string                           `json:"sheet_name" binding:"min=0,max=256"`
+	Columns                []CatalogueImportColumnBinding   `json:"columns" binding:"required,min=1,max=64,dive"`
+	MappingProfile         *CatalogueImportMappingReference `json:"mapping_profile" binding:"omitempty"`
+}
+
+type CatalogueImportPreview struct {
+	ID               uuid.UUID                        `json:"id" binding:"required"`
+	BatchID          uuid.UUID                        `json:"batch_id" binding:"required"`
+	OutletID         uuid.UUID                        `json:"outlet_id" binding:"required"`
+	FileID           uuid.UUID                        `json:"file_id" binding:"required"`
+	ActorSubject     string                           `json:"actor_subject" binding:"required,min=1,max=200"`
+	SourceVersion    int64                            `json:"source_version" binding:"min=1,max=9007199254740991"`
+	SourceSha256     string                           `json:"source_sha256"`
+	ParserVersion    string                           `json:"parser_version" binding:"required,oneof=catalogue-source-v1"`
+	StagingVersion   string                           `json:"staging_version" binding:"required,oneof=catalogue-staging-v1"`
+	MappingSha256    string                           `json:"mapping_sha256"`
+	PreviewVersion   int64                            `json:"preview_version" binding:"min=1,max=9007199254740991"`
+	SheetName        string                           `json:"sheet_name" binding:"min=0,max=256"`
+	Columns          []CatalogueImportColumnBinding   `json:"columns" binding:"required,min=1,max=64,dive"`
+	RowCount         int                              `json:"row_count" binding:"min=0,max=10000"`
+	IgnoredBlankRows int                              `json:"ignored_blank_rows" binding:"min=0,max=10000"`
+	BlockingRowCount int                              `json:"blocking_row_count" binding:"min=0,max=10000"`
+	Status           string                           `json:"status" binding:"required,oneof=staged"`
+	CreatedAt        string                           `json:"created_at"`
+	MappingProfile   *CatalogueImportMappingReference `json:"mapping_profile" binding:"omitempty"`
+}
+
+type CatalogueImportLatestPreview struct {
+	BatchID  uuid.UUID               `json:"batch_id" binding:"required"`
+	OutletID uuid.UUID               `json:"outlet_id" binding:"required"`
+	Preview  *CatalogueImportPreview `json:"preview" binding:"omitempty"`
+}
+
+type CatalogueImportMappedCell struct {
+	Field string `json:"field" binding:"required,min=1,max=64"`
+	Kind  string `json:"kind" binding:"required,oneof=text number boolean date error formula"`
+	Text  string `json:"text" binding:"max=4096"`
+}
+
+type CatalogueImportSourceIssue struct {
+	Code   string `json:"code" binding:"required,min=1,max=64"`
+	Column int    `json:"column" binding:"min=0,max=64"`
+}
+
+type CatalogueImportRowConcern struct {
+	Code  string `json:"code" binding:"required,min=1,max=64"`
+	Field string `json:"field" binding:"max=64"`
+}
+
+type CatalogueImportPreviewRow struct {
+	ID           uuid.UUID                    `json:"id" binding:"required"`
+	PreviewID    uuid.UUID                    `json:"preview_id" binding:"required"`
+	SourceRow    int                          `json:"source_row" binding:"min=2,max=1048576"`
+	LocalCode    string                       `json:"local_code" binding:"max=4096"`
+	Fields       []CatalogueImportMappedCell  `json:"fields" binding:"required,min=0,max=64,dive"`
+	SourceIssues []CatalogueImportSourceIssue `json:"source_issues" binding:"required,max=256,dive"`
+	Concerns     []CatalogueImportRowConcern  `json:"concerns" binding:"required,max=64,dive"`
+	CreatedAt    string                       `json:"created_at"`
+}
+
+type CatalogueImportSourceSelection struct {
+	SourceVersion int64  `json:"source_version" binding:"min=1,max=9007199254740991"`
+	SheetName     string `json:"sheet_name" binding:"min=0,max=256"`
+}
+
+type CatalogueImportSourceColumn struct {
+	Position int    `json:"position" binding:"min=1,max=64"`
+	Header   string `json:"header" binding:"required,min=1,max=256"`
+}
+
+type CatalogueImportSourceColumns struct {
+	BatchID       uuid.UUID                     `json:"batch_id" binding:"required"`
+	OutletID      uuid.UUID                     `json:"outlet_id" binding:"required"`
+	FileID        uuid.UUID                     `json:"file_id" binding:"required"`
+	SourceVersion int64                         `json:"source_version" binding:"min=1,max=9007199254740991"`
+	SourceSha256  string                        `json:"source_sha256"`
+	ParserVersion string                        `json:"parser_version" binding:"required,oneof=catalogue-source-v1"`
+	SheetName     string                        `json:"sheet_name" binding:"min=0,max=256"`
+	Columns       []CatalogueImportSourceColumn `json:"columns" binding:"required,min=1,max=64,dive"`
+}
+
+type CatalogueImportMappingInput struct {
+	ExpectedVersion int64                          `json:"expected_version" binding:"min=0,max=9007199254740990"`
+	Name            string                         `json:"name" binding:"required,min=1,max=100"`
+	State           string                         `json:"state" binding:"required,oneof=active retired"`
+	ContentType     string                         `json:"content_type" binding:"required,oneof=text/csv application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"`
+	Columns         []CatalogueImportColumnBinding `json:"columns" binding:"required,min=1,max=64,dive"`
+	Reason          string                         `json:"reason" binding:"required,min=5,max=300"`
+}
+
+type CatalogueImportMappingRevision struct {
+	ID           uuid.UUID                      `json:"id" binding:"required"`
+	ProfileID    uuid.UUID                      `json:"profile_id" binding:"required"`
+	OutletID     uuid.UUID                      `json:"outlet_id" binding:"required"`
+	Version      int64                          `json:"version" binding:"min=1,max=9007199254740991"`
+	Name         string                         `json:"name" binding:"required,min=1,max=100"`
+	State        string                         `json:"state" binding:"required,oneof=active retired"`
+	ContentType  string                         `json:"content_type" binding:"required,oneof=text/csv application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"`
+	Columns      []CatalogueImportColumnBinding `json:"columns" binding:"required,min=1,max=64,dive"`
+	Reason       string                         `json:"reason" binding:"required,min=5,max=300"`
+	ActorSubject string                         `json:"actor_subject" binding:"required,min=1,max=200"`
+	CreatedAt    string                         `json:"created_at"`
+}
+
+type CatalogueImportValidationInput struct {
+	PreviewVersion  int64 `json:"preview_version" binding:"min=1,max=9007199254740991"`
+	ExpectedVersion int64 `json:"expected_version" binding:"min=0,max=9007199254740990"`
+}
+
+type CatalogueImportValidation struct {
+	ID                uuid.UUID                      `json:"id" binding:"required"`
+	TenantID          uuid.UUID                      `json:"tenant_id" binding:"required"`
+	OutletID          uuid.UUID                      `json:"outlet_id" binding:"required"`
+	BatchID           uuid.UUID                      `json:"batch_id" binding:"required"`
+	PreviewID         uuid.UUID                      `json:"preview_id" binding:"required"`
+	ActorSubject      string                         `json:"actor_subject" binding:"required,min=1,max=200"`
+	Version           int64                          `json:"version" binding:"min=1,max=9007199254740991"`
+	PreviewSha256     string                         `json:"preview_sha256"`
+	UploadSha256      string                         `json:"upload_sha256"`
+	RowCount          int                            `json:"row_count" binding:"min=0,max=10000"`
+	ProcessedRowCount int                            `json:"processed_row_count" binding:"min=0,max=0"`
+	MatchedRowCount   int                            `json:"matched_row_count" binding:"min=0,max=0"`
+	ReviewRowCount    int                            `json:"review_row_count" binding:"min=0,max=0"`
+	RejectedRowCount  int                            `json:"rejected_row_count" binding:"min=0,max=0"`
+	State             string                         `json:"state" binding:"required,oneof=prepared"`
+	Input             CatalogueImportValidationInput `json:"input"`
+	CreatedAt         string                         `json:"created_at"`
+}
+
+type CatalogueImportValidationHead struct {
+	TenantID     uuid.UUID                  `json:"tenant_id" binding:"required"`
+	OutletID     uuid.UUID                  `json:"outlet_id" binding:"required"`
+	BatchID      uuid.UUID                  `json:"batch_id" binding:"required"`
+	PreviewID    uuid.UUID                  `json:"preview_id" binding:"required"`
+	ActorSubject string                     `json:"actor_subject" binding:"required,min=1,max=200"`
+	Version      int64                      `json:"version" binding:"min=0,max=9007199254740991"`
+	Validation   *CatalogueImportValidation `json:"validation" binding:"omitempty"`
+}

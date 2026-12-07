@@ -45,6 +45,7 @@ function configuration(e2e = false) {
             COMPOSE_PROFILES: e2e ? "e2e" : "",
             LOCAL_RUNTIME_ENV_FILE: file,
             LOCAL_RUNTIME_UID: "1000",
+            HELIVANTA_LOCAL_SOURCE_REVISION: "a".repeat(40),
             LOCAL_RUNTIME_GID: "1000",
             LOCAL_PAYMENT_ENV_FILE: integrations,
             LOCAL_EVIDENCE_ENV_FILE: integrations,
@@ -69,6 +70,12 @@ test("local Compose runs the production API, gateway and standalone shell artifa
     keyIndex > 0 && services.zitadel.command[keyIndex] === localMasterKey(root, process.env),
   );
   assert.equal(services.api.build.dockerfile, "Dockerfile.api");
+  assert.equal(services.api.build.args.COMMIT, "a".repeat(40));
+  for (const service of ["api", "shell", "identity-owner"])
+    assert.equal(
+      services[service].build.labels["app.helivanta.local.source-revision"],
+      "a".repeat(40),
+    );
   assert.equal(services.shell.build.dockerfile, "Dockerfile.shell");
   assert.equal(services.shell.build.args.NODE_OPTIONS, "--max-old-space-size=4096");
   assert.deepEqual(services["global-api"].entrypoint, ["/app/global-api"]);
@@ -165,7 +172,26 @@ test("local signup runs its real provisioner and keeps workload credentials sepa
   assert.equal(services["local-kube-api"].ports, undefined);
   assert.equal(services["local-kube-api"].privileged, undefined);
   assert.equal(services["identity-provisioner"].ports, undefined);
+  for (const service of ["identity-provisioner", "local-kube-api"])
+    assert.equal(
+      services[service].build.labels["app.helivanta.local.source-revision"],
+      "a".repeat(40),
+    );
   assert.equal(services["identity-provisioner"].network_mode, "service:app-network");
+  const nativeCredential = services["identity-provisioner"].volumes.find(
+    (volume) => volume.target === "/secrets/helivanta-seed.pat",
+  );
+  assert.ok(nativeCredential.source.endsWith("/dev/zitadel/secrets/native-staff-setup.pat"));
+  assert.equal(nativeCredential.read_only, true);
+  assert.equal(services["identity-provisioner"].read_only, true);
+  assert.deepEqual(services["identity-provisioner"].tmpfs, [
+    "/tmp:rw,nosuid,noexec,size=16m,mode=1777",
+  ]);
+  const ownerCredential = services["identity-owner"].volumes.find(
+    (volume) => volume.target === "/secrets/helivanta-seed.pat",
+  );
+  assert.equal(ownerCredential.source, nativeCredential.source);
+  assert.equal(ownerCredential.read_only, true);
   assert.equal(services.mailpit.ports[0].host_ip, "127.0.0.1");
   assert.equal(services.mailpit.ports[0].published, "4304");
   assert.ok(

@@ -1,0 +1,271 @@
+{
+  "models": {
+    "CatalogueValidationChunkInput": [
+      {
+        "name": "expected_offset",
+        "type": "int",
+        "min": 0,
+        "max": 9999
+      }
+    ],
+    "CatalogueValidationRowResult": [
+      {
+        "name": "row_id",
+        "type": "uuid"
+      },
+      {
+        "name": "source_row",
+        "type": "int",
+        "min": 2,
+        "max": 1048576
+      },
+      {
+        "name": "row_sha256",
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "enum": [
+          "matched",
+          "review_required",
+          "invalid"
+        ]
+      },
+      {
+        "name": "match_method",
+        "type": "string",
+        "enum": [
+          "none",
+          "gtin",
+          "structured",
+          "proposal"
+        ]
+      },
+      {
+        "name": "lookup_status",
+        "type": "string",
+        "enum": [
+          "not_attempted",
+          "queried"
+        ]
+      },
+      {
+        "name": "proposal_version",
+        "type": "int64",
+        "min": 0,
+        "max": 9007199254740991
+      },
+      {
+        "name": "concerns",
+        "type": "[]CatalogueImportRowConcern",
+        "min": 0,
+        "max": 128
+      },
+      {
+        "name": "source_issues",
+        "type": "[]CatalogueImportSourceIssue",
+        "min": 0,
+        "max": 256
+      },
+      {
+        "name": "candidate_version_ids",
+        "type": "[]uuid",
+        "min": 0,
+        "max": 20
+      },
+      {
+        "name": "truncated",
+        "type": "bool"
+      },
+      {
+        "name": "source",
+        "type": "stockproduct.CatalogueProduct",
+        "optional": true
+      }
+    ],
+    "CatalogueValidationChunk": [
+      {
+        "name": "id",
+        "type": "uuid"
+      },
+      {
+        "name": "tenant_id",
+        "type": "uuid"
+      },
+      {
+        "name": "outlet_id",
+        "type": "uuid"
+      },
+      {
+        "name": "batch_id",
+        "type": "uuid"
+      },
+      {
+        "name": "preview_id",
+        "type": "uuid"
+      },
+      {
+        "name": "validation_id",
+        "type": "uuid"
+      },
+      {
+        "name": "actor_subject",
+        "type": "string",
+        "min": 1,
+        "max": 200
+      },
+      {
+        "name": "input",
+        "type": "CatalogueValidationChunkInput"
+      },
+      {
+        "name": "start_offset",
+        "type": "int",
+        "min": 0,
+        "max": 9999
+      },
+      {
+        "name": "next_offset",
+        "type": "int",
+        "min": 1,
+        "max": 10000
+      },
+      {
+        "name": "row_count",
+        "type": "int",
+        "min": 1,
+        "max": 100
+      },
+      {
+        "name": "matched_row_count",
+        "type": "int",
+        "min": 0,
+        "max": 100
+      },
+      {
+        "name": "review_row_count",
+        "type": "int",
+        "min": 0,
+        "max": 100
+      },
+      {
+        "name": "rejected_row_count",
+        "type": "int",
+        "min": 0,
+        "max": 100
+      },
+      {
+        "name": "validator_version",
+        "type": "string",
+        "enum": [
+          "catalogue-identity-v1",
+          "catalogue-identity-v2"
+        ]
+      },
+      {
+        "name": "proposal_sha256",
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      {
+        "name": "source_snapshot",
+        "type": "stockproduct.CatalogueSnapshot"
+      },
+      {
+        "name": "rows",
+        "type": "[]CatalogueValidationRowResult",
+        "min": 1,
+        "max": 100
+      },
+      {
+        "name": "created_at",
+        "type": "time"
+      }
+    ],
+    "CatalogueValidationProgress": [
+      {
+        "name": "validation_id",
+        "type": "uuid"
+      },
+      {
+        "name": "preview_id",
+        "type": "uuid"
+      },
+      {
+        "name": "batch_id",
+        "type": "uuid"
+      },
+      {
+        "name": "outlet_id",
+        "type": "uuid"
+      },
+      {
+        "name": "row_count",
+        "type": "int",
+        "min": 0,
+        "max": 10000
+      },
+      {
+        "name": "ignored_blank_rows",
+        "type": "int",
+        "min": 0,
+        "max": 10000
+      },
+      {
+        "name": "processed_row_count",
+        "type": "int",
+        "min": 0,
+        "max": 10000
+      },
+      {
+        "name": "matched_row_count",
+        "type": "int",
+        "min": 0,
+        "max": 10000
+      },
+      {
+        "name": "review_row_count",
+        "type": "int",
+        "min": 0,
+        "max": 10000
+      },
+      {
+        "name": "rejected_row_count",
+        "type": "int",
+        "min": 0,
+        "max": 10000
+      },
+      {
+        "name": "processing_complete",
+        "type": "bool"
+      },
+      {
+        "name": "state",
+        "type": "string",
+        "enum": [
+          "prepared",
+          "processing",
+          "review_required",
+          "source_changed",
+          "input_changed",
+          "empty"
+        ]
+      },
+      {
+        "name": "source_snapshot",
+        "type": "stockproduct.CatalogueSnapshot",
+        "optional": true
+      },
+      {
+        "name": "validator_version",
+        "type": "string",
+        "enum": [
+          "catalogue-identity-v1",
+          "catalogue-identity-v2"
+        ]
+      }
+    ]
+  }
+}

@@ -33,12 +33,14 @@ export function StocktakeList({
   onStart,
   onOpen,
   retainedOnly = onOpen !== undefined,
+  showEmpty = !retainedOnly,
 }: {
   scope: PharmacyStocktakeScope;
   timeZone: string;
   onStart?: () => void;
   onOpen?: (count: PharmacyStocktakeSummary) => void;
   retainedOnly?: boolean;
+  showEmpty?: boolean;
 }) {
   const counts = usePagedQuery(stocktakeKey(scope, "stocktakes"), (cursor, signal) =>
     fetchStocktakes(scope, cursor, signal),
@@ -50,7 +52,7 @@ export function StocktakeList({
       (count.state === "counting" || count.state === "submitted"),
   );
   const root = `/pharmacy/stock?pharmacy=${encodeURIComponent(scope.pharmacyId)}&outlet=${encodeURIComponent(scope.outletId)}&view=counts`;
-  if (retainedOnly && !counts.isPending && !counts.error && counts.items.length === 0) return null;
+  if (!showEmpty && !counts.isPending && !counts.error && counts.items.length === 0) return null;
   return (
     <Panel aria-label="Stocktakes">
       <div className="flex flex-wrap items-center justify-between gap-3">

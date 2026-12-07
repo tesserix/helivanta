@@ -14,7 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { nativeMFAIdentityEnvironment } from "./ci/native-mfa-identity-env.mjs";
 import { verifyUiAssets } from "./lib/ui-assets.mjs";
-import { snapshotLocalSource } from "./lib/local-source-snapshot.mjs";
+import { snapshotLocalSource, readLocalSourceRevision } from "./lib/local-source-snapshot.mjs";
 import { detachLocalAppContainers } from "./lib/local-namespace.mjs";
 import { localMasterKey } from "./lib/local-master-key.mjs";
 
@@ -32,7 +32,18 @@ if (launches) {
   )
     .split("\0")
     .filter(Boolean);
-  snapshotLocalSource(source, root, files);
+  const revision = execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: source,
+    encoding: "utf8",
+    timeout: 5000,
+  }).trim();
+  const dirty =
+    execFileSync("git", ["status", "--porcelain", "--untracked-files=normal"], {
+      cwd: source,
+      encoding: "utf8",
+      timeout: 5000,
+    }).length > 0;
+  snapshotLocalSource(source, root, files, `${revision}${dirty ? "-dirty" : ""}`);
   for (const directory of ["node_modules", "e2e/node_modules"]) {
     const destination = path.join(root, directory);
     if (!existsSync(destination) && existsSync(path.join(source, directory)))
@@ -48,6 +59,7 @@ const environment = {
   ...process.env,
   HELIVANTA_DEV_ZITADEL_MASTERKEY: localMasterKey(root, process.env),
   COMPOSE_PROJECT_NAME: "helivanta-local",
+  HELIVANTA_LOCAL_SOURCE_REVISION: launches ? readLocalSourceRevision(root) : "unknown",
   HELIVANTA_IDLE_WEB_PORT: "14399",
   HELIVANTA_RENEWAL_WEB_PORT: "14398",
   HELIVANTA_PG_PORT: "25432",
@@ -93,9 +105,17 @@ if (launches) {
     path.join(root, "dev/zitadel/secrets/zitadel.env"),
     "utf8",
   ).match(/^ZITADEL_CLIENT_ID=(.+)$/m)?.[1];
-  if (command === "up") run("make", ["seed", ...pins]);
+  if (command === "up") {
+    console.log("HELIVANTA_RUNTIME_PHASE product_seed");
+    run("make", ["seed", ...pins]);
+  }
+  console.log("HELIVANTA_RUNTIME_PHASE native_identity_environment");
   Object.assign(environment, nativeMFAIdentityEnvironment(root, environment));
-  if (command === "up") run("make", ["dev-identity-owner-setup", ...pins]);
+  if (command === "up") {
+    console.log("HELIVANTA_RUNTIME_PHASE identity_owner_setup");
+    run("make", ["dev-identity-owner-setup", ...pins]);
+  }
+  console.log("HELIVANTA_RUNTIME_PHASE compose_environment");
   mkdirSync(path.join(root, "dev/zitadel/secrets/password-recovery-mailbox"), {
     recursive: true,
     mode: 0o700,
@@ -120,6 +140,7 @@ if (launches) {
     { mode: 0o600 },
   );
   chmodSync(file, 0o600);
+  console.log("HELIVANTA_RUNTIME_PHASE onboarding_state");
   await prepareLocalOnboardingState(root);
   for (const child of [
     "archive",
@@ -129,6 +150,7 @@ if (launches) {
     "identity-operator",
   ])
     mkdirSync(path.join(environment.LOCAL_ONBOARDING_DIR, child), { recursive: true, mode: 0o700 });
+  console.log("HELIVANTA_RUNTIME_PHASE application_build");
   run("docker", [
     ...compose,
     "up",
@@ -142,6 +164,7 @@ if (launches) {
   ]);
 
   run("docker", [...compose, "build", "--with-dependencies", "ingress"]);
+  console.log("HELIVANTA_RUNTIME_PHASE application_start");
   detachLocalAppContainers(root, environment);
   run("docker", [
     ...compose,
@@ -153,8 +176,11 @@ if (launches) {
     "240",
     "ingress",
   ]);
+  console.log("HELIVANTA_RUNTIME_PHASE asset_readiness");
   const result = await verifyUiAssets("http://helivanta.localhost:4301");
+  console.log("HELIVANTA_RUNTIME_PHASE api_readiness");
   await waitLocalAPI();
+  console.log("HELIVANTA_RUNTIME_PHASE signup_readiness");
   await waitLocalSignup();
   console.log(
     `Local app ready at http://helivanta.localhost:4301 (${result.stylesheets} stylesheets, ${result.scripts} scripts).`,

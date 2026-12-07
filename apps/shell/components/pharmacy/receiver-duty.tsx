@@ -42,7 +42,7 @@ import { CurrencyAmountField, formatPharmacyMoney } from "./currency-amount-fiel
 const notAvailable =
   "Receiving at this outlet is not available to you. If your duty changed, ask the outlet's manager to confirm it, then reopen this link.";
 
-/** Reached only from a known outlet link: IAM has no caller-scoped duty directory yet. */
+/** The outlet route rechecks current receiving authority independently of directory discovery. */
 export function ReceiverDuty({ pharmacyId, outletId }: { pharmacyId: string; outletId: string }) {
   const identity = useApiQuery<{ tenant_id: string; subject: string }>(
     ["iam", "me", "permissions"],

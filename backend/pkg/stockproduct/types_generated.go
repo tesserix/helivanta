@@ -28,6 +28,18 @@ type CatalogueIngredient struct {
 	PerUnit       *string   `json:"per_unit"`
 }
 
+type CatalogueFormulation struct {
+	FormulationID   uuid.UUID             `json:"formulation_id"`
+	VersionID       uuid.UUID             `json:"version_id"`
+	ValidFrom       string                `json:"valid_from"`
+	Label           string                `json:"label"`
+	DoseForm        string                `json:"dose_form"`
+	Route           string                `json:"route"`
+	RegulatoryClass string                `json:"regulatory_class"`
+	Ndps            bool                  `json:"ndps"`
+	Ingredients     []CatalogueIngredient `json:"ingredients" gorm:"-"`
+}
+
 type CatalogueProduct struct {
 	ProductID            uuid.UUID             `json:"product_id"`
 	VersionID            uuid.UUID             `json:"version_id"`
@@ -74,6 +86,13 @@ type CatalogueSearchResult struct {
 	Data      []CatalogueProduct `json:"data"`
 	Matching  string             `json:"matching"`
 	Truncated bool               `json:"truncated"`
+}
+
+type CatalogueSnapshot struct {
+	PublishedReleases int64  `json:"published_releases"`
+	LastSequence      int64  `json:"last_sequence"`
+	EffectiveDate     string `json:"effective_date"`
+	Sha256            string `json:"sha256"`
 }
 
 const CatalogueDecimalPattern = "^[0-9]{1,8}(\\.[0-9]{1,6})?$"

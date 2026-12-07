@@ -21,30 +21,12 @@ services:
 
   identity-origin:
     image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-    command:
-      [
-        "caddy",
-        "reverse-proxy",
-        "--from",
-        ":20080",
-        "--to",
-        "zitadel-proxy:8080",
-      ]
+    command: ["caddy", "reverse-proxy", "--from", ":20080", "--to", "zitadel-proxy:8080"]
     networks:
       default:
         aliases: [auth.tesserix.localhost]
     healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "-q",
-          "-T",
-          "2",
-          "-O",
-          "/dev/null",
-          "http://zitadel:8080/debug/ready",
-        ]
+      test: ["CMD", "wget", "-q", "-T", "2", "-O", "/dev/null", "http://zitadel:8080/debug/ready"]
       interval: 3s
       timeout: 3s
       retries: 40
@@ -53,6 +35,8 @@ services:
         condition: service_started
 
   app-network:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     image: node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c
     entrypoint: ["node", "-e", "setInterval(() => {}, 2147483647)"]
     user: "10001:10001"
@@ -68,6 +52,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.api
+      args:
+        COMMIT: ${HELIVANTA_LOCAL_SOURCE_REVISION:-unknown}
+      labels:
+        app.helivanta.local.source-revision: ${HELIVANTA_LOCAL_SOURCE_REVISION:-unknown}
     user: "${LOCAL_RUNTIME_UID:-1000}:${LOCAL_RUNTIME_GID:-1000}"
     network_mode: service:app-network
     env_file: ["${LOCAL_RUNTIME_ENV_FILE:-.local-qa/compose.env}"]
@@ -128,6 +116,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.local-identity
+      labels:
+        app.helivanta.local.source-revision: ${HELIVANTA_LOCAL_SOURCE_REVISION:-unknown}
     user: "${LOCAL_RUNTIME_UID:-1000}:${LOCAL_RUNTIME_GID:-1000}"
     network_mode: service:app-network
     environment:
@@ -137,7 +127,7 @@ services:
       ZITADEL_ISSUER_URL: http://auth.tesserix.localhost:20080
     volumes:
       - ./dev/zitadel/secrets/identity-fixture.json:/secrets/identity-fixture.json:ro
-      - ./dev/zitadel/secrets/helivanta-seed.pat:/secrets/helivanta-seed.pat:ro
+      - ./dev/zitadel/secrets/native-staff-setup.pat:/secrets/helivanta-seed.pat:ro
       - ./dev/zitadel/secrets/password-recovery-mailbox:/secrets/password-recovery-mailbox
       - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/onboarding-api:/local/onboarding-api:ro
       - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/onboarding-api.kubeconfig:/local/onboarding-api.kubeconfig:ro
@@ -190,6 +180,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.shell
+      labels:
+        app.helivanta.local.source-revision: ${HELIVANTA_LOCAL_SOURCE_REVISION:-unknown}
       args:
         NEXT_PUBLIC_ZITADEL_ISSUER_URL: http://auth.tesserix.localhost:20080
         NEXT_PUBLIC_ZITADEL_CLIENT_ID: ${ZITADEL_CLIENT_ID:-local-api-owned-login}
@@ -221,17 +213,7 @@ services:
     ports: ["127.0.0.1:4301:4301"]
     volumes: ["./dev/local/Caddyfile:/etc/caddy/Caddyfile:ro"]
     healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "-q",
-          "-T",
-          "2",
-          "-O",
-          "/dev/null",
-          "http://global-api:8081/readyz",
-        ]
+      test: ["CMD", "wget", "-q", "-T", "2", "-O", "/dev/null", "http://global-api:8081/readyz"]
       interval: 3s
       timeout: 3s
       retries: 40
@@ -244,6 +226,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.local-onboarding-runtime
+      labels:
+        app.helivanta.local.source-revision: ${HELIVANTA_LOCAL_SOURCE_REVISION:-unknown}
     entrypoint: ["/local-runtime", "apiserver"]
     user: "${LOCAL_RUNTIME_UID:-1000}:${LOCAL_RUNTIME_GID:-1000}"
     environment:
@@ -274,6 +258,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.local-onboarding-runtime
+      labels:
+        app.helivanta.local.source-revision: ${HELIVANTA_LOCAL_SOURCE_REVISION:-unknown}
     entrypoint: ["/local-runtime", "operator"]
     user: "${LOCAL_RUNTIME_UID:-1000}:${LOCAL_RUNTIME_GID:-1000}"
     network_mode: service:app-network
@@ -283,12 +269,13 @@ services:
       ZITADEL_ISSUER_URL: http://auth.tesserix.localhost:20080
     volumes:
       - ./dev/zitadel/secrets/identity-fixture.json:/secrets/identity-fixture.json:ro
-      - ./dev/zitadel/secrets/helivanta-seed.pat:/secrets/helivanta-seed.pat:ro
+      - ./dev/zitadel/secrets/native-staff-setup.pat:/secrets/helivanta-seed.pat:ro
       - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/identity-operator:/local/identity-operator:ro
       - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/identity-operator.kubeconfig:/local/identity-operator.kubeconfig:ro
       - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/ca.crt:/local/ca.crt:ro
       - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/archive:/local/archive
     read_only: true
+    tmpfs: ["/tmp:rw,nosuid,noexec,size=16m,mode=1777"]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     depends_on:

@@ -1,0 +1,45 @@
+{
+  "row_id": "01a25142-ab86-7e6a-ac6b-542ed6385496",
+  "source_row": 2,
+  "row_sha256": "6a8afa610d07e0a47e9d3312b94f09bd298627316a0f0e1801b08f67b2820a35",
+  "status": "matched",
+  "match_method": "gtin",
+  "lookup_status": "queried",
+  "proposal_version": 0,
+  "concerns": [],
+  "source_issues": [],
+  "candidate_version_ids": ["01a25142-ab3a-75aa-834f-ae4a6635280c"],
+  "truncated": false,
+  "source": {
+    "product_id": "01a25142-ab3a-75a3-ad5a-f361de5e7293",
+    "version_id": "01a25142-ab3a-75aa-834f-ae4a6635280c",
+    "formulation_id": "01a25142-ab3a-7587-8f56-4ecd5b91b9e1",
+    "formulation_version_id": "01a25142-ab3a-758d-a242-57174b5de94a",
+    "release_id": "01a25142-ab2c-710f-896f-0a21d9f928e1",
+    "source_name": "TEST-source",
+    "source_version": "active",
+    "licence_ref": "TEST-LICENCE",
+    "brand_name": "TEST Stock",
+    "manufacturer": "TEST Manufacturer",
+    "formulation_label": "TEST 500 mg capsule",
+    "dose_form": "capsule",
+    "route": "oral",
+    "regulatory_class": "H",
+    "valid_from": "2020-01-01",
+    "pack_size": 10,
+    "unit_of_issue": "capsule",
+    "gtin": "08901234567890",
+    "hsn_code": "30041010",
+    "ndps": false,
+    "ingredients": [
+      {
+        "molecule_id": "01a25142-ab3a-7575-9e84-fa27eb5c6888",
+        "inn_name": "Testmolecule",
+        "strength_value": "500",
+        "strength_unit": "mg",
+        "per_value": null,
+        "per_unit": null
+      }
+    ]
+  }
+}

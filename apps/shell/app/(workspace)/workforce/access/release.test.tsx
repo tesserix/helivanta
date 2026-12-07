@@ -21,6 +21,12 @@ it("an owner sees core assignment choices without loading leave or supplier work
     "fetch",
     vi.fn(async (path: string) => {
       paths.push(path);
+      if (path.endsWith("/workforce/workspace-context"))
+        return Response.json({
+          tenant_id: scope.tenantId,
+          subject: scope.subject,
+          kind: "hospital",
+        });
       if (path.endsWith("/workspace/release-capabilities"))
         return Response.json(releaseSnapshotForTest(scope, foundation));
       if (path.endsWith("/iam/me/permissions"))

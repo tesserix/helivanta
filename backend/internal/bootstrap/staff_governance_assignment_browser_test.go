@@ -12,17 +12,32 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"github.com/tesserix/helivanta/internal/globalapi"
 	"github.com/tesserix/helivanta/internal/testutil"
+	"github.com/tesserix/helivanta/pkg/tenantdb"
+	"gorm.io/gorm"
 )
 
-func exerciseNativeAssignmentBrowser(t *testing.T, owner http.Handler, hospital, staff uuid.UUID, subject, name, email string) {
+func exerciseNativeAssignmentBrowser(t *testing.T, owner *gin.Engine, db *tenantdb.DB, hospital, staff uuid.UUID, subject, name, email string) {
 	t.Helper()
 	appURL := os.Getenv("HELIVANTA_OPERATING_BROWSER_URL")
 	if appURL == "" {
 		return
+	}
+	contextPath := "/v1/workforce/workspace-context"
+	unregistered := testutil.Do(owner, http.MethodGet, contextPath, "admin", "")
+	require.Equal(t, http.StatusServiceUnavailable, unregistered.Code, unregistered.Body.String())
+	require.NoError(t, db.WithTenant(tenantdb.WithActor(t.Context(), "synthetic-registration-fixture"), testutil.TenantA, func(tx *gorm.DB) error {
+		return tx.Exec(`INSERT INTO audit_events(tenant_id,actor_subject,action,resource_type,resource_id) VALUES(?,'system:serviceaccount:onboarding:onboarding-api','workspace_initialized','workforce_workspace_onboarding',?)`, testutil.TenantA, hospital).Error
+	}))
+	for _, actor := range []string{"admin", "owner2"} {
+		registered := testutil.Do(owner, http.MethodGet, contextPath, actor, "")
+		require.Equal(t, http.StatusOK, registered.Code, registered.Body.String())
+		require.Equal(t, "no-store", registered.Header().Get("Cache-Control"))
+		require.JSONEq(t, `{"tenant_id":"`+testutil.TenantA+`","subject":"user-`+actor+`","kind":"hospital"}`, registered.Body.String())
 	}
 	testutil.MountBrowserReleaseCapabilities(t, owner, testutil.StaticVerifier{"admin": testutil.TenantA, "owner2": testutil.TenantA, "auditor": testutil.TenantA})
 	backend := httptest.NewServer(owner)

@@ -3,6 +3,7 @@ import { mkdirSync, openSync, readFileSync, realpathSync, writeFileSync } from "
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
+import { localRetailEvidenceTimeout } from "./lib/local-retail-evidence-budget.mjs";
 import { localMasterKey } from "./lib/local-master-key.mjs";
 import { nativeMFAIdentityEnvironment } from "./ci/native-mfa-identity-env.mjs";
 import { detachLocalAppContainers } from "./lib/local-namespace.mjs";
@@ -33,6 +34,7 @@ await fetch("http://helivanta.localhost:4301/login", { signal: AbortSignal.timeo
     if (!response.ok) throw Error("Start the normal localhost runtime before evidence validation.");
   },
 );
+console.log("HELIVANTA_EVIDENCE_PHASE provider_start");
 const fixture = spawn(process.execPath, ["scripts/e2e-evidence-provider.mjs"], {
   cwd: source,
   env: environment,
@@ -68,7 +70,9 @@ async function ready(url, seconds) {
   throw Error("Readiness deadline exceeded");
 }
 try {
+  console.log("HELIVANTA_EVIDENCE_PHASE provider_readiness");
   await ready("http://127.0.0.1:18910/healthz", 240);
+  console.log("HELIVANTA_EVIDENCE_PHASE fixture_configuration");
   Object.assign(
     environment,
     parseEnv(readFileSync(path.join(source, ".e2e-web/evidence.env"), "utf8")),
@@ -88,6 +92,7 @@ try {
     { mode: 0o600 },
   );
   configured = true;
+  console.log("HELIVANTA_EVIDENCE_PHASE application_enable");
   detachLocalAppContainers(root, environment);
   compose(
     [
@@ -105,8 +110,10 @@ try {
     ],
     "enable.log",
   );
+  console.log("HELIVANTA_EVIDENCE_PHASE application_readiness");
   await ready("http://helivanta.localhost:4301/login", 40);
   const fd = openSync(path.join(logroot, "browser.log"), "w", 0o600);
+  console.log("HELIVANTA_EVIDENCE_PHASE browser");
   const test = spawnSync(
     "pnpm",
     [
@@ -120,7 +127,7 @@ try {
       cwd: source,
       env: environment,
       stdio: ["ignore", fd, fd],
-      timeout: 480_000,
+      timeout: localRetailEvidenceTimeout(process.env.HELIVANTA_LOCAL_QA_EVIDENCE_CONFIG),
       killSignal: "SIGTERM",
     },
   );

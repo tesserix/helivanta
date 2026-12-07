@@ -178,3 +178,64 @@ not become response fields. The three affected reviews additionally pin this
 direct shared-query dependency, retaining all remaining obligations. Fresh
 runtime-reader plans and all source/API/wire checks remain required; no planner
 flags, role/policy changes, candidate caps or weaker assertions are introduced.
+
+## 2026-12-07 template continuation (observations in UTC on December 6)
+
+The template APIs and reader/editor panels remain classified `unreleased`.
+Canonical inputs consulted are `contracts/pharmacy.json`,
+`contracts/stock-products.json` and `contracts/release-capabilities.json`; the
+medicine identity specification records the current source, revision and recovery
+contract. No live availability value or qualified clinical/operating policy was
+changed. Template creation/revision remains administrative intent, with exact
+local item or canonical formulation versions and inventory quantities.
+
+The shared Pharmacy principal now checks an optional expected subject after the
+verified tenant, including when a matching expected tenant is supplied. Local
+and published catalogue lookups use this guard. Immutable template recovery binds
+the current outlet, original command/template, actor, expected version and digest
+of the complete normalized intent. Browser storage retains only the scoped opaque
+reference and hash; drafts and chosen descriptions stay in memory. Source-scope
+refusal hides the workspace, and late unmounted results preserve recovery refs.
+Generic choices preserve composition/form/route and require explicit issue units;
+no branded adoption, pack conversion or clinical equivalence is inferred.
+
+Validation actually obtained:
+
+- [47650157699](https://github.com/tesserix/helivanta/actions/runs/47650157699):
+  account-source refusal and existing owner persistence/replay/race checks passed
+  at `040666fb1643d6d40a0aa795e46bfd23f6884809`.
+- [47651759313](https://github.com/tesserix/helivanta/actions/runs/47651759313):
+  all seven focused medicine jobs passed at
+  `242bed7dc55c867c27f96b523e9673ca0a05f3b1`, including owner/race, singleton versus
+  paginated registration, published source/Global API, migration, generated
+  metadata, SDK and shell checks. This run is separate from broad main CI.
+- Local unit/component evidence used Node 26, while hosted validation pins Node
+  24. The four template SDK/contract files passed 70 tests. The template editor,
+  recovery hook, reader and existing catalogue checks passed; the separate
+  workspace suite passed all 57 cases after correcting its missing canonical
+  availability/dependency fixture. TypeScript no-emit checks and scoped ESLint
+  passed. No local app, database, container runtime or application build ran.
+- Earlier broad run
+  [47646763721](https://github.com/tesserix/helivanta/actions/runs/47646763721)
+  exposed two workspace fixture failures and the missing singleton route audit
+  entries. The failures remain in that run; source corrections do not turn it
+  into a pass. Broad validation of the later revisions remains separately due.
+- Release
+  [47650705330](https://github.com/tesserix/helivanta/actions/runs/47650705330)
+  selected exact signed revision `040666fb1643d6d40a0aa795e46bfd23f6884809`.
+  Read-only runtime observation verified API, Global API and shell on that
+  revision with observed generations current and 2/2 updated, ready and available
+  replicas; its migration job succeeded. Editor release
+  [47651977444](https://github.com/tesserix/helivanta/actions/runs/47651977444)
+  succeeded for `242bed7d`; its running rollout was still under observation.
+
+The native runtime's old stage detector missed the actual Makefile migration
+and seed invocations, so `identity_bootstrap` alone did not identify the failed
+operation. The detector now recognizes those commands and emits only fixed,
+allowlisted failure categories. Seventeen privacy/runtime-policy tests passed;
+[47652154232](https://github.com/tesserix/helivanta/actions/runs/47652154232)
+retries native acceptance with the corrected detector. This is diagnostic work,
+not evidence that the native failure is fixed. Native identity, browser/mobile,
+restart/recovery and template-consuming workflows remain unverified, alongside
+licensed current Indian source rights and qualified domain policies. Domains 01
+and 02 and their acceptance epics remain open.

@@ -1,5 +1,7 @@
 "use client";
 
+import { CatalogueSourceUploadPanel } from "./catalogue-source-upload";
+import { CatalogueSourceHistoryPanel } from "./catalogue-source-history";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
@@ -50,6 +52,7 @@ import { CurrencyAmountField, supportedCurrencies } from "./currency-amount-fiel
 import { ProductTaxSection, TaxBadge } from "./tax-classification";
 import { ProductPriceControlSection } from "./price-control";
 import { ItemCategories, ProductCategorySection } from "./item-categories";
+import { TemplateCataloguePanel } from "./template-catalogue-panel";
 import { DrugCataloguePicker } from "./drug-catalogue-picker";
 import { ProductScheduleSection } from "./schedule-class";
 
@@ -368,6 +371,9 @@ export function CataloguePanel({
           </Panel>
         }
       />
+      <TemplateCataloguePanel scope={scope} timeZone={timeZone} writable={writable} />
+      <CatalogueSourceUploadPanel scope={scope} writable={writable} />
+      <CatalogueSourceHistoryPanel scope={scope} timeZone={timeZone} writable={writable} />
       <ItemCategories scope={scope} canEdit={canDeclareCategory} />
     </div>
   );

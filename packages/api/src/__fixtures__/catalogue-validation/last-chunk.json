@@ -1,0 +1,47 @@
+{
+  "id": "01a25142-b1ea-798f-809c-abb81869000e",
+  "tenant_id": "11111111-1111-1111-1111-111111111111",
+  "outlet_id": "0199e000-0000-7000-8000-000000000001",
+  "batch_id": "01a25142-aa89-79be-a224-ba2ba81ecc35",
+  "preview_id": "01a25142-ab6d-712f-ab12-6cb4ca4383df",
+  "validation_id": "01a25142-ac16-7f1a-8420-b4220d27d711",
+  "actor_subject": "user-editor",
+  "input": {
+    "expected_offset": 100
+  },
+  "start_offset": 100,
+  "next_offset": 101,
+  "row_count": 1,
+  "matched_row_count": 0,
+  "review_row_count": 0,
+  "rejected_row_count": 1,
+  "validator_version": "catalogue-identity-v1",
+  "proposal_sha256": "e3c3159626d3256336bf1e83c4b5448b825b31d9d1d3fc1dbf353d0063365302",
+  "source_snapshot": {
+    "published_releases": 1,
+    "last_sequence": 1,
+    "effective_date": "2026-12-07",
+    "sha256": "3ca73d94e0a2d3bf01d40652b58b01a60911f4c8bb87a66a83667a3eddb5463e"
+  },
+  "rows": [
+    {
+      "row_id": "01a25142-ab8b-72ec-8f87-3382e2d15a9d",
+      "source_row": 102,
+      "row_sha256": "9a1f9f9f293a8848b7f7596643df4ce44c0f3a0d616d5ddd70a39162d64f403f",
+      "status": "invalid",
+      "match_method": "none",
+      "lookup_status": "not_attempted",
+      "proposal_version": 0,
+      "concerns": [
+        {
+          "code": "invalid_gtin",
+          "field": "gtin"
+        }
+      ],
+      "source_issues": [],
+      "candidate_version_ids": [],
+      "truncated": false
+    }
+  ],
+  "created_at": "2026-12-07T16:07:35.236968Z"
+}

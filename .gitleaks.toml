@@ -38,6 +38,9 @@ regexes = [
   # which digit the fixture happens to use, not by construction.
   '''^1{8}-1{4}-1{4}-1{4}-1{12}$''',
   '''^ref_9876543210_x$''',
+  # Public QA prose after 'Global API,' in historical release evidence.
+  # Gitleaks interprets the following literal as a key; it is only a check name.
+  '''^privacy/route$''',
   # Public versioned permission-catalog identifier, not a credential.
   '''^employment-activation-v1$''',
   # Public receiving-duty template identifiers, never credential material.

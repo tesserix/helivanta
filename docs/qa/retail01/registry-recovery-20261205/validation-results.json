@@ -1,0 +1,54 @@
+{
+  "story": 2054,
+  "test_commit": "5a5db809",
+  "runtime": {
+    "shell": "b0f4fec2cfce9cef7b6ce1c3079468c10a16e8d2",
+    "identity": "a9a377b7",
+    "backend_revision": "03ae183030e5c54c30f7324f1a346daf23d48884"
+  },
+  "native_stats": {
+    "startTime": "2026-12-05T12:58:16.659Z",
+    "duration": 8049.725,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "commands": [
+    {
+      "command": "pnpm exec playwright test --config e2e/playwright.local-registry.config.ts --reporter list,json",
+      "result": "PASS three runs:10.2s,8.5s,final8.0s; zero retries/failures/skips/flaky"
+    },
+    {
+      "command": "pnpm --filter @helivanta/e2e type-check",
+      "result": "PASS exit0"
+    },
+    {
+      "command": "pnpm --filter @helivanta/e2e exec eslint local-qa/retail-registry-recovery.spec.ts playwright.local-registry.config.ts",
+      "result": "PASS exit0"
+    },
+    {
+      "command": "pnpm --filter @helivanta/e2e exec prettier --write local-qa/retail-registry-recovery.spec.ts playwright.local-registry.config.ts",
+      "result": "PASS exit0; format only"
+    },
+    {
+      "command": "gitleaks git --pre-commit --redact",
+      "result": "PASS exit0 before test commit"
+    }
+  ],
+  "limitations": [
+    "No process restart or provisioning interruption was tested.",
+    "Current-head hosted checks, review and stack merge remain pending.",
+    "Domain01 remains incomplete; no professional policy or authority is granted."
+  ],
+  "retained_private_logs": [
+    "retail01-registry-native-first.log",
+    "retail01-registry-native-final.log",
+    "retail01-registry-types.log",
+    "retail01-registry-lint.log",
+    "retail01-registry-format.log",
+    "retail01-registry-staged-secrets.log",
+    "retail01-registry-native-exact-status.log"
+  ],
+  "evidence_review": "GitGuardian Generic High Entropy Secret flagged a SHA-256 value in the previous manifest. Reviewed fields contain only provenance and digest data, no credential. Source checksum matched the test; retained run checksums matched except the subsequently reformatted format log. Public manifest now retains log filenames and commit provenance without unnecessary digest values. No test, assertion or result changed."
+}

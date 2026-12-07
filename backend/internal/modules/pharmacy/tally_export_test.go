@@ -645,7 +645,7 @@ func TestTallyLedgerMapRefusesAChangedSession(t *testing.T) {
 		res := put(id, subjects...)
 		require.Equal(t, http.StatusConflict, res.Code, res.Body.String())
 		require.Contains(t, res.Body.String(), `"error":"session_changed"`)
-		require.Contains(t, res.Body.String(), "Reload before saving ledger names.")
+		require.Contains(t, res.Body.String(), "Your account changed. Refresh the workspace before continuing.")
 		require.Equal(t, http.StatusNotFound, do(w.r, "GET", tallyPath("/ledger-maps/"+id), "exporter", "").Code, "a refused session records no map")
 	}
 	require.Nil(t, w.tallyPreview(t, tallyPeriod).LedgerMapID)

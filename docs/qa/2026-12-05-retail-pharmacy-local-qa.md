@@ -97,3 +97,46 @@ API-created outlet, passing mocked UI tests, a deliberately unavailable control
 or a successful HTML response must never be reported as a complete retail
 onboarding pass. Keep failed and blocked cases visible until their real owner
 and persisted outcomes have been exercised.
+
+### Hosted seed-stage diagnosis — 7 December continuation
+
+Native run [47652154232](https://github.com/tesserix/helivanta/actions/runs/47652154232)
+at `d50bac6e` failed before application/identity-owner creation. Its allowlisted
+artifact now identifies `product_seed`, after the actual migration and identity
+bootstrap commands, with infrastructure and Zitadel/login healthy at collection.
+The old `identity_bootstrap` summary was insufficient to locate this failure.
+No HTTP/SQL code or precise seed operation was retained by that revision, so the
+underlying failure remains unproven and browser acceptance remains unexecuted.
+
+The next source adds fixed seed-operation names and known Node/PostgreSQL codes
+to the existing bounded diagnostic frame; native fixture HTTP refusals retain
+numeric status without response bodies. Raw seed logs, account/tenant values,
+passwords, tokens and database details remain private on the ephemeral runner.
+This changes diagnostics only: no credential, permission, seed role, retry,
+deadline or live availability is changed. Existing native identity ownership,
+nonlocal-issuer refusal and private-credential tests remain required.
+
+The follow-up run
+[47654188043](https://github.com/tesserix/helivanta/actions/runs/47654188043)
+again retained only `product_seed`, with no structured seed error frame. This is
+the last recognized command, not proof that the seed handler itself failed:
+`local-compose.mjs` performs native identity-file validation and environment
+preparation between the seed and application creation. The actual owner setup
+uses `identity-owner-fixture.sh setup`, which was also missing from the old
+heuristic. Explicit allowlisted phase markers now cover these orchestration gaps
+through application/asset/API/signup readiness. Phase markers contain no command
+arguments or private values; they do not change runtime behavior or authority.
+
+Run [47655754156](https://github.com/tesserix/helivanta/actions/runs/47655754156)
+at `7197863b` explicitly reached `onboarding_state` and failed before application
+creation. Its helper read the provider-generated `helivanta-seed.pat`, required
+that file to share the runner UID and attempted to chmod it. Docker-generated
+files can have a different UID on Linux; the existing native seed already retains
+an owner-private `native-staff-setup.pat` copy for this purpose. Preparation now
+consumes that retained copy and never changes the provider file. Exact-file UID,
+regular-file, non-symlink, private-mode and bounded-content checks remain; missing
+or unsafe copies do not fall back to the original. Native owner proof still
+precedes the manifest update. The regression proves the old selection was wrong,
+leaves the provider bytes/mode unchanged and covers rejected copies without a
+provider request. Hosted execution must confirm whether this clears the observed
+startup failure; it does not establish completed browser/domain acceptance.

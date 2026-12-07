@@ -94,6 +94,56 @@
         "nullable": true
       }
     ],
+    "CatalogueFormulation": [
+      {
+        "name": "formulation_id",
+        "type": "uuid"
+      },
+      {
+        "name": "version_id",
+        "type": "uuid"
+      },
+      {
+        "name": "valid_from",
+        "type": "string",
+        "format": "date"
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "min": 1,
+        "max": 500
+      },
+      {
+        "name": "dose_form",
+        "type": "string",
+        "min": 1,
+        "max": 500
+      },
+      {
+        "name": "route",
+        "type": "string",
+        "min": 1,
+        "max": 500
+      },
+      {
+        "name": "regulatory_class",
+        "type": "string",
+        "min": 1,
+        "max": 100
+      },
+      {
+        "name": "ndps",
+        "type": "bool"
+      },
+      {
+        "name": "ingredients",
+        "type": "[]CatalogueIngredient",
+        "min": 1,
+        "max": 20,
+        "orm_ignore": true
+      }
+    ],
     "CatalogueProduct": [
       {
         "name": "product_id",
@@ -327,6 +377,30 @@
       {
         "name": "truncated",
         "type": "bool"
+      }
+    ],
+    "CatalogueSnapshot": [
+      {
+        "name": "published_releases",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "last_sequence",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "effective_date",
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      },
+      {
+        "name": "sha256",
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
       }
     ]
   }

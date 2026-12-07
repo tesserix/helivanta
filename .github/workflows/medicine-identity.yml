@@ -1,11 +1,80 @@
 name: Medicine identity acceptance
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: Focused owner correction or the complete medicine slice
+        type: choice
+        options:
+          [
+            all,
+            pack-selection,
+            template-owner,
+            template-contract,
+            catalogue-import-input,
+            contract-docs,
+            catalogue-snapshot,
+            catalogue-snapshot-lint,
+            catalogue-import-validation-input,
+            catalogue-import-validation-owner,
+            catalogue-import-validation-budget,
+            catalogue-import-owner,
+            catalogue-import-contract,
+            catalogue-import-ui,
+            catalogue-import-selections,
+            catalogue-import-selection-owner,
+            catalogue-import-selection-web,
+          ]
+        default: all
   pull_request:
     paths:
       - "apps/shell/components/pharmacy/drug-catalogue-picker*"
       - "apps/shell/components/pharmacy/catalogue-panel*"
+      - "apps/shell/components/pharmacy/catalogue-source-history*"
+      - "apps/shell/components/pharmacy/catalogue-source-columns*"
+      - "apps/shell/components/pharmacy/catalogue-preview*"
+      - "apps/shell/components/pharmacy/catalogue-row-selection*"
+      - "apps/shell/components/pharmacy/catalogue-proposals*"
+      - "apps/shell/app/(workspace)/pharmacy/catalogue-proposals/**"
+      - "apps/shell/components/pharmacy/use-catalogue-selection-command*"
+      - "apps/shell/components/pharmacy/catalogue-mapping-*"
+      - "apps/shell/components/pharmacy/use-catalogue-mapping-*"
+      - "apps/shell/components/pharmacy/use-catalogue-preview-command*"
+      - "apps/shell/components/pharmacy/use-catalogue-validation-command*"
+      - "apps/shell/components/pharmacy/catalogue-validation-panel*"
+      - "apps/shell/components/pharmacy/catalogue-source-upload*"
+      - "apps/shell/components/pharmacy/use-catalogue-source-upload*"
+      - "apps/shell/components/pharmacy/pharmacy-workspace.test.tsx"
+      - "apps/shell/components/pharmacy/template-catalogue-panel*"
+      - "apps/shell/components/pharmacy/template-editor*"
+      - "apps/shell/components/pharmacy/template-requirement-picker*"
+      - "apps/shell/components/pharmacy/use-template-command*"
       - "contracts/stock-products.json"
+      - "contracts/pharmacy.json"
+      - "contracts/catalogue-import-fields.json"
+      - "contracts/catalogue-import-selections.json"
+      - "contracts/release-capabilities.json"
+      - "scripts/generate-catalogue-import-selections.mjs"
+      - "packages/api/src/catalogue-import-selection-contract.ts"
+      - "packages/api/src/pharmacy-catalogue-selections*"
+      - "scripts/generate-catalogue-import-fields*"
+      - "packages/api/src/pharmacy-template-contract.test.ts"
+      - "packages/api/src/pharmacy-template-recovery.test.ts"
+      - "packages/api/src/pharmacy-template-sources.test.ts"
+      - "packages/api/src/pharmacy-templates*"
+      - "backend/internal/modules/pharmacy/catalogue_template*"
+      - "backend/internal/modules/pharmacy/catalogueimport/**"
+      - "backend/internal/modules/pharmacy/catalogue_import*"
+      - "backend/internal/modules/pharmacy/catalogue_input_text.go"
+      - "backend/internal/globalapi/catalogue_import*"
+      - "packages/api/src/pharmacy-catalogue-import*"
+      - "packages/api/src/pharmacy-catalogue-preview*"
+      - "packages/api/src/pharmacy-catalogue-validation*"
+      - "packages/api/src/pharmacy-catalogue-mappings*"
+      - "packages/api/src/pharmacy-catalogue-bindings*"
+      - "packages/api/src/pharmacy-catalogue-source*"
+      - "packages/api/src/account-scoped-request*"
+      - "backend/pkg/attachments/**"
       - "packages/api/src/stock-product-contract*"
       - "packages/api/package.json"
       - "packages/ui/src/select*"
@@ -26,10 +95,192 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: medicine-identity-${{ github.ref }}
+  group: medicine-identity-${{ github.ref }}-${{ inputs.target || 'all' }}
   cancel-in-progress: true
 jobs:
+  catalogue-import-ui:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-ui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Account-bound catalogue history and workspace integration
+        run: pnpm --filter @helivanta/shell exec vitest run components/pharmacy/catalogue-mapping-revision.test.tsx components/pharmacy/use-catalogue-mapping-selection.test.tsx components/pharmacy/catalogue-mapping-library.test.tsx components/pharmacy/use-catalogue-mapping-save.test.tsx components/pharmacy/catalogue-preview-mapper.test.tsx components/pharmacy/use-catalogue-preview-command.test.tsx components/pharmacy/catalogue-preview-reader.test.tsx components/pharmacy/catalogue-source-upload.test.tsx components/pharmacy/use-catalogue-source-upload.test.tsx components/pharmacy/catalogue-source-columns.test.tsx components/pharmacy/catalogue-source-history.test.tsx components/pharmacy/catalogue-panel.test.tsx components/pharmacy/pharmacy-workspace.test.tsx components/pharmacy/use-catalogue-validation-command.test.tsx components/pharmacy/catalogue-validation-panel.test.tsx
+      - name: Catalogue history static and release checks
+        run: |
+          pnpm --filter @helivanta/shell type-check
+          pnpm --filter @helivanta/shell exec eslint components/pharmacy/catalogue-mapping-revision.tsx components/pharmacy/catalogue-mapping-revision.test.tsx components/pharmacy/use-catalogue-mapping-selection.ts components/pharmacy/use-catalogue-mapping-selection.test.tsx components/pharmacy/catalogue-mapping-details.tsx components/pharmacy/catalogue-mapping-history.tsx components/pharmacy/catalogue-mapping-library.tsx components/pharmacy/catalogue-mapping-library.test.tsx components/pharmacy/use-catalogue-mapping-save.ts components/pharmacy/use-catalogue-mapping-save.test.tsx components/pharmacy/catalogue-preview-mapper.tsx components/pharmacy/catalogue-preview-mapper.test.tsx components/pharmacy/use-catalogue-preview-command.ts components/pharmacy/use-catalogue-preview-command.test.tsx components/pharmacy/catalogue-preview-query.ts components/pharmacy/catalogue-preview-reader.tsx components/pharmacy/catalogue-preview-reader.test.tsx components/pharmacy/catalogue-source-upload.tsx components/pharmacy/catalogue-source-upload.test.tsx components/pharmacy/use-catalogue-source-upload.ts components/pharmacy/use-catalogue-source-upload.test.tsx components/pharmacy/catalogue-source-columns.tsx components/pharmacy/catalogue-source-columns.test.tsx components/pharmacy/catalogue-source-history.tsx components/pharmacy/catalogue-source-history.test.tsx components/pharmacy/catalogue-panel.tsx components/pharmacy/use-catalogue-validation-command.ts components/pharmacy/use-catalogue-validation-command.test.tsx components/pharmacy/catalogue-validation-panel.tsx components/pharmacy/catalogue-validation-panel.test.tsx
+          node scripts/generate-release-capabilities.mjs --check
+  catalogue-import-input:
+    if: github.event_name != 'workflow_dispatch' || (inputs.target == 'all' || inputs.target == 'catalogue-import-input')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Bounded catalogue source parsing and private object scopes
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/modules/pharmacy/catalogueimport ./pkg/attachments
+      - name: Rejected wide-record allocation evidence
+        working-directory: backend
+        run: go test -run '^$' -bench '^BenchmarkCSVRejectsWideRecord$' -benchtime=1x -benchmem ./internal/modules/pharmacy/catalogueimport
+      - name: Fuzz untrusted CSV framing and extraction bounds
+        working-directory: backend
+        run: go test -run '^$' -fuzz '^FuzzCSVReturnsOnlyBoundedSourcesOrNoPartialData$' -fuzztime=10s -parallel=2 ./internal/modules/pharmacy/catalogueimport
+  catalogue-import-contract:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner' || inputs.target == 'catalogue-import-validation-owner' || inputs.target == 'catalogue-import-validation-budget' || inputs.target == 'catalogue-import-contract' || inputs.target == 'catalogue-import-ui' || inputs.target == 'catalogue-import-input'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Canonical mapping vocabulary validation and parity
+        run: |
+          node --test scripts/generate-catalogue-import-fields.test.mjs
+          node scripts/generate-catalogue-import-fields.mjs --check
+      - name: Source intent and progress wire boundaries
+        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-catalogue-import-contract.test.ts src/pharmacy-catalogue-import-preview.test.ts src/pharmacy-catalogue-validation-contract.test.ts src/pharmacy-catalogue-validations.test.ts src/catalogue-import-validation-wire.test.ts src/pharmacy-catalogue-preview-client.test.ts src/pharmacy-catalogue-mappings.test.ts src/pharmacy-catalogue-source-client.test.ts src/pharmacy-catalogue-source-columns.test.ts src/pharmacy-catalogue-source-columns-client.test.ts src/account-scoped-request.test.ts
+      - name: Canonical contract parity and SDK static checks
+        run: |
+          node scripts/generate-pharmacy-contract.mjs --check
+          pnpm --filter @helivanta/api lint
+          pnpm --filter @helivanta/api format:check
+          pnpm --filter @helivanta/api type-check
+  catalogue-import-lint:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner' || inputs.target == 'catalogue-import-validation-owner' || inputs.target == 'catalogue-import-validation-budget' || inputs.target == 'catalogue-import-selection-owner' || inputs.target == 'catalogue-snapshot-lint'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Scoped importer owner and Global API lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a
+        with:
+          install-mode: goinstall
+          version: v2.14.0
+          working-directory: backend
+          args: --timeout=10m ./internal/modules/pharmacy/... ./internal/globalapi/... ./internal/modules/drugmaster/... ./pkg/stockproduct/...
+  catalogue-import-owner:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner' || inputs.target == 'catalogue-import-validation-owner' || inputs.target == 'catalogue-import-validation-budget'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Durable catalogue source intent and account isolation
+        working-directory: backend
+        env:
+          VALIDATION_TARGET: ${{ inputs.target }}
+          CATALOGUE_VALIDATION_ARTIFACT_DIR: ${{ github.workspace }}/artifacts/catalogue-validation
+        run: |
+          if [ "$VALIDATION_TARGET" = 'catalogue-import-validation-budget' ]; then
+            go test -race -v -count=1 -timeout 15m -tags cataloguevalidationbudget ./internal/modules/pharmacy -run '^TestCatalogueImportValidationBudget'
+          elif [ "$VALIDATION_TARGET" = 'catalogue-import-validation-owner' ]; then
+            go test -race -v -count=1 ./internal/modules/pharmacy -run '^Test(CatalogueImportValidation|OnlyTheBlockRuleReadsSafetyIncidents)'
+          else
+            go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogue(Import.*|TemplateHTTPInput)$'
+          fi
+      - name: Real owner source intent through the Global API
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/globalapi -run '^TestCatalogueImportSourceIntentThroughGlobalAPI$'
+      - name: Catalogue source event privacy and bounded route registration
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/archtest -run '^Test(EventPayloadPHI(FieldsAreAllowlisted|AllowlistIsPinnedExactly)|EveryCollectionGETIsPaginated)$'
+      - name: Preserve existing pharmacy purpose and hospital authority seals
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^Test(StocktakeHospitalAuthorityIntegrityRejectsDrift|ReorderScopeReplayConcurrencyAndHistory)$'
+      - name: Retain actual synthetic validation response fixtures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: catalogue-validation-wire-${{ github.sha }}
+          path: artifacts/catalogue-validation/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  template-revisions:
+    if: github.event_name != 'workflow_dispatch' || (inputs.target == 'all' || inputs.target == 'template-owner')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Actual owner HTTP persistence, replay, scope and concurrency
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueTemplate(Revision|Concurrent|GenericSource|Calendar|History|List|Snapshot|Lookups)'
+      - name: Singleton receipts and paginated collection registration
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/archtest -run '^TestEveryCollectionGETIsPaginated$'
+      - name: Preserve existing pharmacy purpose and hospital authority seals
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^Test(StocktakeHospitalAuthorityIntegrityRejectsDrift|ReorderScopeReplayConcurrencyAndHistory)$'
+  template-owner-input:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Strict owner template HTTP input without a database
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueTemplateHTTPInput$'
+  template-contract:
+    if: github.event_name != 'workflow_dispatch' || (inputs.target == 'all' || inputs.target == 'template-contract')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Exact template intent, quantities and strict request boundary
+        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-template-contract.test.ts src/pharmacy-templates.test.ts src/pharmacy-template-recovery.test.ts src/pharmacy-template-sources.test.ts
+      - name: Canonical contract parity
+        run: node scripts/generate-pharmacy-contract.mjs --check
+      - name: Owner SDK static checks
+        run: |
+          pnpm --filter @helivanta/api lint
+          pnpm --filter @helivanta/api format:check
+          pnpm --filter @helivanta/api type-check
   pack-selection:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'pack-selection'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -45,7 +296,7 @@ jobs:
       - name: Verify reviewed authority sources
         run: node scripts/staff-operational-access-inventory.mjs --check
       - name: Deliberate pack identity and existing catalogue behavior
-        run: pnpm --filter @helivanta/shell exec vitest run components/pharmacy/drug-catalogue-picker.test.tsx components/pharmacy/catalogue-panel.test.tsx
+        run: pnpm --filter @helivanta/shell exec vitest run components/pharmacy/drug-catalogue-picker.test.tsx components/pharmacy/catalogue-panel.test.tsx components/pharmacy/template-catalogue-panel.test.tsx components/pharmacy/template-editor.test.tsx components/pharmacy/use-template-command.test.tsx components/pharmacy/pharmacy-workspace.test.tsx
       - name: Shared select compatibility
         run: pnpm --filter @helivanta/ui exec vitest run src/select.test.tsx
       - name: Discover the real browser journey without loading unrelated SDK services
@@ -59,6 +310,7 @@ jobs:
           pnpm --dir e2e type-check
           pnpm --dir e2e lint
   catalogue-source:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-snapshot'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -71,6 +323,7 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - name: Current pack identity through Global API and owner persistence
+        if: inputs.target != 'catalogue-snapshot'
         run: go test -race -v -count=1 -timeout 30m ./internal/globalapi -run '^TestOutletMedicineImportThroughGlobalAPIPinsIdentityAndRejectsStaleOrUnauthorizedCommands$'
       - name: Published catalogue search and composition
         run: go test -race -v -count=1 -timeout 15m ./internal/modules/drugmaster
@@ -79,6 +332,7 @@ jobs:
       - name: Source reference wire models
         run: go test -race -v -count=1 ./pkg/stockproduct
   contract-docs:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner' || inputs.target == 'catalogue-import-validation-owner' || inputs.target == 'catalogue-import-validation-budget' || inputs.target == 'contract-docs'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -103,6 +357,7 @@ jobs:
       - name: Require committed generated contracts
         run: git diff --exit-code -- ../docs/api/reference
   migration-indexes:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -118,3 +373,97 @@ jobs:
         run: go test -race -v -count=1 ./internal/testutil -run '^TestMigrationKey'
       - name: Concurrent trigram index identity and existing migration safety
         run: go test -race -v -count=1 -timeout 20m ./pkg/tenantdb -run 'Concurrent|Migration|Migrate'
+
+  catalogue-import-selection-owner:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-selection-owner'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Generate actual candidate route and migration contracts
+        working-directory: backend
+        run: |
+          go run ./cmd/contractdocs
+          go run ./cmd/contractdocs -check
+      - name: Real private selection owner and audited empty head
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueImportSelection'
+      - name: Actual proposal release dependency and recovery boundaries
+        working-directory: backend
+        run: go test -race -count=1 ./internal/release
+      - name: Preserve existing pharmacy operating and hospital seals
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^Test(StocktakeHospitalAuthorityIntegrityRejectsDrift|ReorderScopeReplayConcurrencyAndHistory)$'
+      - name: Owner architecture and registered collection boundaries
+        working-directory: backend
+        run: go test -count=1 ./internal/archtest
+      - name: Retain generated candidate contract references
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: catalogue-selection-contracts-${{ github.sha }}
+          path: docs/api/reference/
+          retention-days: 7
+  catalogue-import-selection-input:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-selections'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Strict proposal input before source resolution or effects
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueImportSelectionInput'
+  catalogue-import-selection-contract:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-selections' || inputs.target == 'catalogue-import-selection-web'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Canonical source composition and private row recovery
+        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-catalogue src/account-scoped-request.test.ts
+      - name: Opaque browser proposal recovery and adjacent preview controls
+        run: pnpm --dir apps/shell exec vitest run components/pharmacy/use-catalogue-selection-command.test.tsx components/pharmacy/use-catalogue-preview-command.test.tsx components/pharmacy/catalogue-preview-reader.test.tsx components/pharmacy/catalogue-row-selection.test.tsx components/pharmacy/catalogue-source-history.test.tsx components/pharmacy/catalogue-source-upload.test.tsx components/pharmacy/catalogue-source-columns.test.tsx components/pharmacy/catalogue-preview-mapper.test.tsx components/pharmacy/catalogue-mapping-library.test.tsx components/pharmacy/catalogue-mapping-revision.test.tsx components/pharmacy/pharmacy-workspace.test.tsx components/pharmacy/use-catalogue-validation-command.test.tsx components/pharmacy/catalogue-validation-panel.test.tsx
+      - name: Generated selection source and SDK static checks
+        run: |
+          node scripts/generate-catalogue-import-selections.mjs --check
+          node scripts/generate-catalogue-import-validation.mjs --check
+          node scripts/generate-release-capabilities.mjs --check
+          pnpm --filter @helivanta/api type-check
+          pnpm --filter @helivanta/api exec eslint src/pharmacy-catalogue-selections.ts src/pharmacy-catalogue-selections.test.ts
+          pnpm --dir apps/shell exec tsc --noEmit --incremental false
+          pnpm --dir apps/shell exec eslint components/pharmacy/use-catalogue-selection-command.ts components/pharmacy/use-catalogue-selection-command.test.tsx components/pharmacy/catalogue-row-selection.tsx components/pharmacy/catalogue-row-selection.test.tsx components/pharmacy/catalogue-preview-reader.tsx components/pharmacy/catalogue-preview-reader.test.tsx
+
+  catalogue-import-validation-input:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-validation-input'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Strict immutable validation input and identity matching
+        working-directory: backend
+        run: |
+          go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueImportValidation(Input|Matching)'
+          go test -race -v -count=1 ./internal/release -run '^TestCatalogueValidation'
+          go test -race -v -count=1 ./internal/archtest -run '^TestEveryCollectionGETIsPaginated$'

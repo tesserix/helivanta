@@ -22,8 +22,13 @@ it is not product failure evidence. The SDK's missing method also failed before
 implementation; its39 local cases now pass (44 with adjacent wire/schema cases),
 including empty/nonempty heads, exact receipts, actor/scope and version mismatches.
 
-Candidate380bff6e owner run47873312618 is pending at this record. Contract and
-scoped lint jobs passed. Contractdocs generated the expected new route, passed
+Candidate380bff6e owner run47873312618 passed the real head/empty/two-version,
+actor/tenant/parent/query/audit-failure and no-product assertions plus the existing
+validation owner suite and routed Global API source tests. Contract and scoped
+lint jobs passed. The later architecture check failed because the new singleton
+head needed its explicit unpaginated-read classification; its existing unique
+version query is bounded to one immutable receipt. Added that specific rationale,
+without removing the guard or changing any collection behavior. Contractdocs generated the expected new route, passed
 its generation/check steps, then failed its unchanged-tree check. Its artifact
 was copied byte-for-byte: README and inventory gain that route, events are
 unchanged. Release parity then passed locally. Existing router authority hashes

@@ -463,3 +463,4 @@ jobs:
         run: |
           go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueImportValidationInput'
           go test -race -v -count=1 ./internal/release -run '^TestCatalogueValidation'
+          go test -race -v -count=1 ./internal/archtest -run '^TestEveryCollectionGETIsPaginated$'

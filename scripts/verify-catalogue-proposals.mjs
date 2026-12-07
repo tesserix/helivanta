@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { chromium } from '@playwright/test';
+
+const chunks = [];
+for await (const chunk of process.stdin) chunks.push(chunk);
+const fixture = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+const browser = await chromium.launch({ headless: true });
+const artifactDir = new URL('../artifacts/catalogue-proposals/', import.meta.url);
+await mkdir(artifactDir, { recursive: true });
+const importPath = `/v1/pharmacy/pharmacies/${fixture.pharmacy}/outlets/${fixture.outlet}/catalogue/imports/${fixture.batch}`;
+const rowPath = `${importPath}/previews/${fixture.preview}/rows/${fixture.row}`;
+const selectionPath = `${rowPath}/selections`;
+const writes = [];
+let dropSelectionResponse = true;
+let activePage;
+
+async function session(actor) {
+  const context = await browser.newContext({
+    viewport: fixture.ownership === 'hospital_owned' ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
+  });
+  await context.addCookies([{ name: 'helivanta_session', value: fixture.tokens[actor], url: fixture.app_url, httpOnly: true }]);
+  await context.route('**/api/**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\/api/, '');
+    const headers = { ...request.headers(), authorization: `Bearer ${fixture.tokens[actor]}` };
+    delete headers.host;
+    delete headers.cookie;
+    const response = await context.request.fetch(`${fixture.gateway_url}${path}${url.search}`, {
+      method: request.method(), headers, data: request.postDataBuffer() ?? undefined, failOnStatusCode: false,
+    });
+    if (actor === 'owner' && path.startsWith(selectionPath) && request.method() === 'PUT') {
+      assert.equal(request.headers()['x-helivanta-expected-tenant'], fixture.tenant_id);
+      assert.equal(request.headers()['x-helivanta-expected-subject'], 'user-owner');
+      assert.equal(response.status(), 201, await response.text());
+      writes.push({ path, body: request.postDataJSON(), receipt: await response.json() });
+      if (dropSelectionResponse) {
+        dropSelectionResponse = false;
+        await route.abort('failed');
+        return;
+      }
+    }
+    await route.fulfill({ response });
+  });
+  return context;
+}
+
+async function request(context, actor, path, status = 200) {
+  const response = await context.request.get(`${fixture.gateway_url}${path}`, {
+    headers: { authorization: `Bearer ${fixture.tokens[actor]}`, 'cache-control': 'no-store' },
+  });
+  assert.equal(response.status(), status, `${actor} ${path}: ${await response.text()}`);
+  return response;
+}
+
+try {
+  const context = await session('owner');
+  const page = await context.newPage();
+  activePage = page;
+  page.setDefaultTimeout(20_000);
+  page.on('dialog', async (dialog) => { await dialog.accept(); });
+  const pageURL = `${fixture.app_url}/pharmacy/catalogue-proposals?pharmacy=${fixture.pharmacy}&outlet=${fixture.outlet}`;
+  await page.goto(pageURL);
+  await page.getByRole('heading', { name: 'Catalogue proposals', exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Catalogue proposals', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Inspect TEST proposal.csv', exact: true }).click();
+  await page.getByRole('button', { name: 'Inspect preview', exact: true }).click();
+  await page.getByText('TEST private medicine row', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Choose published pack', exact: true }).click();
+  await page.getByLabel('Search published packs').fill('TEST Alpha');
+  const candidates = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith(`/rows/${fixture.row}/candidates`));
+  await page.getByRole('button', { name: 'Find candidates', exact: true }).click();
+  assert.equal((await candidates).status(), 200);
+  await page.getByRole('button', { name: 'Choose this pack', exact: true }).click();
+  await page.getByLabel('Reason for this proposal').fill('TEST deliberate browser proposal for retained private source row.');
+  await page.getByRole('button', { name: 'Record proposal', exact: true }).click();
+  await page.getByText('The original proposal could not be confirmed.', { exact: false }).waitFor();
+  assert.equal(writes.length, 1);
+  await page.reload();
+  await page.getByRole('button', { name: 'Inspect TEST proposal.csv', exact: true }).click();
+  await page.getByRole('button', { name: 'Inspect preview', exact: true }).click();
+  const selection = page.getByRole('region', { name: 'Proposed identity for row 2', exact: true });
+  await selection.getByRole('button', { name: 'Check original proposal', exact: true }).click();
+  await selection.getByText('Proposal recorded. Review and import are still required.', { exact: true }).waitFor();
+  assert.equal(writes.length, 1, 'original-reference recovery must not create another command');
+  const history = await (await request(context, 'owner', selectionPath)).json();
+  assert.equal(history.data.length, 1);
+  assert.equal(history.data[0].id, writes[0].receipt.id);
+  assert.equal(history.data[0].input.version_id, writes[0].body.version_id);
+  assert.equal(history.data[0].input.formulation_version_id, writes[0].body.formulation_version_id);
+  const retained = await (await request(context, 'owner', `${importPath}/previews/${fixture.preview}/rows`)).json();
+  assert.ok(retained.data[0].concerns.length > 0, 'proposal must preserve unresolved source concerns');
+  await request(context, 'reader', `${rowPath}/candidates?search=TEST%20Alpha`, 404);
+  await request(context, 'reader', `${selectionPath}/${history.data[0].id}`, 404);
+  await request(context, 'foreign', importPath, 404);
+  await request(context, 'owner', `/v1/pharmacy/pharmacies/${fixture.pharmacy}/outlets/${fixture.outlet}/catalogue/drugmaster?search=TEST`, 404);
+  await request(context, 'owner', `/v1/pharmacy/pharmacies/${fixture.pharmacy}/outlets/${fixture.outlet}/catalogue/products`, 404);
+  const readerContext = await session('reader');
+  const reader = await readerContext.newPage();
+  await reader.goto(pageURL);
+  await reader.getByRole('heading', { name: 'Catalogue proposals', exact: true }).waitFor();
+  assert.equal(await reader.getByRole('button', { name: 'Prepare source', exact: true }).count(), 0);
+  assert.equal(await reader.getByText('TEST private medicine row', { exact: true }).count(), 0);
+  await page.screenshot({ path: new URL(`${fixture.ownership}.png`, artifactDir).pathname, fullPage: true });
+  await readerContext.close();
+  await context.close();
+  console.log(JSON.stringify({ ownership: fixture.ownership, retained_preview: true, lost_response_recovered: true, selection_commands: writes.length, reader_and_foreign_denied: true, broad_catalogue_locked: true }));
+} catch (error) {
+  if (activePage && !activePage.isClosed()) {
+    await activePage.screenshot({ path: new URL(`${fixture.ownership}-failure.png`, artifactDir).pathname, fullPage: true });
+  }
+  throw error;
+} finally {
+  await browser.close();
+}

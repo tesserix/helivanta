@@ -14,13 +14,16 @@ import { readEvidenceDiagnostics } from "./retail-evidence-diagnostics.mjs";
 import { isHostedRetailCheckout } from "../lib/local-hosted-runtime.mjs";
 import {
   diagnosticServices,
+  nativeDiagnosticReportName,
   publicContainerState,
   publicProcessDiagnostics,
   summarizeBootstrap,
 } from "./retail-bootstrap-diagnostics.mjs";
 
+const outputName = nativeDiagnosticReportName(process.argv[2]);
 if (!isHostedRetailCheckout())
   throw new Error("Native diagnostics require the isolated hosted checkout");
+const dockerEnv = { ...process.env, DOCKER_CONTEXT: "" };
 const report = {
   bootstrap: summarizeBootstrap(),
   evidence: readEvidenceDiagnostics(process.cwd()),
@@ -54,7 +57,7 @@ if (existsSync(".local-qa/compose-workspace")) {
           "--filter",
           `label=com.docker.compose.service=${service}`,
         ],
-        { encoding: "utf8", timeout: 10_000 },
+        { encoding: "utf8", env: dockerEnv, timeout: 10_000 },
       )
         .trim()
         .split(/\s+/)
@@ -66,6 +69,7 @@ if (existsSync(".local-qa/compose-workspace")) {
       const state = JSON.parse(
         execFileSync("docker", ["inspect", "--format", "{{json .State}}", ids[0]], {
           encoding: "utf8",
+          env: dockerEnv,
           timeout: 10_000,
         }),
       );
@@ -76,6 +80,7 @@ if (existsSync(".local-qa/compose-workspace")) {
       const descriptor = openSync(file, "w", 0o600);
       try {
         execFileSync("docker", ["logs", "--tail", "4096", ids[0]], {
+          env: dockerEnv,
           timeout: 10_000,
           stdio: ["ignore", descriptor, descriptor],
         });
@@ -101,6 +106,7 @@ if (existsSync(".local-qa/compose-workspace")) {
       }
       console.log(JSON.stringify({ nativeDiagnosticService: service }));
       execFileSync(process.execPath, ["scripts/ci/recovery-owner-diagnostics.mjs", file], {
+        env: dockerEnv,
         timeout: 10_000,
         stdio: "inherit",
       });
@@ -111,7 +117,7 @@ if (existsSync(".local-qa/compose-workspace")) {
 }
 mkdirSync(".local-qa/hosted-native-evidence", { mode: 0o700, recursive: true });
 writeFileSync(
-  ".local-qa/hosted-native-evidence/bootstrap-state.json",
+  path.join(".local-qa/hosted-native-evidence", outputName),
   `${JSON.stringify(report, null, 2)}\n`,
   { mode: 0o600 },
 );

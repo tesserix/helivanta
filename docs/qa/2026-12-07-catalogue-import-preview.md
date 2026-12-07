@@ -506,3 +506,9 @@ limit-one revision lookup justification; the route's source rows remain
 separately cursor-paginated. No collection handler or pagination gate is relaxed.
 The same run's contractdocs failure was committed-output parity, now corrected
 by the exact hosted registry in e3a5e1c4. A full focused rerun remains required.
+
+Focused run47734287064 on550d3c2c is fully green: the actual latest-preview owner
+and Global API regression job, singleton-route architecture gate, committed
+contractdocs parity,107 SDK tests and lint all pass. This completes hosted
+validation of this bounded read, not mapper/profile/review/row-commit or live
+importer acceptance.

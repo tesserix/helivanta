@@ -512,3 +512,51 @@ identity owner /internal/v1/customer-signups/login-targets: status 999: PRIVATE
     false,
   );
 });
+
+test("native password failures publish fixed operation and cause categories without private error values", () => {
+  const log = [
+    {
+      msg: "login: zitadel unavailable",
+      stage: "password",
+      err: "POST /v2/sessions: status 503 id=PRIVATE-ID: PRIVATE response",
+    },
+    {
+      msg: "login: zitadel unavailable",
+      stage: "password",
+      err: "identity owner /internal/v1/customer-signups/login-targets: status 403: PRIVATE email",
+    },
+    {
+      msg: "login: zitadel unavailable",
+      stage: "password",
+      err: "GET /v2/sessions/PRIVATE-ID: loginclient unavailable: context deadline exceeded",
+    },
+    { msg: "login: zitadel unavailable", stage: "password", err: "PRIVATE unknown cause" },
+    {
+      msg: "login: zitadel unavailable",
+      stage: "PRIVATE",
+      err: "POST /v2/sessions: status 503: PRIVATE",
+    },
+  ]
+    .map(JSON.stringify)
+    .join("\n");
+  const result = publicProcessDiagnostics(log);
+  assert.deepEqual(result.nativeLoginFailures, [
+    { operation: "native_password_session", failures: ["http_503"] },
+    { operation: "identity_targets", failures: ["http_403"] },
+    { operation: "native_session_read", failures: ["deadline"] },
+    { operation: "unclassified", failures: ["unclassified"] },
+  ]);
+  assert.equal(JSON.stringify(result).includes("PRIVATE"), false);
+});
+
+test("case diagnostic files accept only the seven known native recovery cases", async () => {
+  const { nativeDiagnosticReportName } = await import("./retail-bootstrap-diagnostics.mjs");
+  assert.equal(nativeDiagnosticReportName(), "bootstrap-state.json");
+  assert.equal(
+    nativeDiagnosticReportName("email_proof_loss"),
+    "bootstrap-state.email_proof_loss.json",
+  );
+  for (const value of ["PRIVATE", "../result", "signup_loss/other", ""]) {
+    assert.throws(() => nativeDiagnosticReportName(value), /Unknown native recovery case/);
+  }
+});

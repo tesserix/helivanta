@@ -204,6 +204,67 @@ function identityLookupFailures(text) {
   return results;
 }
 
+const nativeCases = new Set([
+  "signup_loss",
+  "email_proof_loss",
+  "receipt_isolation",
+  "used_email_link",
+  "password_proof_loss",
+  "used_password_link",
+  "provisioner_pause",
+]);
+export function nativeDiagnosticReportName(caseName) {
+  if (caseName === undefined) return "bootstrap-state.json";
+  if (!nativeCases.has(caseName)) throw new Error("Unknown native recovery case");
+  return `bootstrap-state.${caseName}.json`;
+}
+function nativeLoginFailures(text) {
+  const operations = [
+    [/identity owner (?:\/internal\/v1\/customer-signups\/)?login-targets:/, "identity_targets"],
+    [/^POST \/v2\/sessions:/, "native_password_session"],
+    [/^GET \/v2\/sessions\//, "native_session_read"],
+    [/^GET \/v2\/oidc\/auth_requests\//, "native_auth_request"],
+    [/\/policies\/login/, "native_login_policy"],
+  ];
+  const statuses = new Set([401, 403, 404, 409, 429, 500, 502, 503, 504]);
+  const grouped = new Map();
+  for (const line of text.split("\n")) {
+    if (line.length > 16384) continue;
+    let record;
+    try {
+      record = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (record?.msg !== "login: zitadel unavailable" || record.stage !== "password") continue;
+    const reason = typeof record.err === "string" && record.err.length <= 8192 ? record.err : "";
+    const operation = operations.find(([pattern]) => pattern.test(reason))?.[1] ?? "unclassified";
+    const failures = grouped.get(operation) ?? new Set();
+    const status = /\bstatus ([0-9]{3})\b/.exec(reason);
+    let classified = false;
+    if (status && statuses.has(Number(status[1]))) {
+      failures.add(`http_${status[1]}`);
+      classified = true;
+    }
+    for (const [pattern, category] of [
+      [/context deadline exceeded|deadline/, "deadline"],
+      [/workload credential unreadable/, "credential"],
+      [/off contract|no .*in response|decode response|bounded response/, "contract"],
+      [/transport:|connection refused|no such host/, "transport"],
+    ])
+      if (pattern.test(reason)) {
+        failures.add(category);
+        classified = true;
+      }
+    if (!classified) failures.add("unclassified");
+    grouped.set(operation, failures);
+  }
+  return [...grouped].map(([operation, failures]) => ({
+    operation,
+    failures: [...failures].sort(),
+  }));
+}
+
 export function publicProcessDiagnostics(log = "") {
   const text = typeof log === "string" ? log.slice(-2 * 1024 * 1024) : "";
   const frames = [];
@@ -215,10 +276,12 @@ export function publicProcessDiagnostics(log = "") {
     }
   }
   const identityLookups = identityLookupFailures(text);
+  const nativeLogins = nativeLoginFailures(text);
   return {
     ...summarizeBootstrap(text),
     panicFrames: frames,
     ...(identityLookups.length ? { identityLookups } : {}),
+    ...(nativeLogins.length ? { nativeLoginFailures: nativeLogins } : {}),
   };
 }
 
@@ -300,20 +363,7 @@ function signupRecoveryDiagnostics(text) {
     } catch {
       continue;
     }
-    if (
-      !event ||
-      Array.isArray(event) ||
-      ![
-        "signup_loss",
-        "email_proof_loss",
-        "receipt_isolation",
-        "used_email_link",
-        "password_proof_loss",
-        "used_password_link",
-        "provisioner_pause",
-      ].includes(event.case)
-    )
-      continue;
+    if (!event || Array.isArray(event) || !nativeCases.has(event.case)) continue;
     const keys = Object.keys(event);
     const exact = (allowed) =>
       keys.length === allowed.length && keys.every((key) => allowed.includes(key));

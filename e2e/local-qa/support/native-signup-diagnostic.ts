@@ -40,6 +40,8 @@ function sourceMatches() {
     "e2e/local-qa/support/native-signup-link.ts",
     "e2e/local-qa/support/retail-provisioner.ts",
     "e2e/local-qa/support/retail-api-restart.ts",
+    "scripts/ci/retail-native-diagnostics.mjs",
+    "scripts/ci/retail-bootstrap-diagnostics.mjs",
   ];
   try {
     const root = execFileSync("git", ["rev-parse", "--show-toplevel"], {
@@ -155,4 +157,18 @@ export async function nativeSignupPhase(page: Page, phase: Phase) {
   if (!caseName) return;
   const views = phase === "failed" ? await visibleStates(page).catch(() => ["other"]) : undefined;
   emit({ case: caseName, kind: "phase", phase, ...(views ? { views } : {}) });
+  if (
+    phase === "failed" &&
+    process.env.GITHUB_ACTIONS === "true" &&
+    process.env.RUNNER_ENVIRONMENT === "github-hosted"
+  ) {
+    try {
+      execFileSync(process.execPath, ["scripts/ci/retail-native-diagnostics.mjs", caseName], {
+        timeout: 30000,
+        stdio: ["ignore", "ignore", "pipe"],
+      });
+    } catch {
+      // Diagnostic capture must preserve the original browser failure.
+    }
+  }
 }

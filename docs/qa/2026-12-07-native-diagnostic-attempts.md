@@ -610,3 +610,31 @@ UI checks before runtime startup in the native workflow. Email-password503 is
 still unresolved: final API diagnostic tail reports no recognized lookup cause;
 this does not prove any dependency was healthy or missing. Do not add fallback
 user scans or weaken native password/MFA requirements based on that absence.
+
+## Case-time diagnostic capture candidate
+
+The next run captures the existing sanitized native dependency report immediately
+when a recovery case fails, before later cases can replace its API log tail.
+Only the seven fixed case names can choose a report filename; final diagnostics
+still use bootstrap-state.json. Raw logs remain in the existing private directory
+and only allowlisted summaries enter bootstrap-state.<case>.json. The browser
+helper suppresses collector stdout/private exceptions and bounds collection to
+30 seconds; diagnostic failure cannot replace the original browser outcome.
+
+Added fixed native-password failure operation/cause categories from recognized
+structured logger records (no copied error messages, identities, paths, request
+IDs or tokens). Unrecognized causes remain explicitly unclassified. No login
+response, credential handling, account lookup or native MFA rule changes.
+The capture command retains exact hosted-checkout and local Unix-daemon guards;
+it now clears inherited DOCKER_CONTEXT for discovery, inspect and log reads.
+The fake-CLI regression first failed because discovery still used the inherited
+context, then passed after correcting every Docker call. Corrected the fixture's
+macOS temporary-root assertion to use the actual resolved path.
+
+All41 selected diagnostic/evidence/runtime-policy tests pass, including an actual
+collector process against a fake Docker executable, stderr capture, public
+redaction, fixed filenames, wrong-context clearing, self-hosted refusal and no
+extra commands for an invalid case. E2E no-emit TypeScript/scoped lint, formatting
+and diff checks pass. These are pure parser/fake-CLI checks; no daemon, local app,
+Go compilation, database or browser runtime was started. Real case-time capture
+and the24-test proof-navigation fix still require the next hosted native run.

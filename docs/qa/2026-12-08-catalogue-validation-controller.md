@@ -1,0 +1,47 @@
+# Browser command retention for catalogue identity checks
+
+The new controller consumes the existing account-bound Pharmacy SDK. Pharmacy
+retains its private preview/validation/chunk records; Drug Master retains source
+identity and its publication/calendar rules. Consulted Pharmacy domain, canonical
+Pharmacy/validation schemas and compiled-unreleased release classifications. No
+route, payload, permission, clinical decision or availability is changed here.
+
+A session reference binds the original tenant/subject/pharmacy/outlet/batch/preview
+and validation through the SDK fingerprint. It retains original preparation and
+pending-chunk intent before writes and verifies storage reads/writes. Account and
+resource IDs namespace the session key; raw source cells, catalogue payloads and
+upload/preview hashes are not retained. Corrupt or replaced storage blocks new
+work. Account changes abort in-flight work and hide the old binding immediately.
+
+Read-only load distinguishes empty history from unknown/unavailable status. A new
+browser discovers and adopts the owner's immutable latest receipt instead of
+guessing version zero. Original preparation/chunk recovery performs reads; explicit
+retry first checks status/parent access, then reuses only the same ID and intent.
+A definite domain409 remains refused until original absence and current access
+are verified. Transport/auth/unavailable errors never become discard permission.
+An explicit recheck uses a freshly read owner version after a known terminal or
+invalidated generation. No uncertain operation is replaced with a new identity.
+
+Processing reads current progress and handles at most100 bounded chunks per user
+action. Each chunk is retained before PUT. Its acknowledged next offset must be
+confirmed by owner progress before clearing pending state; interruption keeps the
+original reference. Stop waiting does not cancel/erase a possibly accepted command.
+Source/input invalidation and review-required results remain explicit. There is
+no import approval, product/stock effect, automatic write retry or fabricated
+completion in this controller.
+
+Failure-first local tests observed the missing hook and missing process/retry/
+stop/refusal/load behavior, then caught idle-stop locking and unknown-versus-loaded
+state errors before their corrections.24 controller cases and52 with neighboring
+preview/selection suites now pass. Shell no-emit, scoped ESLint/Prettier,
+`actionlint .github/workflows/medicine-identity.yml` and `git diff --check` passed.
+No local app, database, container, Go test or build ran. Local Node26 differs from
+required Node24; focused hosted catalogue-import UI validation remains pending.
+
+The tests use jsdom and mock the SDK I/O boundary; real SDK transport, scopes,
+wire parsing and native owner SQL are separately evidenced in adjacent QA notes.
+This controller is not yet mounted by a user-facing panel. Next connect the
+canonically classified release/permission/actor-gated panel and bounded result
+reads, then run integration and actual browser/Global API acceptance. Full import
+normalization/classification/review/sign-off/effects/reconciliation, qualified
+content, migration0088 approval/application and Domains01/02 remain incomplete.

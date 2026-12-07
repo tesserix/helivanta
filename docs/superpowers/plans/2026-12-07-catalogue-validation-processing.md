@@ -203,3 +203,14 @@ drift failure; updated contractdocs47877870784 passed. No test was weakened.
 Next: monitor current broad CI and complete browser orchestration, followed by
 all normalization/classification/review/sign-off/commit/reconciliation and licensed/
 qualified acceptance. Migration0088 and the full domains remain unapproved/incomplete.
+
+## Browser controller implementation
+
+Original preparation and chunk retention/recovery, explicit same-intent retry,
+definite-refusal reconciliation, current-head adoption, bounded processing and
+account/storage/stop handling now pass24 controller cases locally (52 with adjacent
+preview/selection cases), shell no-emit and scoped lint/format. Hosted Node24 is
+pending. The controller is not mounted yet; the next slice must add the canonical
+nested panel classification, release/read/write/original-actor gates, progress
+and bounded rows, then integration/native browser acceptance. It does not release
+validation, approve import or complete normalization/sign-off/effects work.

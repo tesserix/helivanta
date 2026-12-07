@@ -31,7 +31,7 @@ type StagedSource struct {
 
 var localCodePattern = regexp.MustCompile(stockproduct.CatalogueSKUPattern)
 
-// StageSource applies owner local-code and minor-unit bounds without writing items.
+// StageSource applies local-code, GTIN and minor-unit checks without writing items.
 func StageSource(source Source, bindings []ColumnBinding) (StagedSource, error) {
 	mapped, err := MapSource(source, bindings)
 	if err != nil {
@@ -69,6 +69,11 @@ func StageSource(source Source, bindings []ColumnBinding) (StagedSource, error) 
 		}
 		if concern != "" {
 			next.Concerns = append(next.Concerns, RowConcern{Field: "local_code", Code: concern})
+		}
+		if mappedFields["gtin"] {
+			if concern := stagedGTINConcern(row.Fields["gtin"]); concern != "" {
+				next.Concerns = append(next.Concerns, RowConcern{Field: "gtin", Code: concern})
+			}
 		}
 		for _, field := range stagedPriceFields {
 			if !mappedFields[field] {

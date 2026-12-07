@@ -2781,6 +2781,18 @@ kind; there is no invented empty-cell kind. A malformed row may have no mapped
 fields while retaining its source issues. Preserve all older previews and the
 original source receipt/version.
 
+Newly staged mapped `gtin` cells validate the existing shared GS1 check-digit
+and GTIN-8/12/13/14 rules. Plain text or numeric cells are checked as digit strings
+with surrounding whitespace trimmed for validation only. Separators, signs,
+fractions, exponents, Unicode digits, unsupported lengths and wrong check digits
+retain `invalid_gtin`. Formula, date, error or boolean cells retain
+`gtin_cell_type_requires_review`; expressions are never evaluated. Empty/missing
+GTINs remain optional for structured matching and non-drug rows. Unmapped columns
+are not interpreted as identifiers. Original cell text/kind is unchanged; no
+inferred digit, numeric conversion, source lookup, canonical match or publication
+is created by this check. Concern order is local code, GTIN, mapped prices, then
+duplicate local code, independent of mapping order.
+
 Newly staged mapped `purchase_price_minor`, `mrp_minor` and `selling_price_minor`
 cells retain additive price-format concerns. Plain text or numeric cells must
 contain an unsigned whole minor-unit integer from0 through1,000,000,000,000,
@@ -2794,7 +2806,7 @@ is deterministic and raw values are excluded from concern codes.
 
 This adds concerns to the extensible staged-row payload without changing its
 wire shape or coercing values. Older immutable previews are neither reinterpreted
-nor revalidated; their staging tag does not establish commercial validation.
+nor revalidated; their staging tag does not establish current GTIN/commercial validation.
 These checks do not establish currency, tax, price/discount policy, pack conversion,
 classification, professional approval, sign-off or import eligibility.
 

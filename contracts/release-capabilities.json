@@ -7367,6 +7367,10 @@
     {
       "key": "pharmacy.catalogue_source_columns",
       "capability": "unreleased"
+    },
+    {
+      "key": "pharmacy.catalogue_source_upload",
+      "capability": "unreleased"
     }
   ],
   "models": {

@@ -339,3 +339,71 @@ it("never converts unavailable source history to an empty page", async () => {
   await expect(readPharmacyCatalogueSources(scope)).rejects.toBe(unavailable);
   expect(apiFetch).toHaveBeenCalledTimes(1);
 });
+
+it("retains only opaque source identity and exact intent fingerprint for original-command recovery", async () => {
+  const sources = await import("./pharmacy-catalogue-sources");
+  const reference = await sources.createPharmacyCatalogueSourceRecovery(batch, input);
+  expect(reference).toEqual({
+    batch_id: batch,
+    file_id: file,
+    intent_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
+  });
+  expect(JSON.stringify(reference)).not.toContain(input.filename);
+  expect(JSON.stringify(reference)).not.toContain(input.sha256);
+  vi.mocked(apiFetch).mockResolvedValue(admitted);
+  expect(await sources.recoverPharmacyCatalogueSource(scope, reference)).toEqual(admitted);
+  expect(vi.mocked(apiFetch).mock.calls[0]![1]?.method).toBeUndefined();
+});
+
+it.each([
+  { file_id: batch },
+  { actor_subject: "TEST-other" },
+  { filename: "TEST changed.csv" },
+  { size: input.size + 1 },
+  { sha256: "b".repeat(64) },
+])("rejects recovery of another original intent: %j", async (change) => {
+  const sources = await import("./pharmacy-catalogue-sources");
+  const reference = await sources.createPharmacyCatalogueSourceRecovery(batch, input);
+  vi.mocked(apiFetch).mockResolvedValue({ ...admitted, ...change });
+  await expect(sources.recoverPharmacyCatalogueSource(scope, reference)).rejects.toThrow(
+    /could not be verified/,
+  );
+});
+it("rejects a changed reconstructed input before any request", async () => {
+  const sources = await import("./pharmacy-catalogue-sources");
+  const reference = await sources.createPharmacyCatalogueSourceRecovery(batch, input);
+  await expect(
+    sources.verifyPharmacyCatalogueSourceRecoveryInput(reference, {
+      ...input,
+      filename: "TEST different.csv",
+    }),
+  ).rejects.toThrow(/could not be verified/);
+  expect(await sources.verifyPharmacyCatalogueSourceRecoveryInput(reference, input)).toEqual(input);
+  expect(apiFetch).not.toHaveBeenCalled();
+});
+it("drops recovery if the account switches while the receipt fingerprint is being checked", async () => {
+  const sources = await import("./pharmacy-catalogue-sources");
+  const reference = await sources.createPharmacyCatalogueSourceRecovery(batch, input);
+  let complete!: (value: ArrayBuffer) => void;
+  let started!: () => void;
+  const hashing = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  vi.stubGlobal("crypto", {
+    subtle: {
+      digest: vi.fn(() => {
+        started();
+        return new Promise<ArrayBuffer>((resolve) => {
+          complete = resolve;
+        });
+      }),
+    },
+  });
+  vi.mocked(apiFetch).mockResolvedValue(admitted);
+  const pending = sources.recoverPharmacyCatalogueSource(scope, reference);
+  await hashing;
+  beginTenantTransition();
+  cancelTenantTransition();
+  complete(new Uint8Array(32).buffer);
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+});

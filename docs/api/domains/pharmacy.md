@@ -2798,7 +2798,7 @@ explicit actor-bound retry commands through the account-scoped request boundary.
 They bind original metadata and response identities, preserve uncertain errors
 without automatic replay and discard late responses after account transitions.
 The owner still validates the actual uploaded hash/content; client metadata is
-not source authority. The upload/mapping/review UI and reusable mapping persistence,
+not source authority. The mapping/review UI and reusable mapping persistence,
 matching/proposals, independent qualified review/sign-off and resumable row effects
 remain unfinished. No availability or professional-policy activation is implied.
 
@@ -2850,3 +2850,25 @@ sample cells, medicine acceptance or stock effects. Source version/worksheet/acc
 changes isolate and abort earlier queries. Read failures hide cached headers;
 refusals offer no outage retry. This does not enable importer creation, professional
 review, reusable mappings or row commits, and has no production/browser acceptance.
+
+### Original-source upload UI — unreleased candidate
+
+The Catalogue workspace source-upload panel requires current matching-account
+catalogue read/write permission, the existing outlet writable state and the
+separate `unreleased` panel binding. The operator selects an original file and
+format explicitly. Bounded metadata/fingerprinting occurs before the immutable
+source-intent PUT; uploading those exact bytes is a separate explicit action.
+The existing private quarantine/scan owner remains authoritative. Current source
+progress is read back after confirmed commands; failures hide previous status.
+
+Before a command, account/outlet-scoped session storage retains only the original
+batch/file UUIDs and a SHA-256 fingerprint of canonical intent metadata. It keeps
+no file contents, filename, raw file hash or credential. The marker is a recovery
+reference, not authorization. An uncertain response retains it; explicit recovery
+only GETs the verified owner receipt, and original preparation replays the same
+identity and exact input. Reconstructed input must match before any replay/upload.
+Storage failure/malformed references prevent new writes. Confirmed admission
+removes only the unchanged original marker, while outlet source history retains
+server-owned progress. Account transitions and unmount abort current operations.
+The panel does not activate professional review, reusable mappings or row commits.
+Production/browser acceptance and capability activation remain unexecuted.

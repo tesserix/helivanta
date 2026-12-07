@@ -1,5 +1,6 @@
 "use client";
 
+import { CatalogueSourceUploadPanel } from "./catalogue-source-upload";
 import { CatalogueSourceHistoryPanel } from "./catalogue-source-history";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -371,6 +372,7 @@ export function CataloguePanel({
         }
       />
       <TemplateCataloguePanel scope={scope} timeZone={timeZone} writable={writable} />
+      <CatalogueSourceUploadPanel scope={scope} writable={writable} />
       <CatalogueSourceHistoryPanel scope={scope} timeZone={timeZone} />
       <ItemCategories scope={scope} canEdit={canDeclareCategory} />
     </div>

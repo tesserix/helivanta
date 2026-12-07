@@ -2,6 +2,7 @@ import { z } from "zod";
 import { accountScopedRequest, type AccountRequestScope } from "./account-scoped-request";
 import { pharmacyRoot, type PharmacyScope } from "./pharmacy";
 import type { Page } from "./paged";
+import { onTenantTransition, tenantTransitionPending } from "./tenant-transition";
 import {
   pharmacyCatalogueImportSourceInputSchema,
   pharmacyCatalogueImportBatchSourceSchema,
@@ -258,4 +259,88 @@ export async function preparePharmacyCatalogueSourceInput(
     byte.toString(16).padStart(2, "0"),
   ).join("");
   return pharmacyCatalogueImportSourceInputSchema.parse({ ...metadata, sha256 });
+}
+
+export const pharmacyCatalogueSourceRecoverySchema = z
+  .object({
+    batch_id: identifier,
+    file_id: identifier,
+    intent_hash: z.string().regex(/^[a-f0-9]{64}$/),
+  })
+  .strict();
+export type PharmacyCatalogueSourceRecovery = z.infer<typeof pharmacyCatalogueSourceRecoverySchema>;
+
+async function sourceIntentHash(input: PharmacyCatalogueSourceInput, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  const bytes = new TextEncoder().encode(JSON.stringify(normalizedInput(input)));
+  let digest: ArrayBuffer;
+  try {
+    digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  } catch {
+    signal?.throwIfAborted();
+    throw new Error("The original catalogue source could not be checked. Try again.");
+  }
+  signal?.throwIfAborted();
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export async function createPharmacyCatalogueSourceRecovery(
+  batch: string,
+  input: PharmacyCatalogueSourceInput,
+  signal?: AbortSignal,
+): Promise<PharmacyCatalogueSourceRecovery> {
+  const original = normalizedInput(input);
+  const batchId = id(batch);
+  return {
+    batch_id: batchId,
+    file_id: original.file_id,
+    intent_hash: await sourceIntentHash(original, signal),
+  };
+}
+
+export async function verifyPharmacyCatalogueSourceRecoveryInput(
+  reference: unknown,
+  input: PharmacyCatalogueSourceInput,
+  signal?: AbortSignal,
+): Promise<PharmacyCatalogueSourceInput> {
+  const retained = pharmacyCatalogueSourceRecoverySchema.parse(reference);
+  const original = normalizedInput(input);
+  if (
+    id(retained.file_id) !== original.file_id ||
+    (await sourceIntentHash(original, signal)) !== retained.intent_hash
+  )
+    return mismatch();
+  return original;
+}
+
+export async function recoverPharmacyCatalogueSource(
+  scope: PharmacyCatalogueSourceScope,
+  reference: unknown,
+  signal?: AbortSignal,
+): Promise<PharmacyCatalogueSource> {
+  const retained = pharmacyCatalogueSourceRecoverySchema.parse(reference);
+  const transition = new AbortController();
+  const combined = signal ? AbortSignal.any([signal, transition.signal]) : transition.signal;
+  const unsubscribe = onTenantTransition(() => {
+    if (tenantTransitionPending()) transition.abort();
+  });
+  try {
+    const receipt = await readPharmacyCatalogueSource(scope, retained.batch_id, combined);
+    if (receipt.actor_subject !== scope.subject) return mismatch();
+    await verifyPharmacyCatalogueSourceRecoveryInput(
+      retained,
+      {
+        file_id: receipt.file_id,
+        filename: receipt.filename,
+        content_type: receipt.content_type,
+        size: receipt.size,
+        sha256: receipt.sha256,
+      },
+      combined,
+    );
+    combined.throwIfAborted();
+    return receipt;
+  } finally {
+    unsubscribe();
+  }
 }

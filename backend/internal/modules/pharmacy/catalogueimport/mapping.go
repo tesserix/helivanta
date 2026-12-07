@@ -38,7 +38,7 @@ func MapSource(source Source, bindings []ColumnBinding) (MappedSource, error) {
 	columns := make(map[string]int, len(bindings))
 	usedHeaders := make(map[string]bool, len(bindings))
 	for _, binding := range bindings {
-		if !mappingField(binding.Field) || usedHeaders[binding.Header] {
+		if !ValidField(binding.Field) || usedHeaders[binding.Header] {
 			return MappedSource{}, ErrInvalidSource
 		}
 		if _, exists := columns[binding.Field]; exists {

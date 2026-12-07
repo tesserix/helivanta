@@ -22,7 +22,7 @@ func (r catalogueImportSourcePageRow) PageKey() (time.Time, uuid.UUID) {
 	return r.recordedAt, r.recordID
 }
 
-type catalogueSourceReadAudit struct {
+type catalogueImportReadAudit struct {
 	TenantID     uuid.UUID
 	ActorSubject string
 	Action       string
@@ -64,7 +64,7 @@ func (h *catalogueImportHandlers) listSources(c *gin.Context, params pagination.
 		for _, state := range states {
 			current[state.BatchID] = state
 		}
-		audits := make([]catalogueSourceReadAudit, 0, len(origins))
+		audits := make([]catalogueImportReadAudit, 0, len(origins))
 		for _, origin := range origins {
 			state, exists := current[origin.ID]
 			if !exists || state.FileID != origin.FileID || state.SourceVersion < 1 {
@@ -75,7 +75,7 @@ func (h *catalogueImportHandlers) listSources(c *gin.Context, params pagination.
 				return err
 			}
 			result = append(result, catalogueImportSourcePageRow{CatalogueImportBatchSource: receipt, recordedAt: origin.CreatedAt, recordID: origin.ID})
-			audits = append(audits, catalogueSourceReadAudit{TenantID: origin.TenantID, ActorSubject: p.Subject, Action: "catalogue_import_source_read", ResourceType: "pharmacy_catalogue_import_batches", ResourceID: origin.ID})
+			audits = append(audits, catalogueImportReadAudit{TenantID: origin.TenantID, ActorSubject: p.Subject, Action: "catalogue_import_source_read", ResourceType: "pharmacy_catalogue_import_batches", ResourceID: origin.ID})
 		}
 		return tx.Table("audit_events").Create(&audits).Error
 	})

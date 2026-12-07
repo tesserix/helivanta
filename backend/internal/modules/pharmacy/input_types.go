@@ -1075,3 +1075,26 @@ type CatalogueImportSourceColumns struct {
 	SheetName     string                        `json:"sheet_name" binding:"min=0,max=256"`
 	Columns       []CatalogueImportSourceColumn `json:"columns" binding:"required,min=1,max=64,dive"`
 }
+
+type CatalogueImportMappingInput struct {
+	ExpectedVersion int64                          `json:"expected_version" binding:"min=0,max=9007199254740990"`
+	Name            string                         `json:"name" binding:"required,min=1,max=100"`
+	State           string                         `json:"state" binding:"required,oneof=active retired"`
+	ContentType     string                         `json:"content_type" binding:"required,oneof=text/csv application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"`
+	Columns         []CatalogueImportColumnBinding `json:"columns" binding:"required,min=1,max=64,dive"`
+	Reason          string                         `json:"reason" binding:"required,min=5,max=300"`
+}
+
+type CatalogueImportMappingRevision struct {
+	ID           uuid.UUID                      `json:"id" binding:"required"`
+	ProfileID    uuid.UUID                      `json:"profile_id" binding:"required"`
+	OutletID     uuid.UUID                      `json:"outlet_id" binding:"required"`
+	Version      int64                          `json:"version" binding:"min=1,max=9007199254740991"`
+	Name         string                         `json:"name" binding:"required,min=1,max=100"`
+	State        string                         `json:"state" binding:"required,oneof=active retired"`
+	ContentType  string                         `json:"content_type" binding:"required,oneof=text/csv application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"`
+	Columns      []CatalogueImportColumnBinding `json:"columns" binding:"required,min=1,max=64,dive"`
+	Reason       string                         `json:"reason" binding:"required,min=5,max=300"`
+	ActorSubject string                         `json:"actor_subject" binding:"required,min=1,max=200"`
+	CreatedAt    string                         `json:"created_at"`
+}

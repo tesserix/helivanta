@@ -85,3 +85,27 @@ describe("private catalogue source intent contract", () => {
     ).toBe(false);
   });
 });
+
+it("separates reusable mapping input from immutable owner revision facts", async () => {
+  const schemas = await import("./pharmacy-contract");
+  const input = {
+    expected_version: 0,
+    name: "TEST legacy export mapping",
+    state: "active",
+    content_type: "text/csv",
+    columns: [{ header: "Code", field: "local_code" }],
+    reason: "TEST reviewed source header meaning",
+  };
+  expect(schemas.pharmacyCatalogueImportMappingInputSchema.parse(input)).toEqual(input);
+  for (const changed of [
+    { ...input, actor_subject: "TEST supplied actor" },
+    { ...input, file_id: "0199e000-0000-7000-8000-000000000001" },
+    { ...input, expected_version: -1 },
+    { ...input, state: "approved" },
+    { ...input, content_type: "application/pdf" },
+    { ...input, columns: [] },
+  ])
+    expect(schemas.pharmacyCatalogueImportMappingInputSchema.safeParse(changed).success).toBe(
+      false,
+    );
+});

@@ -1719,3 +1719,36 @@ export const pharmacyCatalogueImportSourceColumnsSchema = z
     columns: z.array(pharmacyCatalogueImportSourceColumnSchema).min(1).max(64),
   })
   .strict();
+
+export const pharmacyCatalogueImportMappingInputSchema = z
+  .object({
+    expected_version: z.number().int().min(0).max(9007199254740990),
+    name: z.string().min(1).max(100, "Use at most 100 characters."),
+    state: z.enum(["active", "retired"]),
+    content_type: z.enum([
+      "text/csv",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ]),
+    columns: z.array(pharmacyCatalogueImportColumnBindingSchema).min(1).max(64),
+    reason: z.string().min(5).max(300, "Use at most 300 characters."),
+  })
+  .strict();
+
+export const pharmacyCatalogueImportMappingRevisionSchema = z
+  .object({
+    id: identifier,
+    profile_id: identifier,
+    outlet_id: identifier,
+    version: z.number().int().min(1).max(9007199254740991),
+    name: z.string().min(1).max(100, "Use at most 100 characters."),
+    state: z.enum(["active", "retired"]),
+    content_type: z.enum([
+      "text/csv",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ]),
+    columns: z.array(pharmacyCatalogueImportColumnBindingSchema).min(1).max(64),
+    reason: z.string().min(5).max(300, "Use at most 300 characters."),
+    actor_subject: z.string().min(1).max(200, "Use at most 200 characters."),
+    created_at: z.string(),
+  })
+  .strict();

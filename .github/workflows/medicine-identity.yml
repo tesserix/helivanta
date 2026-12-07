@@ -8,6 +8,7 @@ on:
         options:
           [
             all,
+            pack-selection,
             template-owner,
             template-contract,
             catalogue-import-input,
@@ -279,7 +280,7 @@ jobs:
           pnpm --filter @helivanta/api format:check
           pnpm --filter @helivanta/api type-check
   pack-selection:
-    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all'
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'pack-selection'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

@@ -651,3 +651,8 @@ files and14 release-policy tests pass. Shell/API no-emit typechecks, canonical
 SDK/release generation parity, scoped lint, Prettier and diff checks pass. CI now
 includes the mapper/controller tests and all new UI/query paths. Preceding SDK
 run47739123425 on356bb582 passed123 tests with successful pnpm cache restoration.
+
+Focused hosted UI run47740657849 on6c774e73 passed124 UI tests,123 SDK tests,
+Shell/API type/static checks and canonical release/SDK generation parity. Both
+pnpm caches restored successfully in the inspected logs. No live deployment,
+capability activation or browser acceptance is implied by this hosted result.

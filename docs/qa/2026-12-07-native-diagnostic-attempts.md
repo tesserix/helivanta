@@ -638,3 +638,38 @@ extra commands for an invalid case. E2E no-emit TypeScript/scoped lint, formatti
 and diff checks pass. These are pure parser/fake-CLI checks; no daemon, local app,
 Go compilation, database or browser runtime was started. Real case-time capture
 and the24-test proof-navigation fix still require the next hosted native run.
+
+## Run47735155638 — terminal evidence on1f25329c
+
+The hosted run failed the signup recovery step. Runtime-policy,24 proof-navigation
+unit cases/static checks, both native reviewer journeys and licence race/API
+restart acceptance passed. The always-run captured-provisioner restore and isolated
+runtime teardown steps both succeeded. The public result nevertheless records
+cleanup incomplete; do not call full fixture/live acceptance complete.
+
+Downloaded only the allowlisted artifact to
+/private/tmp/helivanta-native-47735155638-evidence. The seven browser cases report:
+
+- signup_loss and receipt_isolation reach completed with profile/outlet receipts.
+- email_proof_loss still reaches ordinary credentials, then login_password POST503.
+- password_proof_loss now passes password-link setup and reaches ordinary sign-in,
+  then the same login_password POST503. This is progress beyond the earlier wait
+  for Set your password, but not recovered native acceptance.
+- used_email_link and used_password_link reach completed owner setup, then fail
+  while the helper observes credentials. Their direct APIRequestContext check is
+  not captured by page response events; the failing check/cause remains unknown.
+- provisioner_pause records pause/pending/exact restore and email proof, but does
+  not reach completed. Its per-case capture overlaps teardown and reports several
+  services not_created; do not reinterpret this as the cause of the earlier503.
+
+Per-case bootstrap-state files now exist for five failures, including both lost
+proofs. Their API process summaries still contain no recognized native-login or
+identity-lookup category. This absence does not prove a healthy dependency, an
+IAM permission defect or even that a request reached the API password handler.
+The provisioner process has a generic503 signal without a categorized cause.
+No speculative auth fallback, user scan, MFA relaxation or unrelated restart was
+introduced. The next native diagnosis must identify the actual failing boundary
+and preserve sanitized evidence near the failing response/direct continuation
+check instead of inferring it from an empty tail. Private failed-step workflow
+output is retained at /private/tmp/helivanta-native-47735155638-failed.log; no raw
+identity, credential, token or error body was copied into this document.

@@ -151,6 +151,25 @@ func TestCatalogueImportSelectionRetainsProposalAndOriginalAfterSourceWithdrawal
 	}))
 }
 
+func TestCatalogueImportSelectionUnicodeReasonHTTPBounds(t *testing.T) {
+	sc := newCatalogueSelectionScenario(t)
+	for _, reason := range []string{"😀😀😀", "éééé", strings.Repeat("😀", 76)} {
+		body := strings.Replace(sc.input, "TEST deliberate proposal", reason, 1)
+		got := do(sc.sourceScenario.r, "PUT", sc.root+"/"+uuid.Must(uuid.NewV7()).String(), "editor", body)
+		require.Equal(t, 400, got.Code, got.Body.String())
+	}
+	for i, reason := range []string{"😀😀😀😀😀", strings.Repeat("é", 150), strings.Repeat("😀", 75)} {
+		body := strings.Replace(sc.input, "TEST deliberate proposal", "  "+reason+"  ", 1)
+		body = strings.Replace(body, `"expected_version":0`, fmt.Sprintf(`"expected_version":%d`, i), 1)
+		got := do(sc.sourceScenario.r, "PUT", sc.root+"/"+uuid.Must(uuid.NewV7()).String(), "editor", body)
+		require.Equal(t, 201, got.Code, got.Body.String())
+		var receipt pharmacy.CatalogueImportSelection
+		require.NoError(t, json.Unmarshal(got.Body.Bytes(), &receipt))
+		require.Equal(t, reason, receipt.Input.Reason)
+		require.EqualValues(t, i+1, receipt.Version)
+	}
+}
+
 func selectionPharmacyEvents(t *testing.T, db *tenantdb.DB) []string {
 	t.Helper()
 	var payloads []string

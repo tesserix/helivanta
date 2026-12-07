@@ -9,7 +9,9 @@ import {
   createPharmacyCatalogueSelectionRecovery,
   recoverPharmacyCatalogueSelection,
   retryPharmacyCatalogueSelection,
+  preparePharmacyCatalogueSelectionInput,
 } from "./pharmacy-catalogue-selections";
+import { CatalogueImportSelectionInputContract } from "./catalogue-import-selection-contract";
 
 vi.mock("./client", async (original) => ({
   ...(await original<typeof import("./client")>()),
@@ -87,6 +89,26 @@ afterEach(() => {
   vi.unstubAllGlobals();
   cancelTenantTransition();
 });
+
+it.each(["😀😀😀", "éééé", "😀".repeat(76)])(
+  "rejects reasons outside five code points and 300 UTF-8 bytes before recovery retention: %s",
+  async (reason) => {
+    const value = { ...input, reason };
+    expect(CatalogueImportSelectionInputContract.safeParse(value).success).toBe(false);
+    expect(() => preparePharmacyCatalogueSelectionInput(value)).toThrow();
+    await expect(createPharmacyCatalogueSelectionRecovery(scope, command, value)).rejects.toThrow();
+    expect(apiFetch).not.toHaveBeenCalled();
+  },
+);
+
+it.each(["😀😀😀😀😀", "é".repeat(150), "😀".repeat(75)])(
+  "accepts normalized Unicode reasons within the owner bounds: %s",
+  (reason) => {
+    const value = { ...input, reason: `  ${reason}  ` };
+    expect(CatalogueImportSelectionInputContract.parse(value).reason).toBe(reason);
+    expect(preparePharmacyCatalogueSelectionInput(value).reason).toBe(reason);
+  },
+);
 
 it("retains only a proposed exact-row source selection with expected account binding", async () => {
   vi.mocked(apiFetch).mockResolvedValue(receipt);

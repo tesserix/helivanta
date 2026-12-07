@@ -1,0 +1,25 @@
+name: Security-key inventory
+
+on:
+  pull_request:
+    paths:
+      - scripts/security-key-inventory.mjs
+      - scripts/security-key-inventory.test.mjs
+      - docs/runbooks/security-key-cutover.md
+      - .github/workflows/security-key-inventory.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
+        with:
+          node-version-file: .nvmrc
+      - run: node --check scripts/security-key-inventory.mjs
+      - run: node --test scripts/security-key-inventory.test.mjs

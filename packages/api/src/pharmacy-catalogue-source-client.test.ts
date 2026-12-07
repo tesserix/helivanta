@@ -7,6 +7,7 @@ import {
   preparePharmacyCatalogueSourceInput,
   recordPharmacyCatalogueSource,
   readPharmacyCatalogueSource,
+  readPharmacyCatalogueSources,
   uploadPharmacyCatalogueSource,
   retryPharmacyCatalogueSourceScan,
 } from "./pharmacy-catalogue-sources";
@@ -269,4 +270,72 @@ it("withholds private digest errors and honors cancellation during hashing", asy
     preparePharmacyCatalogueSourceInput(file, selected, "text/csv", cancelled.signal),
   ).rejects.toBe(reason);
   expect(apiFetch).not.toHaveBeenCalled();
+});
+
+it("reads bounded source history with the captured reader and opaque continuation", async () => {
+  const viewer = { ...scope, subject: "TEST-source-reader" };
+  const page = { data: [receipt], page: { next_cursor: "TEST-next-cursor", has_more: true } };
+  vi.mocked(apiFetch).mockResolvedValue(page);
+  expect(await readPharmacyCatalogueSources(viewer, "TEST-previous-cursor")).toEqual(page);
+  const [path, options] = vi.mocked(apiFetch).mock.calls[0]!;
+  expect(path).toBe(
+    `/pharmacy/pharmacies/${scope.pharmacyId}/outlets/${scope.outletId}/catalogue/imports?limit=50&cursor=TEST-previous-cursor`,
+  );
+  expect(options?.cache).toBe("no-store");
+  expect(new Headers(options?.headers).get("X-Helivanta-Expected-Tenant")).toBe(scope.tenantId);
+  expect(new Headers(options?.headers).get("X-Helivanta-Expected-Subject")).toBe(viewer.subject);
+  expect(vi.mocked(apiFetch).mock.calls[0]![1]?.method).toBeUndefined();
+  vi.mocked(apiFetch).mockResolvedValue({ data: [], page: { next_cursor: null, has_more: false } });
+  expect((await readPharmacyCatalogueSources(viewer)).data).toEqual([]);
+});
+
+it("refuses foreign, duplicate, oversized and inconsistent source pages without private error prose", async () => {
+  const page = { data: [receipt], page: { next_cursor: null, has_more: false } };
+  const other = { ...receipt, id: "0199e000-0000-7000-8000-000000000099" };
+  const many = Array.from({ length: 51 }, (_, i) => ({
+    ...receipt,
+    id: `0199e000-0000-7000-8000-${(i + 100).toString(16).padStart(12, "0")}`,
+    file_id: `0199e000-0000-7000-8000-${(i + 1000).toString(16).padStart(12, "0")}`,
+  }));
+  for (const invalid of [
+    { ...page, data: [{ ...receipt, outlet_id: "0199e000-0000-7000-8000-000000000099" }] },
+    { ...page, data: [receipt, receipt] },
+    { ...page, data: [receipt, other] },
+    { ...page, data: many },
+    { ...page, data: null },
+    { ...page, data: [{ ...receipt, source_status: "PRIVATE unsupported state" }] },
+    { ...page, page: { next_cursor: null, has_more: true } },
+    { ...page, page: { next_cursor: "TEST-next", has_more: false } },
+    { data: [], page: { next_cursor: "TEST-next", has_more: true } },
+    { ...page, page: { next_cursor: "TEST-previous", has_more: true } },
+    { ...page, PRIVATE: "private source data" },
+  ]) {
+    vi.mocked(apiFetch).mockResolvedValue(invalid);
+    await expect(readPharmacyCatalogueSources(scope, "TEST-previous")).rejects.toThrow(
+      "Catalogue import history could not be verified. Reload it before continuing.",
+    );
+  }
+});
+
+it("bounds history continuation before transport and discards late account results", async () => {
+  for (const cursor of ["", "x".repeat(4097)])
+    await expect(readPharmacyCatalogueSources(scope, cursor)).rejects.toThrow();
+  expect(apiFetch).not.toHaveBeenCalled();
+  let complete!: (value: unknown) => void;
+  vi.mocked(apiFetch).mockReturnValue(
+    new Promise((resolve) => {
+      complete = resolve;
+    }),
+  );
+  const pending = readPharmacyCatalogueSources(scope);
+  beginTenantTransition();
+  complete({ data: [receipt], page: { next_cursor: null, has_more: false } });
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+});
+
+it("never converts unavailable source history to an empty page", async () => {
+  const unavailable = new ApiError("catalogue_import_unavailable", "TEST history unavailable", 503);
+  vi.mocked(apiFetch).mockRejectedValue(unavailable);
+  await expect(readPharmacyCatalogueSources(scope)).rejects.toBe(unavailable);
+  expect(apiFetch).toHaveBeenCalledTimes(1);
 });

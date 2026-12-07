@@ -38,12 +38,18 @@ func TestCatalogueImportSourceHistoryIsBoundedCurrentAndCursorScoped(t *testing.
 	require.Nil(t, before.Page.NextCursor)
 	var ids []string
 	changed := ""
+	var changedVersion any
 	for i := 0; i < 3; i++ {
 		path, _, _, _ := createCatalogueSource(t, r, catalogueSourceCSV, "text/csv")
 		id := path[strings.LastIndex(path, "/")+1:]
 		ids = append(ids, id)
 		if i == 1 {
-			require.Equal(t, 202, uploadCatalogueSource(r, path, "editor", "text/csv", catalogueSourceCSV).Code)
+			admitted := uploadCatalogueSource(r, path, "editor", "text/csv", catalogueSourceCSV)
+			require.Equal(t, 202, admitted.Code, admitted.Body.String())
+			var progress map[string]any
+			require.NoError(t, json.Unmarshal(admitted.Body.Bytes(), &progress))
+			changedVersion = progress["source_version"]
+			require.Greater(t, changedVersion.(float64), float64(1))
 			changed = id
 		}
 	}
@@ -64,7 +70,7 @@ func TestCatalogueImportSourceHistoryIsBoundedCurrentAndCursorScoped(t *testing.
 			require.Equal(t, pharmaOutlet, source["outlet_id"])
 			if id == changed {
 				require.Equal(t, "scan_pending", source["source_status"])
-				require.EqualValues(t, 2, source["source_version"])
+				require.Equal(t, changedVersion, source["source_version"])
 			} else {
 				require.Equal(t, "upload_pending", source["source_status"])
 			}
@@ -82,8 +88,8 @@ func TestCatalogueImportSourceHistoryIsBoundedCurrentAndCursorScoped(t *testing.
 		}
 	}
 	require.ElementsMatch(t, ids, seen)
-	require.Equal(t, 400, do(r, "GET", collection+"?cursor="+url.QueryEscape(firstCursor), "editor", "").Code)
-	require.Equal(t, 400, do(r, "GET", strings.Replace(collection, pharmaOutlet, uuid.Must(uuid.NewV7()).String(), 1)+"?cursor="+url.QueryEscape(firstCursor), "reader", "").Code)
+	require.Equal(t, 400, do(r, "GET", collection+"?limit=2&cursor="+url.QueryEscape(firstCursor), "editor", "").Code)
+	require.Equal(t, 400, do(r, "GET", strings.Replace(collection, pharmaOutlet, uuid.Must(uuid.NewV7()).String(), 1)+"?limit=2&cursor="+url.QueryEscape(firstCursor), "reader", "").Code)
 	for _, query := range []string{"?cursor=not-a-cursor", "?limit=101", "?status=available"} {
 		require.Equal(t, 400, do(r, "GET", collection+query, "reader", "").Code)
 	}

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { accountScopedRequest, type AccountRequestScope } from "./account-scoped-request";
 import { pharmacyRoot, type PharmacyScope } from "./pharmacy";
+import type { Page } from "./paged";
 import {
   pharmacyCatalogueImportSourceInputSchema,
   pharmacyCatalogueImportBatchSourceSchema,
@@ -16,11 +17,21 @@ export type PharmacyCatalogueSourceColumns = z.infer<
 >;
 const identifier = pharmacyCatalogueImportBatchSourceSchema.shape.id;
 const attemptSchema = z.number().int().min(2).max(Number.MAX_SAFE_INTEGER);
+const sourceCursor = z.string().min(1).max(4096);
+const sourcePage = z
+  .object({
+    data: z.array(pharmacyCatalogueImportBatchSourceSchema).max(50),
+    page: z.object({ next_cursor: sourceCursor.nullable(), has_more: z.boolean() }).strict(),
+  })
+  .strict();
 function id(value: string) {
   return identifier.parse(value).toLowerCase();
 }
+function collection(scope: PharmacyCatalogueSourceScope) {
+  return `${pharmacyRoot({ ...scope, pharmacyId: scope.pharmacyId.toLowerCase(), outletId: scope.outletId.toLowerCase() })}/catalogue/imports`;
+}
 function root(scope: PharmacyCatalogueSourceScope, batch: string) {
-  return `${pharmacyRoot({ ...scope, pharmacyId: scope.pharmacyId.toLowerCase(), outletId: scope.outletId.toLowerCase() })}/catalogue/imports/${id(batch)}`;
+  return `${collection(scope)}/${id(batch)}`;
 }
 function requestSignal(signal?: AbortSignal) {
   const deadline = AbortSignal.timeout(30000);
@@ -86,6 +97,36 @@ export async function readPharmacyCatalogueSource(
     await accountScopedRequest(scope, root(scope, batch), requestSignal(signal)),
   );
 }
+export async function readPharmacyCatalogueSources(
+  scope: PharmacyCatalogueSourceScope,
+  cursor: string | null = null,
+  signal?: AbortSignal,
+): Promise<Page<PharmacyCatalogueSource>> {
+  signal?.throwIfAborted();
+  const path = collection(scope);
+  const outlet = id(scope.outletId);
+  const params = new URLSearchParams({ limit: "50" });
+  if (cursor !== null) params.set("cursor", sourceCursor.parse(cursor));
+  const parsed = sourcePage.safeParse(
+    await accountScopedRequest(scope, `${path}?${params}`, requestSignal(signal)),
+  );
+  const fail = () => {
+    throw new Error("Catalogue import history could not be verified. Reload it before continuing.");
+  };
+  if (!parsed.success) return fail();
+  const page = parsed.data;
+  if (
+    page.data.some((row) => id(row.outlet_id) !== outlet) ||
+    new Set(page.data.map((row) => id(row.id))).size !== page.data.length ||
+    new Set(page.data.map((row) => id(row.file_id))).size !== page.data.length ||
+    page.page.has_more !== Boolean(page.page.next_cursor) ||
+    (page.page.has_more && page.data.length === 0) ||
+    (cursor !== null && page.page.next_cursor === cursor)
+  )
+    return fail();
+  return page;
+}
+
 export async function uploadPharmacyCatalogueSource(
   scope: PharmacyCatalogueSourceScope,
   batch: string,

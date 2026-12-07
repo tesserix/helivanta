@@ -109,6 +109,11 @@ try {
   await reader.getByText('TEST private medicine row', { exact: true }).waitFor();
   assert.equal(await reader.getByRole('button', { name: 'Prepare source', exact: true }).count(), 0);
   assert.equal(await reader.getByRole('button', { name: 'Review source proposal for row 2', exact: true }).count(), 0);
+  const proposalPanel = page.getByRole('heading', { name: 'Source proposal for row 2', exact: true }).locator('..');
+  await proposalPanel.scrollIntoViewIfNeeded();
+  const bounds = await proposalPanel.boundingBox();
+  const viewport = page.viewportSize();
+  assert.ok(bounds && viewport && bounds.x >= 0 && bounds.x + bounds.width <= viewport.width + 1, 'Proposal details must fit the viewport independently of the source table.');
   await page.screenshot({ path: new URL(`${fixture.ownership}.png`, artifactDir).pathname, fullPage: true });
   await readerContext.unrouteAll({ behavior: 'wait' });
   await readerContext.close();

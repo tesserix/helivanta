@@ -1,3 +1,4 @@
+import { withPausedRetailProvisioner } from "./support/retail-provisioner";
 import { createHash } from "node:crypto";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import {
@@ -13,6 +14,23 @@ import {
 import { nativeSignupPhase, observeNativeSignup } from "./support/native-signup-diagnostic";
 const origin = "http://helivanta.localhost:4301";
 const observers = new WeakMap<Page, () => void>();
+
+async function expectReadyOwnerContinuation(page: Page) {
+  await expect(page).toHaveURL(/\/dashboard$|\/login\?[^#]*authRequest=/, { timeout: 60_000 });
+  const current = new URL(page.url());
+  expect(current.origin).toBe(origin);
+  expect(current.hash).toBe("");
+  if (current.pathname === "/login") {
+    await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+    const request = new URL(page.url()).searchParams.get("authRequest");
+    expect(Boolean(request)).toBe(true);
+    const active = await page.request.get(
+      `/api/v1/auth/login/request/${encodeURIComponent(request!)}`,
+    );
+    expect(active.status()).toBe(200);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  }
+}
 test.beforeEach(async ({ page }) => {
   const observer = observeNativeSignup(page);
   observers.set(page, observer.stop);
@@ -332,7 +350,7 @@ test("RET01-02D: a used email link recovers only its original owner", async ({
   await page.goto(usedLink).catch(() => {
     throw new Error("Used local email-link navigation failed");
   });
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 60_000 });
+  await expectReadyOwnerContinuation(page);
   expect(new URL(page.url()).hash).toBe("");
   expect(ownProofPosts).toBe(0);
   expect(signupPosts).toBe(0);
@@ -531,7 +549,7 @@ test("RET01-02D-password: a used password link recovers only its original owner"
   await page.goto(passwordLink).catch(() => {
     throw new Error("Used local password-link navigation failed");
   });
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 60_000 });
+  await expectReadyOwnerContinuation(page);
   expect(new URL(page.url()).hash).toBe("");
   expect(passwordPosts).toBe(1);
 
@@ -608,4 +626,64 @@ test("RET01-02D-password: a used password link recovers only its original owner"
   expect(signupPosts).toBe(1);
   expect(newReceipts).toBe(0);
   expect(passwordPosts).toBe(1);
+});
+
+test("RET01-02E: paused provisioning retains its original signup", async ({ page }, testInfo) => {
+  await startNativeRetailSignup(page);
+  const applicant = await prepareNativeRetailSignup(page);
+  let signupPosts = 0;
+  let newReceipts = 0;
+  page.on("request", (request) => {
+    if (request.method() !== "POST") return;
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/v1/auth/signup") signupPosts++;
+    if (path === "/api/v1/auth/signup/new") newReceipts++;
+  });
+  await withPausedRetailProvisioner(async (resume) => {
+    await nativeSignupPhase(page, "provisioner_paused");
+    const started = page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        new URL(response.url()).pathname === "/api/v1/auth/signup",
+    );
+    await page.getByRole("button", { name: "Create workspace", exact: true }).click();
+    expect([202, 503]).toContain((await started).status());
+    const binding = await receiptBinding(page);
+    expect(binding).not.toBeNull();
+    for (let observation = 0; observation < 3; observation++) {
+      const pending = await page.request.get("/api/v1/auth/signup");
+      expect([200, 503]).toContain(pending.status());
+      if (pending.status() === 200) {
+        const status = await pending.json();
+        expect([
+          "provisioning",
+          "email_action_required",
+          "password_action_required",
+          "needs_support",
+        ]).toContain(status.state);
+        expect(status.state).not.toBe("ready");
+      }
+      expect((await page.request.get("/api/v1/iam/me/permissions")).status()).toBe(401);
+    }
+    await nativeSignupPhase(page, "provisioning_observed");
+    await page.screenshot({
+      path: testInfo.outputPath("paused-provisioner-does-not-admit-owner.png"),
+    });
+    resume();
+    await nativeSignupPhase(page, "provisioner_restored");
+    expect(await receiptBinding(page)).toBe(binding);
+    const delivery = await localVerificationLink(page, applicant.email);
+    const owner = new URLSearchParams(new URL(delivery).hash.slice(1)).get("userId");
+    if (!owner || !/^owner-[a-f0-9-]{36}$/.test(owner))
+      throw new Error("Original isolated signup delivery did not identify its native owner");
+    const tenant = owner.slice("owner-".length);
+    const { scope } = await completeNativeRetailOutlet(page, applicant);
+    expect(scope.tenant).toBe(tenant);
+    expect(scope.subject).toBe(owner);
+    expect(signupPosts).toBe(1);
+    expect(newReceipts).toBe(0);
+    await page.screenshot({
+      path: testInfo.outputPath("original-workspace-after-controller-resume.png"),
+    });
+  });
 });

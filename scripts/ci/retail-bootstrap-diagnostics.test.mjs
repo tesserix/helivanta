@@ -382,6 +382,10 @@ test("actual native signup story titles select their own diagnostic case", async
     nativeSignupCase("RET01-02D-password: a used password link recovers only its original owner"),
     "used_password_link",
   );
+  assert.equal(
+    nativeSignupCase("RET01-02E: paused provisioning retains its original signup"),
+    "provisioner_pause",
+  );
   assert.equal(nativeSignupCase("PRIVATE unrelated journey"), null);
 });
 
@@ -458,6 +462,27 @@ test("used password-link projection rejects proof-bearing event shapes", async (
       case: "used_password_link",
       sourceMatch: null,
       phases: ["started"],
+      responses: [],
+      views: [],
+    },
+  ]);
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+});
+
+test("provisioner interruption publishes phases without container or private receipt fields", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const report = summarizeEvidence(
+    [
+      'HELIVANTA_SIGNUP_RECOVERY {"case":"provisioner_pause","kind":"phase","phase":"provisioner_paused"}',
+      'HELIVANTA_SIGNUP_RECOVERY {"case":"provisioner_pause","kind":"phase","phase":"provisioner_restored"}',
+      'HELIVANTA_SIGNUP_RECOVERY {"case":"provisioner_pause","kind":"phase","phase":"completed","receipt":"PRIVATE"}',
+    ].join("\n"),
+  );
+  assert.deepEqual(report.signupRecovery, [
+    {
+      case: "provisioner_pause",
+      sourceMatch: null,
+      phases: ["provisioner_paused", "provisioner_restored"],
       responses: [],
       views: [],
     },

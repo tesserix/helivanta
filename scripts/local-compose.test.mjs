@@ -172,6 +172,11 @@ test("local signup runs its real provisioner and keeps workload credentials sepa
   assert.equal(services["local-kube-api"].ports, undefined);
   assert.equal(services["local-kube-api"].privileged, undefined);
   assert.equal(services["identity-provisioner"].ports, undefined);
+  for (const service of ["identity-provisioner", "local-kube-api"])
+    assert.equal(
+      services[service].build.labels["app.helivanta.local.source-revision"],
+      "a".repeat(40),
+    );
   assert.equal(services["identity-provisioner"].network_mode, "service:app-network");
   const nativeCredential = services["identity-provisioner"].volumes.find(
     (volume) => volume.target === "/secrets/helivanta-seed.pat",

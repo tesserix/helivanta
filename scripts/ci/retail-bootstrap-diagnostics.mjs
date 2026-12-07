@@ -228,6 +228,9 @@ const signupPhases = new Set([
   "completed",
   "email_proof_lost",
   "password_proof_lost",
+  "provisioner_paused",
+  "provisioning_observed",
+  "provisioner_restored",
   "ordinary_signin_started",
   "ordinary_credentials_submitted",
   "failed",
@@ -277,6 +280,7 @@ function signupRecoveryDiagnostics(text) {
         "used_email_link",
         "password_proof_loss",
         "used_password_link",
+        "provisioner_pause",
       ].includes(event.case)
     )
       continue;

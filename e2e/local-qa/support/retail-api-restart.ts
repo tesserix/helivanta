@@ -3,12 +3,13 @@ import { realpathSync } from "node:fs";
 import path from "node:path";
 import { isHostedRetailCheckout } from "../../../scripts/lib/local-hosted-runtime.mjs";
 
-function localDocker() {
+export function localDocker() {
   if (!process.env.DOCKER_HOST?.startsWith("unix://"))
     throw new Error("Licence recovery requires the explicitly selected local Unix daemon");
   const docker = (args: string[]) =>
     execFileSync("docker", args, {
       encoding: "utf8",
+      env: { ...process.env, DOCKER_CONTEXT: "" },
       stdio: ["ignore", "pipe", "pipe"],
       timeout: 90_000,
     }).trim();

@@ -20,12 +20,12 @@ jobs:
         with:
           node-version-file: .nvmrc
       - name: Verify local and hosted runtime boundaries
-        run: node --test scripts/lib/local-source-snapshot.test.mjs scripts/local-compose.test.mjs scripts/lib/local-onboarding-state.test.mjs scripts/lib/seed-refusal-diagnostics.test.mjs scripts/lib/tenant-identity-fixture.test.mjs scripts/lib/identity-machine-fixture.test.mjs scripts/lib/zitadel-bootstrap-diagnostic.test.mjs scripts/ci/retail-runtime-policy.test.mjs scripts/ci/retail-native-evidence.test.mjs scripts/ci/retail-bootstrap-diagnostics.test.mjs scripts/ci/retail-evidence-diagnostics.test.mjs scripts/ci/native-signup-link.test.mjs scripts/ci/native-staff-recipient-link.test.mjs scripts/ci/native-staff-setup-diagnostic.test.mjs
+        run: node --test scripts/lib/local-source-snapshot.test.mjs scripts/local-compose.test.mjs scripts/lib/local-onboarding-state.test.mjs scripts/lib/seed-refusal-diagnostics.test.mjs scripts/lib/tenant-identity-fixture.test.mjs scripts/lib/identity-machine-fixture.test.mjs scripts/lib/zitadel-bootstrap-diagnostic.test.mjs scripts/ci/retail-runtime-policy.test.mjs scripts/ci/retail-native-evidence.test.mjs scripts/ci/retail-bootstrap-diagnostics.test.mjs scripts/ci/retail-evidence-diagnostics.test.mjs scripts/ci/retail-provisioner.test.mjs scripts/ci/native-signup-link.test.mjs scripts/ci/native-staff-recipient-link.test.mjs scripts/ci/native-staff-setup-diagnostic.test.mjs
   native:
     needs: runtime-policy
     if: github.repository == 'tesserix/helivanta'
     runs-on: ubuntu-latest
-    timeout-minutes: 140
+    timeout-minutes: 150
     env:
       DOCKER_HOST: unix:///var/run/docker.sock
       GOMAXPROCS: "2"
@@ -92,7 +92,7 @@ jobs:
           exit "$result"
       - name: Recover native signup and preserve owner isolation
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-        timeout-minutes: 44
+        timeout-minutes: 53
         run: |
           umask 077
           set +e
@@ -100,6 +100,12 @@ jobs:
           result=$?
           printf '%s\n' "$result" > .local-qa/hosted-signup-exit-code
           exit "$result"
+      - name: Restore only this checkout's captured provisioner
+        if: ${{ always() && steps.runtime.outcome == 'success' }}
+        timeout-minutes: 5
+        run: |
+          umask 077
+          node scripts/ci/restore-retail-provisioner.mjs > .local-qa/hosted-provisioner-restore.log 2>&1
       - name: Sanitized dependency diagnostics
         if: failure()
         run: |

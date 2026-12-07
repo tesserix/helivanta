@@ -226,6 +226,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.local-onboarding-runtime
+      labels:
+        app.helivanta.local.source-revision: ${HELIVANTA_LOCAL_SOURCE_REVISION:-unknown}
     entrypoint: ["/local-runtime", "apiserver"]
     user: "${LOCAL_RUNTIME_UID:-1000}:${LOCAL_RUNTIME_GID:-1000}"
     environment:
@@ -256,6 +258,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.local-onboarding-runtime
+      labels:
+        app.helivanta.local.source-revision: ${HELIVANTA_LOCAL_SOURCE_REVISION:-unknown}
     entrypoint: ["/local-runtime", "operator"]
     user: "${LOCAL_RUNTIME_UID:-1000}:${LOCAL_RUNTIME_GID:-1000}"
     network_mode: service:app-network

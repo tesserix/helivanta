@@ -486,3 +486,55 @@ open, and pending native acceptance must still resolve B's ordinary sign-in.
 Production release47717387248 for354f74ea completed; live API, Global API and
 Shell all report the354f74ea image with two updated/ready replicas. Stage is
 Healthy. The source/preview candidate branches remain separate from production.
+
+## Provisioner interruption candidate (#2071 E)
+
+Added the seventh independent native case: pause only this checkout's running
+identity-provisioner before its fresh signup command. Pending/unavailable owner
+reads may not become Ready or create a personal session while it is paused.
+Resume the exact original controller, retain the private receipt, consume the
+actual delivery, complete normal password/MFA and verify the original pharmacy
+and outlet with one signup and no replacement command.503 is an explicitly
+bounded unavailable response, not success; recovery must still reach the original
+owner. Native E has not executed.
+
+The controller adapter uses the selected Unix daemon, coherent candidate stamps,
+exact real checkout/Compose directory/project/service and one container ID. It
+records only the original ID/image/source/start state in a mode0600 task-owned
+.local-qa/provisioner-pause.json before mutation. Normal completion, assertion
+failure and a pause command that partly succeeded restore the same captured
+controller. Uncertain restoration preserves the capture. The always-run hosted
+restorer runs before evidence collection, can resume/restart only the captured
+controller on its original image, and refuses replacements, stale source, unsafe
+captures and ambiguous ownership. The capture/logs are outside public artifacts.
+Both services building the shared local onboarding image now receive the same
+candidate build label; production Compose/Kubernetes is unaffected.
+
+Eight pure controller/adapter tests cover restoration and failures without a
+Docker daemon. The inherited-context regression used a temporary fake Docker
+executable and first failed because context was inherited; the adapter now clears
+DOCKER_CONTEXT for its command environment so the explicitly selected Unix socket
+remains authoritative. No global Docker context is modified. The seven state
+machine tests began red on the missing helper; E selector/projection assertions
+failed on missing metadata before implementation. All43 focused policy/controller/
+parser/diagnostic/evidence tests pass on Node24.11.1, as do E2E no-emit TypeScript,
+E2E/scoped script ESLint, diff checks and seven-case static discovery. The Compose
+configuration assertion is hosted-only. No local app, browser, image build, database
+or real container/runtime was started. Seven unchanged seven-minute case bounds
+fit the53-minute signup step and150-minute job ceiling with zero retries.
+
+Executed run47715657059 on a1d2df4d retained coherent stamps, reviewer/licence
+regressions and A through completed; F reached completed for both native owners.
+B remained at credentials after submission. D-email completed its initial owner
+then reopened into credentials and timed out on an unsupported automatic-dashboard
+assumption. Corrected D-email/D-password's owner continuation check: require the
+dashboard or an error-free native sign-in page with an active200 auth request,
+then retain all original receipt/IAM/tenant/outlet and foreign spent-proof denial
+assertions. This implements D's authoritative-current-state/supported-continuation
+requirement; it does not establish B's post-loss sign-in or relax its MFA gate.
+Allowlisted artifact copy: /private/tmp/helivanta-native-47715657059-evidence/.
+
+After merging both import PRs, lint job146306004303 on b7100f98 passed the
+relocated own-module resolver fixture. Remaining focused owner/contract checks
+and signed main artifacts continue in hosted CI. Production remains354f74ea;
+migrations0084/0085 still require their named production approval.

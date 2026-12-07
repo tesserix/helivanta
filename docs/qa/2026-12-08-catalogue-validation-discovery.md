@@ -37,7 +37,18 @@ router byte-identical; no old registration/authority chain changed. The updated
 inventory has1417 surfaces/1246 unclassified and asserts no runtime acceptance.
 
 Local no-emit, scoped ESLint/format and diff checks passed. No local Go build/test,
-application, database or container ran. Hosted release-lock and exact updated
-contractdocs checks remain pending. Browser orchestration, native browser/Global
+application, database or container ran. Hosted b63eb102 run47874466576 passed the strict preparation input suite,
+both preparation/discovery release-lock tests and the singleton pagination guard.
+Updated contractdocs run47874154504 on9c76ca15 passed with committed generator
+outputs. Actual logs and Go/pnpm cache restoration were inspected. Runtime source
+is byte-identical to380bff6e; the later changes are generated references,
+classification, tests, workflow checks and documentation. Contract/SDK Node24
+validation in47873312618 passed218 cases across11 suites.
+
+Broad main CI47868596876 separately failed `TestOnlyTheBlockRuleReadsSafetyIncidents`:
+the earlier validation chunk admission trigger duplicates Drug Master's
+`Asia/Kolkata` date calculation inside Pharmacy. That ownership regression remains
+open; no assertion or timezone guard has been weakened. It is separate from this
+read-only discovery change. Browser orchestration, native browser/Global
 API acceptance, migration0088 application, licensed/qualified content, complete
 importer budgets/sign-off/effects and Domains01/02 remain incomplete.

@@ -163,7 +163,7 @@ BEGIN
  OR NEW.row_count<>LEAST(100,(manifest.snapshot->>'row_count')::integer-processed)
  OR NEW.proposal_sha256 IS DISTINCT FROM pharmacy_catalogue_validation_proposals(NEW.tenant_id,NEW.outlet_id,NEW.preview_id)
  OR NEW.snapshot->>'batch_id' IS DISTINCT FROM parent.batch_id::text
- OR (NEW.snapshot->'source_snapshot'->>'effective_date')::date<>(now()AT TIME ZONE 'Asia/Kolkata')::date
+ OR NEW.snapshot->'source_snapshot'IS DISTINCT FROM NULLIF(current_setting('app.pharmacy_catalogue_source_snapshot',true),'')::jsonb
  OR(first IS NOT NULL AND(first->'source_snapshot'IS DISTINCT FROM NEW.snapshot->'source_snapshot'
   OR first->>'proposal_sha256'IS DISTINCT FROM NEW.proposal_sha256 OR first->>'validator_version'IS DISTINCT FROM NEW.snapshot->>'validator_version'))
  OR source.source_status<>'available' OR source.source_version<>parent.source_version

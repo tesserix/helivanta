@@ -167,3 +167,28 @@ and focused preparation/release-lock/pagination guards47874466576 passed. Browse
 orchestration remains next after correcting the earlier chunk SQL's duplicated
 Drug Master clock rule found by broad main CI47868596876. No domain closure or
 production migration is implied.
+
+## Correct source-clock ownership in candidate0088
+
+Broad CI47868596876 proved the chunk admission trigger repeats Drug Master's
+India effective-date calculation in Pharmacy. Keep the owner clock and existing
+Pharmacy timezone guard unchanged. The consuming transaction should instead
+bind the exact `WithCatalogueSnapshot` callback stamp in LOCAL internal admission
+metadata and compare the stored `source_snapshot` against that complete stamp.
+This includes publication counters, date and fingerprint without recalculating
+another owner's calendar. Existing first-chunk snapshot comparisons still reject
+new work after the owner day/publication changes; original receipts remain history.
+
+This internal SQL context is set by the server within the retained owner frame;
+it is not a browser selector, professional approval, credential or cryptographic
+attestation. It does not replace account/outlet/actor permission checks, source
+holding, hashes, row windows, immutable outcomes or deferred completion. Missing
+or mismatched context must refuse insert, and LOCAL metadata cannot outlive its
+transaction. Direct-SQL fixture controls establish their explicit test context
+from an actual accepted owner receipt and roll back even unexpected acceptance,
+so negative tests cannot poison later cases.
+
+Only the unapproved/unapplied0088 candidate is amended. Recheck its owner/adverse/
+SQL tests, original date-ownership guard and migration seals, regenerate the
+hosted migration digest, and retain exact source/timing evidence. No deployed
+migration or production policy is changed by this correction.

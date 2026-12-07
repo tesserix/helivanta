@@ -250,6 +250,13 @@ func (h *catalogueImportHandlers) putValidationChunk(c *gin.Context) {
 				return err
 			}
 			stored := catalogueValidationChunkRecord{ID: command, TenantID: receipt.TenantID, OutletID: outlet, ValidationID: validation, PreviewID: preview, ActorSubject: p.Subject, StartOffset: input.ExpectedOffset, RowCount: len(outcomes), MatchedRowCount: receipt.MatchedRowCount, ReviewRowCount: receipt.ReviewRowCount, RejectedRowCount: receipt.RejectedRowCount, RequestHash: hash, ProposalSha256: proposalHash, Snapshot: snapshot, CreatedAt: now}
+			sourceStamp, err := json.Marshal(stamp)
+			if err != nil {
+				return err
+			}
+			if err := tx.Exec("SELECT set_config('app.pharmacy_catalogue_source_snapshot',?,true)", string(sourceStamp)).Error; err != nil {
+				return err
+			}
 			if err := tx.Create(&stored).Error; err != nil {
 				return err
 			}

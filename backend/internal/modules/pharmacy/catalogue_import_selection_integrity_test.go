@@ -2,6 +2,7 @@ package pharmacy_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http/httptest"
 	"sort"
@@ -117,6 +118,32 @@ func TestCatalogueImportSelectionRowsAreForcedScopedAndImmutable(t *testing.T) {
 	}
 	retained := do(s.r, "GET", sc.root+"/latest", "editor", "")
 	require.Equal(t, 200, retained.Code, retained.Body.String())
+}
+
+func TestCatalogueImportSelectionDatabaseRejectsShortUnicodeReason(t *testing.T) {
+	sc := newCatalogueSelectionScenario(t)
+	command := uuid.Must(uuid.NewV7()).String()
+	created := do(sc.sourceScenario.r, "PUT", sc.root+"/"+command, "editor", sc.input)
+	require.Equal(t, 201, created.Code, created.Body.String())
+	insert := func(tx *gorm.DB, reason string) error {
+		next := uuid.Must(uuid.NewV7()).String()
+		return tx.Exec(`INSERT INTO pharmacy_catalogue_import_selections
+		 (id,tenant_id,outlet_id,row_id,actor_subject,expected_version,version,preview_version,request_hash,snapshot,created_at)
+		 SELECT ?::uuid,tenant_id,outlet_id,row_id,actor_subject,1,2,preview_version,request_hash,
+		 snapshot||jsonb_build_object('id',?::text,'version',2,'input',(snapshot->'input')||jsonb_build_object('expected_version',1,'reason',?::text)),created_at
+		 FROM pharmacy_catalogue_import_selections WHERE id=?`, next, next, reason, command).Error
+	}
+	rollback := errors.New("TEST roll back valid Unicode control")
+	err := catalogueTx(t, sc.sourceScenario.db, func(tx *gorm.DB) error {
+		if err := insert(tx, "😀😀😀😀😀"); err != nil {
+			return err
+		}
+		return rollback
+	})
+	require.ErrorIs(t, err, rollback, "A complete bounded Unicode reason passes the real insert constraints")
+	require.Error(t, catalogueTx(t, sc.sourceScenario.db, func(tx *gorm.DB) error {
+		return insert(tx, "😀😀😀")
+	}), "The database must refuse fewer than five code points even when byte length exceeds five")
 }
 
 func TestCatalogueImportSelectionNewPreviewBlocksNewWritesAndPreservesOriginal(t *testing.T) {

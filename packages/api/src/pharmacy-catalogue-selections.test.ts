@@ -10,6 +10,7 @@ import {
   recoverPharmacyCatalogueSelection,
   retryPharmacyCatalogueSelection,
   preparePharmacyCatalogueSelectionInput,
+  searchPharmacyCatalogueSelectionCandidates,
 } from "./pharmacy-catalogue-selections";
 import { CatalogueImportSelectionInputContract } from "./catalogue-import-selection-contract";
 
@@ -121,6 +122,29 @@ it("retains only a proposed exact-row source selection with expected account bin
   expect(new Headers(options?.headers).get("X-Helivanta-Expected-Tenant")).toBe(scope.tenantId);
   expect(new Headers(options?.headers).get("X-Helivanta-Expected-Subject")).toBe(scope.subject);
   expect(apiFetch).toHaveBeenCalledTimes(1);
+});
+
+it("searches bounded canonical published packs under the expected account without adopting one", async () => {
+  const result = { data: [source], matching: "prefix", truncated: false };
+  vi.mocked(apiFetch).mockResolvedValue(result);
+  expect(await searchPharmacyCatalogueSelectionCandidates(scope, " TEST item ")).toEqual(result);
+  const [path, options] = vi.mocked(apiFetch).mock.calls[0]!;
+  expect(path).toBe(
+    `/pharmacy/pharmacies/${scope.pharmacyId}/outlets/${scope.outletId}/catalogue/drugmaster?q=TEST+item`,
+  );
+  expect(options?.method).toBeUndefined();
+  expect(options?.cache).toBe("no-store");
+  expect(new Headers(options?.headers).get("X-Helivanta-Expected-Subject")).toBe(scope.subject);
+  vi.mocked(apiFetch).mockResolvedValue({ ...result, matching: "similar" });
+  await expect(searchPharmacyCatalogueSelectionCandidates(scope, "TEST item")).rejects.toThrow();
+  vi.mocked(apiFetch).mockResolvedValue({
+    ...result,
+    data: [{ ...source, private_token: "TEST withheld" }],
+  });
+  await expect(searchPharmacyCatalogueSelectionCandidates(scope, "TEST item")).rejects.toThrow();
+  vi.mocked(apiFetch).mockClear();
+  await expect(searchPharmacyCatalogueSelectionCandidates(scope, "T")).rejects.toThrow();
+  expect(apiFetch).not.toHaveBeenCalled();
 });
 
 it("reads original receipts and nullable heads without claiming source currentness", async () => {

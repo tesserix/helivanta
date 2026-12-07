@@ -359,6 +359,7 @@ export const releasePanels = [
   { key: "pharmacy.catalogue_source_columns", capability: "unreleased" },
   { key: "pharmacy.catalogue_source_upload", capability: "unreleased" },
   { key: "pharmacy.catalogue_retained_preview", capability: "unreleased" },
+  { key: "pharmacy.catalogue_row_selection", capability: "unreleased" },
   { key: "pharmacy.catalogue_preview_mapper", capability: "unreleased" },
   { key: "pharmacy.catalogue_mapping_library", capability: "unreleased" },
   { key: "pharmacy.catalogue_mapping_history", capability: "unreleased" },

@@ -7436,6 +7436,10 @@
       "capability": "unreleased"
     },
     {
+      "key": "pharmacy.catalogue_row_selection",
+      "capability": "unreleased"
+    },
+    {
       "key": "pharmacy.catalogue_preview_mapper",
       "capability": "unreleased"
     },

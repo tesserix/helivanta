@@ -1,3 +1,5 @@
+"use client";
+
 import "@/lib/csp-zod";
 
 import { useEffect, useRef, useState } from "react";

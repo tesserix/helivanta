@@ -26,6 +26,8 @@ on:
       - "apps/shell/components/pharmacy/catalogue-source-history*"
       - "apps/shell/components/pharmacy/catalogue-source-columns*"
       - "apps/shell/components/pharmacy/catalogue-preview*"
+      - "apps/shell/components/pharmacy/catalogue-row-selection*"
+      - "apps/shell/components/pharmacy/use-catalogue-selection-command*"
       - "apps/shell/components/pharmacy/catalogue-mapping-*"
       - "apps/shell/components/pharmacy/use-catalogue-mapping-*"
       - "apps/shell/components/pharmacy/use-catalogue-preview-command*"
@@ -80,7 +82,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: medicine-identity-${{ github.ref }}
+  group: medicine-identity-${{ github.ref }}-${{ inputs.target || 'all' }}
   cancel-in-progress: true
 jobs:
   catalogue-import-ui:
@@ -399,7 +401,7 @@ jobs:
       - name: Canonical source composition and private row recovery
         run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-catalogue src/account-scoped-request.test.ts
       - name: Opaque browser proposal recovery and adjacent preview controls
-        run: pnpm --dir apps/shell exec vitest run components/pharmacy/use-catalogue-selection-command.test.tsx components/pharmacy/use-catalogue-preview-command.test.tsx components/pharmacy/catalogue-preview-reader.test.tsx
+        run: pnpm --dir apps/shell exec vitest run components/pharmacy/use-catalogue-selection-command.test.tsx components/pharmacy/use-catalogue-preview-command.test.tsx components/pharmacy/catalogue-preview-reader.test.tsx components/pharmacy/catalogue-row-selection.test.tsx
       - name: Generated selection source and SDK static checks
         run: |
           node scripts/generate-catalogue-import-selections.mjs --check
@@ -407,4 +409,4 @@ jobs:
           pnpm --filter @helivanta/api type-check
           pnpm --filter @helivanta/api exec eslint src/pharmacy-catalogue-selections.ts src/pharmacy-catalogue-selections.test.ts
           pnpm --dir apps/shell exec tsc --noEmit --incremental false
-          pnpm --dir apps/shell exec eslint components/pharmacy/use-catalogue-selection-command.ts components/pharmacy/use-catalogue-selection-command.test.tsx
+          pnpm --dir apps/shell exec eslint components/pharmacy/use-catalogue-selection-command.ts components/pharmacy/use-catalogue-selection-command.test.tsx components/pharmacy/catalogue-row-selection.tsx components/pharmacy/catalogue-row-selection.test.tsx components/pharmacy/catalogue-preview-reader.tsx components/pharmacy/catalogue-preview-reader.test.tsx

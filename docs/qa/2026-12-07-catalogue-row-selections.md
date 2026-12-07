@@ -215,3 +215,51 @@ policy passed; the native runtime was observed building. Do not duplicate it or
 infer recovery completion while it is live. Production was not mutated. The
 specific prior release782d7e3 with migrations0084/0085/0086 remains subject to the
 outstanding named approval; it does not authorize candidate migration0087.
+
+## Unicode parity and the retained-row proposal UI
+
+The actual installed Zod minimum counts Unicode code points, not UTF-16 code
+units. Hosted strict-input run
+[47801009067](https://github.com/tesserix/helivanta/actions/runs/47801009067)
+onb70025dc failed both short supplementary/accented reason cases as intended:
+the custom Go decoder accepted fewer than five code points. The canonical Zod
+schema also lacked the owner's300 UTF-8 byte bound, exposed by the SDK test.
+The canonical input now declares that byte bound; its generated schema enforces
+it before command retention. The custom owner decoder uses rune count for the
+minimum and bytes for the maximum. Actual HTTP regressions cover short reasons,
+normalized five-emoji input and the300-byte accented/supplementary boundaries.
+
+Hosted web run
+[47800086840](https://github.com/tesserix/helivanta/actions/runs/47800086840)
+on8a79c0db passed the pre-UI SDK/controller/static checks. The earlier owner/input
+attempts were cancelled by the workflow's shared ref concurrency group, not a
+cache or assertion result. Focused targets now have independent concurrency keys;
+this is a single configuration correction, validated by hosted dispatch rather
+than an artificial unit test.
+
+The new row panel deliberately searches named published packs through the
+account-bound SDK. It shows composition, form, route, pack/unit, manufacturer,
+barcode and source/licence/version provenance. Only an explicit reasoned command
+records a proposed revision; original row concerns remain visible. Current read
+authority and the original preview actor are required to mount private reads.
+Edit permission loss removes new choices and retry writes while retaining original
+receipt recovery. Unknown commands survive reload through opaque references;
+original retry uses retained coordinates even after the current head advances.
+History is bounded and read-only, and stale source revisions cannot start a new
+proposal. Every new panel and API remains explicitly unreleased.
+
+Local tests first failed for the absent SDK search and component/row mount. A
+realistic exact-permission fixture then caught the wrong permission name; the UI
+now uses existing `pharmacy.catalogue.write`. A mismatched preview-coordinate
+regression also failed before the mount guard was added. The actual shared leave
+guard holds draft refresh; unknown references never retain reason or pack names.
+After correction,206 SDK/account cases and25 proposal/preview component cases
+passed. The broader116-case UI suite passed before the final three extra proposal
+regressions. API and Shell no-emit checks, scoped ESLint and14 release-contract
+tests passed; repeat focused hosted checks on this UI revision. No local app, Go
+compilation, database, browser or container runtime was used.
+
+Global API acceptance, final owner/HTTP checks, populated upgrade and current-duty/
+mapping/publication cutoffs, actual contract artifacts and Staff source inventory
+review remain before main delivery.0087 has no production migration approval.
+The full importer, licensed-source rights and qualified acceptance remain open.

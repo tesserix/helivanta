@@ -2,7 +2,7 @@
 
 import "@/lib/csp-zod";
 import { cataloguePreviewQuery } from "./catalogue-preview-query";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   capabilityForPanel,
@@ -16,7 +16,8 @@ import {
   type PharmacyCatalogueSource,
   type PharmacyCataloguePreviewScope,
 } from "@helivanta/api";
-import { LoadMore, RefreshButton, RequestFailure } from "@helivanta/ui";
+import { LoadMore, RefreshButton, RequestFailure, useConfirmLeave } from "@helivanta/ui";
+import { CatalogueRowSelection } from "./catalogue-row-selection";
 
 import { Button } from "@tesserix/web";
 
@@ -66,6 +67,7 @@ export function CataloguePreviewReader({ scope, source, timeZone = "UTC" }: Prop
   );
 }
 function LatestPreview({ scope, source, timeZone = "UTC" }: Props) {
+  const confirmLeave = useConfirmLeave();
   const head = useQuery(cataloguePreviewQuery(scope, source));
   const receipt = head.data?.preview;
   const unbound =
@@ -84,7 +86,7 @@ function LatestPreview({ scope, source, timeZone = "UTC" }: Props) {
         <RequestFailure
           message="Retained preview could not be verified. Refresh the source before continuing."
           error={head.error}
-          retry={head.refetch}
+          retry={() => confirmLeave(() => void head.refetch())}
         />
       ) : (
         <>
@@ -99,7 +101,11 @@ function LatestPreview({ scope, source, timeZone = "UTC" }: Props) {
           ) : (
             <p>No retained preview for this source.</p>
           )}
-          <RefreshButton refresh={head.refetch} error={head.error} busy={head.isFetching}>
+          <RefreshButton
+            refresh={() => confirmLeave(() => void head.refetch())}
+            error={head.error}
+            busy={head.isFetching}
+          >
             Refresh retained preview
           </RefreshButton>
         </>
@@ -115,6 +121,7 @@ function SavedPreview({
   timeZone,
 }: Props & { preview: PharmacyCataloguePreview }) {
   const [open, setOpen] = useState(false);
+  const confirmLeave = useConfirmLeave();
   return (
     <div className="space-y-3">
       <h5 className="font-medium">Retained preview revision {preview.preview_version}</h5>
@@ -149,7 +156,12 @@ function SavedPreview({
           <dd>{preview.ignored_blank_rows.toLocaleString()}</dd>
         </div>
       </dl>
-      <Button type="button" variant="outline" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Button
+        type="button"
+        variant="outline"
+        aria-expanded={open}
+        onClick={() => confirmLeave(() => setOpen(!open))}
+      >
         {open ? "Hide retained rows" : "Show retained rows"}
       </Button>
       {open && <PreviewRows scope={scope} source={source} preview={preview} />}
@@ -157,6 +169,12 @@ function SavedPreview({
   );
 }
 function PreviewRows({ scope, source, preview }: Props & { preview: PharmacyCataloguePreview }) {
+  const [selectedRow, setSelectedRow] = useState<string | null>(null);
+  const confirmLeave = useConfirmLeave();
+  const release = useReleaseCapabilities();
+  const proposals =
+    preview.actor_subject === scope.subject &&
+    release.available(capabilityForPanel("pharmacy.catalogue_row_selection"));
   const rows = usePagedQuery(
     pharmacyKey(scope, "catalogue", "preview-rows", scope.subject, source.id, preview.id),
     (cursor, signal) =>
@@ -210,54 +228,96 @@ function PreviewRows({ scope, source, preview }: Props & { preview: PharmacyCata
               <th scope="col" className="p-3">
                 Issues needing attention
               </th>
+              {proposals && (
+                <th scope="col" className="p-3">
+                  Source proposal
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
             {rows.items.map((row) => (
-              <tr key={row.id} className="border-b align-top">
-                <th scope="row" className="p-3 font-normal">
-                  {row.source_row}
-                </th>
-                <td className="wrap-anywhere p-3">{row.local_code || "No local code candidate"}</td>
-                <td className="min-w-48 p-3">
-                  <dl className="space-y-2">
-                    {row.fields.map((cell) => (
-                      <div key={cell.field}>
-                        <dt className="font-medium">
-                          {headers.get(cell.field)}{" "}
-                          <span className="font-normal text-muted-foreground">
-                            ({cell.kind.replaceAll("_", " ")})
-                          </span>
-                        </dt>
-                        <dd className="whitespace-pre-wrap wrap-anywhere">
-                          {cell.text === "" ? "(empty value)" : cell.text}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </td>
-                <td className="min-w-48 p-3">
-                  {row.source_issues.length === 0 && row.concerns.length === 0 ? (
-                    "No recorded parser or mapping issues"
-                  ) : (
-                    <ul className="space-y-1">
-                      {row.source_issues.map((issue, index) => (
-                        <li key={`source-${index}`}>
-                          Source: {issue.code.replaceAll("_", " ")} (column {issue.column})
-                        </li>
+              <Fragment key={row.id}>
+                <tr className="border-b align-top">
+                  <th scope="row" className="p-3 font-normal">
+                    {row.source_row}
+                  </th>
+                  <td className="wrap-anywhere p-3">
+                    {row.local_code || "No local code candidate"}
+                  </td>
+                  <td className="min-w-48 p-3">
+                    <dl className="space-y-2">
+                      {row.fields.map((cell) => (
+                        <div key={cell.field}>
+                          <dt className="font-medium">
+                            {headers.get(cell.field)}{" "}
+                            <span className="font-normal text-muted-foreground">
+                              ({cell.kind.replaceAll("_", " ")})
+                            </span>
+                          </dt>
+                          <dd className="whitespace-pre-wrap wrap-anywhere">
+                            {cell.text === "" ? "(empty value)" : cell.text}
+                          </dd>
+                        </div>
                       ))}
-                      {row.concerns.map((concern, index) => (
-                        <li key={`mapping-${index}`}>
-                          Mapping: {concern.code.replaceAll("_", " ")}
-                          {concern.field
-                            ? ` (${headers.get(concern.field) ?? concern.field.replaceAll("_", " ")})`
-                            : ""}
-                        </li>
-                      ))}
-                    </ul>
+                    </dl>
+                  </td>
+                  <td className="min-w-48 p-3">
+                    {row.source_issues.length === 0 && row.concerns.length === 0 ? (
+                      "No recorded parser or mapping issues"
+                    ) : (
+                      <ul className="space-y-1">
+                        {row.source_issues.map((issue, index) => (
+                          <li key={`source-${index}`}>
+                            Source: {issue.code.replaceAll("_", " ")} (column {issue.column})
+                          </li>
+                        ))}
+                        {row.concerns.map((concern, index) => (
+                          <li key={`mapping-${index}`}>
+                            Mapping: {concern.code.replaceAll("_", " ")}
+                            {concern.field
+                              ? ` (${headers.get(concern.field) ?? concern.field.replaceAll("_", " ")})`
+                              : ""}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
+                  {proposals && (
+                    <td className="p-3">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-expanded={selectedRow === row.id}
+                        onClick={() =>
+                          confirmLeave(() => setSelectedRow(selectedRow === row.id ? null : row.id))
+                        }
+                      >
+                        {selectedRow === row.id
+                          ? `Close source proposal for row ${row.source_row}`
+                          : `Review source proposal for row ${row.source_row}`}
+                      </Button>
+                    </td>
                   )}
-                </td>
-              </tr>
+                </tr>
+                {proposals && selectedRow === row.id && (
+                  <tr>
+                    <td colSpan={5} className="p-3">
+                      <CatalogueRowSelection
+                        scope={{
+                          ...scope,
+                          batchId: source.id,
+                          previewId: preview.id,
+                          rowId: row.id,
+                        }}
+                        preview={preview}
+                        currentSourceVersion={source.source_version}
+                        sourceRow={row.source_row}
+                      />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
         </table>

@@ -26,17 +26,19 @@ Keep the full Domain 02 requirements and licensed/qualified-review gates open.
 The candidate now contains the canonical contract/SDK, strict decoder, append-only
 0087, private head/receipt/history and proposal creation/recovery. Hosted owner
 92e6ed5f and browser616ef7a0 passed their focused checks. The controller has12
-recovery cases; the actual named candidate/history UI is not mounted yet. Main
+recovery cases; named candidate/history UI is now wired into retained rows behind
+its own canonical unreleased panel classification. Main
 workspace-readiness fixf6a9dbb9 is integrated at7f7f7429, with219 SDK and65 combined
 UI cases passing locally and unchanged tested backend bytes.
 
 Before main delivery, finish the following within the original requirements:
 
-- Build and test named source choice, row concerns, proposal/history and explicit
-  unknown/refused outcome controls with canonical unreleased panel classification.
-- Prove reason-length parity across UTF-8 byte guards, Go/Gin string tags and Zod
-  UTF-16 length checks before retaining a browser command. Non-ASCII valid reasons
-  must not become a permanently held command after a preventable400.
+- Finish hosted acceptance of the named source choice, retained concerns,
+  proposal/history, navigation guards and unknown/refused recovery controls.
+- Finish the hosted Unicode input/HTTP parity check. The installed Zod minimum
+  counts code points; the strict Go decoder previously counted bytes. The canonical
+  schema now also bounds UTF-8 bytes, and the decoder uses rune count. Local SDK
+  regressions pass; original strict-input failures were observed in run47801009067.
 - Complete real Global API, multi-page history and mapping/source/current-duty
   cutoffs; retain all existing audit/replay/version/race/seal checks.
 - Re-review the final Staff source inventory. Its current check refuses changed

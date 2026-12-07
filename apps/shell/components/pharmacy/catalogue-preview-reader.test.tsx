@@ -4,6 +4,21 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiError } from "@helivanta/api";
 import { afterEach, expect, it, vi } from "vitest";
 import { CataloguePreviewReader } from "./catalogue-preview-reader";
+import { NavigationGuardProvider } from "@helivanta/ui";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("./catalogue-row-selection", () => ({
+  CatalogueRowSelection: ({
+    scope,
+    sourceRow,
+  }: {
+    scope: { rowId: string };
+    sourceRow: number;
+  }) => (
+    <p>
+      TEST proposal row {sourceRow}: {scope.rowId}
+    </p>
+  ),
+}));
 const controls = vi.hoisted(() => ({
   head: vi.fn(),
   rows: vi.fn(),
@@ -80,7 +95,9 @@ function mount() {
   });
   const tree = (current = source, account = scope) => (
     <QueryClientProvider client={client}>
-      <CataloguePreviewReader scope={account} source={current} />
+      <NavigationGuardProvider>
+        <CataloguePreviewReader scope={account} source={current} />
+      </NavigationGuardProvider>
     </QueryClientProvider>
   );
   return { ...render(tree()), tree };
@@ -91,6 +108,23 @@ afterEach(() => {
   controls.allowed = true;
   controls.enabled = true;
   controls.subject = scope.subject;
+});
+it("opens a named row proposal without removing its original concerns", async () => {
+  controls.head.mockResolvedValue({
+    batch_id: source.id,
+    outlet_id: scope.outletId,
+    preview: { ...receipt, actor_subject: scope.subject },
+  });
+  controls.rows.mockResolvedValue(
+    page([{ ...row, concerns: [{ code: "missing_name", field: "local_code" }] }]),
+  );
+  mount();
+  await userEvent.click(await screen.findByRole("button", { name: "Show retained rows" }));
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Review source proposal for row 2" }),
+  );
+  expect(await screen.findByText(`TEST proposal row 2: ${row.id}`)).toBeVisible();
+  expect(screen.getByText(/Mapping: missing name/)).toBeVisible();
 });
 it("shows a verified empty retained preview without inventing rows or staging a command", async () => {
   controls.head.mockResolvedValue({

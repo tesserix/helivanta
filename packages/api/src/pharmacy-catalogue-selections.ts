@@ -10,6 +10,7 @@ import {
   type CatalogueImportSelectionInput,
 } from "./catalogue-import-selection-contract";
 import type { Page } from "./paged";
+import { CatalogueSearchContract, CatalogueSearchResultContract } from "./stock-product-contract";
 import { onTenantTransition, tenantTransitionPending } from "./tenant-transition";
 
 export type PharmacyCatalogueSelectionScope = PharmacyScope &
@@ -71,6 +72,27 @@ function signalForRequest(signal?: AbortSignal) {
   return signal
     ? AbortSignal.any([signal, AbortSignal.timeout(30000)])
     : AbortSignal.timeout(30000);
+}
+export async function searchPharmacyCatalogueSelectionCandidates(
+  scope: PharmacyCatalogueSelectionScope,
+  query: string,
+  signal?: AbortSignal,
+) {
+  const current = normalized(scope);
+  const { q } = CatalogueSearchContract.parse({ q: query.trim() });
+  const result = CatalogueSearchResultContract.parse(
+    await accountScopedRequest(
+      current,
+      `${pharmacyRoot(current)}/catalogue/drugmaster?${new URLSearchParams({ q })}`,
+      signalForRequest(signal),
+    ),
+  );
+  if (
+    !["prefix", "gtin"].includes(result.matching) ||
+    new Set(result.data.map((item) => item.version_id.toLowerCase())).size !== result.data.length
+  )
+    return mismatch();
+  return result;
 }
 export function preparePharmacyCatalogueSelectionInput(input: PharmacyCatalogueSelectionInput) {
   const value = CatalogueImportSelectionInputContract.parse(input);

@@ -460,4 +460,6 @@ jobs:
           cache-dependency-path: backend/go.sum
       - name: Strict immutable validation preparation input
         working-directory: backend
-        run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueImportValidationInput'
+        run: |
+          go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueImportValidationInput'
+          go test -race -v -count=1 ./internal/release -run '^TestCatalogueValidation'

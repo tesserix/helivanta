@@ -14,3 +14,9 @@ func TestCatalogueValidationPreparationStaysCompiledUnreleased(t *testing.T) {
 		require.Equal(t, "unreleased", key, "Preparing a manifest does not release incomplete all-row processing")
 	}
 }
+
+func TestCatalogueValidationDiscoveryStaysCompiledUnreleased(t *testing.T) {
+	key, ok := RouteCapability("GET", "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/latest")
+	require.True(t, ok)
+	require.Equal(t, "unreleased", key)
+}

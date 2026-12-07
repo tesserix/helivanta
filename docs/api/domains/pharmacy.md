@@ -3139,7 +3139,7 @@ not authorize medicine matching, qualified review, sign-off or row effects.
 
 Migration0088, `pharmacy_catalogue_import_validations`, prepares an immutable
 validation identity for one exact retained preview. It is a development candidate;
-the migration has not been applied in production. Both routes remain classified
+the migration has not been applied in production. Preparation routes remain classified
 `unreleased`, independently of the enabled Catalogue proposals workspace:
 
 - `PUT .../catalogue/imports/:batch/previews/:preview/validations/:validation`
@@ -3148,6 +3148,13 @@ the migration has not been applied in production. Both routes remain classified
   safe-integer bounds. The server binds preview/upload fingerprints and total rows.
 - `GET` on the same path requires current read/outlet scope and original actor.
   The response is an immutable original receipt; it is not current progress.
+- `GET .../validations/latest` discovers the latest immutable preparation receipt
+  and its version for this exact preview. No receipt returns version zero and
+  `validation: null`. Both cases require current read/outlet authority and the
+  original preview actor, reject selectors and audit the preview-scoped read
+  before disclosure. It remains available for retained history after newer
+  previews; it neither verifies current source eligibility nor authorizes work.
+  Concurrent commands still compare their expected version at owner commit.
 
 Only the exact UUIDv7 command and canonical body recover the original receipt.
 Changed content/parent conflicts409. New commands require current source/mapping,

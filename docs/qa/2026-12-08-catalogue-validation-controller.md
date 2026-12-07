@@ -45,8 +45,9 @@ DOM/SDK checks; broad main CI remains separate.
 
 The tests use jsdom and mock the SDK I/O boundary; real SDK transport, scopes,
 wire parsing and native owner SQL are separately evidenced in adjacent QA notes.
-This controller is not yet mounted by a user-facing panel. Next connect the
-canonically classified release/permission/actor-gated panel and bounded result
-reads, then run integration and actual browser/Global API acceptance. Full import
+The subsequent [retained-preview panel](2026-12-08-catalogue-validation-panel.md)
+now mounts this controller behind its canonical compiled-unreleased, permission
+and actor gates with bounded results. Actual browser/Global API acceptance remains
+pending. Full import
 normalization/classification/review/sign-off/effects/reconciliation, qualified
 content, migration0088 approval/application and Domains01/02 remain incomplete.

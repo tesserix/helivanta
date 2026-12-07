@@ -52,8 +52,13 @@ Local shell no-emit, scoped lint/format, release generator parity, staff invento
 check, actionlint and diff checks passed. The release canonical JSON was edited
 and its output generated, never hand-edited. No API payload/event/permission/schema
 migration changed; no local app, database, container, Go test or build ran. Local
-Node26 differs from required Node24; focused hosted importer UI validation remains
-pending. Broad main CI47879229895 on the prior backend correction1b78e17a passed.
+Node26 differs from required Node24. Exact candidate4e014460 passed
+[hosted47890262441](https://github.com/tesserix/helivanta/actions/runs/47890262441):
+227 importer UI cases across15 suites,218 API/contract cases across11 suites,
+shell/API no-emit, scoped/full lint and format, generators and release parity.
+Actual workflow logs and pnpm cache restoration were inspected. Branch image
+checks47890261889 also passed; this is not signed production publication or a
+native browser acceptance result. Broad main CI47879229895 on the prior backend correction1b78e17a passed.
 
 Next: inspect hosted UI/build results and exercise the new flow through actual
 browser/Global API fixtures with scope/duplicate/uncertain/dependency cases. Full

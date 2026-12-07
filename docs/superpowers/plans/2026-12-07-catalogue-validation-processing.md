@@ -225,8 +225,20 @@ current source/write permission gate actions. It connects status, preparation,
 bounded processing, original recovery/retry/refusal reconciliation, interruption
 and minimal paged results. Read-only/history use, unavailable status, permission
 loss, late data and duplicate results are explicit.21 panel/62 parent-controller
-cases and static/parity/inventory checks pass locally; hosted Node24 is pending.
+cases and static/parity/inventory checks pass locally. Hosted Node24 run47890262441
+passed227 importer UI/218 SDK cases, no-emit/lint/format, generators and parity;
+actual logs and cache restoration inspected. Branch image checks47890261889 passed.
 Native browser/Global API acceptance remains next, followed by all outstanding
 normalization/classification/qualified review/sign-off/effects/reconciliation and
 source acceptance. No release/migration/domain completion follows from DOM tests.
 The backend correction's broad CI47879229895 passed independently.
+
+
+Native follow-up can reuse `backend/internal/globalapi/catalogue_proposal_browser_test.go`
+and `scripts/verify-catalogue-proposals.mjs`, which use a built shell, signed fixture
+sessions, actual owner/Global API and both ownership modes. Preserve the real
+compiled lock and distinguish fixture functional checks from release acceptance.
+Its existing source has only Code/Label; do not invent medicine classification or
+missing local codes to obtain matched outcomes. A future positive identity fixture
+must map its declared type and complete source facts explicitly. No provider edits,
+broad grants or forced global unreleased availability are authorized by DOM tests.

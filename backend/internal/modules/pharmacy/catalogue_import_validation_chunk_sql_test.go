@@ -22,6 +22,16 @@ func TestCatalogueImportValidationSQLRequiresTheExactCompleteSourceWindow(t *tes
 	manifest := do(s.r, "PUT", preview+"/validations/"+nextValidation, "editor", `{"preview_version":1,"expected_version":1}`)
 	require.Equal(t, 201, manifest.Code, manifest.Body.String())
 	clone := func(tx *gorm.DB, mode string) error {
+		if mode != "missing source admission" {
+			if err := tx.Exec(`SELECT set_config('app.pharmacy_catalogue_source_snapshot',(snapshot->'source_snapshot')::text,true) FROM pharmacy_catalogue_import_validation_chunks WHERE id=?`, oldChunk).Error; err != nil {
+				return err
+			}
+			if mode == "mismatched source admission" {
+				if err := tx.Exec(`SELECT set_config('app.pharmacy_catalogue_source_snapshot',(current_setting('app.pharmacy_catalogue_source_snapshot')::jsonb||jsonb_build_object('sha256',repeat('0',64)))::text,true)`).Error; err != nil {
+					return err
+				}
+			}
+		}
 		chunk := uuid.Must(uuid.NewV7()).String()
 		var at time.Time
 		if err := tx.Raw("SELECT clock_timestamp()").Scan(&at).Error; err != nil {
@@ -69,9 +79,19 @@ func TestCatalogueImportValidationSQLRequiresTheExactCompleteSourceWindow(t *tes
 		return rollback
 	})
 	require.ErrorIs(t, control, rollback, "Positive control must execute the actual deferred completion check")
-	for _, mode := range []string{"no outcomes", "missing outcome", "wrong source window", "fabricated counts"} {
+	for _, mode := range []string{"no outcomes", "missing outcome", "wrong source window", "fabricated counts", "missing source admission", "mismatched source admission"} {
 		t.Run(mode, func(t *testing.T) {
-			require.Error(t, catalogueTx(t, s.db, func(tx *gorm.DB) error { return clone(tx, mode) }))
+			err := catalogueTx(t, s.db, func(tx *gorm.DB) error {
+				if err := clone(tx, mode); err != nil {
+					return err
+				}
+				if err := tx.Exec("SET CONSTRAINTS ALL IMMEDIATE").Error; err != nil {
+					return err
+				}
+				return rollback
+			})
+			require.Error(t, err)
+			require.NotErrorIs(t, err, rollback, "The database must refuse admission/completion before the controlled rollback")
 		})
 	}
 	for _, table := range []string{"pharmacy_catalogue_import_validation_chunks", "pharmacy_catalogue_import_validation_rows"} {

@@ -201,7 +201,7 @@ jobs:
           if [ "$VALIDATION_TARGET" = 'catalogue-import-validation-budget' ]; then
             go test -race -v -count=1 -timeout 15m -tags cataloguevalidationbudget ./internal/modules/pharmacy -run '^TestCatalogueImportValidationBudget'
           elif [ "$VALIDATION_TARGET" = 'catalogue-import-validation-owner' ]; then
-            go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueImportValidation'
+            go test -race -v -count=1 ./internal/modules/pharmacy -run '^Test(CatalogueImportValidation|OnlyTheBlockRuleReadsSafetyIncidents)'
           else
             go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogue(Import.*|TemplateHTTPInput)$'
           fi

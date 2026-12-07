@@ -743,6 +743,10 @@ Source: [backend/internal/modules/pharmacy/module.go](../../../backend/internal/
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/latest` | `pharmacy.catalogue.read` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections` | `pharmacy.catalogue.read` | true | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows` | `pharmacy.catalogue.read` | true | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/chunks/:command` | `pharmacy.catalogue.read` | false | false |
+| PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/chunks/:command` | `pharmacy.catalogue.write` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/progress` | `pharmacy.catalogue.read` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/rows` | `pharmacy.catalogue.read` | true | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation` | `pharmacy.catalogue.read` | false | false |
 | PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation` | `pharmacy.catalogue.write` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview` | `pharmacy.catalogue.read` | false | false |
@@ -1032,7 +1036,7 @@ Migration table declarations:
 - `0085_pharmacy_catalogue_import_previews`: `pharmacy_catalogue_import_previews`, `pharmacy_catalogue_import_preview_rows`.
 - `0086_pharmacy_catalogue_import_mapping_profiles`: `pharmacy_catalogue_import_mapping_revisions`, `pharmacy_catalogue_import_mapping_heads`.
 - `0087_pharmacy_catalogue_import_selections`: `pharmacy_catalogue_import_selections`.
-- `0088_pharmacy_catalogue_import_validations`: `pharmacy_catalogue_import_validations`.
+- `0088_pharmacy_catalogue_import_validations`: `pharmacy_catalogue_import_validations`, `pharmacy_catalogue_import_validation_chunks`, `pharmacy_catalogue_import_validation_rows`.
 
 ## payments
 

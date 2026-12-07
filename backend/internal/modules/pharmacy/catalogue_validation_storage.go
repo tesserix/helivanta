@@ -139,10 +139,15 @@ func catalogueChunkPrior(tx *gorm.DB, p authn.Principal, outlet, validation, id 
 func catalogueChunkState(tx *gorm.DB, p authn.Principal, outlet, validation uuid.UUID) (CatalogueValidationProgress, *CatalogueValidationChunk, error) {
 	var state CatalogueValidationProgress
 	state.ValidatorVersion = catalogueIdentityVersion
-	err := tx.Model(&catalogueValidationChunkRecord{}).Select("COALESCE(sum(row_count),0) AS processed_row_count,COALESCE(sum(matched_row_count),0) AS matched_row_count,COALESCE(sum(review_row_count),0) AS review_row_count,COALESCE(sum(rejected_row_count),0) AS rejected_row_count").Where("tenant_id=? AND outlet_id=? AND validation_id=?", p.TenantID, outlet, validation).Scan(&state).Error
+	var counts struct{ ProcessedRowCount, MatchedRowCount, ReviewRowCount, RejectedRowCount int }
+	err := tx.Model(&catalogueValidationChunkRecord{}).Select("COALESCE(sum(row_count),0) AS processed_row_count,COALESCE(sum(matched_row_count),0) AS matched_row_count,COALESCE(sum(review_row_count),0) AS review_row_count,COALESCE(sum(rejected_row_count),0) AS rejected_row_count").Where("tenant_id=? AND outlet_id=? AND validation_id=?", p.TenantID, outlet, validation).Scan(&counts).Error
 	if err != nil {
 		return state, nil, err
 	}
+	state.ProcessedRowCount = counts.ProcessedRowCount
+	state.MatchedRowCount = counts.MatchedRowCount
+	state.ReviewRowCount = counts.ReviewRowCount
+	state.RejectedRowCount = counts.RejectedRowCount
 	var first catalogueValidationChunkRecord
 	err = tx.Where("tenant_id=? AND outlet_id=? AND validation_id=?", p.TenantID, outlet, validation).Order("start_offset").Take(&first).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {

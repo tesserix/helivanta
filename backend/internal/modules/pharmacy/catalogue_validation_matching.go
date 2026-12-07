@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/tesserix/helivanta/internal/modules/pharmacy/catalogueimport"
+	"github.com/tesserix/helivanta/internal/modules/pharmacy/catalogueimport" //nolint:depguard // own bounded source staging
 	"github.com/tesserix/helivanta/pkg/gtin"
 	"github.com/tesserix/helivanta/pkg/stockproduct"
 )

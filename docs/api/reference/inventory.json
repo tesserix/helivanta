@@ -5688,6 +5688,42 @@
         },
         {
           "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/chunks/:command",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/chunks/:command",
+          "permission": "pharmacy.catalogue.write",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/progress",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/rows",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
           "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation",
           "permission": "pharmacy.catalogue.read",
           "authentication_required": true,
@@ -8493,9 +8529,11 @@
         },
         {
           "id": "0088_pharmacy_catalogue_import_validations",
-          "sql_sha256": "e3b23ab7e41a25b197505aa98ea176558e6998a4d14d2854db159ed7749de9e3",
+          "sql_sha256": "63b0c54979627af112b5ccaf69bf3ec66800ecb6cc49a36d9e0d15220b88c8ad",
           "creates_tables": [
-            "pharmacy_catalogue_import_validations"
+            "pharmacy_catalogue_import_validations",
+            "pharmacy_catalogue_import_validation_chunks",
+            "pharmacy_catalogue_import_validation_rows"
           ]
         }
       ]

@@ -1,12 +1,11 @@
 "use client";
 
 import "@/lib/csp-zod";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import {
   capabilityForPanel,
   pharmacyCatalogueImportMappingInputSchema,
-  pharmacyCatalogueImportFields,
   pharmacyKey,
   preparePharmacyCatalogueMappingInput,
   readPharmacyCatalogueMappingHeads,
@@ -14,10 +13,13 @@ import {
   useReleaseCapabilities,
   type PharmacyCatalogueMappingInput,
   type PharmacyCatalogueMappingScope,
+  type PharmacyCatalogueMapping,
 } from "@helivanta/api";
 import { Field, RefreshButton, RequestFailure, useLeaveGuard, useZodForm } from "@helivanta/ui";
 import { Button, Input } from "@tesserix/web";
 import { useCatalogueMappingSave } from "./use-catalogue-mapping-save";
+import { CatalogueMappingDetails } from "./catalogue-mapping-details";
+import { CatalogueMappingHistory } from "./catalogue-mapping-history";
 
 type Props = {
   scope: PharmacyCatalogueMappingScope;
@@ -55,6 +57,12 @@ export function CatalogueMappingLibrary(props: Props) {
 }
 function Library(props: Props) {
   const [attempt, setAttempt] = useState(0);
+  const [selected, setSelected] = useState<PharmacyCatalogueMapping | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const release = useReleaseCapabilities();
+  const historyAvailable = release.available(
+    capabilityForPanel("pharmacy.catalogue_mapping_history"),
+  );
   const list = useInfiniteQuery({
     queryKey: pharmacyKey(props.scope, "catalogue-mapping-heads", props.scope.subject),
     queryFn: ({ pageParam, signal }) =>
@@ -88,26 +96,19 @@ function Library(props: Props) {
         <ul className="space-y-3">
           {mappings.map((mapping) => (
             <li key={mapping.profile_id} className="rounded-md border p-3">
-              <details>
-                <summary className="cursor-pointer font-medium">
-                  {mapping.name} — version {mapping.version} (
-                  {mapping.state === "active" ? "Active" : "Retired"})
-                </summary>
-                <p className="mt-2 text-sm">
-                  {mapping.content_type === "text/csv" ? "CSV" : "Excel workbook"} ·{" "}
-                  {new Date(mapping.created_at).toLocaleString()}
-                </p>
-                <p className="text-sm">Reason: {mapping.reason}</p>
-                <ul className="mt-2 space-y-1 text-sm">
-                  {mapping.columns.map((binding) => (
-                    <li key={binding.header}>
-                      {binding.header} →{" "}
-                      {pharmacyCatalogueImportFields.find((field) => field.value === binding.field)
-                        ?.label ?? "Unavailable target"}
-                    </li>
-                  ))}
-                </ul>
-              </details>
+              <CatalogueMappingDetails mapping={mapping} />
+              {historyAvailable && (
+                <Button
+                  type="button"
+                  className="mt-2"
+                  onClick={(event) => {
+                    opener.current = event.currentTarget;
+                    setSelected(mapping);
+                  }}
+                >
+                  View history of {mapping.name}
+                </Button>
+              )}
             </li>
           ))}
         </ul>
@@ -117,7 +118,7 @@ function Library(props: Props) {
           Load more saved mappings
         </Button>
       )}
-      {!list.isPending && (
+      {!list.isPending && !list.isError && (
         <RefreshButton
           refresh={() => void list.refetch()}
           error={list.error}
@@ -125,6 +126,16 @@ function Library(props: Props) {
         >
           Refresh saved mappings
         </RefreshButton>
+      )}
+      {selected && historyAvailable && (
+        <CatalogueMappingHistory
+          scope={props.scope}
+          profile={selected}
+          onClose={() => {
+            setSelected(null);
+            opener.current?.focus();
+          }}
+        />
       )}
       <p className="text-sm text-muted-foreground">
         Applying a saved revision to a source is not available yet. Continue using explicit

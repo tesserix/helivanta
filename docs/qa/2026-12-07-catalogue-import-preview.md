@@ -828,3 +828,26 @@ both now use the existing shape scale and RefreshButton. No lint rule was waived
 No local application, browser, database, Go compilation or container runtime ran.
 Hosted validation and actual browser acceptance of this UI commit remain pending.
 No feature value or production deployment was changed.
+
+## Original mapping revision history UI
+
+Run 47751512603 on fadb097d completed successfully: all 147 UI tests and 168 SDK
+tests plus canonical/static checks passed. Actual logs show both pnpm caches
+restored. This confirms the save-and-current-library slice, not browser acceptance.
+
+The new history action first failed because no such control existed. It now opens
+a separately classified unreleased reader under current account/outlet catalogue
+read authority. Bounded cursor pages retain each revision's original name, reason,
+format, active/retired state and exact ordered bindings. Shared revision details
+serve current heads and history without exposing raw resource/actor identifiers.
+History does not apply a profile or change source bindings. Failed reads hide
+cached revisions and offer RequestFailure; loaded-data refresh uses RefreshButton.
+Opening history focuses its heading, and closing restores the initiating button.
+
+All 147 affected UI tests / 11 files pass, including retained old-name disclosure,
+exact profile lookup, failed-history non-disclosure and focus restoration. Scoped
+ESLint, Shell no-emit typecheck, Prettier, release parity and diff checks pass.
+The canonical panel classification was regenerated; no release value changed.
+Hosted validation and browser acceptance of this history commit remain pending.
+Saved-revision application/provenance and edit/retirement commands in the UI are
+still unfinished. No production migration or deployment was executed.

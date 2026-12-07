@@ -6,7 +6,13 @@ import { afterEach, expect, it, vi } from "vitest";
 import { CatalogueMappingLibrary } from "./catalogue-mapping-library";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
-const controls = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn(), enabled: true, allowed: true }));
+const controls = vi.hoisted(() => ({
+  list: vi.fn(),
+  history: vi.fn(),
+  save: vi.fn(),
+  enabled: true,
+  allowed: true,
+}));
 const scope = {
   tenantId: "0199e000-0000-7000-8000-000000000001",
   pharmacyId: "0199e000-0000-7000-8000-000000000002",
@@ -28,6 +34,7 @@ vi.mock("@helivanta/api", async (original) => ({
     available: () => controls.enabled,
   }),
   readPharmacyCatalogueMappingHeads: controls.list,
+  readPharmacyCatalogueMappingHistory: controls.history,
 }));
 vi.mock("./use-catalogue-mapping-save", () => ({
   useCatalogueMappingSave: () => ({
@@ -148,4 +155,37 @@ it("shows scoped names and exact bindings and explicitly loads another bounded p
   expect(
     screen.queryByRole("button", { name: "Load more saved mappings" }),
   ).not.toBeInTheDocument();
+  controls.history.mockResolvedValue({
+    data: [{ ...mapping, name: "TEST retained original name" }],
+    page: { has_more: false, next_cursor: null },
+  });
+  await user.click(screen.getByRole("button", { name: "View history of TEST current layout" }));
+  expect(
+    await screen.findByRole("heading", { name: "History of TEST current layout" }),
+  ).toBeVisible();
+  expect(await screen.findByText("TEST retained original name — version 1 (Active)")).toBeVisible();
+  expect(controls.history).toHaveBeenCalledWith(
+    scope,
+    mapping.profile_id,
+    null,
+    expect.any(AbortSignal),
+  );
+  expect(screen.getByRole("heading", { name: "History of TEST current layout" })).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "Close mapping history" }));
+  expect(
+    screen.queryByRole("heading", { name: "History of TEST current layout" }),
+  ).not.toBeInTheDocument();
+  const opener = screen.getByRole("button", { name: "View history of TEST current layout" });
+  expect(opener).toHaveFocus();
+  controls.history.mockRejectedValue(new Error("TEST private revision failure"));
+  await user.click(opener);
+  expect(
+    await screen.findByText(
+      "Mapping revisions could not be read. Refresh to check the original history.",
+    ),
+  ).toBeVisible();
+  expect(
+    screen.queryByText("TEST retained original name — version 1 (Active)"),
+  ).not.toBeInTheDocument();
+  expect(document.body.textContent).not.toContain("TEST private revision failure");
 });

@@ -7413,6 +7413,10 @@
     {
       "key": "pharmacy.catalogue_mapping_library",
       "capability": "unreleased"
+    },
+    {
+      "key": "pharmacy.catalogue_mapping_history",
+      "capability": "unreleased"
     }
   ],
   "models": {

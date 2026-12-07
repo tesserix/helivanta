@@ -3024,8 +3024,12 @@ account/outlet-scoped reference in session storage before sending. Unknown saves
 offer exact original GET recovery or explicit same-input replay; replaced or
 unreadable references block unsafe replacement, and late account results are
 withdrawn. Confirmed saves refresh the library without changing the source form.
-Saved-revision application, source-profile provenance and history/edit/retirement
-controls remain unfinished; the UI exposes no apply action. It makes no clinical
+Its separately classified history view reads bounded immutable revisions under
+current account/outlet read authority, including original names/reasons after
+rename or retirement. Failures hide cached revisions; paging and refresh are
+explicit. Opening history focuses its heading, and closing returns focus to the
+profile's history control. Saved-revision application, source-profile provenance
+and edit/retirement controls remain unfinished; the UI exposes no apply action. It makes no clinical
 or stock decision, and browser/production acceptance remains pending.
 Same-pharmacy reuse at another outlet must read the original profile under its
 current origin scope and independently authorize the target, preserve the chosen

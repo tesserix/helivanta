@@ -19,7 +19,7 @@ import { markSetupResume } from "@/lib/setup-resume";
 import { SignupProgress } from "@/components/signup-progress";
 import { emailRequestRefusal } from "../signup-form";
 
-type Link = { phase: "email" | "password"; userId: string; code: string };
+type Link = { phase: "email" | "password"; userId: string; code: string; revision: number };
 const passwordForm = z
   .object({
     password: z.string().min(1, "Enter your password"),
@@ -33,12 +33,29 @@ const passwordForm = z
 export function SignupVerification() {
   const [linkStore] = useState(signupLinkStore);
   const link = useSyncExternalStore(linkStore.subscribe, linkStore.snapshot, () => undefined);
+  return <VerificationProof key={link?.revision ?? 0} link={link} consume={linkStore.consume} />;
+}
+
+function VerificationProof({
+  link,
+  consume,
+}: {
+  link: Link | null | undefined;
+  consume: (revision: number) => void;
+}) {
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
   const [completed, setCompleted] = useState<"email" | "password" | null>(null);
   // "expired": the link's code was refused, so it is spent. "policy": the
   // identity owner refused the password itself; the link is intact (#1763).
   const [problem, setProblem] = useState<"expired" | "policy" | null>(null);
   const progress = useApiQuery<unknown>(
-    ["signup-link-status", link?.userId],
+    ["signup-link-status", link?.userId, link?.revision],
     `/auth/signup?userId=${encodeURIComponent(link?.userId ?? "")}`,
     {
       enabled: !!link,
@@ -71,8 +88,8 @@ export function SignupVerification() {
       (alreadyVerified && link?.phase === "email") ||
       (readyTenantId && link?.phase === "password")
     )
-      linkStore.consume();
-  }, [alreadyVerified, readyTenantId, link?.phase, linkStore]);
+      consume(link.revision);
+  }, [alreadyVerified, readyTenantId, link?.phase, link?.revision, consume]);
   const form = useZodForm(passwordForm, { password: "", confirmation: "" });
   const verify = useApiMutation(verifyCustomerEmail, { gcTime: 0, suppressErrorToast: true });
   const password = useApiMutation(setCustomerPassword, { gcTime: 0, suppressErrorToast: true });
@@ -94,19 +111,23 @@ export function SignupVerification() {
         link.phase === "email"
           ? await verify.mutateAsync({ userId: link.userId, code: link.code, password: secret })
           : await password.mutateAsync({ userId: link.userId, code: link.code, password: secret });
+      if (!active.current) return;
       setCompleted(result.state === "password_action_required" ? "email" : "password");
-      linkStore.consume();
+      consume(link.revision);
       void progress.refetch();
     } catch (error) {
+      if (!active.current) return;
       if (error instanceof ApiError && error.code === "password_policy") {
         setProblem("policy");
         return;
       }
       setProblem("expired");
     } finally {
-      form.reset();
-      verify.reset();
-      password.reset();
+      if (active.current) {
+        form.reset();
+        verify.reset();
+        password.reset();
+      }
     }
   }
   if (link === undefined) return <p role="status">Opening verification link…</p>;
@@ -217,7 +238,7 @@ export function SignupVerification() {
         <form
           noValidate
           className="space-y-5"
-          onSubmit={form.handleSubmit((values) => prove(values.password))}
+          onSubmit={(event) => void form.handleSubmit((values) => prove(values.password))(event)}
         >
           <Field
             id="signup-password"
@@ -325,37 +346,55 @@ function SignupSignin({ tenantId }: { tenantId: string }) {
 function signupLinkStore() {
   let current: Link | null | undefined;
   let initialized = false;
+  let revision = 0;
   const listeners = new Set<() => void>();
+  function readFragment() {
+    const fragment = window.location.hash;
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    const fields = new URLSearchParams(fragment.slice(1));
+    const phase = fields.get("phase"),
+      userId = fields.get("userId"),
+      code = fields.get("code");
+    revision++;
+    current =
+      fragment.length <= 1024 &&
+      (phase === "email" || phase === "password") &&
+      userId &&
+      /^[A-Za-z0-9_-]{1,200}$/.test(userId) &&
+      code &&
+      code.length <= 20 &&
+      ["phase", "userId", "code"].every((key) => fields.getAll(key).length === 1)
+        ? { phase, userId, code, revision }
+        : null;
+  }
+  function navigate() {
+    if (!window.location.hash) return;
+    readFragment();
+    for (const listener of listeners) listener();
+  }
   return {
     snapshot: () => current,
     subscribe: (listener: () => void) => {
+      if (listeners.size === 0) {
+        window.addEventListener("hashchange", navigate);
+        window.addEventListener("popstate", navigate);
+      }
       listeners.add(listener);
       if (!initialized) {
         initialized = true;
-        const fragment = window.location.hash;
-        window.history.replaceState(null, "", window.location.pathname + window.location.search);
-        const fields = new URLSearchParams(fragment.slice(1));
-        const phase = fields.get("phase"),
-          userId = fields.get("userId"),
-          code = fields.get("code");
-        current =
-          fragment.length <= 1024 &&
-          (phase === "email" || phase === "password") &&
-          userId &&
-          /^[A-Za-z0-9_-]{1,200}$/.test(userId) &&
-          code &&
-          code.length <= 20 &&
-          ["phase", "userId", "code"].every((key) => fields.getAll(key).length === 1)
-            ? { phase, userId, code }
-            : null;
+        readFragment();
       }
       listener();
       return () => {
         listeners.delete(listener);
+        if (listeners.size === 0) {
+          window.removeEventListener("hashchange", navigate);
+          window.removeEventListener("popstate", navigate);
+        }
       };
     },
-    consume: () => {
-      if (!current?.code) return;
+    consume: (expected: number) => {
+      if (!current?.code || current.revision !== expected) return;
       current = { ...current, code: "" };
       for (const listener of listeners) listener();
     },

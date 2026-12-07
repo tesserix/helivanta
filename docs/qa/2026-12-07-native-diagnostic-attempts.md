@@ -569,3 +569,44 @@ no-emit TypeScript, E2E/scoped scripts ESLint, formatting and diff checks pass.
 No local runtime, app, image build, database or real container/browser was started.
 The next seven-case hosted source tuple must provide the missing dependency
 evidence and actual C/D/E execution; none is accepted from static checks alone.
+
+## Seven recovery cases on f9295dca — run47725896310
+
+Public allowlisted evidence is retained at
+`/private/tmp/helivanta-native-47725896310-evidence`. Source-match diagnostics are
+true. Runtime policy, reviewer journeys and licence/restart regression passed.
+Lost committed signup response, native owner receipt isolation and paused owned
+provisioner recovery completed their browser flows, including IAM scope and
+outlet persistence. The pause case recorded pause, pending observation and exact
+restore; the always-run captured-provisioner restore and owned-runtime teardown
+steps succeeded. The public result still reports incomplete acceptance cleanup,
+so do not treat the failed acceptance run as a complete live pilot or domain.
+
+Four cases failed: lost email-proof response reached ordinary sign-in and its
+password POST returned503; the used email link reached native credential view
+but the helper required a literal Sign in heading; split password-proof loss and
+used password link stopped at retail-owner.ts:93 waiting for Set your password.
+The actual login heading is tenant branding (TenantLoginHeading), not literal
+Sign in. Corrected that assertion to the published credential field names while
+preserving bound authRequest,200 request check, fragment removal and no-alert
+requirements. No authentication/MFA gate is relaxed.
+
+The password-link failures led to a real component bug: signupLinkStore read
+only the initial fragment. Navigating from consumed email proof to a new
+password fragment in the same document left the original verified-email view.
+A unit reproduction expected Set your password but still showed Your email is
+already verified. Added hash/popstate processing with immediate fragment removal
+and a local proof revision. Each new revision gets independent query, form,
+mutation and completion state. Consuming an older revision cannot clear a fresh
+proof, and late success/refusal from an unmounted proof cannot redirect or
+change the new proof. No fragment/code is added to request URLs or storage.
+
+All24 verification tests pass, including the same-document email-to-password
+case and four late-result cases across same/different owner and success/refusal.
+Shell typecheck and scoped lint pass after moving handleSubmit construction into
+the event handler to satisfy the React ref analysis. E2E typecheck/scoped lint
+and the next actual native execution remain separate checks. Added these focused
+UI checks before runtime startup in the native workflow. Email-password503 is
+still unresolved: final API diagnostic tail reports no recognized lookup cause;
+this does not prove any dependency was healthy or missing. Do not add fallback
+user scans or weaken native password/MFA requirements based on that absence.

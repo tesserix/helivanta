@@ -503,3 +503,115 @@ it("offers password-link recovery when email proof succeeds without password set
   );
   expect(await screen.findByRole("status")).toHaveTextContent("a new link is on its way");
 });
+
+it("accepts a fresh password link in the same document after the email proof was already consumed", async () => {
+  window.history.replaceState(
+    null,
+    "",
+    "/signup/verify#phase=email&userId=owner-synthetic&code=spent-email",
+  );
+  const writes: { path: string; body: unknown; fragment: string }[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.includes("?userId=")) return Response.json({ state: "password_action_required" });
+      writes.push({ path, body: JSON.parse(String(init?.body)), fragment: window.location.hash });
+      return Response.json({ state: "provisioning" });
+    }),
+  );
+  renderWithProviders(<SignupVerification />);
+  expect(
+    await screen.findByRole("heading", { name: "Your email is already verified" }),
+  ).toBeVisible();
+  const { act } = await import("@testing-library/react");
+  await act(async () => {
+    window.history.pushState(
+      null,
+      "",
+      "/signup/verify#phase=password&userId=owner-synthetic&code=fresh-password",
+    );
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+  expect(await screen.findByRole("heading", { name: "Set your password" })).toBeVisible();
+  expect(window.location.hash).toBe("");
+  expect(writes).toHaveLength(0);
+  await setPassword(userEvent.setup());
+  await waitFor(() =>
+    expect(writes).toEqual([
+      {
+        path: "/api/v1/auth/signup/password",
+        body: {
+          userId: "owner-synthetic",
+          code: "fresh-password",
+          password: "Long-enough-pass-1!",
+        },
+        fragment: "",
+      },
+    ]),
+  );
+});
+
+it.each([
+  ["owner-synthetic", "success"],
+  ["owner-new", "success"],
+  ["owner-synthetic", "refusal"],
+  ["owner-new", "refusal"],
+])(
+  "isolates a fresh proof for %s from the previous pending proof's late %s",
+  async (nextOwner, outcome) => {
+    window.history.replaceState(
+      null,
+      "",
+      "/signup/verify#phase=password&userId=owner-synthetic&code=old-password",
+    );
+    let finishOld!: (value: Response) => void;
+    const writes: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (path: string, init?: RequestInit) => {
+        if (path.includes("?userId=")) return Response.json({ state: "password_action_required" });
+        writes.push(JSON.parse(String(init?.body)));
+        if (writes.length === 1)
+          return new Promise<Response>((done) => {
+            finishOld = done;
+          });
+        return Response.json({ state: "provisioning" });
+      }),
+    );
+    renderWithProviders(<SignupVerification />);
+    await setPassword(userEvent.setup(), "Old-private-password-1!");
+    await waitFor(() => expect(writes).toHaveLength(1));
+    const { act } = await import("@testing-library/react");
+    await act(async () => {
+      window.history.pushState(
+        null,
+        "",
+        `/signup/verify#phase=password&userId=${nextOwner}&code=new-password`,
+      );
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(await screen.findByLabelText("New password")).toHaveValue("");
+    expect(screen.getByLabelText("Confirm password")).toHaveValue("");
+    expect(window.location.hash).toBe("");
+    await act(async () => {
+      finishOld(
+        outcome === "success"
+          ? Response.json({ state: "ready", tenantId: "0199e000-0000-7000-8000-000000000001" })
+          : Response.json(
+              { error: { code: "expired", message: "TEST old proof refused" } },
+              { status: 400 },
+            ),
+      );
+    });
+    expect(signinRedirect).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+    await setPassword(userEvent.setup(), "New-private-password-1!");
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]).toEqual({
+      userId: nextOwner,
+      code: "new-password",
+      password: "New-private-password-1!",
+    });
+  },
+);

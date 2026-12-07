@@ -44,6 +44,11 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - run: pnpm install --frozen-lockfile
+      - name: Verify same-document signup proof recovery
+        run: |
+          pnpm --dir apps/shell test app/signup/verify/verification.test.tsx
+          pnpm --dir apps/shell type-check
+          pnpm --dir apps/shell exec eslint app/signup/verify/verification.tsx app/signup/verify/verification.test.tsx
       - name: Verify candidate TypeScript and install browser
         run: |
           pnpm --dir e2e exec tsc --noEmit

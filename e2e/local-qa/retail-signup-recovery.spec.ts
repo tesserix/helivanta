@@ -21,7 +21,8 @@ async function expectReadyOwnerContinuation(page: Page) {
   expect(current.origin).toBe(origin);
   expect(current.hash).toBe("");
   if (current.pathname === "/login") {
-    await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+    await expect(page.getByLabel("Email or username", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
     const request = new URL(page.url()).searchParams.get("authRequest");
     expect(Boolean(request)).toBe(true);
     const active = await page.request.get(

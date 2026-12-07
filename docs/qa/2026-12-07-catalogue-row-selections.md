@@ -323,3 +323,21 @@ explicitly described alongside existing singleton registrations; their collectio
 history remains a20-row cursor route, proved by actual two-page routed acceptance.
 No architecture assertion was removed or relaxed. Repeat hosted architecture
 and owner acceptance on the correction before reporting the run green.
+
+## Exact main acceptance and approved production deployment
+
+Run47805538149 on22912881 passed the original focused owner assertions, the
+new populated upgrade/cutoff/Global API/Unicode checks, all architecture tests and
+scoped lint. Logs were inspected. The actual generated contract artifact was
+applied verbatim, including the corrected0087 SQL checksum; regenerated inventory
+parity passes1409/1239. This supersedes earlier pending/review-needed statements
+for this bounded proposal slice, not the full importer.
+
+The user explicitly approved release22912881 and migrations0084–0087. Signed
+[release47805700769](https://github.com/tesserix/helivanta/actions/runs/47805700769)
+completed; the migration job applied them, and Kargo became Ready/Healthy/Verified
+at11:12:21 UTC. All seven application deployments reached2/2 ready on approved
+digests, with14/14 actual containers ready and zero restarts. See the
+[release evidence](../deployment/releases/2026-12-07-catalogue-proposals.md).
+Availability remains unreleased; no production proposal UI/API acceptance or
+complete Domain02 acceptance is inferred.

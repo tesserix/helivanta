@@ -1,9 +1,9 @@
 {
   "format_version": 1,
-  "registry_sha256": "c4ce2b5ab5ba8e7c26e156b26bc02d6a484674a87eb31ad2cc3ef9a6a77d97aa",
+  "registry_sha256": "bf37f6e41195f6ea9d9c8318930da964d0e2b3088c49828ece41469e32309000",
   "scope": "Registered HTTP routes, unauthenticated allowlist entries, async consumers and broadcasts only. This is a source-review ledger, not proof of runtime cutoff or a complete inventory of timers, external integrations and unregistered background work.",
   "summary": {
-    "total": 1409,
+    "total": 1410,
     "unclassified": 1239
   },
   "entries": [
@@ -9948,6 +9948,54 @@
         "counted": false
       },
       "review": null
+    },
+    {
+      "id": "http pharmacy GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/candidates",
+      "kind": "http",
+      "module": "pharmacy",
+      "registration": {
+        "source": "backend/internal/modules/pharmacy/module.go",
+        "method": "GET",
+        "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/candidates",
+        "permission": "pharmacy.catalogue.read",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": {
+        "id": "http pharmacy GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/candidates",
+        "registration_sha256": "386307b5bb781a4d24408b4efa2aee670de3572b962b7fdf0437bbee64ae0929",
+        "authority_kind": "governance_recovery",
+        "resource_scope": "Verified tenant and current exact pharmacy/outlet read grant, original private upload batch/preview/row and original preview actor; canonical published pack candidates only.",
+        "rationale": "A deliberate proposal-preparation read, not an operating Staff duty, product adoption or classification approval. The exact parent read admits tenant/outlet and original preview actor, then commits an attributable audit before the existing canonical published-pack search. The existing search repeats current outlet read admission and bounds responses to20 with explicit truncation and refinement. Expected-account preconditions and original row admission prevent another actor or scope from using this continuation. The dedicated proposal release capability gates the new lookup without releasing broad Catalogue/Stock, and no product, stock or professional action is written. This records source review and hosted owner evidence, not qualified data or production UI acceptance.",
+        "authority_sources": [
+          {
+            "path": "backend/internal/modules/pharmacy/catalogue_import_batches.go",
+            "sha256": "e446adbc484257690b0b711fb842ad920fd7eed9a3c485dde48baa151ac8c764",
+            "symbol": "func catalogueImportRoutes("
+          },
+          {
+            "path": "backend/internal/modules/pharmacy/catalogue_import_selection_reads.go",
+            "sha256": "760981802e09c2aa79e2abbe097c9461233ead6f10825d11da9a92b63208c4cc",
+            "symbol": "func (h *catalogueImportHandlers) searchSelectionCandidates("
+          },
+          {
+            "path": "backend/internal/modules/pharmacy/catalogue.go",
+            "sha256": "3a195c427361b190b3845018d6659b1139bd9ff7294637fadcaf3ffff43b0990",
+            "symbol": "func (h *catalogueHandlers) transaction("
+          },
+          {
+            "path": "backend/internal/modules/pharmacy/drug_catalogue.go",
+            "sha256": "6e2530b9a04fdcbc9f80639b88f5991d77208056168609f6d2617a0d11a23330",
+            "symbol": "func (h *catalogueHandlers) searchDrugCatalogue("
+          }
+        ],
+        "remaining": [
+          "Verify exact deployed application/catalogue parity, audited Console enable and current-account UI/Global API acceptance; retain foreign scope, read-revocation and audit-failure denials.",
+          "Licensed source rights, qualified content/classification review and full importer sign-off/commit/reconciliation remain independent unfinished requirements."
+        ]
+      }
     },
     {
       "id": "http pharmacy GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections",

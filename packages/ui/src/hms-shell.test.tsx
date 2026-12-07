@@ -1119,6 +1119,7 @@ describe("expandable navigation", () => {
       "Receiving",
       "Expiry & safety",
       "Product catalogue",
+      "Catalogue proposals",
       "Recovery",
       "Retained stocktakes",
       "Staff",

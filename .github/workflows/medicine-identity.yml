@@ -16,6 +16,7 @@ on:
             catalogue-import-ui,
             catalogue-import-selections,
             catalogue-import-selection-owner,
+            catalogue-import-selection-web,
           ]
         default: all
   pull_request:
@@ -380,7 +381,7 @@ jobs:
         working-directory: backend
         run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueImportSelectionInput'
   catalogue-import-selection-contract:
-    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-selections'
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-selections' || inputs.target == 'catalogue-import-selection-web'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

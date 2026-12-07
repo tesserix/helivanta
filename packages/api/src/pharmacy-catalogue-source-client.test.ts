@@ -1,8 +1,10 @@
-import { afterEach, expect, it, vi } from "vitest";
-import { createHash } from "node:crypto";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createHash, webcrypto } from "node:crypto";
+import { File as NodeFile } from "node:buffer";
 import { apiFetch, ApiError } from "./client";
 import { beginTenantTransition, cancelTenantTransition } from "./tenant-transition";
 import {
+  preparePharmacyCatalogueSourceInput,
   recordPharmacyCatalogueSource,
   readPharmacyCatalogueSource,
   uploadPharmacyCatalogueSource,
@@ -49,7 +51,9 @@ const admitted = {
   source_version: 2,
   uploaded_at: receipt.created_at,
 };
+beforeEach(() => vi.stubGlobal("crypto", webcrypto));
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.resetAllMocks();
   cancelTenantTransition();
 });
@@ -157,4 +161,112 @@ it("discards late source progress when account switching starts", async () => {
   beginTenantTransition();
   resolve(receipt);
   await expect(pending).rejects.toThrow();
+});
+
+it("prepares a bounded fingerprint from the exact local file without sending it", async () => {
+  const selected = new NodeFile([payload], " TEST catalogue.csv ");
+  expect(await preparePharmacyCatalogueSourceInput(file, selected, "text/csv")).toEqual(input);
+  expect(selected.name).toBe(" TEST catalogue.csv ");
+  expect(apiFetch).not.toHaveBeenCalled();
+});
+it("rejects invalid file metadata before reading private bytes", async () => {
+  for (const invalid of [
+    { id: file, name: "../TEST.csv", size: 38, mime: "text/csv" },
+    { id: file, name: "TEST.csv", size: 0, mime: "text/csv" },
+    { id: file, name: "TEST.csv", size: 5242881, mime: "text/csv" },
+    { id: file, name: "TEST.csv", size: 38, mime: "image/png" },
+    { id: "0199e000-0000-4000-8000-000000000005", name: "TEST.csv", size: 38, mime: "text/csv" },
+  ]) {
+    const read = vi.fn(async () => new TextEncoder().encode(payload).buffer);
+    await expect(
+      preparePharmacyCatalogueSourceInput(
+        invalid.id,
+        { name: invalid.name, size: invalid.size, arrayBuffer: read },
+        invalid.mime,
+      ),
+    ).rejects.toThrow();
+    expect(read).not.toHaveBeenCalled();
+  }
+  expect(apiFetch).not.toHaveBeenCalled();
+});
+it("honors cancellation before and during file reading", async () => {
+  const cancelled = new AbortController();
+  cancelled.abort();
+  const read = vi.fn(async () => new TextEncoder().encode(payload).buffer);
+  await expect(
+    preparePharmacyCatalogueSourceInput(
+      file,
+      { name: input.filename, size: input.size, arrayBuffer: read },
+      "text/csv",
+      cancelled.signal,
+    ),
+  ).rejects.toBe(cancelled.signal.reason);
+  expect(read).not.toHaveBeenCalled();
+  const interrupted = new AbortController();
+  await expect(
+    preparePharmacyCatalogueSourceInput(
+      file,
+      {
+        name: input.filename,
+        size: input.size,
+        arrayBuffer: async () => {
+          interrupted.abort();
+          return new TextEncoder().encode(payload).buffer;
+        },
+      },
+      "text/csv",
+      interrupted.signal,
+    ),
+  ).rejects.toBe(interrupted.signal.reason);
+  expect(apiFetch).not.toHaveBeenCalled();
+});
+it("does not fingerprint a partial file or expose a private read error", async () => {
+  const read = vi.fn(async () => new TextEncoder().encode(payload.slice(1)).buffer);
+  await expect(
+    preparePharmacyCatalogueSourceInput(
+      file,
+      { name: input.filename, size: input.size, arrayBuffer: read },
+      "text/csv",
+    ),
+  ).rejects.toThrow(/could not be read/);
+  expect(read).toHaveBeenCalledTimes(1);
+  const unreadable = {
+    name: input.filename,
+    size: input.size,
+    arrayBuffer: async (): Promise<ArrayBuffer> => {
+      throw new Error("PRIVATE file path");
+    },
+  };
+  await expect(preparePharmacyCatalogueSourceInput(file, unreadable, "text/csv")).rejects.toThrow(
+    "The selected catalogue file could not be read. Choose it again.",
+  );
+});
+
+it("withholds private digest errors and honors cancellation during hashing", async () => {
+  const selected = new NodeFile([payload], input.filename);
+  vi.stubGlobal("crypto", {
+    subtle: {
+      digest: vi.fn(async () => {
+        throw new Error("PRIVATE digest context");
+      }),
+    },
+  });
+  await expect(preparePharmacyCatalogueSourceInput(file, selected, "text/csv")).rejects.toThrow(
+    "This browser could not check the selected catalogue file. Try again.",
+  );
+  expect(apiFetch).not.toHaveBeenCalled();
+  const cancelled = new AbortController();
+  const reason = new DOMException("TEST hashing cancelled", "AbortError");
+  vi.stubGlobal("crypto", {
+    subtle: {
+      digest: vi.fn(async () => {
+        cancelled.abort(reason);
+        return new ArrayBuffer(32);
+      }),
+    },
+  });
+  await expect(
+    preparePharmacyCatalogueSourceInput(file, selected, "text/csv", cancelled.signal),
+  ).rejects.toBe(reason);
+  expect(apiFetch).not.toHaveBeenCalled();
 });

@@ -179,3 +179,42 @@ export async function readPharmacyCatalogueSourceColumns(
     return mismatch();
   return description;
 }
+
+export async function preparePharmacyCatalogueSourceInput(
+  fileId: string,
+  file: Pick<File, "name" | "size" | "arrayBuffer">,
+  contentType: string,
+  signal?: AbortSignal,
+): Promise<PharmacyCatalogueSourceInput> {
+  signal?.throwIfAborted();
+  const fields = pharmacyCatalogueImportSourceInputSchema.shape;
+  const metadata = {
+    file_id: fields.file_id.parse(fileId).toLowerCase(),
+    filename: fields.filename.parse(file.name),
+    content_type: fields.content_type.parse(contentType),
+    size: fields.size.parse(file.size),
+  };
+  const unreadable = () =>
+    new Error("The selected catalogue file could not be read. Choose it again.");
+  let bytes: ArrayBuffer;
+  try {
+    bytes = await file.arrayBuffer();
+  } catch {
+    signal?.throwIfAborted();
+    throw unreadable();
+  }
+  signal?.throwIfAborted();
+  if (bytes.byteLength !== metadata.size) throw unreadable();
+  let digest: ArrayBuffer;
+  try {
+    digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  } catch {
+    signal?.throwIfAborted();
+    throw new Error("This browser could not check the selected catalogue file. Try again.");
+  }
+  signal?.throwIfAborted();
+  const sha256 = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  return pharmacyCatalogueImportSourceInputSchema.parse({ ...metadata, sha256 });
+}

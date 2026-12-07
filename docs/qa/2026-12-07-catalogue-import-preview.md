@@ -97,7 +97,6 @@ migration needs its own concrete review and named approval; approval of source
 migration 0084 would not authorize 0085. Import duties and independent qualified
 review authority remain IAM-owned acceptance gates.
 
-
 Broader PR web/pack-selection checks on 47c6a4eb failed the existing source-review
 fingerprint, not their business assertions. The module.go diff only embeds and
 registers candidate migration 0085; the two purchase-tax source classifications
@@ -105,7 +104,6 @@ still pin unchanged permission declarations/handlers. Re-reviewed those two
 records, retaining all remaining authority/runtime obligations and leaving new
 preview/import duties unclassified. Regenerate the bounded source ledger after
 this narrow update; its check must pass before broader checks resume.
-
 
 The next source SDK continuation adds original intent recording, authorized
 progress recovery, exact-media Blob upload and explicit scan-attempt retry. A
@@ -123,7 +121,6 @@ preview routes/receipts/errors from the still-proposed matching/review/commit
 stages. Source/header selection, mapping profiles and complete importer UI remain
 unfinished; a source file's availability never implies medicine approval.
 
-
 The mapping UI needs authorized column choices before creating a preview. Its
 next candidate boundary is a source-version-pinned `GET .../source/columns` with
 explicit `source_version` and `sheet_name`. Pharmacy owns parsing: read the exact
@@ -137,7 +134,6 @@ is needed. This endpoint is not implemented or classified by this checkpoint.
 The first real owner HTTP assertion is now prepared; hosted red evidence must
 precede implementation. Future UI/header selection remains unverified.
 
-
 Hosted source-SDK continuation 47706135289 on de431799 is fully green, including
 source/preview/Global API regressions, generated contracts and existing authority
 seals. The new column projection's real HTTP assertion in 47706807027 on 687d3795
@@ -150,12 +146,10 @@ focused source/transport/column-schema/client cases pass, along with no-emit
 TypeScript and scoped ESLint. Exact-head owner validation, generated route inventory
 and unreleased classification remain pending; column discovery is not yet accepted.
 
-
 Source inspection caught that the first read-helper refactor (4518c8f9) omitted
 the existing binding conversion before staging. Restore that conversion unchanged
 before relying on hosted results. The full SDK suite now passes 2,288 tests; Go
 owner validation remains hosted-only and pending on the corrected head.
-
 
 The header candidate's hosted SDK job on bf89313d rejected three generated
 negative control-character regexes under no-control-regex. Express the same
@@ -163,7 +157,6 @@ permitted characters with positive printable/Unicode ranges in the canonical
 input and regenerate, rather than disabling lint or editing generated code.
 The corrected owner run remains live; no Go test result is inferred from this
 SDK lint finding. Generated-file lint is now part of the local scoped check.
-
 
 Hosted owner job 146273486391 in 47710056211 on bf89313d passes source-column
 reading and all existing source/preview/Global API/authority-seal gates. Its
@@ -179,7 +172,6 @@ Unicode worksheet selection are prepared for the next focused run. They have not
 yet executed; storage corruption uses the same byte length and unchanged headers
 so the test exercises whole-file SHA provenance rather than only a size mismatch.
 
-
 The expanded source-column candidate 2314d839 did not execute owner assertions:
 run 47712070136's owner, template-input, template-revision and lint jobs all
 reported the same compile error at catalogue_import_columns_test.go:88. JSON
@@ -190,7 +182,6 @@ evidence; no local Go compilation/test/build or runtime was started. Retrying
 the focused catalogue-import-owner workflow is required before accepting these
 new denial/race/storage assertions. Existing uncommitted SDK edits were preserved
 and excluded from this correction.
-
 
 ## Refreshed stacked review
 
@@ -207,7 +198,6 @@ run47717326640 is exercising that red regression. Neither migration0084 nor0085
 has production approval, and this review neither enables import mutations nor
 completes mapping reuse, matching, independent review/sign-off or row commit.
 
-
 Inherited parent6594e2e2 after hosted red47717326640 proved upload admission
 returned202 when current IAM required403/503. The parent now refreshes session and
 write permission after private storage; the recovery regression continues counting
@@ -216,7 +206,6 @@ entire preview contract and placed the source reauthorization paragraph in the
 source-upload section. No source/input/event/schema was manually regenerated,
 and the underlying migration bytes remain unchanged. Focused hosted owner checks
 on this integrated child are the required green evidence before accepting the fix.
-
 
 ## Merged owner evidence and later lint correction
 
@@ -237,3 +226,25 @@ owner-package import or new depguard exception. Assertions and production behavi
 are unchanged. Hosted revalidation is required; only gofmt/diff checks ran locally.
 Existing dirty SDK edits in the original preview checkout remain uncommitted and
 untouched. Production remains354f74ea; migrations0084/0085 have not been applied.
+
+## Local source fingerprint preparation
+
+Recovered the relevant unfinished file-preparation helper/test patch from the
+old preview checkout into main without modifying that checkout's working files.
+The four added cases first failed on missing preparePharmacyCatalogueSourceInput.
+The helper now validates canonical UUID/name/MIME/size before private file I/O,
+requires the complete declared byte length, hashes exact content with WebCrypto,
+honors cancellation before/during read/hash and replaces private read/digest
+errors with safe messages. It sends no network request and does not confer server
+scan, import, professional or clinical authority. A further digest-cancellation
+case uses a stable AbortError reason after an initial test compared the reason
+before the asynchronous abort executed.
+
+On integrated main85 selected source/preview/contract/account-scope SDK tests
+passed, with SDK no-emit TypeScript, scoped ESLint, formatting, pharmacy generator
+parity and diff checks. No local app/browser/database/container/image build ran.
+UI integration and native/server acceptance remain separate work. Hosted run
+47720247982 on b7100f98 is now fully green: owner, lint, SDK contract and registry
+checks, including the unchanged post-storage IAM admission/recovery regressions.
+Specific production approval for migrations0084/0085 was requested asynchronously
+against signed b7100f98; no approval response or production migration is recorded.

@@ -2680,6 +2680,14 @@ rechecks outlet authority. Refusal leaves no scan admission and does not release
 private bytes. After authority is restored, retry the same intent/upload to recover
 the original object; do not create a replacement batch for an uncertain result.
 
+The SDK can prepare that published metadata from a bounded local File, validating
+its metadata before reading bytes and calculating SHA-256 over the complete exact
+content. Cancellation discards the result, including while reading or hashing;
+private local read/crypto errors are replaced with safe recovery messages. This
+preparation makes no API call and grants no source, scan or clinical authority.
+Callers bind cancellation to their captured account workflow. The server still
+independently validates uploaded bytes and current scoped authority.
+
 `helivanta.in.pharmacy.catalogue_source_scan_requested.v1` carries only outlet,
 batch/file references and scan attempt; its data-only canonical Go type is in the
 owning module's contract package. No filename, rows, checksum or storage path is
@@ -2708,7 +2716,6 @@ committed. The expiry regression first reproduced a late available result on
 Actual worker deployment and real scanner-service acceptance remain open. The
 next retained preview candidate is described below; this source stack remains
 off main and does not enable import availability.
-
 
 ## Retained catalogue previews — development candidate (#619, #2099)
 
@@ -2784,7 +2791,6 @@ not source authority. The importer UI, selectable header discovery and reusable 
 matching/proposals, independent qualified review/sign-off and resumable row effects
 remain unfinished. No availability or professional-policy activation is implied.
 
-
 ### Released-source column discovery — same development candidate
 
 `GET .../catalogue/imports/:batch/source/columns` is one bounded source projection,
@@ -2819,4 +2825,3 @@ The first real HTTP assertion in run 47706807027 failed with expected 200/actual
 preview/source/Global API/authority-seal regressions. Its generated registry
 artifact is retained and the new read is explicitly unreleased. Expanded private
 read denial, selector, audit and storage-failure cases remain pending.
-

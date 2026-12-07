@@ -31,7 +31,10 @@ test("offers only the published mapping choices and rejects unknown source targe
   assert.ok(
     choices.some((option) => option.value === "local_code" && option.label === "Local code"),
   );
-  assert.equal(choices.length, 19);
+  assert.equal(choices.length, 20);
+  assert.ok(
+    choices.some((option) => option.value === "manufacturer" && option.label === "Manufacturer"),
+  );
   for (const choice of choices) assert.equal(schema.safeParse(choice.value).success, true);
   assert.equal(schema.safeParse("supplier_arbitrary_field").success, false);
   assert.equal(schema.safeParse("").success, false);

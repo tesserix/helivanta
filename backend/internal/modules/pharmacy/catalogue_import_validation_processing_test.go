@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -113,6 +115,12 @@ func TestCatalogueImportValidationProcessesEveryRowAcrossRecoveredBoundedChunks(
 	require.False(t, page.Page.HasMore)
 	require.Equal(t, float64(102), page.Data[0]["source_row"])
 	require.Equal(t, "invalid", page.Data[0]["status"])
+	if directory := os.Getenv("CATALOGUE_VALIDATION_ARTIFACT_DIR"); directory != "" {
+		require.NoError(t, os.MkdirAll(directory, 0700))
+		for name, data := range map[string][]byte{"chunk-first.json": first.Body.Bytes(), "chunk-last.json": second.Body.Bytes(), "progress.json": complete.Body.Bytes()} {
+			require.NoError(t, os.WriteFile(filepath.Join(directory, name), data, 0600))
+		}
+	}
 	for _, suffix := range []string{"/progress", "/rows?limit=1"} {
 		denied := do(s.r, "GET", validation+suffix, "foreign", "")
 		require.Equal(t, 404, denied.Code, denied.Body.String())

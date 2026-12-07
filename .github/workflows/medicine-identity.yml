@@ -195,6 +195,7 @@ jobs:
         working-directory: backend
         env:
           VALIDATION_TARGET: ${{ inputs.target }}
+          CATALOGUE_VALIDATION_ARTIFACT_DIR: ${{ github.workspace }}/artifacts/catalogue-validation
         run: |
           if [ "$VALIDATION_TARGET" = 'catalogue-import-validation-owner' ]; then
             go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueImportValidation'
@@ -210,6 +211,15 @@ jobs:
       - name: Preserve existing pharmacy purpose and hospital authority seals
         working-directory: backend
         run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^Test(StocktakeHospitalAuthorityIntegrityRejectsDrift|ReorderScopeReplayConcurrencyAndHistory)$'
+      - name: Retain actual synthetic validation response fixtures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: catalogue-validation-wire-${{ github.sha }}
+          path: artifacts/catalogue-validation/
+          if-no-files-found: ignore
+          retention-days: 7
+
   template-revisions:
     if: github.event_name != 'workflow_dispatch' || (inputs.target == 'all' || inputs.target == 'template-owner')
     runs-on: ubuntu-latest

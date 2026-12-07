@@ -66,19 +66,19 @@ func TestCatalogueImportValidationProposalChangesCannotMixGenerations(t *testing
 	require.Equal(t, 201, first.Code, first.Body.String())
 	preview := path[:strings.LastIndex(path, "/validations/")]
 	previewID := preview[len(preview)-36:]
-	var rowID uuid.UUID
+	var row struct{ ID uuid.UUID }
 	require.NoError(t, catalogueTx(t, s.db, func(tx *gorm.DB) error {
-		return tx.Table("pharmacy_catalogue_import_preview_rows").Select("id").Where("preview_id=? AND source_row=2", previewID).Scan(&rowID).Error
+		return tx.Table("pharmacy_catalogue_import_preview_rows").Select("id").Where("preview_id=? AND source_row=2", previewID).Scan(&row).Error
 	}))
-	row := preview + "/rows/" + rowID.String()
-	candidates := do(s.r, "GET", row+"/candidates?q=TEST", "editor", "")
+	rowPath := preview + "/rows/" + row.ID.String()
+	candidates := do(s.r, "GET", rowPath+"/candidates?q=TEST", "editor", "")
 	require.Equal(t, 200, candidates.Code, candidates.Body.String())
 	var result stockproduct.CatalogueSearchResult
 	require.NoError(t, json.Unmarshal(candidates.Body.Bytes(), &result))
 	require.Len(t, result.Data, 1)
 	source := result.Data[0]
 	input := fmt.Sprintf(`{"preview_version":1,"expected_version":0,"version_id":%q,"formulation_version_id":%q,"reason":"TEST source choice after processing started"}`, source.VersionID.String(), source.FormulationVersionID.String())
-	chosen := do(s.r, "PUT", row+"/selections/"+uuid.Must(uuid.NewV7()).String(), "editor", input)
+	chosen := do(s.r, "PUT", rowPath+"/selections/"+uuid.Must(uuid.NewV7()).String(), "editor", input)
 	require.Equal(t, 201, chosen.Code, chosen.Body.String())
 	progress := do(s.r, "GET", path+"/progress", "editor", "")
 	require.Equal(t, 200, progress.Code, progress.Body.String())

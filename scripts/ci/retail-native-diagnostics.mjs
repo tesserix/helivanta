@@ -6,7 +6,6 @@ import {
   mkdirSync,
   openSync,
   readSync,
-  readFileSync,
   realpathSync,
   writeFileSync,
 } from "node:fs";
@@ -76,16 +75,30 @@ if (existsSync(".local-qa/compose-workspace")) {
       const file = path.resolve(`.local-qa/hosted-private-diagnostics/${service}.log`);
       const descriptor = openSync(file, "w", 0o600);
       try {
-        execFileSync("docker", ["logs", "--tail", "200", ids[0]], {
+        execFileSync("docker", ["logs", "--tail", "4096", ids[0]], {
           timeout: 10_000,
           stdio: ["ignore", descriptor, descriptor],
         });
       } finally {
         closeSync(descriptor);
       }
-      const processLog = readFileSync(file);
-      if (processLog.length <= 2 * 1024 * 1024)
-        publicState.process = publicProcessDiagnostics(processLog.toString("utf8"));
+      const input = openSync(file, "r");
+      try {
+        const size = fstatSync(input).size;
+        const processLog = Buffer.alloc(Math.min(size, 2 * 1024 * 1024));
+        const count = readSync(
+          input,
+          processLog,
+          0,
+          processLog.length,
+          Math.max(0, size - processLog.length),
+        );
+        publicState.process = publicProcessDiagnostics(
+          processLog.subarray(0, count).toString("utf8"),
+        );
+      } finally {
+        closeSync(input);
+      }
       console.log(JSON.stringify({ nativeDiagnosticService: service }));
       execFileSync(process.execPath, ["scripts/ci/recovery-owner-diagnostics.mjs", file], {
         timeout: 10_000,

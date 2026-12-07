@@ -489,3 +489,26 @@ test("provisioner interruption publishes phases without container or private rec
   ]);
   assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
 });
+
+test("private identity lookup logs project only operation and bounded failure categories", async () => {
+  const { publicProcessDiagnostics } = await import("./retail-bootstrap-diagnostics.mjs");
+  const report = publicProcessDiagnostics(`PRIVATE email body token
+identity owner /internal/v1/customer-signups/login-targets: status 401: unavailable
+identity owner /internal/v1/customer-signups/identity-projection: status 500: unavailable
+identity owner /internal/v1/customer-signups/login-targets: response off contract: unavailable
+identity owner /internal/v1/customer-signups/login-target: workload credential unreadable: unavailable
+identity owner /internal/v1/customer-signups/login-targets: transport: PRIVATE network address
+identity owner /internal/v1/customer-signups/PRIVATE: status 403: unavailable
+identity owner /internal/v1/customer-signups/login-targets: status 999: PRIVATE
+`);
+  assert.deepEqual(report.identityLookups, [
+    { operation: "identity_projection", failures: ["http_500"] },
+    { operation: "login_target", failures: ["credential"] },
+    { operation: "login_targets", failures: ["contract", "http_401", "transport"] },
+  ]);
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+  assert.equal(
+    Object.hasOwn(publicProcessDiagnostics("PRIVATE unknown failure"), "identityLookups"),
+    false,
+  );
+});

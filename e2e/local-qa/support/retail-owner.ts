@@ -77,7 +77,7 @@ export async function prepareNativeRetailPassword(page: Page) {
     throw new Error("Verified local email-link navigation failed");
   });
   await expect(
-    page.getByRole("heading", { name: "Email already verified", exact: true }),
+    page.getByRole("heading", { name: "Your email is already verified", exact: true }),
   ).toBeVisible();
   const requested = page.waitForResponse(
     (response) =>

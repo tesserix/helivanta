@@ -538,3 +538,34 @@ After merging both import PRs, lint job146306004303 on b7100f98 passed the
 relocated own-module resolver fixture. Remaining focused owner/contract checks
 and signed main artifacts continue in hosted CI. Production remains354f74ea;
 migrations0084/0085 still require their named production approval.
+
+## Executed354f74ea and private identity-lookup categorization
+
+Run47716753303 finished with signup recovery failed; its retained evidence is
+in /private/tmp/helivanta-native-47716753303-evidence/. A records completed, F
+records completed for both owners, and B's fresh login request returns200 while
+password sign-in returns503 before its MFA gate. The private lookup remains
+unavailable; no fallback user scan, copied session or invented successful login
+is introduced. Resolver wiring is present in cmd/api/main.go; static review did
+not establish which private owner/native dependency failed. Production behavior
+and B's MFA completion requirement are unchanged.
+
+C successfully verified email through the existing split-proof API and reached
+its password-action state. Its first missing UI checkpoint expected the text
+Email already verified, while the actual EmailDone heading is Your email is
+already verified. Corrected that exact helper assertion so C/D-password can reach
+the intended next action. This is a test text correction, not completed native C.
+D-email's old automatic-dashboard assumption was already corrected separately.
+
+Native process logs previously retained only the last200 lines, so the later
+independent journeys displaced B's failing call. The hosted collector now keeps
+a bounded4096-line private tail and reads at most2MiB, projecting only known
+identity-projection/login-target/login-targets failures: selected HTTP statuses,
+credential, transport and contract/read categories. No email, token, request body,
+private URL/path or error prose is exported. Unknown operations/statuses remain
+uncategorized. The regression first failed on missing identityLookups, then all44
+policy/controller/parser/diagnostic/evidence tests passed on Node24.11.1. E2E
+no-emit TypeScript, E2E/scoped scripts ESLint, formatting and diff checks pass.
+No local runtime, app, image build, database or real container/browser was started.
+The next seven-case hosted source tuple must provide the missing dependency
+evidence and actual C/D/E execution; none is accepted from static checks alone.

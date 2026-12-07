@@ -180,6 +180,30 @@ const panicSymbols = [
   "github.com/tesserix/devai-sandbox-operator/operators/zitadel/internal/zitadelproject.(*Reconciler).Reconcile",
   "github.com/tesserix/devai-sandbox-operator/operators/zitadel/internal/zitadelorganization.(*Reconciler).Reconcile",
 ];
+function identityLookupFailures(text) {
+  const statuses = new Set([401, 403, 404, 409, 429, 500, 502, 503, 504]);
+  const results = [];
+  for (const operation of ["identity-projection", "login-target", "login-targets"]) {
+    const failures = new Set();
+    const pattern = new RegExp(
+      `identity owner (?:/internal/v1/customer-signups/)?${operation}: ([^\\r\\n]{0,500})`,
+      "g",
+    );
+    for (const match of text.matchAll(pattern)) {
+      const reason = match[1];
+      const status = /^status ([0-9]{3})\b/.exec(reason);
+      if (status && statuses.has(Number(status[1]))) failures.add(`http_${status[1]}`);
+      if (/^(?:response|answer|binding) off contract\b/.test(reason)) failures.add("contract");
+      if (/^workload credential unreadable\b/.test(reason)) failures.add("credential");
+      if (/^transport:/.test(reason)) failures.add("transport");
+      if (/^response unreadable\b/.test(reason)) failures.add("response");
+    }
+    if (failures.size)
+      results.push({ operation: operation.replaceAll("-", "_"), failures: [...failures].sort() });
+  }
+  return results;
+}
+
 export function publicProcessDiagnostics(log = "") {
   const text = typeof log === "string" ? log.slice(-2 * 1024 * 1024) : "";
   const frames = [];
@@ -190,7 +214,12 @@ export function publicProcessDiagnostics(log = "") {
       }
     }
   }
-  return { ...summarizeBootstrap(text), panicFrames: frames };
+  const identityLookups = identityLookupFailures(text);
+  return {
+    ...summarizeBootstrap(text),
+    panicFrames: frames,
+    ...(identityLookups.length ? { identityLookups } : {}),
+  };
 }
 
 const evidencePhases = new Set([
@@ -205,6 +234,7 @@ const browserSources = new Set([
   "e2e/local-qa/support/retail-owner.ts",
   "e2e/local-qa/support/retail-reviewer.ts",
   "e2e/local-qa/support/retail-api-restart.ts",
+  "e2e/local-qa/support/retail-provisioner.ts",
   "e2e/local-qa/retail-reviewer.spec.ts",
   "e2e/local-qa/retail-licence-recovery.spec.ts",
   "e2e/local-qa/retail-signup-recovery.spec.ts",

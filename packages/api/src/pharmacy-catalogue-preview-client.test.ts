@@ -76,6 +76,82 @@ it("records exact preview intent through the account-bound Global API and recove
     "TEST-original",
   );
 });
+it("refuses an acknowledgment bound to a different saved mapping revision", async () => {
+  const mapping_profile = {
+    outlet_id: scope.outletId,
+    profile_id: batch,
+    revision_id: preview,
+    version: 1,
+  };
+  vi.mocked(apiFetch).mockResolvedValue({
+    ...receipt,
+    mapping_profile: { ...mapping_profile, version: 2 },
+  });
+  await expect(
+    recordPharmacyCataloguePreview(scope, batch, preview, { ...input, mapping_profile }),
+  ).rejects.toThrow();
+});
+it("binds opaque preview recovery to its original saved profile revision", async () => {
+  const { webcrypto } = await import("node:crypto");
+  vi.stubGlobal("crypto", webcrypto);
+  const client = await import("./pharmacy-catalogue-previews");
+  const source = {
+    id: batch,
+    file_id: receipt.file_id,
+    sha256: receipt.source_sha256,
+    source_version: receipt.source_version,
+  };
+  const mapping_profile = {
+    outlet_id: scope.outletId,
+    profile_id: batch,
+    revision_id: preview,
+    version: 1,
+  };
+  const original = { ...input, mapping_profile };
+  const reference = await client.createPharmacyCataloguePreviewRecovery(source, preview, original);
+  expect(reference.mapping_profile).toEqual(mapping_profile);
+  await expect(
+    client.verifyPharmacyCataloguePreviewRecoveryInput(reference, source, {
+      ...original,
+      mapping_profile: { ...mapping_profile, version: 2 },
+    }),
+  ).rejects.toThrow();
+  await expect(
+    client.verifyPharmacyCataloguePreviewRecoveryInput(reference, source, input),
+  ).rejects.toThrow();
+  vi.mocked(apiFetch).mockResolvedValue({ ...receipt, mapping_profile });
+  expect((await client.recoverPharmacyCataloguePreview(scope, reference)).mapping_profile).toEqual(
+    mapping_profile,
+  );
+});
+it("preserves the original v1 manual-mapping fingerprint across profile support", async () => {
+  const { webcrypto } = await import("node:crypto");
+  vi.stubGlobal("crypto", webcrypto);
+  const client = await import("./pharmacy-catalogue-previews");
+  const source = {
+    id: batch,
+    file_id: receipt.file_id,
+    sha256: receipt.source_sha256,
+    source_version: receipt.source_version,
+  };
+  const legacy = {
+    version: 1,
+    batch_id: batch,
+    preview_id: preview,
+    source_version: 4,
+    expected_preview_version: 0,
+    intent_hash: "c9f1000ad70a91106e2086185f915acbb18fd64b75fc672063fb44cc34f29398",
+  };
+  expect(await client.verifyPharmacyCataloguePreviewRecoveryInput(legacy, source, input)).toEqual(
+    input,
+  );
+  expect(
+    await client.createPharmacyCataloguePreviewRecovery(source, preview, {
+      ...input,
+      mapping_profile: null,
+    }),
+  ).toEqual(legacy);
+});
 it.each([
   { id: batch },
   { batch_id: preview },

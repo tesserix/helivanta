@@ -15,6 +15,22 @@ const input = {
 };
 
 describe("retained catalogue preview contracts", () => {
+  it("retains an optional exact profile revision without changing manual mapping input", () => {
+    const reference = { outlet_id: id, profile_id: id, revision_id: id, version: 1 };
+    expect(
+      pharmacyCatalogueImportPreviewInputSchema.parse({ ...input, mapping_profile: reference }),
+    ).toEqual({ ...input, mapping_profile: reference });
+    expect(pharmacyCatalogueImportPreviewInputSchema.parse(input)).toEqual(input);
+    for (const mapping_profile of [
+      { ...reference, version: 0 },
+      { ...reference, revision_id: "not-a-record" },
+      { ...reference, trusted: true },
+    ]) {
+      expect(
+        pharmacyCatalogueImportPreviewInputSchema.safeParse({ ...input, mapping_profile }).success,
+      ).toBe(false);
+    }
+  });
   it("retains parser date cells without inventing an empty-cell kind", () => {
     const cell = { field: "pack_size", kind: "date", text: "45234" };
     expect(pharmacyCatalogueImportMappedCellSchema.parse(cell)).toEqual(cell);

@@ -851,3 +851,38 @@ The canonical panel classification was regenerated; no release value changed.
 Hosted validation and browser acceptance of this history commit remain pending.
 Saved-revision application/provenance and edit/retirement commands in the UI are
 still unfinished. No production migration or deployment was executed.
+
+## Saved-profile provenance owner continuation
+
+Hosted red run 47752695873 on c3c788ab failed at the intended profile-bound preview
+create: expected 201, actual 400 invalid_request. Actual failure logs were read;
+the existing profile, source and preview regressions continued to pass.
+
+The new optional canonical reference retains exact outlet/profile/revision IDs
+and version. New preview admission checks the current active same-outlet head,
+immutable revision, source MIME and ordered bindings before source IO and again
+under a final shared head lock. Current catalogue-read permission is refreshed
+beside write authority; no new role vocabulary is introduced. Each profile read
+is audited in the guarded owner transaction. Original preview replay precedes
+current-profile checks and preserves accepted history after retirement.
+
+Custom serialization omits absent provenance to preserve legacy Go command bytes
+and manual receipts; nullable input means manual mapping. New Go assertions pin
+those exact bytes and strict nested references. Other owner cases cover missing/
+foreign references, stale revisions, changed MIME/targets/order, retirement during
+a held private source read, and final read-audit failure with no receipt/row effect
+and exact-command retry after audit recovery. These Go/database cases await CI.
+
+Client regressions first accepted a different profile acknowledgment and lost the
+profile reference from preview recovery. They now check opaque provenance and
+bind it into the original fingerprint. A frozen v1 manual fingerprint remains
+valid, including null-profile normalization. The initial stricter recovery parse
+changed an established verification error; normalization is now separated from
+new-command binding validation, preserving the existing recovery behavior.
+
+Local SDK tests: 172 / eight files pass. API lint, no-emit typecheck, formatting,
+canonical generation, gofmt and diff checks pass. The affected preview mapper,
+controller and reader suites pass 42 tests. No local Go build/test, browser,
+application, database or container runtime ran. Hosted validation of the owner
+implementation is pending. No new migration, route or release value is introduced.
+UI application and independently authorized cross-outlet reuse remain unfinished.

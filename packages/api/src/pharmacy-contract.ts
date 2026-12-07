@@ -1602,12 +1602,22 @@ export const pharmacyCatalogueImportColumnBindingSchema = z
   })
   .strict();
 
+export const pharmacyCatalogueImportMappingReferenceSchema = z
+  .object({
+    outlet_id: identifier,
+    profile_id: identifier,
+    revision_id: identifier,
+    version: z.number().int().min(1).max(9007199254740991),
+  })
+  .strict();
+
 export const pharmacyCatalogueImportPreviewInputSchema = z
   .object({
     source_version: z.number().int().min(1).max(9007199254740991),
     expected_preview_version: z.number().int().min(0).max(9007199254740990),
     sheet_name: z.string().min(0).max(256, "Use at most 256 characters."),
     columns: z.array(pharmacyCatalogueImportColumnBindingSchema).min(1).max(64),
+    mapping_profile: pharmacyCatalogueImportMappingReferenceSchema.nullable().optional(),
   })
   .strict();
 
@@ -1633,6 +1643,7 @@ export const pharmacyCatalogueImportPreviewSchema = z
     created_at: z
       .string()
       .datetime({ offset: true, message: "Use a valid date and time with a timezone." }),
+    mapping_profile: pharmacyCatalogueImportMappingReferenceSchema.nullable().optional(),
   })
   .strict();
 

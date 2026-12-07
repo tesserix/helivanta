@@ -3038,3 +3038,30 @@ There is no inference of equivalent headers, worksheet, medicine identity or
 unit conversion. A profile cannot authorize a stage, clinical review or stock
 command. All five routes remain classified `unreleased`; this candidate has no
 production or browser acceptance and does not activate general availability.
+
+### Saved-profile provenance on a preview — unreleased owner candidate
+
+Preview input and receipts can optionally retain `mapping_profile` with exactly
+`outlet_id`, `profile_id`, `revision_id` and positive bounded `version`. The first
+candidate accepts the current outlet only. A new stage requires the current
+active profile head, its exact immutable revision, the source's declared media
+type and identical ordered bindings. Missing/out-of-scope references return 404;
+stale, retired or changed bindings/format return 409 `catalogue_import_conflict`.
+The server refreshes catalogue-read authority in addition to write authority,
+checks and audits the profile before source IO, then verifies it again under a
+shared head lock in the final owner transaction. Source storage IO stays outside
+those locks. A final audit failure refuses the preview and its rows.
+
+Original accepted command recovery runs before current-profile admission, so a
+later retirement cannot erase or block replay of a confirmed original preview.
+Manual input retains its original four-field serialization and request hash;
+absent/null profile input normalizes to no provenance, and manual receipts omit
+the new field. The SDK checks receipt provenance, binds it into exact recovery
+hashes and retains only its opaque IDs/version beside the existing marker. The
+v1 manual fingerprint remains unchanged. No source values or profile labels enter
+the recovery marker. Go/runtime compatibility awaits hosted validation.
+
+Profile application in the UI and reuse from another outlet remain unfinished.
+An origin-profile read and target-outlet command need independent current scope
+and authority before cross-outlet reuse can be introduced. These references do
+not authorize medicine matching, qualified review, sign-off or row effects.

@@ -7,6 +7,7 @@ import {
   pharmacyCatalogueImportPreviewInputSchema,
   pharmacyCatalogueImportPreviewSchema,
   pharmacyCatalogueImportPreviewRowSchema,
+  pharmacyCatalogueImportMappingReferenceSchema,
 } from "./pharmacy-contract";
 import type { Page } from "./paged";
 import { onTenantTransition, tenantTransitionPending } from "./tenant-transition";
@@ -28,6 +29,14 @@ const rowPage = z
   .strict();
 function id(value: string) {
   return identifier.parse(value).toLowerCase();
+}
+function mappingProfile(reference: NonNullable<PharmacyCataloguePreviewInput["mapping_profile"]>) {
+  return {
+    outlet_id: id(reference.outlet_id),
+    profile_id: id(reference.profile_id),
+    revision_id: id(reference.revision_id),
+    version: reference.version,
+  };
 }
 function root(scope: PharmacyCataloguePreviewScope, batch: string, preview: string) {
   return `${pharmacyRoot({ ...scope, pharmacyId: id(scope.pharmacyId), outletId: id(scope.outletId) })}/catalogue/imports/${id(batch)}/previews/${id(preview)}`;
@@ -54,10 +63,18 @@ function checked(
     id(receipt.id) !== id(preview)
   )
     return mismatch();
+  if (receipt.mapping_profile && id(receipt.mapping_profile.outlet_id) !== id(scope.outletId))
+    return mismatch();
   return receipt;
 }
-export function preparePharmacyCataloguePreviewInput(input: PharmacyCataloguePreviewInput) {
+function normalizedPreviewInput(input: PharmacyCataloguePreviewInput) {
   const body = pharmacyCatalogueImportPreviewInputSchema.parse(input);
+  if (body.mapping_profile) body.mapping_profile = mappingProfile(body.mapping_profile);
+  else delete body.mapping_profile;
+  return body;
+}
+export function preparePharmacyCataloguePreviewInput(input: PharmacyCataloguePreviewInput) {
+  const body = normalizedPreviewInput(input);
   validateCatalogueImportBindings(body.columns);
   return body;
 }
@@ -70,6 +87,8 @@ export async function recordPharmacyCataloguePreview(
 ): Promise<PharmacyCataloguePreview> {
   const path = root(scope, batch, preview);
   const body = preparePharmacyCataloguePreviewInput(input);
+  if (body.mapping_profile && body.mapping_profile.outlet_id !== id(scope.outletId))
+    return mismatch();
   const receipt = checked(
     scope,
     batch,
@@ -81,7 +100,9 @@ export async function recordPharmacyCataloguePreview(
     receipt.source_version !== body.source_version ||
     receipt.preview_version !== body.expected_preview_version + 1 ||
     receipt.sheet_name !== body.sheet_name ||
-    JSON.stringify(receipt.columns) !== JSON.stringify(body.columns)
+    JSON.stringify(receipt.columns) !== JSON.stringify(body.columns) ||
+    JSON.stringify(receipt.mapping_profile ? mappingProfile(receipt.mapping_profile) : null) !==
+      JSON.stringify(body.mapping_profile ?? null)
   )
     return mismatch();
   return receipt;
@@ -156,6 +177,7 @@ export const pharmacyCataloguePreviewRecoverySchema = z
     expected_preview_version:
       pharmacyCatalogueImportPreviewInputSchema.shape.expected_preview_version,
     intent_hash: z.string().regex(/^[a-f0-9]{64}$/),
+    mapping_profile: pharmacyCatalogueImportMappingReferenceSchema.optional(),
   })
   .strict();
 export type PharmacyCataloguePreviewRecovery = z.infer<
@@ -176,7 +198,7 @@ async function previewIntentHash(
 ) {
   signal?.throwIfAborted();
   const original = normalizedPreviewSource(source);
-  const parsed = pharmacyCatalogueImportPreviewInputSchema.parse(input);
+  const parsed = normalizedPreviewInput(input);
   const bytes = new TextEncoder().encode(
     JSON.stringify({
       version: 1,
@@ -191,6 +213,7 @@ async function previewIntentHash(
           header: binding.header,
           field: binding.field,
         })),
+        ...(parsed.mapping_profile ? { mapping_profile: parsed.mapping_profile } : {}),
       },
     }),
   );
@@ -221,6 +244,7 @@ export async function createPharmacyCataloguePreviewRecovery(
     source_version: body.source_version,
     expected_preview_version: body.expected_preview_version,
     intent_hash: await previewIntentHash(original, body, signal),
+    ...(body.mapping_profile ? { mapping_profile: body.mapping_profile } : {}),
   };
 }
 export async function verifyPharmacyCataloguePreviewRecoveryInput(
@@ -231,12 +255,14 @@ export async function verifyPharmacyCataloguePreviewRecoveryInput(
 ): Promise<PharmacyCataloguePreviewInput> {
   const retained = pharmacyCataloguePreviewRecoverySchema.parse(reference);
   const original = normalizedPreviewSource(source);
-  const body = pharmacyCatalogueImportPreviewInputSchema.parse(input);
+  const body = normalizedPreviewInput(input);
   if (
     original.id !== id(retained.batch_id) ||
     original.source_version !== retained.source_version ||
     body.source_version !== retained.source_version ||
     body.expected_preview_version !== retained.expected_preview_version ||
+    JSON.stringify(body.mapping_profile ?? null) !==
+      JSON.stringify(retained.mapping_profile ? mappingProfile(retained.mapping_profile) : null) ||
     (await previewIntentHash(original, body, signal)) !== retained.intent_hash
   )
     return mismatch();
@@ -282,6 +308,7 @@ export async function recoverPharmacyCataloguePreview(
         expected_preview_version: receipt.preview_version - 1,
         sheet_name: receipt.sheet_name,
         columns: receipt.columns,
+        mapping_profile: receipt.mapping_profile,
       },
       combined,
     );

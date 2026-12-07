@@ -4327,6 +4327,30 @@
       ]
     },
     {
+      "name": "CatalogueImportMappingReference",
+      "schema": "pharmacyCatalogueImportMappingReferenceSchema",
+      "fields": [
+        {
+          "name": "outlet_id",
+          "type": "uuid"
+        },
+        {
+          "name": "profile_id",
+          "type": "uuid"
+        },
+        {
+          "name": "revision_id",
+          "type": "uuid"
+        },
+        {
+          "name": "version",
+          "type": "int64",
+          "min": 1,
+          "max": 9007199254740991
+        }
+      ]
+    },
+    {
       "name": "CatalogueImportPreviewInput",
       "schema": "pharmacyCatalogueImportPreviewInputSchema",
       "fields": [
@@ -4353,6 +4377,11 @@
           "type": "[]CatalogueImportColumnBinding",
           "min": 1,
           "max": 64
+        },
+        {
+          "name": "mapping_profile",
+          "type": "CatalogueImportMappingReference",
+          "optional": true
         }
       ]
     },
@@ -4453,6 +4482,11 @@
           "name": "created_at",
           "type": "string",
           "format": "datetime"
+        },
+        {
+          "name": "mapping_profile",
+          "type": "CatalogueImportMappingReference",
+          "optional": true
         }
       ]
     },

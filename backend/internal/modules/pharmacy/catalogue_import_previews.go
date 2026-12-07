@@ -107,6 +107,9 @@ func cataloguePreviewSource(tx *gorm.DB, p authn.Principal, outlet, batch uuid.U
 	if latest != input.ExpectedPreviewVersion {
 		return origin, state, errCatalogueImportConflict
 	}
+	if err := cataloguePreviewMapping(tx, p, outlet, origin, input, lock); err != nil {
+		return origin, state, err
+	}
 	return origin, state, nil
 }
 
@@ -125,6 +128,9 @@ func (h *catalogueImportHandlers) putPreview(c *gin.Context) {
 	}
 	var input CatalogueImportPreviewInput
 	if !decodeCatalogueWithin(c, &input, 65536) {
+		return
+	}
+	if input.MappingProfile != nil && !authz.Refresh(c, PermCatalogueRead) {
 		return
 	}
 	encoded, err := json.Marshal(input)
@@ -179,6 +185,9 @@ func (h *catalogueImportHandlers) putPreview(c *gin.Context) {
 	if !authn.Refresh(c) || !authz.Refresh(c, PermCatalogueWrite) {
 		return
 	}
+	if input.MappingProfile != nil && !authz.Refresh(c, PermCatalogueRead) {
+		return
+	}
 	created := false
 	err = h.transaction(c.Request.Context(), p, outlet, true, func(tx *gorm.DB) error {
 		if err := tx.Exec(`SELECT pg_advisory_xact_lock(hashtextextended(?,0))`, commandKey).Error; err != nil {
@@ -203,7 +212,7 @@ func (h *catalogueImportHandlers) putPreview(c *gin.Context) {
 		if err != nil {
 			return err
 		}
-		receipt = &CatalogueImportPreview{ID: id, BatchID: batch, OutletID: outlet, FileID: origin.FileID, ActorSubject: p.Subject, SourceVersion: input.SourceVersion, SourceSha256: origin.SHA256, ParserVersion: catalogueSourceInspectorVersion, StagingVersion: "catalogue-staging-v1", MappingSha256: staged.MappingSHA256, PreviewVersion: input.ExpectedPreviewVersion + 1, SheetName: input.SheetName, Columns: input.Columns, RowCount: len(rows), IgnoredBlankRows: staged.IgnoredBlankRows, BlockingRowCount: blocking, Status: "staged", CreatedAt: now.UTC().Format(time.RFC3339Nano)}
+		receipt = &CatalogueImportPreview{ID: id, BatchID: batch, OutletID: outlet, FileID: origin.FileID, ActorSubject: p.Subject, SourceVersion: input.SourceVersion, SourceSha256: origin.SHA256, ParserVersion: catalogueSourceInspectorVersion, StagingVersion: "catalogue-staging-v1", MappingSha256: staged.MappingSHA256, PreviewVersion: input.ExpectedPreviewVersion + 1, SheetName: input.SheetName, Columns: input.Columns, RowCount: len(rows), IgnoredBlankRows: staged.IgnoredBlankRows, BlockingRowCount: blocking, Status: "staged", CreatedAt: now.UTC().Format(time.RFC3339Nano), MappingProfile: input.MappingProfile}
 		snapshot, err := json.Marshal(receipt)
 		if err != nil {
 			return err

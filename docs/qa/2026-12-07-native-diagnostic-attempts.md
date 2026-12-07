@@ -980,3 +980,43 @@ and seven-case Playwright discovery pass. The root `pnpm exec eslint` attempt is
 unavailable for script files; those scripts instead received Node parser,
 Prettier and meaningful collector tests. No local runtime/browser/Go build was
 started, and no application authorization, retry policy or deadline changes.
+
+
+## Native workspace-context failure isolated at 119883a5
+
+Hosted run [47776365155](https://github.com/tesserix/helivanta/actions/runs/47776365155)
+completed with signup recovery failing. Both existing reviewer journeys and the
+licence race/restart checks passed. The public allowlisted evidence was downloaded
+to `/private/tmp/helivanta-native-47776365155-evidence` for inspection.
+
+Both `email_proof_loss` and `password_proof_loss` passed ordinary password
+admission, native MFA enrollment and dashboard navigation. Their direct
+`GET /iam/me/permissions` returned 200 and verified the exact original tenant and
+subject. The following `GET /workforce/workspace-context` returned 503; neither
+case reached `workspace_context_received`. This is an actual failed HTTP read,
+not a tenant/subject assertion mismatch. Its error category remained
+`unclassified` in the closed diagnostic allowlist.
+
+The other five signup cases passed the workspace read with 200 and completed
+scope verification, business profile and outlet setup. The spent-link cases also
+verified the original continuation, refused spent proof and exact alert. Cleanup
+remains `incomplete`; this run does not establish full signup recovery.
+
+Source inspection narrows the next investigation: `workspaceContext` requires
+exactly one initialized Workforce registration and its attributable onboarding
+audit. It fails closed for missing/ambiguous registration or a database failure.
+The external onboarding owner initializes Pharmacy and Workforce asynchronously
+only after the identity claim is ready. The ordinary lost-proof flow can enter
+sign-in without waiting on the private ready receipt used by the normal signup
+flow. Whether the observed 503 is transient admission timing or failed owner
+initialization is not yet proved. Do not infer pharmacy kind from IAM membership,
+weaken registration/audit authority, add unconditional retries or relax the
+original assertions. Establish the actual initialization outcome and prove the
+correct pending/recovery behavior before changing admission.
+
+Read-only production discovery used account `unidevidp@gmail.com`, project
+`tesseracthub-480811`, context
+`gke_tesseracthub-480811_asia-south1_tesseract-prod-in-gke`, namespace `helivanta`.
+API, Global API and Shell still run `354f74ea` with 2/2 ready replicas. Repository
+visibility is PUBLIC. Release 47750025073 remains waiting; no production migration,
+rollout or release-availability mutation followed from these observations.

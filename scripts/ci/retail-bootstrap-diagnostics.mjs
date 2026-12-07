@@ -1,3 +1,4 @@
+import { nativeSignupResponseCodes } from "../../e2e/local-qa/support/native-signup-response.ts";
 import { sanitizeNativeStaffDiagnostic } from "../../e2e/local-qa/support/native-staff-setup-diagnostic.ts";
 import { stripVTControlCharacters } from "node:util";
 import {
@@ -265,6 +266,44 @@ function nativeLoginFailures(text) {
   }));
 }
 
+function upstreamFailures(text) {
+  const grouped = new Map();
+  for (const line of text.split("\n")) {
+    if (line.length > 16384) continue;
+    let record;
+    try {
+      record = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (record?.product !== "platform") continue;
+    let operation, failure;
+    if (
+      record.msg === "global API upstream response failed" &&
+      Number.isInteger(record.status) &&
+      record.status >= 500 &&
+      record.status <= 599
+    ) {
+      operation = "owner_response";
+      failure = `http_${record.status}`;
+    }
+    if (
+      record.msg === "global API upstream failed" &&
+      ["upstream_unavailable", "upstream_timeout"].includes(record.code)
+    ) {
+      operation = "owner_connection";
+      failure = record.code === "upstream_timeout" ? "deadline" : "transport";
+    }
+    if (!operation) continue;
+    const failures = grouped.get(operation) ?? new Set();
+    failures.add(failure);
+    grouped.set(operation, failures);
+  }
+  return [...grouped].map(([operation, failures]) => ({
+    operation,
+    failures: [...failures].sort(),
+  }));
+}
 export function publicProcessDiagnostics(log = "") {
   const text = typeof log === "string" ? log.slice(-2 * 1024 * 1024) : "";
   const frames = [];
@@ -277,11 +316,13 @@ export function publicProcessDiagnostics(log = "") {
   }
   const identityLookups = identityLookupFailures(text);
   const nativeLogins = nativeLoginFailures(text);
+  const upstream = upstreamFailures(text);
   return {
     ...summarizeBootstrap(text),
     panicFrames: frames,
     ...(identityLookups.length ? { identityLookups } : {}),
     ...(nativeLogins.length ? { nativeLoginFailures: nativeLogins } : {}),
+    ...(upstream.length ? { upstreamFailures: upstream } : {}),
   };
 }
 
@@ -353,6 +394,7 @@ const signupMethods = {
   native_form: "POST",
   login_request: "GET",
   login_password: "POST",
+  continuation_request: "GET",
 };
 function signupRecoveryDiagnostics(text) {
   const cases = new Map();
@@ -372,7 +414,11 @@ function signupRecoveryDiagnostics(text) {
       valid = exact(["case", "kind", "sourceMatch"]) && typeof event.sourceMatch === "boolean";
     if (event.kind === "response")
       valid =
-        exact(["case", "kind", "stage", "method", "status"]) &&
+        (exact(["case", "kind", "stage", "method", "status"]) ||
+          (exact(["case", "kind", "stage", "method", "status", "errorCode"]) &&
+            ["login_password", "continuation_request"].includes(event.stage) &&
+            event.status >= 400 &&
+            nativeSignupResponseCodes.includes(event.errorCode))) &&
         Object.hasOwn(signupMethods, event.stage) &&
         signupMethods[event.stage] === event.method &&
         Number.isInteger(event.status) &&
@@ -404,6 +450,7 @@ function signupRecoveryDiagnostics(text) {
         stage: event.stage,
         method: event.method,
         status: event.status,
+        ...(event.errorCode ? { errorCode: event.errorCode } : {}),
       });
     if (event.kind === "phase") {
       if (!current.phases.includes(event.phase)) current.phases.push(event.phase);

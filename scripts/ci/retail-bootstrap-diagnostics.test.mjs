@@ -560,3 +560,101 @@ test("case diagnostic files accept only the seven known native recovery cases", 
     assert.throws(() => nativeDiagnosticReportName(value), /Unknown native recovery case/);
   }
 });
+
+test("preserve fixed failure codes and direct continuation checks without publishing private bodies", async () => {
+  const { summarizeEvidence } = await import("./retail-bootstrap-diagnostics.mjs");
+  const events = [
+    {
+      case: "email_proof_loss",
+      kind: "response",
+      stage: "login_password",
+      method: "POST",
+      status: 503,
+      errorCode: "zitadel_unavailable",
+    },
+    {
+      case: "used_email_link",
+      kind: "response",
+      stage: "continuation_request",
+      method: "GET",
+      status: 503,
+      errorCode: "upstream_timeout",
+    },
+    {
+      case: "used_email_link",
+      kind: "response",
+      stage: "continuation_request",
+      method: "GET",
+      status: 503,
+      errorCode: "PRIVATE",
+    },
+    {
+      case: "used_email_link",
+      kind: "response",
+      stage: "continuation_request",
+      method: "GET",
+      status: 503,
+      errorCode: "internal_error",
+      message: "PRIVATE",
+    },
+  ];
+  const report = summarizeEvidence(
+    events.map((event) => `HELIVANTA_SIGNUP_RECOVERY ${JSON.stringify(event)}`).join("\n"),
+  );
+  assert.deepEqual(
+    report.signupRecovery?.map(({ case: name, responses }) => ({ case: name, responses })),
+    [
+      {
+        case: "email_proof_loss",
+        responses: [
+          {
+            stage: "login_password",
+            method: "POST",
+            status: 503,
+            errorCode: "zitadel_unavailable",
+          },
+        ],
+      },
+      {
+        case: "used_email_link",
+        responses: [
+          {
+            stage: "continuation_request",
+            method: "GET",
+            status: 503,
+            errorCode: "upstream_timeout",
+          },
+        ],
+      },
+    ],
+  );
+  assert.equal(JSON.stringify(report).includes("PRIVATE"), false);
+});
+
+test("Global API diagnostics distinguish a platform owner response from connection failure using bounded fields only", () => {
+  const entries = [
+    {
+      msg: "global API upstream response failed",
+      product: "platform",
+      status: 503,
+      request_id: "PRIVATE",
+    },
+    { msg: "global API upstream response failed", product: "platform", status: 503 },
+    {
+      msg: "global API upstream failed",
+      product: "platform",
+      code: "upstream_timeout",
+      err: "PRIVATE",
+    },
+    { msg: "global API upstream failed", product: "platform", code: "upstream_unavailable" },
+    { msg: "global API upstream response failed", product: "PRIVATE", status: 503 },
+    { msg: "global API upstream response failed", product: "platform", status: "PRIVATE" },
+    { msg: "global API upstream failed", product: "platform", code: "PRIVATE" },
+  ];
+  const result = publicProcessDiagnostics(entries.map((entry) => JSON.stringify(entry)).join("\n"));
+  assert.deepEqual(result.upstreamFailures, [
+    { operation: "owner_response", failures: ["http_503"] },
+    { operation: "owner_connection", failures: ["deadline", "transport"] },
+  ]);
+  assert.equal(JSON.stringify(result).includes("PRIVATE"), false);
+});

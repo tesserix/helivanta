@@ -673,3 +673,47 @@ and preserve sanitized evidence near the failing response/direct continuation
 check instead of inferring it from an empty tail. Private failed-step workflow
 output is retained at /private/tmp/helivanta-native-47735155638-failed.log; no raw
 identity, credential, token or error body was copied into this document.
+
+## Preserve the complete recovery suite and diagnose its actual failing boundary
+
+Inspected the wrapper: local-retail-evidence.mjs killed every browser suite at
+960000 ms, while signup recovery publishes seven420000 ms test deadlines. This
+is a real outer-deadline mismatch and is consistent with the last case's capture
+overlapping runtime restoration. It does not establish the cause of the earlier
+native password503. A focused budget helper now allows55 minutes for this exact
+seven-case config, including bounded failure capture/runner overhead. Other
+existing configs retain16 minutes. The owning signup workflow step permits70
+minutes and the job180, leaving room for bounded provider/application startup,
+restoration and cleanup. Test/MFA assertions and retries are unchanged; all seven
+cases remain listed. Nothing runs longer when it completes earlier.
+
+Lost-proof cases now await and require the native password response to be200
+before entering MFA setup. On failure, only a fixed native/gateway error code is
+projected; private response messages/bodies are never published. Used-link direct
+APIRequestContext reads now publish their bounded continuation status/category,
+which page response events did not observe. Unknown, malformed or over8192-byte
+UTF-8 bodies remain unclassified. The evidence projection rejects poisoned codes
+or extra payload fields. This distinguishes a native refusal/dependency boundary
+from a gateway outage without relaxing either.
+
+Case-time diagnostics additionally read the existing Global API container's
+private log tail and publish only platform owner-response/connection categories.
+The actual fake-Docker collector regression first lacked the new gateway summary,
+then passed with only fixed operation/status/cause values. Discovery still binds
+the exact hosted checkout/local daemon, clears inherited context and issues only
+read-only ps/inspect/logs. Raw logs remain private. No production runtime, account,
+credential, IAM policy, rollout or database migration was changed.
+
+E2E no-emit typecheck, scoped ESLint, Prettier, diff checks and the seven-case
+Playwright list pass. The full local runtime-policy invocation encountered Docker
+CLI ENOENT in existing compose-config tests; those remain unchanged in hosted CI.
+No local daemon, application, browser, Go build/test or database was started.
+Hosted runtime acceptance and the actual503 cause remain unverified.
+
+The17 applicable pure/fake-runtime policy files pass88 tests with no failures.
+A first rerun used my restrictive077 shell umask, which changed deliberately
+public permission fixtures to private modes; rerunning with their expected022
+umask passed without changing tests or production logic. The compose-config
+checks still require the hosted Docker CLI. New targeted tests cover the timeout
+budget, response-code/body redaction, poisoned metadata refusal and actual
+fake-CLI Global API collection. No required hosted test was removed or skipped.

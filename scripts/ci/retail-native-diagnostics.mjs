@@ -75,7 +75,8 @@ if (existsSync(".local-qa/compose-workspace")) {
       );
       const publicState = publicContainerState(service, state);
       report.containers.push(publicState);
-      if (!["api", "identity-owner", "identity-provisioner"].includes(service)) continue;
+      if (!["api", "global-api", "identity-owner", "identity-provisioner"].includes(service))
+        continue;
       const file = path.resolve(`.local-qa/hosted-private-diagnostics/${service}.log`);
       const descriptor = openSync(file, "w", 0o600);
       try {

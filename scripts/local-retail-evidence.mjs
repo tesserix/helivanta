@@ -3,6 +3,7 @@ import { mkdirSync, openSync, readFileSync, realpathSync, writeFileSync } from "
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
+import { localRetailEvidenceTimeout } from "./lib/local-retail-evidence-budget.mjs";
 import { localMasterKey } from "./lib/local-master-key.mjs";
 import { nativeMFAIdentityEnvironment } from "./ci/native-mfa-identity-env.mjs";
 import { detachLocalAppContainers } from "./lib/local-namespace.mjs";
@@ -126,7 +127,7 @@ try {
       cwd: source,
       env: environment,
       stdio: ["ignore", fd, fd],
-      timeout: 960_000,
+      timeout: localRetailEvidenceTimeout(process.env.HELIVANTA_LOCAL_QA_EVIDENCE_CONFIG),
       killSignal: "SIGTERM",
     },
   );

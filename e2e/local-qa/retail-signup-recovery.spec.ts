@@ -11,7 +11,11 @@ import {
   signupRetailOutlet,
 } from "./support/retail-owner";
 
-import { nativeSignupPhase, observeNativeSignup } from "./support/native-signup-diagnostic";
+import {
+  nativeSignupCheck,
+  nativeSignupPhase,
+  observeNativeSignup,
+} from "./support/native-signup-diagnostic";
 const origin = "http://helivanta.localhost:4301";
 const observers = new WeakMap<Page, () => void>();
 
@@ -28,6 +32,7 @@ async function expectReadyOwnerContinuation(page: Page) {
     const active = await page.request.get(
       `/api/v1/auth/login/request/${encodeURIComponent(request!)}`,
     );
+    await nativeSignupCheck(active, "continuation_request");
     expect(active.status()).toBe(200);
     await expect(page.getByRole("alert")).toHaveCount(0);
   }
@@ -227,8 +232,16 @@ test("RET01-02B: a lost committed email proof recovers through ordinary native s
   await page.goto("/login");
   await page.getByLabel("Email or username", { exact: true }).fill(applicant.email);
   await page.getByLabel("Password", { exact: true }).fill(applicant.password);
+  const passwordResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/api/v1/auth/login/password",
+  );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await nativeSignupPhase(page, "ordinary_credentials_submitted");
+  const admitted = await passwordResponse;
+  await nativeSignupCheck(admitted, "login_password");
+  expect(admitted.status(), "Native password admission must complete before MFA setup").toBe(200);
   const { scope } = await finishNativeRetailOutlet(page, applicant, originalTenant);
   expect(scope.tenant).toBe(originalTenant);
   expect(scope.subject).toBe(owner);
@@ -505,8 +518,16 @@ test("RET01-02C: a lost committed password proof recovers its original workspace
   await page.goto("/login");
   await page.getByLabel("Email or username", { exact: true }).fill(applicant.email);
   await page.getByLabel("Password", { exact: true }).fill(applicant.password);
+  const passwordResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/api/v1/auth/login/password",
+  );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await nativeSignupPhase(page, "ordinary_credentials_submitted");
+  const admitted = await passwordResponse;
+  await nativeSignupCheck(admitted, "login_password");
+  expect(admitted.status(), "Native password admission must complete before MFA setup").toBe(200);
   const { scope } = await finishNativeRetailOutlet(page, applicant, originalTenant);
   expect(scope.tenant).toBe(originalTenant);
   expect(scope.subject).toBe(owner);

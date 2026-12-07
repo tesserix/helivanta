@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { test, type Page, type Response } from "@playwright/test";
 
+import { nativeSignupResponseCode } from "./native-signup-response.ts";
 import { nativeSignupCase } from "./native-signup-case.ts";
 type Phase =
   | "started"
@@ -37,6 +38,7 @@ function sourceMatches() {
     "e2e/local-qa/support/retail-owner.ts",
     "e2e/local-qa/support/native-signup-diagnostic.ts",
     "e2e/local-qa/support/native-signup-case.ts",
+    "e2e/local-qa/support/native-signup-response.ts",
     "e2e/local-qa/support/native-signup-link.ts",
     "e2e/local-qa/support/retail-provisioner.ts",
     "e2e/local-qa/support/retail-api-restart.ts",
@@ -88,6 +90,30 @@ function responseStage(response: Response) {
   )
     return "outlet_readiness";
   return null;
+}
+export async function nativeSignupCheck(
+  response: Pick<Response, "status" | "text">,
+  stage: "login_password" | "continuation_request",
+) {
+  const caseName = currentCase();
+  if (!caseName) return;
+  const status = response.status();
+  let errorCode;
+  if (status >= 400) {
+    try {
+      errorCode = nativeSignupResponseCode(await response.text());
+    } catch {
+      errorCode = "unclassified";
+    }
+  }
+  emit({
+    case: caseName,
+    kind: "response",
+    stage,
+    method: stage === "login_password" ? "POST" : "GET",
+    status,
+    ...(errorCode ? { errorCode } : {}),
+  });
 }
 export function observeNativeSignup(page: Page) {
   const caseName = currentCase();

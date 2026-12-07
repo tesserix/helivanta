@@ -220,6 +220,14 @@ export function nativeDiagnosticReportName(caseName) {
   return `bootstrap-state.${caseName}.json`;
 }
 function nativeLoginFailures(text) {
+  const stages = new Set([
+    "password",
+    "complete",
+    "challenge_security_key",
+    "register_totp",
+    "register_security_key",
+    "security_key_continuation",
+  ]);
   const operations = [
     [/identity owner (?:\/internal\/v1\/customer-signups\/)?login-targets:/, "identity_targets"],
     [/^POST \/v2\/sessions:/, "native_password_session"],
@@ -237,10 +245,11 @@ function nativeLoginFailures(text) {
     } catch {
       continue;
     }
-    if (record?.msg !== "login: zitadel unavailable" || record.stage !== "password") continue;
+    if (record?.msg !== "login: zitadel unavailable" || !stages.has(record.stage)) continue;
     const reason = typeof record.err === "string" && record.err.length <= 8192 ? record.err : "";
     const operation = operations.find(([pattern]) => pattern.test(reason))?.[1] ?? "unclassified";
-    const failures = grouped.get(operation) ?? new Set();
+    const key = `${record.stage}:${operation}`;
+    const failures = grouped.get(key)?.failures ?? new Set();
     const status = /\bstatus ([0-9]{3})\b/.exec(reason);
     let classified = false;
     if (status && statuses.has(Number(status[1]))) {
@@ -258,9 +267,10 @@ function nativeLoginFailures(text) {
         classified = true;
       }
     if (!classified) failures.add("unclassified");
-    grouped.set(operation, failures);
+    grouped.set(key, { stage: record.stage, operation, failures });
   }
-  return [...grouped].map(([operation, failures]) => ({
+  return [...grouped.values()].map(({ stage, operation, failures }) => ({
+    stage,
     operation,
     failures: [...failures].sort(),
   }));

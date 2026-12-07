@@ -63,7 +63,7 @@ else process.exit(89);
     const report = JSON.parse(raw);
     assert.deepEqual(
       report.containers.find((c) => c.service === "api").process.nativeLoginFailures,
-      [{ operation: "native_password_session", failures: ["http_503"] }],
+      [{ stage: "password", operation: "native_password_session", failures: ["http_503"] }],
     );
     assert.deepEqual(
       report.containers.find((c) => c.service === "global-api").process?.upstreamFailures,

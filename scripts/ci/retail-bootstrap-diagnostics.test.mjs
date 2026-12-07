@@ -541,11 +541,41 @@ test("native password failures publish fixed operation and cause categories with
     .join("\n");
   const result = publicProcessDiagnostics(log);
   assert.deepEqual(result.nativeLoginFailures, [
-    { operation: "native_password_session", failures: ["http_503"] },
-    { operation: "identity_targets", failures: ["http_403"] },
-    { operation: "native_session_read", failures: ["deadline"] },
-    { operation: "unclassified", failures: ["unclassified"] },
+    { stage: "password", operation: "native_password_session", failures: ["http_503"] },
+    { stage: "password", operation: "identity_targets", failures: ["http_403"] },
+    { stage: "password", operation: "native_session_read", failures: ["deadline"] },
+    { stage: "password", operation: "unclassified", failures: ["unclassified"] },
   ]);
+  assert.equal(JSON.stringify(result).includes("PRIVATE"), false);
+});
+
+test("password-endpoint diagnostics include bounded continuation stages", () => {
+  const log = [
+    "complete",
+    "challenge_security_key",
+    "register_totp",
+    "register_security_key",
+    "security_key_continuation",
+  ]
+    .map((stage) =>
+      JSON.stringify({
+        msg: "login: zitadel unavailable",
+        stage,
+        err: "GET /v2/sessions/PRIVATE-ID: status 503 PRIVATE token",
+      }),
+    )
+    .join("\n");
+  const result = publicProcessDiagnostics(log);
+  assert.deepEqual(
+    result.nativeLoginFailures,
+    [
+      "complete",
+      "challenge_security_key",
+      "register_totp",
+      "register_security_key",
+      "security_key_continuation",
+    ].map((stage) => ({ stage, operation: "native_session_read", failures: ["http_503"] })),
+  );
   assert.equal(JSON.stringify(result).includes("PRIVATE"), false);
 });
 

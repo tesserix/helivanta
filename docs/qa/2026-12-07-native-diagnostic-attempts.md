@@ -717,3 +717,32 @@ umask passed without changing tests or production logic. The compose-config
 checks still require the hosted Docker CLI. New targeted tests cover the timeout
 budget, response-code/body redaction, poisoned metadata refusal and actual
 fake-CLI Global API collection. No required hosted test was removed or skipped.
+
+## Password continuation diagnostic gap
+
+Run 47741857343 finished with the provisioner-pause and receipt-isolation cases
+complete, while the other five cases failed. The restored timeout budget allowed
+all seven cases to run. Ordinary password POSTs in email/password-proof recovery
+returned 503 with the fixed `zitadel_unavailable` code. Used-link continuation
+request reads returned 200. Sanitized browser coordinates identify the used-link
+failure at `expectReadyOwnerContinuation`'s no-alert assertion (spec line 37),
+called from lines 367/574. Signup-loss failed at the Add-details click in
+`support/retail-owner.ts:169`; reviewer setup failed at the ready heading
+assertion in `retail-reviewer.spec.ts:304`. These are failure locations, not
+established root causes; assertions remain unchanged.
+
+Source verification found a definite classifier gap: nativeLoginFailures accepted
+only stage `password`, while Password calls continueWithSession, whose session
+completion/MFA branches log `complete`, `challenge_security_key`, `register_totp`
+or `register_security_key`; the shared continuation branch can log
+`security_key_continuation`. The new regression returned no public failures for
+those valid stages before the fix. Diagnostics now accept only these six fixed
+stage names, group by stage/operation and retain fixed cause categories. Unknown
+stages and raw private error strings remain excluded. This fixes evidence loss;
+it does not establish that a particular omitted stage caused the prior 503.
+
+All 89 tests in the 17 applicable pure/fake-runtime files pass. Prettier, Node
+syntax and diff checks pass. Root `pnpm exec eslint` is unavailable (`eslint`
+command not found); no script-lint success is claimed. Real compose-config tests
+remain hosted-only. No auth behavior, MFA, permission or session policy changed.
+A fresh hosted native run is needed to obtain the retained continuation stage.

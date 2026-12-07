@@ -165,9 +165,17 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 			}
 			require.NoError(t, json.Unmarshal(call("GET", previewRoot+"/rows", "application/json", nil, 200), &rows))
 			require.Len(t, rows.Data, 2)
-			require.NotEmpty(t, rows.Data[0].Concerns)
+			var original *pharmacy.CatalogueImportPreviewRow
+			for index := range rows.Data {
+				if rows.Data[index].SourceRow == 2 {
+					original = &rows.Data[index]
+				}
+			}
+			require.NotNil(t, original)
+			require.NotEmpty(t, original.Concerns)
+
 			enforce.Store(true)
-			material, err := json.Marshal(map[string]any{"app_url": appURL, "gateway_url": server.URL, "control_url": upstream.URL, "tenant_id": testutil.TenantA, "pharmacy": pharmacyID, "outlet": outletID, "batch": batchID, "preview": previewID, "row": rows.Data[0].ID, "tokens": tokens, "ownership": ownership})
+			material, err := json.Marshal(map[string]any{"app_url": appURL, "gateway_url": server.URL, "control_url": upstream.URL, "tenant_id": testutil.TenantA, "pharmacy": pharmacyID, "outlet": outletID, "batch": batchID, "preview": previewID, "row": original.ID, "tokens": tokens, "ownership": ownership})
 			require.NoError(t, err)
 			workspaceDir, err := filepath.Abs("../../..")
 			require.NoError(t, err)

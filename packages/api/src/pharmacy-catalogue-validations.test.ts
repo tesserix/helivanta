@@ -323,3 +323,37 @@ it("retries only retained preparation intent and refuses a changed account befor
   ).rejects.toThrow();
   expect(apiFetch).not.toHaveBeenCalled();
 });
+
+it("discovers the latest immutable validation without a retained command reference", async () => {
+  const client = await import("./pharmacy-catalogue-validations");
+  const { validationId, ...previewScope } = scope;
+  const head = {
+    tenant_id: scope.tenantId,
+    outlet_id: scope.outletId,
+    batch_id: scope.batchId,
+    preview_id: scope.previewId,
+    actor_subject: scope.subject,
+    version: manifest.version,
+    validation: manifest,
+  };
+  vi.mocked(apiFetch).mockResolvedValue(head);
+  expect(await client.readPharmacyCatalogueValidationHead(previewScope)).toEqual(head);
+  expect(vi.mocked(apiFetch).mock.calls[0]![0]).toContain(
+    `/previews/${scope.previewId}/validations/latest`,
+  );
+  expect(vi.mocked(apiFetch).mock.calls[0]![0]).not.toContain(validationId);
+  expect(vi.mocked(apiFetch).mock.calls[0]![1]?.method).toBeUndefined();
+  const empty = { ...head, version: 0, validation: null };
+  vi.mocked(apiFetch).mockResolvedValue(empty);
+  expect(await client.readPharmacyCatalogueValidationHead(previewScope)).toEqual(empty);
+  for (const changed of [
+    { version: 2 },
+    { validation: null },
+    { version: 0 },
+    { tenant_id: scope.pharmacyId },
+    { actor_subject: "TEST-other" },
+  ]) {
+    vi.mocked(apiFetch).mockResolvedValue({ ...head, ...changed });
+    await expect(client.readPharmacyCatalogueValidationHead(previewScope)).rejects.toThrow();
+  }
+});

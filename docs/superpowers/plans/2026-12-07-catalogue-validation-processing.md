@@ -134,3 +134,28 @@ Licensed provider, qualified reviewer and customer automatch acceptance remain o
   commercial/unit/classification/non-drug/private paths,
   qualified decisions, batch sign-off and atomic effects/reconciliation. Preserve
   all original acceptance criteria and source/reviewer questions.
+
+## Discoverable validation for browser recovery
+
+The UI cannot derive the next validation version from a new browser's empty
+session storage. Add one owner read at `GET .../previews/:preview/validations/latest`.
+It returns verified tenant/outlet/batch/preview/actor, zero version and null
+validation when absent, or the latest immutable preparation receipt and its
+version. The original preview actor and current Catalogue Read/outlet authority
+remain required even for the empty response. Query selectors are refused.
+
+One bounded owner query orders the existing unique tenant/outlet/preview/version
+index descending. No migration, cross-owner read, cache or background scan is
+needed. The transaction verifies the parent and records an attributable head
+read against that preview before disclosing either state; unavailable audit
+refuses the response. This is a discovery snapshot, not a command admission or
+current source/progress assertion. Concurrent writes still use expected-version
+checks at commit. New preparation, chunks and this read remain compiled-unreleased.
+
+Use canonical Pharmacy JSON to generate the Go/Zod head and bind the SDK response
+to the requested preview and original actor. Native owner tests must demonstrate
+empty and two accepted versions, exact original receipts, foreign/wrong-actor/
+missing-parent refusal, query rejection, audit failure and no catalogue products.
+Then the browser can adopt a discovered receipt, retain command references before
+writes, recover uncertain results without a new identity and resume bounded work
+from the owner's separately verified current progress.

@@ -62,6 +62,7 @@ func catalogueImportRoutes(s *platform.Router, h *catalogueHandlers, files *atta
 	s.GET("/catalogue/imports/:batch/previews/:preview", PermCatalogueRead, owner.getPreview)
 	s.PUT("/catalogue/imports/:batch/previews/:preview/validations/:validation", PermCatalogueWrite, owner.putValidation)
 	s.GET("/catalogue/imports/:batch/previews/:preview/validations/:validation", PermCatalogueRead, owner.getValidation)
+	s.GET("/catalogue/imports/:batch/previews/:preview/validations/latest", PermCatalogueRead, owner.getValidationHead)
 	s.PUT("/catalogue/imports/:batch/previews/:preview/validations/:validation/chunks/:command", PermCatalogueWrite, owner.putValidationChunk)
 	s.GET("/catalogue/imports/:batch/previews/:preview/validations/:validation/chunks/:command", PermCatalogueRead, owner.getValidationChunk)
 	s.GET("/catalogue/imports/:batch/previews/:preview/validations/:validation/progress", PermCatalogueRead, owner.getValidationProgress)

@@ -1132,3 +1132,13 @@ type CatalogueImportValidation struct {
 	Input             CatalogueImportValidationInput `json:"input"`
 	CreatedAt         string                         `json:"created_at"`
 }
+
+type CatalogueImportValidationHead struct {
+	TenantID     uuid.UUID                  `json:"tenant_id" binding:"required"`
+	OutletID     uuid.UUID                  `json:"outlet_id" binding:"required"`
+	BatchID      uuid.UUID                  `json:"batch_id" binding:"required"`
+	PreviewID    uuid.UUID                  `json:"preview_id" binding:"required"`
+	ActorSubject string                     `json:"actor_subject" binding:"required,min=1,max=200"`
+	Version      int64                      `json:"version" binding:"min=0,max=9007199254740991"`
+	Validation   *CatalogueImportValidation `json:"validation" binding:"omitempty"`
+}

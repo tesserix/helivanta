@@ -1800,3 +1800,21 @@ export const pharmacyCatalogueImportValidationSchema = z
       .datetime({ offset: true, message: "Use a valid date and time with a timezone." }),
   })
   .strict();
+
+export const pharmacyCatalogueImportValidationHeadSchema = z
+  .object({
+    tenant_id: z
+      .string()
+      .guid()
+      .refine(
+        (value) => value !== "00000000-0000-0000-0000-000000000000",
+        "Choose a valid hospital reference.",
+      ),
+    outlet_id: identifier,
+    batch_id: identifier,
+    preview_id: identifier,
+    actor_subject: z.string().min(1).max(200, "Use at most 200 characters."),
+    version: z.number().int().min(0).max(9007199254740991),
+    validation: pharmacyCatalogueImportValidationSchema.nullable(),
+  })
+  .strict();

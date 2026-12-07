@@ -2,6 +2,7 @@ import { z } from "zod";
 import { accountScopedRequest, type AccountRequestScope } from "./account-scoped-request";
 import { pharmacyRoot, type PharmacyScope } from "./pharmacy";
 import {
+  pharmacyCatalogueImportValidationHeadSchema,
   pharmacyCatalogueImportValidationInputSchema,
   pharmacyCatalogueImportValidationSchema,
 } from "./pharmacy-contract";
@@ -373,4 +374,47 @@ export async function retryPharmacyCatalogueValidation(
     { preview_version: value.preview_version, expected_version: value.expected_version },
     signal,
   );
+}
+
+export type PharmacyCatalogueValidationPreviewScope = Omit<
+  PharmacyCatalogueValidationScope,
+  "validationId"
+>;
+export async function readPharmacyCatalogueValidationHead(
+  scope: PharmacyCatalogueValidationPreviewScope,
+  signal?: AbortSignal,
+) {
+  const parsed = scopeSchema.omit({ validationId: true }).parse(scope);
+  const current = {
+    ...parsed,
+    tenantId: parsed.tenantId.toLowerCase(),
+    pharmacyId: id(parsed.pharmacyId),
+    outletId: id(parsed.outletId),
+    batchId: id(parsed.batchId),
+    previewId: id(parsed.previewId),
+  };
+  const value = pharmacyCatalogueImportValidationHeadSchema.parse(
+    await accountScopedRequest(
+      current,
+      `${pharmacyRoot(current)}/catalogue/imports/${current.batchId}/previews/${current.previewId}/validations/latest`,
+      bounded(signal),
+    ),
+  );
+  if (
+    value.tenant_id.toLowerCase() !== current.tenantId ||
+    id(value.outlet_id) !== current.outletId ||
+    id(value.batch_id) !== current.batchId ||
+    id(value.preview_id) !== current.previewId ||
+    value.actor_subject !== current.subject ||
+    (value.version === 0) !== (value.validation === null)
+  )
+    return mismatch();
+  if (value.validation) {
+    const receipt = checkedManifest(
+      { ...current, validationId: id(value.validation.id) },
+      value.validation,
+    );
+    if (receipt.version !== value.version) return mismatch();
+  }
+  return value;
 }

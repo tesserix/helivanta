@@ -324,6 +324,8 @@ github.com/tesserix/onboarding-service/apps/api v0.0.0-20261206191545-5d42f58382
 github.com/tesserix/onboarding-service/apps/api v0.0.0-20261206191545-5d42f58382dc/go.mod h1:WXCF3qSZyKTGVxOkSHcn1MhBKZoh43q84gUotUAIEgc=
 github.com/tesserix/onboarding-service/apps/api v0.0.0-20261207063101-6bd80dcdfe07 h1:GWnJy9vHeCHxxnekz7olBBW40BqpQkgCV58IgvoFUxk=
 github.com/tesserix/onboarding-service/apps/api v0.0.0-20261207063101-6bd80dcdfe07/go.mod h1:WXCF3qSZyKTGVxOkSHcn1MhBKZoh43q84gUotUAIEgc=
+github.com/tesserix/onboarding-service/apps/api v0.0.0-20261207064433-e6819635b2c3 h1:B6dMEo/5gT9q7LDEVMNeBh9OQX/fIa4z86oleWaOPu4=
+github.com/tesserix/onboarding-service/apps/api v0.0.0-20261207064433-e6819635b2c3/go.mod h1:WXCF3qSZyKTGVxOkSHcn1MhBKZoh43q84gUotUAIEgc=
 github.com/tesserix/tesserix-operators v0.0.0-20261205035003-adcce9072cfd h1:f41D+15l/Qjqja3ihhptr3NvuxJRCHiVWU5QWIlenhY=
 github.com/tesserix/tesserix-operators v0.0.0-20261205035003-adcce9072cfd/go.mod h1:RBAnrbc/MwNRz7Gl2yFw1lFrN3beRj+XZwkdk2ly+tg=
 github.com/testcontainers/testcontainers-go v0.45.0 h1:ss9Stm9KDX6JLgGL4jr2fC5dwpabTbCBsRcGadBPR9k=

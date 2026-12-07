@@ -885,3 +885,26 @@ durable, and an older delivery lease can replace a more recent due time. The
 regressions require immediate reconsideration while preserving active lease
 exclusion and rejecting an old result after reassignment. No scheduling or
 identity-scope implementation is changed by those tests yet.
+
+## Proof-progress wake-up candidate — owner PR #77
+
+Hosted RED 47765197186 on 68abfbf failed all intended cases against real
+PostgreSQL: new email proof, password proof and credential configuration returned
+no immediately due signup, and a delivery leased before proof postponed that
+progress. Other API packages, fixture contracts, mail and container checks passed.
+
+Implementation e681963 brings only new durable proof/credential progress due
+immediately in the same owner write. It retains any active lease; finishing that
+lease compares its captured proof flags with current flags and preserves a newer
+wake-up. Existing lease/state fences and retry budgets remain. A regression also
+requires unchanged repeated proof to preserve backoff. These are scheduling
+changes, not authority, native policy or enrollment changes; no migration is added.
+Green run 47766186832 remains pending. PR #77 is draft on parent #71.
+
+The Helivanta consumer now pins e681963 with module-tool-generated checksums.
+All 95 pure/fake-runtime tests pass; affected E2E no-emit typecheck, scoped lint,
+formatting and seven-case discovery passed after the spent-link checkpoint change.
+Native run 47764803546 on 868ea9e5 remains active and uses the diagnostic-only
+owner pin. The next queued native run must verify the exact functional pin and
+both original/unproved-browser spent-link assertions. No signup case is promoted
+to passing from these store tests, and no production rollout is claimed.

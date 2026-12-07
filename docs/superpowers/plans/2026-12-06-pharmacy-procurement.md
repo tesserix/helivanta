@@ -58,6 +58,13 @@ return documents as those vertical integrations are built. Named vendor contract
 and credentials remain required for real-provider acceptance, not for continuing
 synthetic development. Matrix cases retain their full owner and recovery criteria.
 
+The [supplier transmission design](../specs/2026-12-06-supplier-transmission.md)
+records the next owner bridge and its recovery/authority boundaries. Its current
+draft shares canonical reference wire models between the simulator and Go sender
+and tests actual cross-language JSON/CSV recovery. Persistent commands,
+authorization, worker continuation and the UI remain required before that
+vertical integration can merge or be described as usable procurement.
+
 For Go/React/SQL changes load matching stack skills, risk-based-testing and the
 affected backend/frontend standards. Read current release capability/runbook
 before changing classification or testing enabled business surfaces. Regenerate

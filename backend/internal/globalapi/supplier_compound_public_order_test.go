@@ -84,6 +84,7 @@ func (f supplierCompoundFixture) assertPublicSupplierOrder(t *testing.T, admin, 
 	require.Equal(t, orderID, incoming.ID)
 	require.Equal(t, input.TermsSha256, incoming.Input.TermsSha256)
 	require.Equal(t, seller.TenantID, incoming.OwnerTenantID)
+	recoverPreparation := f.assertPublicReferencePreparation(t, admin, operator, incoming)
 	commandPath := sourcePath + "/commands/" + uuid.Must(uuid.NewV7()).String()
 	accept := supplierorder.SupplierOrderDecisionInput{ExpectedVersion: incoming.Version, Decision: "approve", Reason: "TEST source Staff confirms actual current catalogue"}
 	denied := f.sourceStaffRequest(t, operator.principal, "PUT", commandPath, accept)
@@ -96,6 +97,7 @@ func (f supplierCompoundFixture) assertPublicSupplierOrder(t *testing.T, admin, 
 	require.Equal(t, "accepted", receipt.Order.Status)
 	require.Equal(t, operator.principal.Subject, receipt.ActorSubject)
 	require.Equal(t, operator.input.Identity.StaffID, receipt.ActorStaffID)
+	recoverPreparation()
 	for _, method := range []string{"PUT", "GET"} {
 		var replayInput any
 		if method == "PUT" {
@@ -116,7 +118,7 @@ func (f supplierCompoundFixture) assertPublicSupplierOrder(t *testing.T, admin, 
 	return receipt.Order
 }
 
-func (f supplierCompoundFixture) approveSourceOperatingDuty(t *testing.T, admin, operator operatingDutyFixture, template, reason string) {
+func (f supplierCompoundFixture) approveSourceOperatingDuty(t *testing.T, admin, operator operatingDutyFixture, template, reason string) string {
 	t.Helper()
 	input := operator.input
 	input.TemplateKey, input.Reason = template, reason
@@ -128,4 +130,5 @@ func (f supplierCompoundFixture) approveSourceOperatingDuty(t *testing.T, admin,
 		require.NoError(t, json.Unmarshal([]byte(admin.call("GET", path, "owner", nil, 200)), &duty))
 		return duty.Status == "active"
 	}, 20*time.Second, 100*time.Millisecond)
+	return path
 }

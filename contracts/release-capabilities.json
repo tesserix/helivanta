@@ -6968,6 +6968,46 @@
       "method": "GET",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/latest",
       "capability": "pharmacy_catalogue_identity"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections",
+      "capability": "supplier_collaboration"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection",
+      "capability": "supplier_collaboration"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection",
+      "capability": "supplier_collaboration"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection/revisions/:revision",
+      "capability": "supplier_collaboration"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-configurations",
+      "capability": "supplier_collaboration"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-workplace",
+      "capability": "supplier_collaboration"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmissions/:transmission",
+      "capability": "supplier_collaboration"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmissions/:transmission",
+      "capability": "supplier_collaboration"
     }
   ],
   "pages": [
@@ -7326,6 +7366,10 @@
     {
       "path": "/pharmacy/catalogue-proposals",
       "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "path": "/suppliers/stock-owners/:product/organizations/:organization/locations/:location/supplier-connections",
+      "capability": "supplier_collaboration"
     }
   ],
   "panels": [
@@ -7568,6 +7612,34 @@
     {
       "key": "pharmacy.catalogue_identity_validation",
       "capability": "pharmacy_catalogue_identity"
+    },
+    {
+      "key": "supplier.reference_configuration",
+      "capability": "supplier_collaboration"
+    },
+    {
+      "key": "staff.operating.supply.supplier_reference_reader.v1",
+      "capability": "supplier_collaboration"
+    },
+    {
+      "key": "staff.operating.supply.supplier_reference_sender.v1",
+      "capability": "supplier_collaboration"
+    },
+    {
+      "key": "staff.operating.supply.supplier_reference_configurator.v1",
+      "capability": "supplier_collaboration"
+    },
+    {
+      "key": "staff.operating.pharmacy.supplier_reference_reader.v1",
+      "capability": "supplier_collaboration"
+    },
+    {
+      "key": "staff.operating.pharmacy.supplier_reference_sender.v1",
+      "capability": "supplier_collaboration"
+    },
+    {
+      "key": "staff.operating.pharmacy.supplier_reference_configurator.v1",
+      "capability": "supplier_collaboration"
     }
   ],
   "models": {

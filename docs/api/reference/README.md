@@ -1310,8 +1310,16 @@ Source: [backend/internal/modules/supply/module.go](../../../backend/internal/mo
 | GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/shipments/:shipment/receiving/responses` | `public` | true | false |
 | GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/shipments/:shipment/receiving` | `public` | false | false |
 | GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/shipments` | `public` | true | false |
+| GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmissions/:transmission` | `public` | false | false |
+| PUT | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmissions/:transmission` | `public` | false | false |
 | GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order` | `public` | false | false |
 | GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders` | `public` | true | false |
+| GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-configurations` | `public` | true | false |
+| GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection/revisions/:revision` | `public` | false | false |
+| GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection` | `public` | false | false |
+| PUT | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections/:connection` | `public` | false | false |
+| GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections` | `public` | true | false |
+| GET | `/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-workplace` | `public` | false | false |
 | GET | `/v1/supply/supplier-orders/:order/commands/:command` | `public` | false | false |
 | PUT | `/v1/supply/supplier-orders/:order/commands/:command` | `public` | false | false |
 | PUT | `/v1/supply/supplier-orders/:order/shipments/:shipment/receiving/responses/:response` | `public` | false | false |
@@ -1375,6 +1383,9 @@ Migration table declarations:
 - `0016_supply_supplier_fulfilment`: `supply_supplier_allocations`, `supply_supplier_holds`, `supply_supplier_commands`, `supply_supplier_allocation_history`, `supply_stock_fulfilment_balances`, `supply_stock_dispatches`, `supply_supplier_shipments`, `supply_supplier_dispatched_shipments`, `supply_supplier_receiving_updates`, `supply_supplier_discrepancy_responses`.
 - `0017_supply_supplier_response_exchange`: `supply_supplier_received_responses`.
 - `0020_supply_partner_shipment_order_index`: concurrent index `supply_partner_shipment_order_page` on `supply_purchase_orders (tenant_id, relationship_id, created_at DESC, id DESC)`.
+- `0022_supply_reference_transmissions`: `supply_supplier_reference_transmissions`.
+- `0023_supply_reference_acknowledgements`: `supply_supplier_reference_acknowledgements`.
+- `0024_supply_reference_connections`: `supply_supplier_reference_connections`.
 
 ## lab
 

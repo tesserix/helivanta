@@ -1,5 +1,21 @@
 # Schema sources, ownership and data dictionary
 
+The candidate synthetic supplier transport wire models are owned by
+[`contracts/supplier-exchange.json`](../../contracts/supplier-exchange.json).
+Run `node scripts/generate-supplier-exchange.mjs` (or `--check`) for the Supply
+Go and shared Zod outputs plus the reference-transmission SQL shape and acknowledgement-conservation bounds. The reference simulator reads the same profile,
+field sets and bounds. The sender is under development; these types do not
+authorize disclosure or implement a real vendor protocol. The registered, unreleased
+[safe connection-choice GET](supplier-exchange.md) uses the canonical
+`SupplierReferenceConnectionChoice` projection and current exact-source duty admission.
+See the [transmission design](../superpowers/specs/2026-12-06-supplier-transmission.md).
+Private reference-connection revisions are owned by Supply's
+[`supplier_reference_connections.sql`](../../backend/internal/modules/supply/supplier_reference_connections.sql).
+The internal persistence record is not a wire model; endpoint and tenant-bound
+test credential references must stay private. The choice projection excludes those fields; the canonical private configuration input/response is separately guarded by
+current read/configure duties. Transmission command APIs remain unimplemented.
+
+
 The unreleased IAM manual-person identity contracts are owned by
 [`contracts/manual-person-identity.json`](../../contracts/manual-person-identity.json).
 Generate with `node scripts/generate-manual-person-identity.mjs`; append `--check`

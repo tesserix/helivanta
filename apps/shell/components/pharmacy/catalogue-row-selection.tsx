@@ -140,7 +140,7 @@ function RowSelection({
   );
   const latest = command.receipt ?? head.data?.selection;
   return (
-    <Panel className="space-y-4">
+    <Panel className="min-w-0 space-y-4 wrap-anywhere">
       <h5 className="font-semibold">Source proposal for row {sourceRow}</h5>
       <p>
         This records a proposal only. It does not approve a medicine or change stock. Original row

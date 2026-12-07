@@ -2,7 +2,7 @@
 
 import "@/lib/csp-zod";
 import { cataloguePreviewQuery } from "./catalogue-preview-query";
-import { Fragment, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   capabilityForPanel,
@@ -166,6 +166,8 @@ function SavedPreview({
 }
 function PreviewRows({ scope, source, preview }: Props & { preview: PharmacyCataloguePreview }) {
   const [selectedRow, setSelectedRow] = useState<string | null>(null);
+  const proposalTrigger = useRef<HTMLButtonElement | null>(null);
+  const focusProposal = useCallback((node: HTMLElement | null) => node?.focus(), []);
   const confirmLeave = useConfirmLeave();
   const release = useReleaseCapabilities();
   const proposals =
@@ -205,6 +207,7 @@ function PreviewRows({ scope, source, preview }: Props & { preview: PharmacyCata
       />
     );
   if (rows.items.length === 0) return <p>This preview contains no staged source rows.</p>;
+  const proposalRow = proposals ? rows.items.find((row) => row.id === selectedRow) : undefined;
   return (
     <div className="space-y-3">
       <div className="overflow-x-auto">
@@ -233,91 +236,107 @@ function PreviewRows({ scope, source, preview }: Props & { preview: PharmacyCata
           </thead>
           <tbody>
             {rows.items.map((row) => (
-              <Fragment key={row.id}>
-                <tr className="border-b align-top">
-                  <th scope="row" className="p-3 font-normal">
-                    {row.source_row}
-                  </th>
-                  <td className="wrap-anywhere p-3">
-                    {row.local_code || "No local code candidate"}
-                  </td>
-                  <td className="min-w-48 p-3">
-                    <dl className="space-y-2">
-                      {row.fields.map((cell) => (
-                        <div key={cell.field}>
-                          <dt className="font-medium">
-                            {headers.get(cell.field)}{" "}
-                            <span className="font-normal text-muted-foreground">
-                              ({cell.kind.replaceAll("_", " ")})
-                            </span>
-                          </dt>
-                          <dd className="whitespace-pre-wrap wrap-anywhere">
-                            {cell.text === "" ? "(empty value)" : cell.text}
-                          </dd>
-                        </div>
+              <tr key={row.id} className="border-b align-top">
+                <th scope="row" className="p-3 font-normal">
+                  {row.source_row}
+                </th>
+                <td className="wrap-anywhere p-3">{row.local_code || "No local code candidate"}</td>
+                <td className="min-w-48 p-3">
+                  <dl className="space-y-2">
+                    {row.fields.map((cell) => (
+                      <div key={cell.field}>
+                        <dt className="font-medium">
+                          {headers.get(cell.field)}{" "}
+                          <span className="font-normal text-muted-foreground">
+                            ({cell.kind.replaceAll("_", " ")})
+                          </span>
+                        </dt>
+                        <dd className="whitespace-pre-wrap wrap-anywhere">
+                          {cell.text === "" ? "(empty value)" : cell.text}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </td>
+                <td className="min-w-48 p-3">
+                  {row.source_issues.length === 0 && row.concerns.length === 0 ? (
+                    "No recorded parser or mapping issues"
+                  ) : (
+                    <ul className="space-y-1">
+                      {row.source_issues.map((issue, index) => (
+                        <li key={`source-${index}`}>
+                          Source: {issue.code.replaceAll("_", " ")} (column {issue.column})
+                        </li>
                       ))}
-                    </dl>
-                  </td>
-                  <td className="min-w-48 p-3">
-                    {row.source_issues.length === 0 && row.concerns.length === 0 ? (
-                      "No recorded parser or mapping issues"
-                    ) : (
-                      <ul className="space-y-1">
-                        {row.source_issues.map((issue, index) => (
-                          <li key={`source-${index}`}>
-                            Source: {issue.code.replaceAll("_", " ")} (column {issue.column})
-                          </li>
-                        ))}
-                        {row.concerns.map((concern, index) => (
-                          <li key={`mapping-${index}`}>
-                            Mapping: {concern.code.replaceAll("_", " ")}
-                            {concern.field
-                              ? ` (${headers.get(concern.field) ?? concern.field.replaceAll("_", " ")})`
-                              : ""}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </td>
-                  {proposals && (
-                    <td className="p-3">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        aria-expanded={selectedRow === row.id}
-                        onClick={() =>
-                          confirmLeave(() => setSelectedRow(selectedRow === row.id ? null : row.id))
-                        }
-                      >
-                        {selectedRow === row.id
-                          ? `Close source proposal for row ${row.source_row}`
-                          : `Review source proposal for row ${row.source_row}`}
-                      </Button>
-                    </td>
+                      {row.concerns.map((concern, index) => (
+                        <li key={`mapping-${index}`}>
+                          Mapping: {concern.code.replaceAll("_", " ")}
+                          {concern.field
+                            ? ` (${headers.get(concern.field) ?? concern.field.replaceAll("_", " ")})`
+                            : ""}
+                        </li>
+                      ))}
+                    </ul>
                   )}
-                </tr>
-                {proposals && selectedRow === row.id && (
-                  <tr>
-                    <td colSpan={5} className="p-3">
-                      <CatalogueRowSelection
-                        scope={{
-                          ...scope,
-                          batchId: source.id,
-                          previewId: preview.id,
-                          rowId: row.id,
-                        }}
-                        preview={preview}
-                        currentSourceVersion={source.source_version}
-                        sourceRow={row.source_row}
-                      />
-                    </td>
-                  </tr>
+                </td>
+                {proposals && (
+                  <td className="p-3">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      aria-expanded={selectedRow === row.id}
+                      onClick={(event) => {
+                        const trigger = event.currentTarget;
+                        confirmLeave(() => {
+                          proposalTrigger.current = trigger;
+                          setSelectedRow(selectedRow === row.id ? null : row.id);
+                        });
+                      }}
+                    >
+                      {selectedRow === row.id
+                        ? `Close source proposal for row ${row.source_row}`
+                        : `Review source proposal for row ${row.source_row}`}
+                    </Button>
+                  </td>
                 )}
-              </Fragment>
+              </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {proposalRow && (
+        <section
+          key={proposalRow.id}
+          ref={focusProposal}
+          tabIndex={-1}
+          aria-label={`Source proposal for row ${proposalRow.source_row}`}
+          className="min-w-0 space-y-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <CatalogueRowSelection
+            scope={{
+              ...scope,
+              batchId: source.id,
+              previewId: preview.id,
+              rowId: proposalRow.id,
+            }}
+            preview={preview}
+            currentSourceVersion={source.source_version}
+            sourceRow={proposalRow.source_row}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              confirmLeave(() => {
+                setSelectedRow(null);
+                proposalTrigger.current?.focus();
+              })
+            }
+          >
+            Close source proposal
+          </Button>
+        </section>
+      )}
       <LoadMore
         hasMore={rows.hasMore}
         isLoading={busy}

@@ -56,6 +56,7 @@ const row = {
 };
 afterEach(() => {
   vi.resetAllMocks();
+  vi.unstubAllGlobals();
   cancelTenantTransition();
 });
 it("records exact preview intent through the account-bound Global API and recovers its original receipt", async () => {
@@ -188,4 +189,128 @@ it("rejects unpublished mapping targets before sending the staging command", asy
     recordPharmacyCataloguePreview(scope, batch, preview, { ...input, columns }),
   ).rejects.toThrow("Choose a supported catalogue import field before staging.");
   expect(apiFetch).not.toHaveBeenCalled();
+});
+
+it("retains a private-content-free exact preview reference and recovers only that original command", async () => {
+  const { webcrypto } = await import("node:crypto");
+  vi.stubGlobal("crypto", webcrypto);
+  const client = await import("./pharmacy-catalogue-previews");
+  const source = {
+    id: batch,
+    file_id: receipt.file_id,
+    sha256: receipt.source_sha256,
+    source_version: receipt.source_version,
+  };
+  const reference = await client.createPharmacyCataloguePreviewRecovery(source, preview, input);
+  expect(reference).toEqual({
+    version: 1,
+    batch_id: batch,
+    preview_id: preview,
+    source_version: 4,
+    expected_preview_version: 0,
+    intent_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
+  });
+  expect(JSON.stringify(reference)).not.toContain(input.columns[0]!.header);
+  expect(JSON.stringify(reference)).not.toContain(source.sha256);
+  vi.mocked(apiFetch).mockResolvedValue(receipt);
+  expect(await client.recoverPharmacyCataloguePreview(scope, reference)).toEqual(receipt);
+  expect(vi.mocked(apiFetch).mock.calls[0]![1]?.method).toBeUndefined();
+});
+async function previewRecovery() {
+  const { webcrypto } = await import("node:crypto");
+  vi.stubGlobal("crypto", webcrypto);
+  const client = await import("./pharmacy-catalogue-previews");
+  const source = {
+    id: batch,
+    file_id: receipt.file_id,
+    sha256: receipt.source_sha256,
+    source_version: receipt.source_version,
+  };
+  return {
+    client,
+    source,
+    reference: await client.createPharmacyCataloguePreviewRecovery(source, preview, input),
+  };
+}
+it.each([
+  { actor_subject: "TEST-other" },
+  { file_id: preview },
+  { source_sha256: "c".repeat(64) },
+  { source_version: 5 },
+  { preview_version: 2 },
+  { sheet_name: "Other worksheet" },
+  { columns: [{ header: "Different source column", field: "local_code" }] },
+])("does not adopt an unrelated preview as the retained command: %j", async (change) => {
+  const { client, reference } = await previewRecovery();
+  vi.mocked(apiFetch).mockResolvedValue({ ...receipt, ...change });
+  await expect(client.recoverPharmacyCataloguePreview(scope, reference)).rejects.toThrow(
+    /could not be verified/,
+  );
+});
+it("verifies an exact reconstructed mapping before replay without sending a request", async () => {
+  const { client, reference, source } = await previewRecovery();
+  expect(
+    await client.verifyPharmacyCataloguePreviewRecoveryInput(reference, source, input),
+  ).toEqual(input);
+  await expect(
+    client.verifyPharmacyCataloguePreviewRecoveryInput(reference, source, {
+      ...input,
+      columns: [{ header: "Code", field: "brand_name" }],
+    }),
+  ).rejects.toThrow(/could not be verified/);
+  await expect(
+    client.verifyPharmacyCataloguePreviewRecoveryInput(
+      reference,
+      { ...source, sha256: "f".repeat(64) },
+      input,
+    ),
+  ).rejects.toThrow(/could not be verified/);
+  expect(apiFetch).not.toHaveBeenCalled();
+});
+it("does not leak a private crypto failure or start an API request", async () => {
+  const { client, source } = await previewRecovery();
+  vi.stubGlobal("crypto", {
+    subtle: {
+      digest: vi.fn(async () => {
+        throw new Error("PRIVATE crypto cause");
+      }),
+    },
+  });
+  await expect(
+    client.createPharmacyCataloguePreviewRecovery(source, preview, input),
+  ).rejects.toThrow("The original catalogue preview could not be checked. Try again.");
+  expect(apiFetch).not.toHaveBeenCalled();
+});
+it("aborts preview recovery if account switching occurs during post-response fingerprint verification", async () => {
+  const { client, reference } = await previewRecovery();
+  let finish!: (value: ArrayBuffer) => void;
+  let hashing!: () => void;
+  const started = new Promise<void>((done) => {
+    hashing = done;
+  });
+  vi.stubGlobal("crypto", {
+    subtle: {
+      digest: vi.fn(() => {
+        hashing();
+        return new Promise<ArrayBuffer>((done) => {
+          finish = done;
+        });
+      }),
+    },
+  });
+  vi.mocked(apiFetch).mockResolvedValue(receipt);
+  const pending = client.recoverPharmacyCataloguePreview(scope, reference);
+  await started;
+  beginTenantTransition();
+  cancelTenantTransition();
+  finish(new Uint8Array(32).buffer);
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+});
+it("preserves an absent or unavailable original preview as unresolved", async () => {
+  const { client, reference } = await previewRecovery();
+  for (const status of [404, 503]) {
+    const failure = new ApiError("test_unavailable", "TEST unavailable", status);
+    vi.mocked(apiFetch).mockRejectedValueOnce(failure);
+    await expect(client.recoverPharmacyCataloguePreview(scope, reference)).rejects.toBe(failure);
+  }
 });

@@ -3,11 +3,13 @@ import { accountScopedRequest, type AccountRequestScope } from "./account-scoped
 import { pharmacyRoot, type PharmacyScope } from "./pharmacy";
 import {
   pharmacyCatalogueImportLatestPreviewSchema,
+  pharmacyCatalogueImportBatchSourceSchema,
   pharmacyCatalogueImportPreviewInputSchema,
   pharmacyCatalogueImportPreviewSchema,
   pharmacyCatalogueImportPreviewRowSchema,
 } from "./pharmacy-contract";
 import type { Page } from "./paged";
+import { onTenantTransition, tenantTransitionPending } from "./tenant-transition";
 import { pharmacyCatalogueImportFieldSchema } from "./pharmacy-catalogue-import-fields-contract";
 
 export type PharmacyCataloguePreviewScope = PharmacyScope & AccountRequestScope;
@@ -138,4 +140,156 @@ export async function readPharmacyCatalogueLatestPreview(
   if (id(head.batch_id) !== batchId || id(head.outlet_id) !== id(scope.outletId)) return mismatch();
   if (head.preview) checked(scope, batchId, head.preview.id, head.preview);
   return head;
+}
+
+const previewSourceSchema = pharmacyCatalogueImportBatchSourceSchema.pick({
+  id: true,
+  file_id: true,
+  sha256: true,
+  source_version: true,
+});
+export type PharmacyCataloguePreviewSource = z.infer<typeof previewSourceSchema>;
+export const pharmacyCataloguePreviewRecoverySchema = z
+  .object({
+    version: z.literal(1),
+    batch_id: identifier,
+    preview_id: identifier,
+    source_version: pharmacyCatalogueImportPreviewInputSchema.shape.source_version,
+    expected_preview_version:
+      pharmacyCatalogueImportPreviewInputSchema.shape.expected_preview_version,
+    intent_hash: z.string().regex(/^[a-f0-9]{64}$/),
+  })
+  .strict();
+export type PharmacyCataloguePreviewRecovery = z.infer<
+  typeof pharmacyCataloguePreviewRecoverySchema
+>;
+function normalizedPreviewSource(source: PharmacyCataloguePreviewSource) {
+  return previewSourceSchema.parse({
+    id: id(source.id),
+    file_id: id(source.file_id),
+    sha256: source.sha256,
+    source_version: source.source_version,
+  });
+}
+async function previewIntentHash(
+  source: PharmacyCataloguePreviewSource,
+  input: PharmacyCataloguePreviewInput,
+  signal?: AbortSignal,
+) {
+  signal?.throwIfAborted();
+  const original = normalizedPreviewSource(source);
+  const parsed = pharmacyCatalogueImportPreviewInputSchema.parse(input);
+  const bytes = new TextEncoder().encode(
+    JSON.stringify({
+      version: 1,
+      batch_id: original.id,
+      file_id: original.file_id,
+      source_sha256: original.sha256,
+      input: {
+        source_version: parsed.source_version,
+        expected_preview_version: parsed.expected_preview_version,
+        sheet_name: parsed.sheet_name,
+        columns: parsed.columns.map((binding) => ({
+          header: binding.header,
+          field: binding.field,
+        })),
+      },
+    }),
+  );
+  let digest: ArrayBuffer;
+  try {
+    digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  } catch {
+    signal?.throwIfAborted();
+    throw new Error("The original catalogue preview could not be checked. Try again.");
+  }
+  signal?.throwIfAborted();
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+export async function createPharmacyCataloguePreviewRecovery(
+  source: PharmacyCataloguePreviewSource,
+  preview: string,
+  input: PharmacyCataloguePreviewInput,
+  signal?: AbortSignal,
+): Promise<PharmacyCataloguePreviewRecovery> {
+  const original = normalizedPreviewSource(source);
+  const body = pharmacyCatalogueImportPreviewInputSchema.parse(input);
+  const previewId = id(preview);
+  if (body.source_version !== original.source_version) return mismatch();
+  return {
+    version: 1,
+    batch_id: original.id,
+    preview_id: previewId,
+    source_version: body.source_version,
+    expected_preview_version: body.expected_preview_version,
+    intent_hash: await previewIntentHash(original, body, signal),
+  };
+}
+export async function verifyPharmacyCataloguePreviewRecoveryInput(
+  reference: unknown,
+  source: PharmacyCataloguePreviewSource,
+  input: PharmacyCataloguePreviewInput,
+  signal?: AbortSignal,
+): Promise<PharmacyCataloguePreviewInput> {
+  const retained = pharmacyCataloguePreviewRecoverySchema.parse(reference);
+  const original = normalizedPreviewSource(source);
+  const body = pharmacyCatalogueImportPreviewInputSchema.parse(input);
+  if (
+    original.id !== id(retained.batch_id) ||
+    original.source_version !== retained.source_version ||
+    body.source_version !== retained.source_version ||
+    body.expected_preview_version !== retained.expected_preview_version ||
+    (await previewIntentHash(original, body, signal)) !== retained.intent_hash
+  )
+    return mismatch();
+  return body;
+}
+export async function recoverPharmacyCataloguePreview(
+  scope: PharmacyCataloguePreviewScope,
+  reference: unknown,
+  signal?: AbortSignal,
+): Promise<PharmacyCataloguePreview> {
+  const retained = pharmacyCataloguePreviewRecoverySchema.parse(reference);
+  const transition = new AbortController();
+  const combined = AbortSignal.any([
+    transition.signal,
+    AbortSignal.timeout(30000),
+    ...(signal ? [signal] : []),
+  ]);
+  const unsubscribe = onTenantTransition(() => {
+    if (tenantTransitionPending()) transition.abort();
+  });
+  try {
+    const receipt = await readPharmacyCataloguePreview(
+      scope,
+      retained.batch_id,
+      retained.preview_id,
+      combined,
+    );
+    if (
+      receipt.actor_subject !== scope.subject ||
+      receipt.preview_version !== retained.expected_preview_version + 1
+    )
+      return mismatch();
+    await verifyPharmacyCataloguePreviewRecoveryInput(
+      retained,
+      {
+        id: receipt.batch_id,
+        file_id: receipt.file_id,
+        sha256: receipt.source_sha256,
+        source_version: receipt.source_version,
+      },
+      {
+        source_version: receipt.source_version,
+        expected_preview_version: receipt.preview_version - 1,
+        sheet_name: receipt.sheet_name,
+        columns: receipt.columns,
+      },
+      combined,
+    );
+    combined.throwIfAborted();
+    return receipt;
+  } finally {
+    unsubscribe();
+  }
 }

@@ -576,3 +576,23 @@ application, database, browser or container runtime. Hosted post-refactor parser
 acceptance remains pending. This is shared vocabulary for the unfinished mapping
 and staging workflow, not completed medicine review, reusable profiles or row
 commits. Native run47735155638 has completed startup and is in reviewer journeys.
+
+## Exact preview-command recovery SDK
+
+Post-refactor parser run47737350036 on167b8a7b passed. Added an opaque preview
+recovery reference containing only original batch/preview IDs, versions and a
+SHA-256 digest of the exact source identity and ordered command. It stores no
+worksheet, header, mapping targets, filename or raw source fingerprint. Recovery
+GETs the original ID, verifies actor/source/version/command lineage and does not
+write or replace an unresolved command with the latest preview. Absent/unavailable
+originals remain unresolved. Exact reconstructed inputs can be checked before an
+explicit replay; changed bindings or source identity refuse without network I/O.
+Account transitions cancel even post-response digest verification. Private crypto
+failure details are replaced with safe correction prose.
+
+The focused SDK suites pass120 tests, including40 preview-client cases. API
+no-emit typecheck/generator parity, scoped ESLint, Prettier and diff checks pass.
+This extends the previously reproduced recovery behavior; no local application,
+build, Go compilation/test, database, browser or container runtime ran. Hosted
+validation for this commit is pending. The mapping/staging UI remains unfinished;
+this SDK does not establish medicine approval, review, stock or live acceptance.

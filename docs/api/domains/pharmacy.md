@@ -2906,7 +2906,7 @@ server-owned progress. Account transitions and unmount abort current operations.
 The panel does not activate professional review, reusable mappings or row commits.
 Production/browser acceptance and capability activation remain unexecuted.
 
-### Latest retained preview recovery — candidate
+### Latest retained preview recovery — released preparation
 
 `GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/latest`
 uses current catalogue-read authority and baseline recovery classification. It
@@ -2922,7 +2922,7 @@ still returns409 through the existing atomic owner checks. No migration or
 feature activation is introduced. Hosted owner and Global API acceptance passed in run47734287064 on550d3c2c.
 Actual-browser acceptance remains unexecuted.
 
-### Retained-preview workspace reader — unreleased candidate
+### Retained-preview workspace reader — released preparation
 
 Source inspection now includes the scope-bound latest-preview metadata reader.
 A verified null head is distinct from unavailable data. Opening retained rows is
@@ -2956,9 +2956,9 @@ the wire model or reinterpret historical receipts, and it does not validate raw
 mapped monetary, tax, schedule or medicine values. Qualified review and eventual
 owner writes remain separate, unfinished acceptance.
 
-### Explicit mapping and preview staging — unreleased candidate
+### Explicit mapping and preview staging — released preparation
 
-The inspected-source workspace has a separately classified `unreleased` mapping
+The inspected-source workspace has a separately classified `pharmacy_catalogue_proposals` mapping
 panel. It requires the existing parent writable state and current matching-account
 catalogue read/write permission. Every exact original header needs an explicit
 canonical target or Ignore column. Local code is mandatory, and each header and
@@ -2986,7 +2986,7 @@ a stock movement or authorization to commit rows. Reusable profiles, matching,
 qualified review/signoff, row commits/reconciliation and actual browser acceptance
 remain unfinished. No feature is activated.
 
-### Correct an explicitly refused preview — unreleased candidate
+### Correct an explicitly refused preview — released preparation
 
 Only a409 `catalogue_import_conflict` returned by the original preview PUT marks
 that exact retained command refused. Prior-receipt lookup precedes monotonic
@@ -3008,7 +3008,7 @@ is UI recovery state, not authorization or a medicine/stock decision. Unknown
 responses, unrecognized conflicts and unavailable originals retain their original
 reference and have no refusal-reset action. Actual browser acceptance is pending.
 
-### Reusable column-mapping library — unreleased owner candidate
+### Reusable column-mapping library — released preparation
 
 The #619 owner candidate retains an immutable outlet-owned mapping-profile revision,
 with generated profile/command UUIDv7 identities, expected version, administrative
@@ -3046,7 +3046,7 @@ profile/revision IDs, expected version and a SHA-256 intent digest. Exact GET
 recovery verifies the original actor, version and canonical ordered input;
 explicit replay must reconstruct the same input. Unknown/unavailable originals
 produce no replacement command. Account transitions also abort digest verification.
-The source mapper's separately classified `unreleased` library panel can save a
+The source mapper's separately classified `pharmacy_catalogue_proposals` library panel can save a
 new named active profile from deliberately chosen bindings and the source's
 explicit CSV/XLSX content type. Every source header must first have a target or
 explicit ignore. It lists bounded current revisions, exposes exact retained
@@ -3060,7 +3060,7 @@ current account/outlet read authority, including original names/reasons after
 rename or retirement. Failures hide cached revisions; paging and refresh are
 explicit. Opening history focuses its heading, and closing returns focus to the
 profile's history control. Same-outlet selection and preview provenance are
-described below. The separately classified `unreleased` revision editor is offered
+described below. The separately classified `pharmacy_catalogue_proposals` revision editor is offered
 for the current target outlet only, after a fresh current-head read. It edits the
 name, state, CSV/XLSX format and bounded ordered header/target bindings with a
 new reason; retirement and reactivation append history. Each revision uses the
@@ -3082,7 +3082,7 @@ command. All five routes follow `pharmacy_catalogue_proposals` availability.
 The dedicated page is deployed and enabled; complete native profile-editor/reuse
 acceptance remains pending. This does not activate general Catalogue availability.
 
-### Saved-profile provenance on a preview — unreleased owner candidate
+### Saved-profile provenance on a preview — released preparation
 
 Preview input and receipts can optionally retain `mapping_profile` with exactly
 `outlet_id`, `profile_id`, `revision_id` and positive bounded `version`. The first
@@ -3134,6 +3134,36 @@ while target-authorized recovery still returns the immutable accepted receipt
 without refreshing origin labels or bindings. Hosted cross-outlet owner/SDK validation passed in run 47759688789 on
 77328590; browser acceptance remains pending. These references do
 not authorize medicine matching, qualified review, sign-off or row effects.
+
+## Durable validation preparation — compiled-unreleased candidate
+
+Migration0088, `pharmacy_catalogue_import_validations`, prepares an immutable
+validation identity for one exact retained preview. It is a development candidate;
+the migration has not been applied in production. Both routes remain classified
+`unreleased`, independently of the enabled Catalogue proposals workspace:
+
+- `PUT .../catalogue/imports/:batch/previews/:preview/validations/:validation`
+  requires Catalogue Editor and the original preview actor with a current exact
+  outlet grant. Input is exactly `preview_version` and `expected_version` within
+  safe-integer bounds. The server binds preview/upload fingerprints and total rows.
+- `GET` on the same path requires current read/outlet scope and original actor.
+  The response is an immutable original receipt; it is not current progress.
+
+Only the exact UUIDv7 command and canonical body recover the original receipt.
+Changed content/parent conflicts409. New commands require current source/mapping,
+latest preview and expected validation version; concurrent commands have one
+winner. Original recovery precedes source/latest-state checks after current
+scope/actor admission. Invalid/null/duplicate/unknown fields refuse400; unavailable
+audit/storage refuses503 without disclosure. Reads and inserts retain audit
+consequences, and forced RLS/append-only SQL preserve history.
+
+The canonical `CatalogueImportValidation` receipt says `prepared` and has zero
+initial processed/matched/review/rejected counts. The database binds its actual
+parent row count/fingerprints and canonical request hash. Creating a manifest
+schedules no job, makes no match/review/sign-off and writes no product or stock.
+All-row progress, resumable chunks, matching, qualified review and consequential
+commit/reconciliation remain unfinished; see the
+[complete validation design](../../superpowers/specs/2026-12-07-catalogue-validation.md).
 
 ## Catalogue proposals availability
 

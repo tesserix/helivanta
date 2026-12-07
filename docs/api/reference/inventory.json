@@ -8493,7 +8493,7 @@
         },
         {
           "id": "0088_pharmacy_catalogue_import_validations",
-          "sql_sha256": "edcda80076641919bf094dd3e71482aca5c6058487c544b050e1921ea1207ce2",
+          "sql_sha256": "e3b23ab7e41a25b197505aa98ea176558e6998a4d14d2854db159ed7749de9e3",
           "creates_tables": [
             "pharmacy_catalogue_import_validations"
           ]

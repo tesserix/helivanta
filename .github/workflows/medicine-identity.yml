@@ -11,6 +11,7 @@ on:
             template-owner,
             template-contract,
             catalogue-import-input,
+            contract-docs,
             catalogue-import-validation-input,
             catalogue-import-validation-owner,
             catalogue-import-owner,
@@ -312,7 +313,7 @@ jobs:
       - name: Source reference wire models
         run: go test -race -v -count=1 ./pkg/stockproduct
   contract-docs:
-    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner' || inputs.target == 'catalogue-import-validation-owner'
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-owner' || inputs.target == 'catalogue-import-validation-owner' || inputs.target == 'contract-docs'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:

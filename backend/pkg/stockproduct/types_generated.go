@@ -28,6 +28,18 @@ type CatalogueIngredient struct {
 	PerUnit       *string   `json:"per_unit"`
 }
 
+type CatalogueFormulation struct {
+	FormulationID   uuid.UUID             `json:"formulation_id"`
+	VersionID       uuid.UUID             `json:"version_id"`
+	ValidFrom       string                `json:"valid_from"`
+	Label           string                `json:"label"`
+	DoseForm        string                `json:"dose_form"`
+	Route           string                `json:"route"`
+	RegulatoryClass string                `json:"regulatory_class"`
+	Ndps            bool                  `json:"ndps"`
+	Ingredients     []CatalogueIngredient `json:"ingredients" gorm:"-"`
+}
+
 type CatalogueProduct struct {
 	ProductID            uuid.UUID             `json:"product_id"`
 	VersionID            uuid.UUID             `json:"version_id"`
@@ -57,4 +69,37 @@ type CatalogueImport struct {
 	FormulationVersionID uuid.UUID `json:"formulation_version_id" binding:"required"`
 	Currency             string    `json:"currency" binding:"required,oneof=INR"`
 	MrpMinor             *int64    `json:"mrp_minor" binding:"required,min=0,max=1000000000000"`
+	Sku                  *string   `json:"sku,omitempty"`
 }
+
+type CatalogueSearch struct {
+	Q             string  `json:"q"`
+	Matching      *string `json:"matching,omitempty"`
+	Form          *string `json:"form,omitempty"`
+	StrengthValue *string `json:"strength_value,omitempty"`
+	StrengthUnit  *string `json:"strength_unit,omitempty"`
+	PerValue      *string `json:"per_value,omitempty"`
+	PerUnit       *string `json:"per_unit,omitempty"`
+}
+
+type CatalogueSearchResult struct {
+	Data      []CatalogueProduct `json:"data"`
+	Matching  string             `json:"matching"`
+	Truncated bool               `json:"truncated"`
+}
+
+type CatalogueSnapshot struct {
+	PublishedReleases int64  `json:"published_releases"`
+	LastSequence      int64  `json:"last_sequence"`
+	EffectiveDate     string `json:"effective_date"`
+	Sha256            string `json:"sha256"`
+}
+
+const CatalogueDecimalPattern = "^[0-9]{1,8}(\\.[0-9]{1,6})?$"
+const CatalogueSKUPattern = "^[A-Z0-9][A-Z0-9._-]{0,39}$"
+
+func CatalogueDoseForms() []string {
+	return []string{"tablet", "capsule", "syrup", "suspension", "solution", "drops", "injection", "infusion", "ointment", "cream", "gel", "lotion", "inhaler", "powder", "granules", "suppository", "patch", "spray", "lozenge"}
+}
+func CatalogueStrengthUnits() []string { return []string{"mg", "g", "mcg", "IU", "mL", "%"} }
+func CataloguePerUnits() []string      { return []string{"mg", "g", "mL", "dose", "unit"} }

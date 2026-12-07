@@ -201,6 +201,47 @@ matches; neither catalogue synchronization nor provider configuration can bypass
 compiled eligibility. A future activation uses the normal product-wide Console
 procedure above and does not grant Staff account authority.
 
+### Staff sign-in invitations (`staff_login_invitations`, #1948)
+
+Created disabled by the catalogue job; `eligible: false`, `pilot_eligible: true`,
+dependent on `staff_core` and `team_accounts`. Its Console flag is
+`helivanta.release.staff_login_invitations`.
+
+- **Slice 2 has shipped, so a pilot tenant may be enabled** (still `eligible:
+false`; follow the pilot procedure above and the acceptance checklist).
+  An invitation whose inviter lost authority becomes `needs_admin`; another
+  current administrator gives access or cancels it, and any administrator may
+  resend, cancel or invite again.
+- **Verify the owner first.** Before enabling any tenant, confirm the running
+  onboarding-service revision includes owner changes O2 (requester on delivery,
+  receipt read and revoke) and O3 (invitation revoke): the Helivanta API's pinned
+  `staffclient` revision and the deployed `onboarding-api` image must both be at
+  or after the pin that added them (production ran `225a40ec`, which does).
+  Without them every other-administrator resend and every cancel fails.
+- A cancel whose revoke the owner has not confirmed shows "We couldn't confirm
+  the invitation link was cancelled." with **Try cancelling again**; the
+  invitation cannot be invited again until it is confirmed. An owner refusal or an
+  unreadable answer to a revoke or delivery is logged at error level; an
+  unreadable delivery answer leaves the invitation uncertain, never refused.
+- **One-person hospital workspaces (slice 3, D3).** When the sole owner of a
+  tenant with at most one hospital links a joined account, the link takes effect
+  as "Active, waiting for review" and every owner's governance inbox records it.
+  A second owner or an account-link reviewer must later approve or reject it;
+  rejection ends the link. A tenant with two or more owners, more than one
+  hospital, or an owner/topology state that cannot be verified gets a normal
+  pending link. The owner approved this for one hospital or independent
+  employer; slice 3 delivers hospital employers only, as a fail-closed
+  scope-down. Independent pharmacy and supplier links still need a second
+  reviewer, so a one-person independent workspace cannot link the account until
+  slice 4 (#1965), which is required before auth is locked.
+- The flag gates the routes, the Sign-in panel section **and automatic
+  membership**. Turning it off stops admission at once: the setup proxy and the
+  reconciler admit no one while it is off or its state is unknown, and the
+  recipient sees that access is pending. Invitations keep their state, so turning
+  it back on lets a later acceptance or reconcile admit them.
+- Turning it off does not cancel emails already sent; the recipient can still set
+  a password, but gets no membership.
+
 Hospital-owned pharmacy staff stay within their hospital tenant and employer.
 Independent pharmacy staff belong to their pharmacy tenant and employer. Shared
 email addresses and declared affiliations do not create cross-tenant authority.
@@ -410,3 +451,24 @@ restored normal scheduled reconciliation. See the
 for the live owner save/edit/disable tests, audited QA-fixture provenance and
 separate hosted evidence for both ownership models. This record grants no roles
 and does not release Catalogue, Stock, Reports, ordering or financial workflows.
+
+### Catalogue proposals
+
+`pharmacy_catalogue_proposals` is the dedicated private preparation/proposal
+capability, dependent on `pharmacy_setup`. Its page is **Catalogue proposals** at
+`/pharmacy/catalogue-proposals`; navigation and dashboard shortcuts use that same
+canonical classification and catalogue-read permission. Existing outlet readers
+inspect retained sources; current catalogue writers with the exact outlet Editor
+grant prepare uploads, mappings, previews and reasoned proposed pack selections.
+An independent reviewer/clinical or stock authority is not granted. Catalogue and
+Stock remain release locked. This does not complete the importer or approve data.
+
+The chart-owned catalogue creates the new definition disabled. After deploying
+the matching application and catalogue, use Console's ordinary Enable/confirm/
+reason flow for this exact flag. Verify its effective availability with
+`pharmacy_setup`, refresh Helivanta and check the page/Global API under an
+authorized current outlet. Disabling the flag withdraws the proposal page and new
+work controls; it does not erase browser recovery references or accepted evidence.
+Original selection receipt/head/history GETs retain current account/outlet/actor
+authorization independently of provider availability. Re-enable and explicitly
+recover an original command rather than generating a replacement.

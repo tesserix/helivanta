@@ -77,7 +77,7 @@ not pick it up, branch for it or add yourself to it without asking first.
 
 Binding rules for all frontend work. Full document: docs/standards/frontend.md
 
-- Data fetching: `useApiQuery`/`useApiMutation` from `@helivanta/api` only. Never raw fetch/useState/setInterval in components (sole exception: the shell's auth-lifecycle routes — `exchangeIdToken`/`renewSession`, `apps/shell/lib/` — see standards doc §3).
+- Data fetching: `useApiQuery`/`useApiMutation` from `@helivanta/api` only. Never raw fetch/useState/setInterval in components (sole exception: the shell's auth-lifecycle route — `renewSession`, `apps/shell/lib/` — see standards doc §3).
 - Forms: `useZodForm` + `Field` from `@helivanta/ui`, `noValidate` on every form, inline zod errors. Native browser validation is banned.
 - Feedback: sonner toasts (success verb matches the button verb). `ConfirmDialog` only for destructive confirmations. `alert`/`confirm`/`prompt` are lint errors.
 - Navigation: in-app links (rail, panel, cards) are `next/link`; zones are routes of one app (`apps/shell`, #933), so moving between them never reloads the page (`e2e/tests/navigation.spec.ts` enforces it). Zone nav lives only in `packages/ui/src/zones.ts`.

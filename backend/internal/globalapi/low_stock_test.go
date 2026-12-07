@@ -30,9 +30,13 @@ type lowStockGatewayFixture struct {
 	call                                     func(string, string, string, string, int) *httptest.ResponseRecorder
 }
 
-func newLowStockGatewayFixture(t *testing.T, ownership string) lowStockGatewayFixture {
+func newLowStockGatewayFixture(t *testing.T, ownership string, reporting ...bool) lowStockGatewayFixture {
 	t.Helper()
-	policy, err := release.DevelopmentFixture("dev", "http://auth.tesserix.localhost:20080", "true", "team_accounts", "pharmacy_setup", "pharmacy_low_stock")
+	capabilities := []string{"team_accounts", "pharmacy_setup", "pharmacy_low_stock"}
+	if len(reporting) > 0 && reporting[0] {
+		capabilities = append(capabilities, "pharmacy_catalogue", "pharmacy_stock", "pharmacy_reports")
+	}
+	policy, err := release.DevelopmentFixture("dev", "http://auth.tesserix.localhost:20080", "true", capabilities...)
 	require.NoError(t, err)
 	require.NoError(t, policy.Refresh(t.Context()))
 	go policy.Run(t.Context())
@@ -65,7 +69,7 @@ func newLowStockGatewayFixture(t *testing.T, ownership string) lowStockGatewayFi
 	require.NoError(t, err)
 	f := lowStockGatewayFixture{handler: gateway, db: db, pharmacy: v7(), outlet: v7(), sibling: v7(), product: v7(), tokens: map[string]string{}}
 	for actor, tenant := range tenants {
-		f.tokens[actor], err = signer.Mint("user-"+actor, tenant, time.Now(), time.Now().Add(15*time.Minute), "")
+		f.tokens[actor], err = signer.Mint("user-"+actor, tenant, time.Now(), time.Now().Add(15*time.Minute), "", "")
 		require.NoError(t, err)
 	}
 	f.root = "/v1/pharmacy/pharmacies/" + f.pharmacy + "/outlets/" + f.outlet
@@ -95,6 +99,34 @@ func newLowStockGatewayFixture(t *testing.T, ownership string) lowStockGatewayFi
 	// Fixture preparation precedes release admission. Every subsequent business request uses the real narrow policy.
 	enforce.Store(true)
 	return f
+}
+
+func TestConsumptionEvidenceThroughGlobalAPI(t *testing.T) {
+	for _, ownership := range []string{"independent", "hospital_owned"} {
+		t.Run(ownership, func(t *testing.T) {
+			dark := newLowStockGatewayFixture(t, ownership)
+			date := time.Now().In(time.FixedZone("IST", 19800)).Format(time.DateOnly)
+			suffix := "/catalogue/reorder-products/" + dark.product + "/consumption?from=" + date + "&through=" + date
+			dark.call("GET", dark.root+suffix, "reader", "", 404)
+			f := newLowStockGatewayFixture(t, ownership, true)
+			path := f.root + "/catalogue/reorder-products/" + f.product + "/consumption?from=" + date + "&through=" + date
+			response := f.call("GET", path, "reader", "", 200)
+			var body pharmacy.ConsumptionEvidence
+			require.NoError(t, json.Unmarshal(response.Body.Bytes(), &body))
+			require.Equal(t, f.product, body.Product.ID.String())
+			require.Equal(t, f.outlet, body.Product.OutletID.String())
+			require.Equal(t, "0", body.SaleUnits)
+			require.Equal(t, "0", body.CustomerReturnUnits)
+			require.Equal(t, "Asia/Kolkata", body.TimeZone)
+			for _, actor := range []string{"outsider", "foreign"} {
+				f.call("GET", path, actor, "", 404)
+			}
+			f.call("GET", path, "denied", "", 403)
+			f.call("GET", path, "unknown", "", 401)
+			f.call("DELETE", f.root+"/access/user-reader", "owner", "", 200)
+			f.call("GET", path, "reader", "", 404)
+		})
+	}
 }
 
 func TestLowStockThroughGlobalAPI(t *testing.T) {

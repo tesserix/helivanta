@@ -6,9 +6,12 @@ import { z } from "zod";
 import {
   ApiError,
   countryProfile,
+  capabilityForPage,
+  capabilityForPanel,
   useApiQuery,
   useApiPagedQuery,
   usePermissions,
+  useWorkspaceContext,
   useReleaseCapabilities,
   pharmacyKey,
   pharmacyRoot,
@@ -29,6 +32,7 @@ import {
 } from "@helivanta/ui";
 import { SourceFulfilment } from "../suppliers/source-fulfilment";
 import { CataloguePanel } from "./catalogue-panel";
+import { CatalogueProposalsPanel } from "./catalogue-proposals-panel";
 import { OverviewTiles, WaitingTile } from "./overview-tiles";
 import { AccountsPanel } from "./accounts-panel";
 import { StockPanel } from "./stock-panel";
@@ -50,6 +54,7 @@ import { DailyReport } from "./daily-report";
 import { H1Register } from "./h1-register";
 import { PrescriptionRegister } from "./prescription-register";
 import { SalesWorklist } from "./sales-worklist";
+import { WardIndentQueue } from "./ward-indent-queue";
 
 type PharmacyIdentity = { subject: string; tenant_id: string };
 // The outlet-scoped pages (#1258 D2). Dispensing is tenant-wide and has its own pages.
@@ -63,6 +68,7 @@ type PharmacyView =
   | "h1-register"
   | "prescription-register"
   | "stocktake-recovery"
+  | "ward-indents"
   | "stock-overview"
   | "stock"
   | "low-stock"
@@ -70,6 +76,7 @@ type PharmacyView =
   | "receiving"
   | "safety"
   | "catalogue"
+  | "catalogue-proposals"
   | "accounts"
   | "setup";
 const DESCRIPTIONS: Record<PharmacyView, string> = {
@@ -83,6 +90,8 @@ const DESCRIPTIONS: Record<PharmacyView, string> = {
     "Each Schedule H1 supply and its returns, as recorded at the sale, for inspection.",
   "prescription-register":
     "Every Schedule G, H and H1 supply on a prescription and its returns, for inspection.",
+  "ward-indents":
+    "Patient medicine requests from wards: issue them at the counter or close them short.",
   "stocktake-recovery": "Inspect retained count outcomes or cancel unfinished work at this outlet.",
   "stock-overview": "Stock, expiry and recorded purchase value across your accessible outlets.",
   stock: "What each outlet holds, by product and batch, with reconciliation and export.",
@@ -92,6 +101,8 @@ const DESCRIPTIONS: Record<PharmacyView, string> = {
   receiving: "Register manufacturer lots, receive them into quarantine and record movements.",
   safety: "Batches nearing expiry or under a safety concern, and their release decisions.",
   catalogue: "Product identities and their history for this pharmacy.",
+  "catalogue-proposals":
+    "Private source preparation and proposed medicine identities for this outlet.",
   accounts: "Supplier bills, payments, adjustments and outstanding balances.",
   setup: "Pharmacies, outlets, hospital links and who can work at each outlet.",
 };
@@ -130,6 +141,7 @@ function rememberPharmacySelection(storageKey: string, value: z.infer<typeof sel
 
 function TenantPharmacy({ identity, view }: { identity: PharmacyIdentity; view: PharmacyView }) {
   const { can } = usePermissions();
+  const workspace = useWorkspaceContext();
   const storageKey = `helivanta:pharmacy:scope:${identity.tenant_id}`;
   // Read as it is now, not once at mount: a rail link back to this same
   // page drops the address's scope and must land on the latest choice.
@@ -173,9 +185,12 @@ function TenantPharmacy({ identity, view }: { identity: PharmacyIdentity; view: 
       rememberPharmacySelection(storageKey, value);
     });
   }
+  // The dashboard's "See all" opens setup on only the pharmacies missing
+  // organisation details (#1767); the API applies the filter for a registry manager.
+  const missingDetails = view === "setup" && params.get("business_profile") === "missing";
   const pharmacies = useApiPagedQuery<PharmacyOrganization>(
-    ["pharmacy", identity.tenant_id, "organizations"],
-    "/pharmacy/pharmacies",
+    ["pharmacy", identity.tenant_id, "organizations", missingDetails],
+    missingDetails ? "/pharmacy/pharmacies?business_profile=missing" : "/pharmacy/pharmacies",
   );
   const pharmacy = selection.pharmacyId
     ? pharmacies.items.find((row) => row.id === selection.pharmacyId)
@@ -257,8 +272,7 @@ function TenantPharmacy({ identity, view }: { identity: PharmacyIdentity; view: 
           </div>
         }
       />
-      {/* Hospital-wide, so it shows whatever the outlet state is (#576 D2). */}
-      {view === "overview" && can("pharmacy.dispense.read") && (
+      {view === "overview" && workspace.kind === "hospital" && can("pharmacy.dispense.read") && (
         <div className="mb-4">
           <WaitingTile />
         </div>
@@ -289,6 +303,8 @@ function TenantPharmacy({ identity, view }: { identity: PharmacyIdentity; view: 
               tenantId={identity.tenant_id}
               kind="pharmacy"
               resourceId={pharmacy.id}
+              // "See all" lists only pharmacies missing details; the dashboard prompt has its own page (#1938).
+              defaultOpen={missingDetails}
             />
           )}
           <OutletsSetup
@@ -402,6 +418,7 @@ function OutletPharmacy({
 }) {
   const { can } = usePermissions();
   const release = useReleaseCapabilities();
+  const returnSale = useSearchParams().get("sale") ?? undefined;
   const access = useApiQuery<{ level: "reader" | "editor" }>(
     pharmacyKey(scope, "access"),
     `${pharmacyRoot(scope)}/access`,
@@ -441,10 +458,31 @@ function OutletPharmacy({
             key={subject}
             scope={{ ...scope, subject }}
             timeZone={outlet.timezone}
+            showEmpty
             canCancel={access.data?.level === "editor" && can("pharmacy.stock.correct")}
           />
         ) : (
           <p>You do not have permission to read stock.</p>
+        )
+      ) : view === "ward-indents" ? (
+        can("pharmacy.indent.fulfil") ? (
+          <WardIndentQueue
+            key={subject}
+            scope={scope}
+            timeZone={outlet.timezone}
+            canFulfil={
+              access.data?.level === "editor" &&
+              can("pharmacy.indent.fulfil") &&
+              can("pharmacy.sale.create")
+            }
+            canReturn={
+              access.data?.level === "editor" &&
+              can("pharmacy.sale.return") &&
+              release.available(capabilityForPage("/pharmacy/returns"))
+            }
+          />
+        ) : (
+          <p>You do not have permission to fulfil ward indents.</p>
         )
       ) : view === "setup" ? null : view === "low-stock" ? (
         can("pharmacy.stock.read") ? (
@@ -452,8 +490,15 @@ function OutletPharmacy({
             <LowStockOverview scope={scope} />
             <LowStockPanel
               key={subject}
+              subject={subject}
               scope={scope}
               canConfigure={access.data?.level === "editor" && can("pharmacy.catalogue.write")}
+              canReviewConsumption={
+                !release.isTransitioning &&
+                !release.isLoading &&
+                !release.error &&
+                release.available(capabilityForPanel("pharmacy.low_stock.consumption"))
+              }
             />
           </div>
         ) : (
@@ -464,6 +509,7 @@ function OutletPharmacy({
       ) : view === "counter" ? (
         <div className="space-y-6">
           <CounterSale
+            canLinkBarcode={access.data?.level === "editor" && can("pharmacy.catalogue.write")}
             scope={scope}
             timeZone={outlet.timezone}
             canSell={access.data?.level === "editor" && can("pharmacy.sale.create")}
@@ -509,6 +555,7 @@ function OutletPharmacy({
       ) : view === "returns" ? (
         <Returns
           scope={scope}
+          initialSaleId={returnSale}
           canReturn={access.data?.level === "editor" && can("pharmacy.sale.return")}
         />
       ) : view === "prescriptions" ? (
@@ -537,9 +584,20 @@ function OutletPharmacy({
           defaultCurrency={countryProfile(outlet.country_code)?.currency ?? ""}
           writable={access.data?.level === "editor"}
         />
+      ) : view === "catalogue-proposals" ? (
+        <CatalogueProposalsPanel
+          scope={{ ...scope, subject }}
+          timeZone={outlet.timezone}
+          writable={
+            access.data?.level === "editor" &&
+            can("pharmacy.catalogue.read") &&
+            can("pharmacy.catalogue.write")
+          }
+        />
       ) : view === "catalogue" ? (
         <CataloguePanel
-          scope={scope}
+          key={subject}
+          scope={{ ...scope, subject }}
           timeZone={outlet.timezone}
           defaultCurrency={countryProfile(outlet.country_code)?.currency ?? ""}
           writable={
@@ -575,6 +633,7 @@ function OutletPharmacy({
         <BatchSafety scope={scope} timeZone={outlet.timezone} />
       ) : (
         <StockPanel
+          canLinkBarcode={access.data?.level === "editor" && can("pharmacy.catalogue.write")}
           scope={scope}
           timeZone={outlet.timezone}
           writable={access.data?.level === "editor" && can("pharmacy.stock.receive")}

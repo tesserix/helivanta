@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="2800" viewBox="0 0 1800 2800" role="img" aria-labelledby="title desc">
+<title id="title">02 Medicine identity and formulary</title>
+<desc id="desc">Medicine source to governed local formulary journey, data owners, dataset and API boundaries, implementation stories and acceptance. Planning reference, not clinical approval.</desc>
+<rect width="1800" height="2800" fill="#f8fafc"/>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#172033}.title{font-size:42px;font-weight:700}.sub{font-size:20px;fill:#526078}.section{font-size:25px;font-weight:700;fill:#2348c6}.head{font-size:23px;font-weight:700}.body{font-size:20px}.small{font-size:18px;fill:#526078}</style>
+<text x="50" y="70" class="title">02 / MEDICINE IDENTITY &amp; FORMULARY</text>
+<text x="50" y="109" class="sub">One canonical identity. Exact pack and issue units. Governed local use. Preserved history.</text>
+<text x="50" y="145" class="small">Helivanta / PharmaConnect • Epic #1990 • Closure #2012 • Baseline d770e492 • 5 December 2026</text>
+<rect x="50" y="168" width="1700" height="48" rx="6" fill="#fff7ed" stroke="#c87516"/>
+<text x="68" y="199" class="small" style="fill:#8a4811">PLANNING + SOURCE INVENTORY • Foundations do not establish a complete, licensed, deployed or clinically approved journey.</text>
+<text x="50" y="267" class="section">01 / THE BUSINESS JOURNEY</text>
+<text x="50" y="298" class="small">Start after subdomain 01: current tenant, pharmacy, exact outlet/premise and actor authority.</text>
+<rect x="50" y="325" width="260" height="181" rx="10" fill="white" stroke="#3155c9" stroke-width="2"/>
+<text x="70" y="360" class="head" style="fill:#3155c9">SOURCE</text>
+<text x="70" y="397" class="body">Indian coverage</text>
+<text x="70" y="425" class="body">Licence + rights</text>
+<text x="70" y="453" class="body">Stable source IDs</text>
+<text x="317" y="422" class="head">→</text>
+<rect x="338" y="325" width="260" height="181" rx="10" fill="white" stroke="#3155c9" stroke-width="2"/>
+<text x="358" y="360" class="head" style="fill:#3155c9">REVIEW</text>
+<text x="358" y="397" class="body">Stage exact bytes</text>
+<text x="358" y="425" class="body">Independent review</text>
+<text x="358" y="453" class="body">Effective versions</text>
+<text x="605" y="422" class="head">→</text>
+<rect x="626" y="325" width="260" height="181" rx="10" fill="white" stroke="#3155c9" stroke-width="2"/>
+<text x="646" y="360" class="head" style="fill:#3155c9">FIND</text>
+<text x="646" y="397" class="body">Brand / ingredient</text>
+<text x="646" y="425" class="body">Strength / form / GTIN</text>
+<text x="646" y="453" class="body">Deliberate choice</text>
+<text x="893" y="422" class="head">→</text>
+<rect x="914" y="325" width="260" height="181" rx="10" fill="white" stroke="#3155c9" stroke-width="2"/>
+<text x="934" y="360" class="head" style="fill:#3155c9">ADOPT</text>
+<text x="934" y="397" class="body">Exact source link</text>
+<text x="934" y="425" class="body">Local price fields</text>
+<text x="934" y="453" class="body">Recover command</text>
+<text x="1181" y="422" class="head">→</text>
+<rect x="1202" y="325" width="260" height="181" rx="10" fill="white" stroke="#3155c9" stroke-width="2"/>
+<text x="1222" y="360" class="head" style="fill:#3155c9">GOVERN</text>
+<text x="1222" y="397" class="body">Local formulary</text>
+<text x="1222" y="425" class="body">Effective policy</text>
+<text x="1222" y="453" class="body">No control lowering</text>
+<text x="1469" y="422" class="head">→</text>
+<rect x="1490" y="325" width="260" height="181" rx="10" fill="white" stroke="#3155c9" stroke-width="2"/>
+<text x="1510" y="360" class="head" style="fill:#3155c9">USE</text>
+<text x="1510" y="397" class="body">Fresh validation</text>
+<text x="1510" y="425" class="body">Owner writes / audit</text>
+<text x="1510" y="453" class="body">Consumer receipt</text>
+<text x="50" y="546" class="small" style="fill:#a12b25">CHANGE LOOP: new release / recall → current eligibility recheck → reviewed local resolution → retained historical versions</text>
+<text x="50" y="602" class="section">02 / WHERE IT FITS / WHO OWNS EACH FACT</text>
+<text x="50" y="633" class="small">02 feeds procurement, receiving, inventory, prescribing, verification, dispensing, charges, recalls and assurance.</text>
+<rect x="50" y="660" width="550" height="232" rx="10" fill="white" stroke="#3155c9" stroke-width="2"/>
+<text x="70" y="695" class="head" style="fill:#3155c9">DRUGMASTER / global reference</text>
+<text x="70" y="732" class="body">Molecule → formulation version → branded pack</text>
+<text x="70" y="760" class="body">Exact strength / denominator, form and route</text>
+<text x="70" y="788" class="body">Published source, classification and status</text>
+<text x="70" y="816" class="body">No stock quantity, local price or patient data</text>
+<rect x="625" y="660" width="550" height="232" rx="10" fill="white" stroke="#3155c9" stroke-width="2"/>
+<text x="645" y="695" class="head" style="fill:#3155c9">PHARMACY / scoped local use</text>
+<text x="645" y="732" class="body">Outlet product + immutable source reference</text>
+<text x="645" y="760" class="body">Local price, categories, effective formulary</text>
+<text x="645" y="788" class="body">Private import rows, decisions and receipts</text>
+<text x="645" y="816" class="body">No copied master or rewritten stock</text>
+<rect x="1200" y="660" width="550" height="232" rx="10" fill="white" stroke="#3155c9" stroke-width="2"/>
+<text x="1220" y="695" class="head" style="fill:#3155c9">CONSUMER / accountable act</text>
+<text x="1220" y="732" class="body">Clinical: prescription / administration</text>
+<text x="1220" y="760" class="body">Pharmacy: stock / verification / dispensing</text>
+<text x="1220" y="788" class="body">SupplyConnect: its stock / procurement</text>
+<text x="1220" y="816" class="body">Billing: its charges; each rechecks authority</text>
+<text x="50" y="958" class="section">03 / DATASET CONTRACT / ACQUISITION GATE</text>
+<text x="50" y="989" class="small">Existing strict ReleaseFile is canonical delta JSON. It is not a selected vendor API or complete clinical knowledge model.</text>
+<rect x="50" y="1016" width="837" height="260" rx="10" fill="white" stroke="#3155c9" stroke-width="2"/>
+<text x="70" y="1051" class="head" style="fill:#3155c9">EXISTING RELEASE / immutable provenance</text>
+<text x="70" y="1088" class="body">IN + source name / licence / version / checksum</text>
+<text x="70" y="1116" class="body">Molecules and stable formulation / product codes</text>
+<text x="70" y="1144" class="body">Exact decimal strengths, optional per-value / per-unit</text>
+<text x="70" y="1172" class="body">Required NDPS and teleconsult flags; no guessing</text>
+<text x="70" y="1200" class="body">Pack / issue unit / GTIN-14 / HSN / status / valid-from</text>
+<text x="70" y="1228" class="body">Stage → independent decision; append-only history</text>
+<rect x="912" y="1016" width="838" height="260" rx="10" fill="white" stroke="#a66412" stroke-width="2"/>
+<text x="932" y="1051" class="head" style="fill:#a66412">REQUIRED / licensed live acceptance</text>
+<text x="932" y="1088" class="body">Approved Indian source + coverage and rights</text>
+<text x="932" y="1116" class="body">Automation / archive / display / redistribution rights</text>
+<text x="932" y="1144" class="body">Qualified current classification and policy review</text>
+<text x="932" y="1172" class="body">Delta / correction / recall / freshness agreement</text>
+<text x="932" y="1200" class="body">Clinical allergy / interaction / dose / substitution data</text>
+<text x="932" y="1228" class="body">Synthetic fixtures prove software only; source is OPEN</text>
+<text x="50" y="1340" class="section">04 / API CONTRACTS / CURRENT AND PROPOSED</text>
+<text x="50" y="1371" class="small">UI → Global API → owner. Permission, current scope and transition authority are separate.</text>
+<rect x="50" y="1398" width="837" height="288" rx="10" fill="white" stroke="#3155c9" stroke-width="2"/>
+<text x="70" y="1433" class="head" style="fill:#3155c9">EXISTING / verify handler semantics</text>
+<text x="70" y="1470" class="body">GET /drugmaster/search?q=&amp;form=&amp;class=</text>
+<text x="70" y="1498" class="body">GET /drugmaster/formulations/{id}?at=</text>
+<text x="70" y="1526" class="body">GET /drugmaster/products/{id} or /by-gtin/{gtin}</text>
+<text x="70" y="1554" class="body">GET O/catalogue/drugmaster?q= (20 current packs)</text>
+<text x="70" y="1582" class="body">PUT O/catalogue/products/{id}/from-drugmaster</text>
+<text x="70" y="1610" class="body">Input: product version + formulation version + INR MRP</text>
+<text x="70" y="1638" class="body">200 replay / 400 invalid / 403-404 scope / 409 stale / 503 unavailable</text>
+<rect x="912" y="1398" width="838" height="288" rx="10" fill="white" stroke="#3155c9" stroke-width="2"/>
+<text x="932" y="1433" class="head" style="fill:#3155c9">PROPOSED / not registered or approved</text>
+<text x="932" y="1470" class="body">Strength / form filters and reviewed candidate matching</text>
+<text x="932" y="1498" class="body">Scoped effective formulary decisions + history</text>
+<text x="932" y="1526" class="body">CSV/XLSX → mapping → validation → row review</text>
+<text x="932" y="1554" class="body">Qualified sign-off → resumable commit → reconciliation</text>
+<text x="932" y="1582" class="body">Clinical knowledge + platform stewardship authority</text>
+<text x="932" y="1610" class="body">Canonical Go/Zod models and consumer tests first</text>
+<text x="932" y="1638" class="body">No silent v1 migration or UI-only safety enforcement</text>
+<text x="50" y="1723" class="small">O = /v1/pharmacy/pharmacies/{pharmacy}/outlets/{outlet}; diagram shortens /v1 on drugmaster paths.</text>
+<text x="50" y="1785" class="section">05 / IMPLEMENTATION STORIES / FULL SCOPE RETAINED</text>
+<text x="50" y="1816" class="small">Foundation → vertical source / SDK / UI slices → hosted exact-head checks → integrated PRs → authorized acceptance.</text>
+<rect x="50" y="1843" width="550" height="180" rx="10" fill="white" stroke="#3155c9" stroke-width="2"/>
+<text x="70" y="1878" class="head" style="fill:#3155c9">#159 + #1683 / catalogue + source</text>
+<text x="70" y="1915" class="body">Search / deliberate identity / pack adoption</text>
+<text x="70" y="1943" class="body">Version changes and import replay / recovery</text>
+<text x="70" y="1971" class="body">Licensed Indian release remains required</text>
+<rect x="625" y="1843" width="550" height="180" rx="10" fill="white" stroke="#3155c9" stroke-width="2"/>
+<text x="645" y="1878" class="head" style="fill:#3155c9">#619 / complete formulary import</text>
+<text x="645" y="1915" class="body">Private CSV/XLSX + mapping + row preview</text>
+<text x="645" y="1943" class="body">Classification review + sign-off + commit</text>
+<text x="645" y="1971" class="body">Private/non-drug paths + balanced report</text>
+<rect x="1200" y="1843" width="550" height="180" rx="10" fill="white" stroke="#3155c9" stroke-width="2"/>
+<text x="1220" y="1878" class="head" style="fill:#3155c9">#476 + #988 / governance</text>
+<text x="1220" y="1915" class="body">Clinical knowledge + in-app stewardship</text>
+<text x="1220" y="1943" class="body">Effective local policy / categories / config</text>
+<text x="1220" y="1971" class="body">Approved discounts / templates / indents</text>
+<text x="50" y="2089" class="section">06 / FAILURE / RECOVERY / SAFETY</text>
+<text x="50" y="2120" class="small">IN-PH-01 / 02 / 03 / 06 / 07. Source facts, professional authority, local policy and stock release remain separate.</text>
+<rect x="50" y="2147" width="550" height="180" rx="10" fill="white" stroke="#ab3535" stroke-width="2"/>
+<text x="70" y="2182" class="head" style="fill:#ab3535">WRONG OR STALE MEDICINE</text>
+<text x="70" y="2219" class="body">Never match by brand or reinterpret stock</text>
+<text x="70" y="2247" class="body">Recheck classification / recall at write</text>
+<text x="70" y="2275" class="body">Unavailable knowledge never means no risk</text>
+<rect x="625" y="2147" width="550" height="180" rx="10" fill="white" stroke="#ab3535" stroke-width="2"/>
+<text x="645" y="2182" class="head" style="fill:#ab3535">SCOPE / DUPLICATES / CONCURRENCY</text>
+<text x="645" y="2219" class="body">Current tenant + outlet/resource checks</text>
+<text x="645" y="2247" class="body">Same command → original; changed → conflict</text>
+<text x="645" y="2275" class="body">Lost response / restart → recover receipt</text>
+<rect x="1200" y="2147" width="550" height="180" rx="10" fill="white" stroke="#ab3535" stroke-width="2"/>
+<text x="1220" y="2182" class="head" style="fill:#ab3535">IMPORT / REVIEW / SOURCE FAILURE</text>
+<text x="1220" y="2219" class="body">Dry run creates no catalogue/stock effects</text>
+<text x="1220" y="2247" class="body">Stale sign-off blocks remaining writes</text>
+<text x="1220" y="2275" class="body">Retain archive / decisions / partial effects</text>
+<text x="50" y="2393" class="section">07 / CLOSURE #2012 / OBSERVED EVIDENCE</text>
+<text x="50" y="2424" class="small">All linked stories retain original acceptance. Missing source, policy, release and live cases stay visible.</text>
+<rect x="50" y="2451" width="1700" height="182" rx="10" fill="white" stroke="#17735d" stroke-width="2"/>
+<text x="70" y="2486" class="head" style="fill:#17735d">REQUIREMENT → STORY / PR → EXACT REVISION → OWNER RESULT → CONSUMER ACKNOWLEDGEMENT</text>
+<text x="70" y="2523" class="body">22-case matrix: identity / units / source / policy / import / clinical data / configuration / scope / UI / recovery</text>
+<text x="70" y="2551" class="body">Independent / chain and hospital OPD / IPD / satellite / public-private models as approved; current actors and policy</text>
+<text x="70" y="2579" class="body">Hosted real-persistence tests + browser / Global API + audit reconciliation + qualified source/reviewer evidence</text>
+<text x="70" y="2607" class="body">OPEN: licensed source and clinical dataset, policy / authority decisions, complete software and supported-model acceptance</text>
+<text x="50" y="2688" class="small">SOURCE / docs/domain/pharmacy/medicine-identity-formulary.md • technical spec + implementation plan • current handlers / contracts</text>
+<text x="50" y="2720" class="small">No production activation, clinical advice, treatment rules, source licence or operating authority is created by this map.</text>
+</svg>

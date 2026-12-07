@@ -27,6 +27,7 @@ import {
   type PharmacyLicenceInput,
   type PharmacyLicenceRenewalNotice,
   type PharmacyScope,
+  type PharmacyActorScope,
 } from "@helivanta/api";
 import {
   Field,
@@ -186,7 +187,7 @@ function LicenceForm({
     (input: PharmacyLicenceInput) => recordPharmacyLicence(scope, command, input),
     {
       successToast: "Licence declaration recorded; add its image before review",
-      invalidate: [pharmacyKey(scope, "licences")],
+      invalidate: [pharmacyKey(scope, "licences"), pharmacyKey(scope, "operating-readiness")],
       onSuccess: () => {
         form.reset(defaults);
         setCommand(newPharmacyId());
@@ -342,7 +343,7 @@ function LicenceRecord({
             <p>Another authorized owner must review this declaration.</p>
           ) : canReview ? (
             <LicenceReview
-              scope={scope}
+              scope={{ ...scope, subject }}
               licence={licence.id}
               ready={image?.status === "available" && !images.isError}
               report={formState?.(`licence-review-${licence.id}`)}
@@ -363,7 +364,10 @@ function EvidenceStatus({
   const controllerRef = useEvidenceController();
   const retry = useApiMutation(
     () => retryLicenceEvidence(scope, image, controllerRef.current.signal),
-    { invalidate: [pharmacyKey(scope, "licences")], successToast: "Scan retry requested" },
+    {
+      invalidate: [pharmacyKey(scope, "licences"), pharmacyKey(scope, "operating-readiness")],
+      successToast: "Scan retry requested",
+    },
   );
   const download = useApiMutation(async () => {
     const blob = await downloadLicenceEvidence(scope, image, controllerRef.current.signal);
@@ -442,7 +446,7 @@ function EvidenceUpload({
       return submitLicenceEvidence(scope, licence, intent, controllerRef.current.signal);
     },
     {
-      invalidate: [pharmacyKey(scope, "licences")],
+      invalidate: [pharmacyKey(scope, "licences"), pharmacyKey(scope, "operating-readiness")],
       invalidateOnError: true,
       successToast: "Licence image uploaded; waiting for its scan",
       onSuccess: () => {
@@ -493,7 +497,7 @@ function LicenceReview({
   ready,
   report,
 }: {
-  scope: PharmacyScope;
+  scope: PharmacyActorScope;
   licence: string;
   ready: boolean;
   report?: FormState;
@@ -503,7 +507,7 @@ function LicenceReview({
     (input: Parameters<typeof reviewPharmacyLicence>[2]) =>
       reviewPharmacyLicence(scope, licence, input),
     {
-      invalidate: [pharmacyKey(scope, "licences")],
+      invalidate: [pharmacyKey(scope, "licences"), pharmacyKey(scope, "operating-readiness")],
       invalidateOnError: true,
       successToast: "Licence review recorded",
       onSuccess: () => form.reset(),
@@ -531,11 +535,14 @@ function LicenceReview({
       <Field
         id={`licence-reason-${licence}`}
         label="Licence review reason"
-        error={form.formState.errors.reason ? "Give the reason for this review." : undefined}
+        error={
+          form.formState.errors.reason?.type === "too_small"
+            ? "Give the reason for this review."
+            : form.formState.errors.reason?.message
+        }
       >
         <Input
           id={`licence-reason-${licence}`}
-          maxLength={500}
           disabled={!ready || review.isPending}
           {...form.register("reason")}
         />

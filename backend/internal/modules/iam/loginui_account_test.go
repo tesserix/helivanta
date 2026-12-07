@@ -89,7 +89,7 @@ func (z *multiAccountZitadel) client(t *testing.T) *loginclient.Client {
 		z.mu.Lock()
 		z.finalized = append(z.finalized, in.Session.SessionID)
 		z.mu.Unlock()
-		_, _ = w.Write([]byte(`{"callbackUrl":"https://hms.test/api/auth/callback?code=abc&state=xyz"}`))
+		_, _ = w.Write([]byte(`{"callbackUrl":"https://hms.test/api/v1/auth/oidc/callback?code=abc&state=xyz"}`))
 	})
 	client := newZitadelTestClient(t, mux)
 	client.SetTenantIdentityResolver(guardProjectionResolver(func(ctx context.Context, tenant, subject string, purpose loginclient.IdentityReadPurpose) (loginclient.IdentitySnapshot, error) {

@@ -88,7 +88,7 @@ it("explains an incomplete email code without exposing validation internals", as
   await user.click(screen.getByRole("button", { name: "Send code" }));
   await user.type(await firstCodeDigit(), "1234");
   await user.keyboard("{Enter}");
-  expect(screen.getByRole("button", { name: "Verify email" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Verify" })).toBeDisabled();
   expect(screen.queryByText(/regex|invalid_string|too_small/i)).not.toBeInTheDocument();
   expect(fetch).not.toHaveBeenCalledWith(
     expect.stringContaining("/auth/accounts/verify"),
@@ -164,6 +164,40 @@ describe("Account discovery steps (#1854)", () => {
   });
 });
 
+// #1947 D2: Verify, one quiet resend line, and the back link; nothing that
+// asks for accounts before a code was verified.
+it("offers Verify, a quiet resend and a way back on the code step", async () => {
+  stub([]);
+  const { user } = renderWithProviders(<AccountDiscovery onSelect={redirect} />);
+  await user.type(screen.getByLabelText("Email"), "owner@example.test");
+  await user.click(screen.getByRole("button", { name: "Send code" }));
+  await firstCodeDigit();
+  expect(screen.getByRole("button", { name: "Verify" })).toBeInTheDocument();
+  expect(screen.getByText(/Didn't get it\?/)).toHaveTextContent("Didn't get it? Send a new code");
+  expect(screen.queryByRole("button", { name: "Show my accounts again" })).toBeNull();
+  // The code is mailed as a reset message: only that proof can be adopted (#1939).
+  const sends = vi
+    .mocked(fetch)
+    .mock.calls.filter(([url, init]) => String(url).endsWith("/auth/accounts") && init?.method);
+  expect(JSON.parse(String(sends[0][1]?.body))).toEqual({
+    email: "owner@example.test",
+    purpose: "password_recovery",
+  });
+  await user.click(screen.getByRole("button", { name: "Send a new code" }));
+  await waitFor(() =>
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([url, init]) => String(url).endsWith("/auth/accounts") && init?.method),
+    ).toHaveLength(2),
+  );
+  expect(
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(([url, init]) => String(url).endsWith("/auth/accounts") && !init?.method),
+  ).toHaveLength(0);
+});
+
 // #1856 D2: a failure Helivanta did not word never reaches the reader.
 it("shows a fixed sentence, never the raw text, when opening an account fails", async () => {
   stub([{ tenantId: tenant, name: "Yes Hospital", account: "owner@example.test" }]);
@@ -171,7 +205,6 @@ it("shows a fixed sentence, never the raw text, when opening an account fails", 
   const { user } = renderWithProviders(<AccountDiscovery onSelect={failing} />);
   await user.type(screen.getByLabelText("Email"), "owner@example.test");
   await user.click(screen.getByRole("button", { name: "Send code" }));
-  expect(await screen.findByRole("button", { name: "Show my accounts again" })).toBeVisible();
   await user.type(await firstCodeDigit(), "12345678");
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Check your connection and try again.",

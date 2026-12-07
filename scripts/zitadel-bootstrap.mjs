@@ -31,8 +31,17 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { managementAPI, readMachinePAT } from "./lib/zitadel.mjs";
+import { localWebPort } from "./lib/local-web-port.mjs";
+import {
+  bootstrapFailureFacts,
+  bootstrapFailurePrefix,
+} from "./lib/zitadel-bootstrap-diagnostic.mjs";
+
+let operation = "initialization";
 
 const ISSUER = process.env.ZITADEL_ISSUER_URL ?? "http://auth.tesserix.localhost:20080";
+const idlePort = localWebPort(process.env.HELIVANTA_IDLE_WEB_PORT, 4399);
+const renewalPort = localWebPort(process.env.HELIVANTA_RENEWAL_WEB_PORT, 4398);
 
 // The app's host in dev. NOT "localhost" (#916 Task 4, design spec D6):
 // production serves the app at helivanta.app and this IdP at
@@ -51,11 +60,13 @@ const ORG_NAME = "Helivanta";
 const PROJECT_NAME = "Helivanta";
 
 async function findProjectByName(pat, name) {
+  operation = "find_project";
   const { result } = await managementAPI(ISSUER, pat, "/management/v1/projects/_search", {});
   return (result ?? []).find((p) => p.name === name) ?? null;
 }
 
 async function findAppByName(pat, projectId, name) {
+  operation = "find_oidc_app";
   const { result } = await managementAPI(
     ISSUER,
     pat,
@@ -68,6 +79,7 @@ async function findAppByName(pat, projectId, name) {
 // _search does not return oidcConfig (just id/name/state), so reusing an
 // existing app needs a second GET for its clientId.
 async function getApp(pat, projectId, appId) {
+  operation = "read_oidc_app";
   const res = await fetch(`${ISSUER}/management/v1/projects/${projectId}/apps/${appId}`, {
     headers: { Authorization: `Bearer ${pat}` },
   });
@@ -116,6 +128,7 @@ async function provisionApp(
     // branches, is what actually sets every field including loginVersion.
     // See that PUT's own comment for why this is now the ONLY place any
     // oidc_config field gets set, and why that matters.
+    operation = "create_oidc_app";
     const created = await managementAPI(
       ISSUER,
       pat,
@@ -182,6 +195,7 @@ async function provisionApp(
   // all genuinely POST per lib/zitadel.mjs's managementAPI doc comment),
   // Zitadel's oidc_config update is a PUT. Raw fetch here rather than
   // bending managementAPI's hardcoded POST to fit.
+  operation = "configure_oidc_app";
   const updateRes = await fetch(
     `${ISSUER}/management/v1/projects/${project.id}/apps/${appId}/oidc_config`,
     {
@@ -222,6 +236,7 @@ async function provisionApp(
     );
   }
 
+  operation = "write_client_configuration";
   writeFileSync(envOutPath, `ZITADEL_CLIENT_ID=${clientId}\n`);
   console.log(`Wrote ${envOutPath}`);
   return clientId;
@@ -229,12 +244,14 @@ async function provisionApp(
 
 async function main() {
   mkdirSync(SECRETS_DIR, { recursive: true });
+  operation = "read_machine_pat";
   const pat = readMachinePAT();
 
   let project = await findProjectByName(pat, PROJECT_NAME);
   if (project) {
     console.log(`Reusing existing project "${PROJECT_NAME}" (${project.id})`);
   } else {
+    operation = "create_project";
     const created = await managementAPI(ISSUER, pat, "/management/v1/projects", {
       name: PROJECT_NAME,
     });
@@ -242,12 +259,19 @@ async function main() {
     console.log(`Created project "${PROJECT_NAME}" (${project.id})`);
   }
 
+  // The API's server-side OIDC callback (#915) is the only redirect URI.
+  // #915 slice 4 removed the browser-era /api/auth/callback; the full
+  // oidc_config PUT in provisionApp drops it from an existing app on rerun.
+  // provisionApp takes the login origin from the first entry.
+  const callbacks = (port) => [`${webOrigin(port)}/api/v1/auth/oidc/callback`];
+
   // helivanta-web: the real app every human developer and every e2e spec other
   // than idle-timeout.spec.ts signs in through.
   //
-  // The real redirect URI #838 Task 7 (apps/shell) serves:
-  // app/api/auth/callback/page.tsx for the full redirect flow. There
-  // used to be a second one, app/api/auth/silent-renew/page.tsx, for a
+  // The redirect URI is the API's callback, reached through the shell's
+  // proxy. There used to be a browser-side one (#838 Task 7,
+  // app/api/auth/callback, removed by #915 slice 4) and a
+  // silent-renew page, app/api/auth/silent-renew/page.tsx, for a
   // hidden-iframe renewal flow (design spec D4a) — deleted by #916
   // (design spec D1): that flow depended on Zitadel's SameSite=Lax
   // session cookie travelling on a cross-site iframe request, which it
@@ -256,7 +280,7 @@ async function main() {
   // it needs no redirect_uri here.
   const clientId = await provisionApp(pat, project, {
     appName: "helivanta-web",
-    redirectUris: [`${webOrigin(4301)}/api/auth/callback`],
+    redirectUris: callbacks(4301),
     postLogoutRedirectUris: [`${webOrigin(4301)}/login`],
     envOutPath: `${SECRETS_DIR}zitadel.env`,
   });
@@ -267,8 +291,8 @@ async function main() {
   // wholly separate OIDC app rather than reusing helivanta-web's.
   const idleTimeoutClientId = await provisionApp(pat, project, {
     appName: "helivanta-web-idle-timeout",
-    redirectUris: [`${webOrigin(4399)}/api/auth/callback`],
-    postLogoutRedirectUris: [`${webOrigin(4399)}/login`],
+    redirectUris: callbacks(idlePort),
+    postLogoutRedirectUris: [`${webOrigin(idlePort)}/login`],
     envOutPath: `${SECRETS_DIR}zitadel-idle-timeout.env`,
   });
 
@@ -280,8 +304,8 @@ async function main() {
   // borrowing either of the other two's registration.
   const renewalClientId = await provisionApp(pat, project, {
     appName: "helivanta-web-renewal",
-    redirectUris: [`${webOrigin(4398)}/api/auth/callback`],
-    postLogoutRedirectUris: [`${webOrigin(4398)}/login`],
+    redirectUris: callbacks(renewalPort),
+    postLogoutRedirectUris: [`${webOrigin(renewalPort)}/login`],
     envOutPath: `${SECRETS_DIR}zitadel-renewal.env`,
   });
 
@@ -299,6 +323,7 @@ Zitadel provisioned:
 }
 
 main().catch((e) => {
+  console.error(bootstrapFailurePrefix + JSON.stringify(bootstrapFailureFacts(operation, e)));
   console.error(e);
   process.exit(1);
 });

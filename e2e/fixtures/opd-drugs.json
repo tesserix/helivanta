@@ -5,7 +5,20 @@
     "licence_ref": "TEST-ONLY-NOT-A-MEDICAL-CATALOGUE",
     "version": "replaced-by-seed-run"
   },
-  "molecules": [{ "inn_name": "TEST E2E molecule", "atc_code": null }],
+  "molecules": [
+    {
+      "inn_name": "TEST E2E molecule",
+      "atc_code": null
+    },
+    {
+      "inn_name": "TEST Pack comparison alpha",
+      "atc_code": null
+    },
+    {
+      "inn_name": "TEST Pack comparison beta",
+      "atc_code": null
+    }
+  ],
   "formulations": [
     {
       "code": "TEST-E2E-TABLET",
@@ -17,9 +30,76 @@
       "ndps": false,
       "teleconsult_prescribable": false,
       "ingredients": [
-        { "molecule": "TEST E2E molecule", "strength_value": 1, "strength_unit": "mg" }
+        {
+          "molecule": "TEST E2E molecule",
+          "strength_value": 1,
+          "strength_unit": "mg"
+        }
+      ]
+    },
+    {
+      "code": "TEST-PACK-COMPARE-SOLUTION",
+      "valid_from": "2020-01-01",
+      "label": "TEST Pack comparison solution",
+      "dose_form": "solution",
+      "route": "oral",
+      "regulatory_class": "none",
+      "ndps": false,
+      "teleconsult_prescribable": false,
+      "ingredients": [
+        {
+          "molecule": "TEST Pack comparison alpha",
+          "strength_value": 125.5,
+          "strength_unit": "mg",
+          "per_value": 5,
+          "per_unit": "mL"
+        },
+        {
+          "molecule": "TEST Pack comparison beta",
+          "strength_value": 0.25,
+          "strength_unit": "mg",
+          "per_value": 5,
+          "per_unit": "mL"
+        }
       ]
     }
   ],
-  "products": []
+  "products": [
+    {
+      "code": "TEST-PACK-COMPARE-100",
+      "formulation": "TEST-PACK-COMPARE-SOLUTION",
+      "valid_from": "2020-01-01",
+      "brand_name": "TEST Pack comparison",
+      "manufacturer": "TEST Pack Maker A",
+      "pack_size": 100,
+      "unit_of_issue": "mL",
+      "gtin": null,
+      "hsn_code": "30049099",
+      "status": "active"
+    },
+    {
+      "code": "TEST-PACK-COMPARE-200",
+      "formulation": "TEST-PACK-COMPARE-SOLUTION",
+      "valid_from": "2020-01-01",
+      "brand_name": "TEST Pack comparison",
+      "manufacturer": "TEST Pack Maker B",
+      "pack_size": 200,
+      "unit_of_issue": "mL",
+      "gtin": null,
+      "hsn_code": "30049099",
+      "status": "active"
+    },
+    {
+      "code": "TEST-PACK-COMPARE-TABLET",
+      "formulation": "TEST-E2E-TABLET",
+      "valid_from": "2020-01-01",
+      "brand_name": "TEST Pack comparison",
+      "manufacturer": "TEST Pack Maker C",
+      "pack_size": 10,
+      "unit_of_issue": "tablet",
+      "gtin": null,
+      "hsn_code": "30049099",
+      "status": "active"
+    }
+  ]
 }

@@ -317,8 +317,7 @@ function personLabel(person: MemberPresentation) {
   return `${person.name} — ${person.roles.map((role) => role.label).join(", ")} · ${person.email}`;
 }
 
-// Every change refetches both the list and the caller's own access, since
-// a change to your own row changes what you can do here.
+// Access changes also affect already-mounted outlet resources and denials.
 function useAccessChange(scope: PharmacyScope, successToast: string) {
   return useApiMutation(
     ({ subject, level }: { subject: string; level?: Level }) =>
@@ -328,7 +327,7 @@ function useAccessChange(scope: PharmacyScope, successToast: string) {
       }),
     {
       successToast,
-      invalidate: [pharmacyKey(scope, "access"), pharmacyKey(scope, "access-grants")],
+      invalidate: [pharmacyKey(scope)],
       suppressErrorToast: true,
     },
   );

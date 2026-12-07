@@ -1,0 +1,31 @@
+{
+  "result": "passed",
+  "candidateRevision": "2f425a0713c32180230c3491353959d3fa18ec12",
+  "run": 47830432366,
+  "cases": [
+    {
+      "ownership": "independent",
+      "retained_preview": true,
+      "lost_response_recovered": true,
+      "selection_commands": 1,
+      "reader_and_foreign_denied": true,
+      "broad_catalogue_locked": true
+    },
+    {
+      "ownership": "hospital_owned",
+      "retained_preview": true,
+      "lost_response_recovered": true,
+      "selection_commands": 1,
+      "reader_and_foreign_denied": true,
+      "broad_catalogue_locked": true
+    }
+  ],
+  "caseRetries": 0,
+  "ownerPersistence": {
+    "proposalsPerOutlet": 1,
+    "catalogueProductsPerOutlet": 0,
+    "stockMovementsPerOutlet": 0
+  },
+  "layoutAndFocusAssertions": "passed",
+  "screenshotsVisuallyReviewed": 2
+}

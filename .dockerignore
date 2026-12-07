@@ -16,6 +16,8 @@
 # omitted one would have silently picked up the localhost value instead of
 # failing. Every app directory gets the same treatment.
 .env
+.local-qa/
+**/.next-qa/
 .env.*
 **/.env
 **/.env.*

@@ -18,7 +18,9 @@ export async function accountScopedRequest(
   scope: AccountRequestScope,
   path: string,
   signal?: AbortSignal,
-  command?: { method: "PUT" | "POST"; body: unknown },
+  command?:
+    | { method: "PUT" | "POST"; body: unknown }
+    | { method: "PUT"; binary: Blob; contentType: string },
 ) {
   const tenantId = tenant.parse(scope.tenantId).toLowerCase();
   const currentSubject = subject.parse(scope.subject);
@@ -30,11 +32,19 @@ export async function accountScopedRequest(
     if (tenantTransitionPending()) transition.abort();
   });
   try {
-    const raw = await apiFetch(path, {
-      ...enrollmentRequestOptions({ tenantId, subject: currentSubject }),
-      ...(command ? { method: command.method, body: JSON.stringify(command.body) } : {}),
-      signal: combined,
-    });
+    const request = enrollmentRequestOptions({ tenantId, subject: currentSubject });
+    const mutation: RequestInit = command
+      ? {
+          method: command.method,
+          body: "binary" in command ? command.binary : JSON.stringify(command.body),
+        }
+      : {};
+    if (command && "binary" in command) {
+      const headers = new Headers(request.headers);
+      headers.set("Content-Type", command.contentType);
+      mutation.headers = headers;
+    }
+    const raw = await apiFetch(path, { ...request, ...mutation, signal: combined });
     combined.throwIfAborted();
     return raw;
   } finally {

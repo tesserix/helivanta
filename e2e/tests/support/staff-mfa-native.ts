@@ -7,6 +7,7 @@ import { uuidv7 } from "./pharmacy";
 import { generateTOTP } from "./totp";
 import { ZITADEL_ORIGIN } from "./hosts";
 import { chooseAuthenticatorApp } from "./enrol-step";
+import { renewRecoveredNativeSession } from "./native-session-renewal";
 import nativeStaffTenants from "../../../scripts/lib/native-staff-fixture-tenants.json" with { type: "json" };
 
 const permissions = "/api/v1/iam/me/permissions";
@@ -25,8 +26,8 @@ async function identity(request: APIRequestContext, tenant: string) {
   };
 }
 export async function signInNativeStaff(page: Page, account: Credentials, tenant: string) {
+  // A workspace link starts the scoped sign-in on arrival (#1947 D5).
   await page.goto(`/login?workspace=${tenant}`);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.getByLabel("Email or username", { exact: true }).fill(account.email);
   await page.getByLabel("Password", { exact: true }).fill(account.password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -39,9 +40,74 @@ async function code(page: Page, label: string, secret: string) {
     .pressSequentially(generateTOTP(secret));
 }
 
+// Registers a security key for the user through Zitadel's native API, with the
+// page's virtual authenticator answering. Helivanta's registry never sees it.
+async function registerNativeKey(
+  page: Page,
+  native: (path: string, data?: unknown) => Promise<unknown>,
+  subject: string,
+) {
+  const domain = new URL(test.info().project.use.baseURL!).hostname;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "usb",
+      hasResidentKey: false,
+      hasUserVerification: true,
+      isUserVerified: true,
+    },
+  });
+  const registration = (await native(`/v2/users/${subject}/u2f`, { domain })) as {
+    u2fId: string;
+    publicKeyCredentialCreationOptions: {
+      publicKey: { challenge: string; user: { id: string }; excludeCredentials?: { id: string }[] };
+    };
+  };
+  const credential = await page.evaluate(async (options) => {
+    const decode = (v: string) =>
+      Uint8Array.from(atob(v.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    const encode = (b: ArrayBuffer) =>
+      btoa(String.fromCharCode(...new Uint8Array(b)))
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/, "");
+    const pk = options.publicKey;
+    const created = (await navigator.credentials.create({
+      publicKey: {
+        ...pk,
+        challenge: decode(pk.challenge),
+        user: { ...pk.user, id: decode(pk.user.id) },
+        excludeCredentials: (pk.excludeCredentials ?? []).map((d: { id: string }) => ({
+          ...d,
+          id: decode(d.id),
+        })),
+      } as unknown as PublicKeyCredentialCreationOptions,
+    })) as PublicKeyCredential;
+    const response = created.response as AuthenticatorAttestationResponse;
+    return {
+      id: created.id,
+      rawId: encode(created.rawId),
+      type: created.type,
+      response: {
+        attestationObject: encode(response.attestationObject),
+        clientDataJSON: encode(response.clientDataJSON),
+      },
+    };
+  }, registration.publicKeyCredentialCreationOptions);
+  await native(`/v2/users/${subject}/u2f/${registration.u2fId}`, {
+    publicKeyCredential: credential,
+    tokenName: "Original synthetic key",
+  });
+}
+
+// factor "security_key" (#1905) starts the colleague with only a natively
+// registered security key and re-enrols with a key on Helivanta's page.
 export async function exerciseNativeStaffMFARecovery(
   { page, browser }: { page: Page; browser: Browser },
   kind: "hospital" | "pharmacy",
+  factor: "totp" | "security_key" = "totp",
 ) {
   const tenant = nativeStaffTenants[kind];
   const slug = kind === "hospital" ? "staff-mfa-recovery-native" : "staff-mfa-pharmacy-native";
@@ -51,8 +117,8 @@ export async function exerciseNativeStaffMFARecovery(
     ZITADEL_ORIGIN !== "http://auth.tesserix.localhost:20080"
   )
     throw new Error("native Staff MFA recovery requires the isolated explicit fixture");
-  const target = specPharmacist();
-  if (target.email !== `e2e-${slug}-pharmacist@helivanta.dev`)
+  const seededTarget = specPharmacist();
+  if (seededTarget.email !== `e2e-${slug}-pharmacist@helivanta.dev`)
     throw new Error("native Staff MFA account is not isolated");
   const file = resolve(__dirname, "../../../dev/zitadel/secrets/native-staff-setup.pat");
   const info = lstatSync(file);
@@ -80,6 +146,37 @@ export async function exerciseNativeStaffMFARecovery(
     expect(response.status).toBe(200);
     return await response.json();
   }
+  // Each run needs a fresh native subject: retained recovery requirements and
+  // reviewed Staff links belong to their original subject and remain evidence.
+  const target = { ...seededTarget, email: `e2e-mfa-${kind}-${randomUUID()}@helivanta.dev` };
+  const created = await native("/v2/users/human", {
+    organization: { orgId: `helivanta-${tenant}` },
+    username: target.email,
+    profile: { givenName: "Synthetic", familyName: "Native MFA Staff" },
+    email: { email: target.email, isVerified: true },
+    password: { password: target.password, changeRequired: false },
+  });
+  expect(created.userId).toMatch(/^[A-Za-z0-9_-]{1,200}$/);
+  const setupProof = await native(`/v2/users/${created.userId}`);
+  expect(setupProof.user.userId).toBe(created.userId);
+  expect(setupProof.user.username).toBe(target.email);
+  expect(setupProof.user.human.email.email).toBe(target.email);
+  expect(setupProof.user.details.resourceOwner).toBe(`helivanta-${tenant}`);
+  await signInNativeStaff(page, specAdmin(), tenant);
+  await page.waitForURL((url) => url.pathname === "/dashboard");
+  const actor = await identity(page.request, tenant);
+  const enrollmentCommand = uuidv7();
+  await expect(async () => {
+    const enrollment = await page.request.put(
+      `/api/v1/iam/membership-enrollments/${enrollmentCommand}`,
+      {
+        headers: actor.headers,
+        data: { subject: created.userId, reason: "Synthetic isolated native MFA Staff fixture" },
+      },
+    );
+    expect(enrollment.status()).toBe(202);
+    await enrollment.dispose();
+  }).toPass({ timeout: 15000, intervals: [250, 500, 1000] });
   const targetContext = await browser.newContext({ baseURL: test.info().project.use.baseURL });
   const reviewerContext = await browser.newContext({ baseURL: test.info().project.use.baseURL });
   const foreignContext =
@@ -128,26 +225,30 @@ export async function exerciseNativeStaffMFARecovery(
         JSON.stringify(membershipProof),
       ).toBe(true);
     }
-    const initial = await native(`/v2/users/${colleague.subject}/totp`, {});
-    if (typeof initial.secret !== "string" || !/^[A-Z2-7]+$/.test(initial.secret))
-      throw new Error("native initial factor unavailable");
-    const originalSecret = initial.secret as string;
-    await native(`/v2/users/${colleague.subject}/totp/verify`, {
-      code: generateTOTP(originalSecret),
-    });
-    await targetContext.clearCookies();
-    await signInNativeStaff(targetPage, target, tenant);
-    await code(targetPage, "Verification code", originalSecret);
-    await targetPage.waitForURL((url) => url.pathname === "/dashboard");
-    await identity(targetPage.request, tenant);
+    // A natively registered key is not in Helivanta's registry, so it cannot
+    // sign in there; the password-only session before it is the old session.
+    let originalSecret = "";
+    if (factor === "security_key") {
+      await registerNativeKey(targetPage, native, colleague.subject);
+    } else {
+      const initial = await native(`/v2/users/${colleague.subject}/totp`, {});
+      if (typeof initial.secret !== "string" || !/^[A-Z2-7]+$/.test(initial.secret))
+        throw new Error("native initial factor unavailable");
+      originalSecret = initial.secret as string;
+      await native(`/v2/users/${colleague.subject}/totp/verify`, {
+        code: generateTOTP(originalSecret),
+      });
+      await targetContext.clearCookies();
+      await signInNativeStaff(targetPage, target, tenant);
+      await code(targetPage, "Verification code", originalSecret);
+      await targetPage.waitForURL((url) => url.pathname === "/dashboard");
+      await identity(targetPage.request, tenant);
+    }
     const old = (await targetContext.cookies()).find(
       (cookie) => cookie.name === "helivanta_session",
     );
     if (!old?.value) throw new Error("normal native sign-in did not establish a session");
     const oldCookie = `helivanta_session=${old.value}`;
-    await signInNativeStaff(page, specAdmin(), tenant);
-    await page.waitForURL((url) => url.pathname === "/dashboard");
-    const actor = await identity(page.request, tenant);
     await signInNativeStaff(
       reviewerPage,
       { email: `e2e-${slug}-reviewer@helivanta.dev`, password: target.password },
@@ -290,7 +391,12 @@ export async function exerciseNativeStaffMFARecovery(
       ).toBe(404);
     }
     const before = await native(`/v2/users/${colleague.subject}/authentication_methods`);
-    expect(before.authMethodTypes.includes("AUTHENTICATION_METHOD_TYPE_TOTP")).toBe(true);
+    expect(before.authMethodTypes.includes("AUTHENTICATION_METHOD_TYPE_TOTP")).toBe(
+      factor === "totp",
+    );
+    expect(before.authMethodTypes.includes("AUTHENTICATION_METHOD_TYPE_U2F")).toBe(
+      factor === "security_key",
+    );
     expect(
       (await targetPage.request.get(permissions, { headers: { Cookie: oldCookie } })).status(),
     ).toBe(200);
@@ -305,7 +411,7 @@ export async function exerciseNativeStaffMFARecovery(
     await page.getByRole("option", { name, exact: true }).click();
     await page
       .getByRole("button", {
-        name: kind === "hospital" ? `Account link for ${staffName}` : `Edit ${staffName}`,
+        name: kind === "hospital" ? `Sign-in access for ${staffName}` : `Edit ${staffName}`,
         exact: true,
       })
       .click();
@@ -330,6 +436,7 @@ export async function exerciseNativeStaffMFARecovery(
     ).toBeVisible();
     const removed = await native(`/v2/users/${colleague.subject}/authentication_methods`);
     expect((removed.authMethodTypes ?? []).includes("AUTHENTICATION_METHOD_TYPE_TOTP")).toBe(false);
+    expect((removed.authMethodTypes ?? []).includes("AUTHENTICATION_METHOD_TYPE_U2F")).toBe(false);
     expect(
       (await targetPage.request.get(permissions, { headers: { Cookie: oldCookie } })).status(),
     ).toBe(401);
@@ -343,22 +450,37 @@ export async function exerciseNativeStaffMFARecovery(
     await targetPage.waitForTimeout(1100);
     await targetContext.clearCookies();
     await signInNativeStaff(targetPage, target, tenant);
-    await chooseAuthenticatorApp(targetPage);
-    const replacement = (
-      await targetPage.getByLabel("Authenticator setup key", { exact: true }).textContent()
-    )?.trim();
-    if (!replacement || !/^[A-Z2-7]+$/.test(replacement) || replacement === originalSecret)
-      throw new Error("native recovery did not issue a replacement factor");
-    expect((await targetPage.request.get(permissions)).status()).toBe(401);
-    await code(targetPage, "Confirmation code", replacement);
+    if (factor === "totp") {
+      await chooseAuthenticatorApp(targetPage);
+      const replacement = (
+        await targetPage.getByLabel("Authenticator setup key", { exact: true }).textContent()
+      )?.trim();
+      if (!replacement || !/^[A-Z2-7]+$/.test(replacement) || replacement === originalSecret)
+        throw new Error("native recovery did not issue a replacement factor");
+      expect((await targetPage.request.get(permissions)).status()).toBe(401);
+      await code(targetPage, "Confirmation code", replacement);
+    } else {
+      // Registers the replacement key (create), then signs in with it (get).
+      await expect(
+        targetPage.getByRole("heading", { name: "Set up two-step verification", exact: true }),
+      ).toBeVisible();
+      expect((await targetPage.request.get(permissions)).status()).toBe(401);
+      await targetPage.getByLabel("Key name", { exact: true }).fill("Replacement synthetic key");
+      await targetPage.getByRole("button", { name: "Security key", exact: true }).click();
+    }
     await targetPage.waitForURL((url) => url.pathname === "/dashboard", { timeout: 35000 });
     await identity(targetPage.request, tenant);
-    expect((await targetPage.request.post("/api/v1/auth/renew")).status()).toBe(200);
+    await renewRecoveredNativeSession(targetPage.request);
     await identity(targetPage.request, tenant);
     await page.getByRole("button", { name: "Check recovery status", exact: true }).click();
     await expect(
       page.getByRole("status").filter({ hasText: "This recovery request is complete." }),
     ).toBeVisible();
+    if (factor === "security_key") {
+      const replaced = await native(`/v2/users/${colleague.subject}/authentication_methods`);
+      expect(replaced.authMethodTypes).toContain("AUTHENTICATION_METHOD_TYPE_U2F");
+      expect(replaced.authMethodTypes).not.toContain("AUTHENTICATION_METHOD_TYPE_TOTP");
+    }
     expect(
       (await targetPage.request.get(permissions, { headers: { Cookie: oldCookie } })).status(),
     ).toBe(401);

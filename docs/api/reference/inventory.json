@@ -367,7 +367,25 @@
         },
         {
           "method": "GET",
+          "path": "/v1/iam/login-link-reviews",
+          "permission": "iam.governance.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
           "path": "/v1/iam/me/hospital-pharmacy-stocktake-scopes",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/iam/me/hospital-ward-indent-scopes",
           "permission": "public",
           "authentication_required": true,
           "membership_required": true,
@@ -381,6 +399,15 @@
           "authentication_required": true,
           "membership_required": false,
           "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/iam/me/pharmacy-receiving-locations",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
           "counted": false
         },
         {
@@ -755,6 +782,15 @@
         {
           "method": "GET",
           "path": "/v1/iam/pharmacy-stocktake-assignment-proposals",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/iam/pharmacy-ward-indent-assignment-proposals",
           "permission": "public",
           "authentication_required": true,
           "membership_required": true,
@@ -1528,10 +1564,72 @@
         },
         {
           "id": "0057_iam_security_keys",
-          "sql_sha256": "65cb4e0ed795186c604be7a94379878760f9d2201e4fb9d696bdea65f7e9c33a",
+          "sql_sha256": "210928115d93b76d5b1f57db2c0b5c8214fb57f5bbb132fcb066483fd2fd521c",
           "creates_tables": [
             "iam_security_keys"
           ]
+        },
+        {
+          "id": "0058_iam_manual_person_source_import",
+          "sql_sha256": "14c7830f5a165cc454602df69a777a42ac2a66165b2aef6860d0c38b77a56ea2",
+          "creates_tables": [
+            "iam_manual_identity_profiles",
+            "iam_manual_identity_people",
+            "iam_manual_identity_bindings",
+            "iam_manual_identity_source_heads",
+            "iam_manual_identity_imports"
+          ]
+        },
+        {
+          "id": "0059_iam_parked_sessions",
+          "sql_sha256": "0485b75619ac0bbc0b22677142e65a5dd92ef579e3f7df45d693711e70fda0fb",
+          "creates_tables": []
+        },
+        {
+          "id": "0060_iam_oidc_handshakes",
+          "sql_sha256": "9a6a3a7af62eb812305c305691c7d0fef7e32162ee75cd035d4b0bd7ec46c1ad",
+          "creates_tables": [
+            "iam_oidc_handshakes"
+          ]
+        },
+        {
+          "id": "0061_iam_staff_account_unlocks",
+          "sql_sha256": "24eff9e92e53b4427b8372e9fcaba6b9ad3952c072c6b1e7a8c9eaf35b096167",
+          "creates_tables": [
+            "iam_staff_account_unlocks",
+            "iam_staff_account_unlock_outcomes",
+            "iam_staff_account_unlock_attempts"
+          ]
+        },
+        {
+          "id": "0062_iam_staff_login_invitations",
+          "sql_sha256": "fc559843f2b59c95514970aa87a26f2a8215c915a7c5f3c7b36a3d6f40652c95",
+          "creates_tables": [
+            "iam_staff_login_invitations",
+            "iam_staff_login_invitation_history"
+          ]
+        },
+        {
+          "id": "0063_iam_staff_login_invitation_followup",
+          "sql_sha256": "d9cbf18cc259b937ad47c182aad21e2dc9378dbd19641b3581d6bc6c3ba7e5b9",
+          "creates_tables": []
+        },
+        {
+          "id": "0064_iam_login_link_reviews",
+          "sql_sha256": "dcb5e36f4012d1a48c38af5df1c90245633c148a164dccafe00df9238a950668",
+          "creates_tables": [
+            "iam_login_link_reviews"
+          ]
+        },
+        {
+          "id": "0065_iam_pharmacy_ward_indent_templates",
+          "sql_sha256": "8b11ad3a83e9085c5e824d4abca9c11ce631583ff30cd3830ec1dabc21dd9f43",
+          "creates_tables": []
+        },
+        {
+          "id": "0066_iam_independent_link_reviews",
+          "sql_sha256": "df6967bf0b5deb3a5bee403621b58a1bd3687c78a7d54d0d1aadf55850f3b611",
+          "creates_tables": []
         }
       ]
     },
@@ -2409,6 +2507,50 @@
           "id": "0003_drugmaster",
           "sql_sha256": "aef9911fe57e4217d48f12594b108d34b947cbdb72cb8f6c448454494ff40aa1",
           "creates_tables": []
+        },
+        {
+          "id": "0004_drugmaster",
+          "sql_sha256": "257b911e3d947ae8a2da20e86379b6f54bf0bf9d1ed71e1cc10337b158561cd0",
+          "creates_tables": []
+        },
+        {
+          "id": "0005_drugmaster",
+          "sql_sha256": "d4c4ea534f678e4df98bbf406d9cc57aed96c1f6057d3372da9a4d92e591241a",
+          "creates_tables": [
+            "drugmaster_published_product_search",
+            "drugmaster_published_molecule_search"
+          ]
+        },
+        {
+          "id": "0006_drugmaster",
+          "sql_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "creates_tables": [],
+          "concurrent_indexes": [
+            {
+              "name": "drugmaster_published_product_trigram",
+              "table": "drugmaster_published_product_search",
+              "method": "gin",
+              "columns": [
+                {
+                  "name": "search_key",
+                  "descending": false,
+                  "operator_class": "gin_trgm_ops"
+                }
+              ]
+            },
+            {
+              "name": "drugmaster_published_molecule_trigram",
+              "table": "drugmaster_published_molecule_search",
+              "method": "gin",
+              "columns": [
+                {
+                  "name": "search_key",
+                  "descending": false,
+                  "operator_class": "gin_trgm_ops"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -4310,6 +4452,60 @@
           "counted": false
         },
         {
+          "method": "GET",
+          "path": "/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indent-occupant",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indent-products",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indents/:indent/cancellation",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indents/:indent",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indents/:indent",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indents",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
           "method": "PUT",
           "path": "/v1/pharmacy/hospitals/:hospital/departments/:department/pharmacies/:pharmacy/outlets/:outlet/stocktakes/:stocktake/cancellations/:command",
           "permission": "public",
@@ -4508,6 +4704,15 @@
           "counted": false
         },
         {
+          "method": "GET",
+          "path": "/v1/pharmacy/hospitals/:hospital/departments/:department/ward-indent-outlet-choices",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
           "scope_kind": "hospital",
           "scope_parameter": "hospital",
           "method": "GET",
@@ -4547,6 +4752,15 @@
         },
         {
           "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/business-profile",
+          "permission": "pharmacy.access.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
           "path": "/v1/pharmacy/pharmacies/:pharmacy/business-profile",
           "permission": "pharmacy.access.manage",
           "authentication_required": true,
@@ -5320,6 +5534,24 @@
           "counted": false
         },
         {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/barcodes/:gtin",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/barcodes/:gtin",
+          "permission": "pharmacy.catalogue.write",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
           "method": "POST",
           "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/categories/:id/retire",
           "permission": "pharmacy.category.declare",
@@ -5353,6 +5585,249 @@
           "authentication_required": true,
           "membership_required": true,
           "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/latest",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/revisions/:command",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/revisions/:command",
+          "permission": "pharmacy.catalogue.write",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/revisions",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/candidates",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/:command",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/:command",
+          "permission": "pharmacy.catalogue.write",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/latest",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/chunks/:command",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/chunks/:command",
+          "permission": "pharmacy.catalogue.write",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/progress",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/rows",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation",
+          "permission": "pharmacy.catalogue.write",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/latest",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview",
+          "permission": "pharmacy.catalogue.write",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/latest",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source/columns",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "POST",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source/retry/:attempt",
+          "permission": "pharmacy.catalogue.write",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source",
+          "permission": "pharmacy.catalogue.write",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch",
+          "permission": "pharmacy.catalogue.write",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
           "counted": false
         },
         {
@@ -5546,6 +6021,15 @@
         },
         {
           "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/reorder-products/:id/consumption",
+          "permission": "pharmacy.stock.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
           "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/reorder-products/:id",
           "permission": "pharmacy.stock.read",
           "authentication_required": true,
@@ -5557,6 +6041,51 @@
           "method": "GET",
           "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/reorder-products",
           "permission": "pharmacy.stock.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command/sources",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command",
+          "permission": "pharmacy.catalogue.write",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates",
+          "permission": "pharmacy.catalogue.read",
           "authentication_required": true,
           "membership_required": true,
           "paginated": true,
@@ -5857,6 +6386,15 @@
           "method": "GET",
           "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/opd-encounters",
           "permission": "pharmacy.sale.create",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/operating-readiness",
+          "permission": "pharmacy.catalogue.read",
           "authentication_required": true,
           "membership_required": true,
           "paginated": false,
@@ -6673,6 +7211,42 @@
           "counted": false
         },
         {
+          "method": "PUT",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents/:id/closure",
+          "permission": "pharmacy.indent.fulfil",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents/:id/issues",
+          "permission": "pharmacy.indent.fulfil",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents/:id",
+          "permission": "pharmacy.indent.fulfil",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents",
+          "permission": "pharmacy.indent.fulfil",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
           "method": "GET",
           "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet",
           "permission": "pharmacy.catalogue.read",
@@ -6718,6 +7292,15 @@
           "counted": false
         },
         {
+          "method": "GET",
+          "path": "/v1/pharmacy/pharmacies/:pharmacy",
+          "permission": "pharmacy.catalogue.read",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
           "method": "PUT",
           "path": "/v1/pharmacy/pharmacies/:pharmacy",
           "permission": "pharmacy.access.manage",
@@ -6747,6 +7330,14 @@
         },
         {
           "permission": "pharmacy.stocktake.review",
+          "roles": []
+        },
+        {
+          "permission": "pharmacy.indent.read",
+          "roles": []
+        },
+        {
+          "permission": "pharmacy.indent.raise",
           "roles": []
         },
         {
@@ -7000,6 +7591,12 @@
           ]
         },
         {
+          "permission": "pharmacy.indent.fulfil",
+          "roles": [
+            "pharmacist"
+          ]
+        },
+        {
           "permission": "pharmacy.sale.read",
           "roles": [
             "pharmacist",
@@ -7061,6 +7658,10 @@
         }
       ],
       "publishes": [
+        "helivanta.in.pharmacy.catalogue_source_scan_requested.v1",
+        "helivanta.in.pharmacy.catalogue_source_changed.v1",
+        "helivanta.in.pharmacy.ward_indent_raised.v1",
+        "helivanta.in.pharmacy.ward_indent_closed.v1",
         "helivanta.in.pharmacy.supplier_credit_changed.v1",
         "helivanta.in.pharmacy.supplier_receiving_recorded.v1",
         "helivanta.in.pharmacy.supplier_dispatch_recorded.v1",
@@ -7097,6 +7698,11 @@
         {
           "name": "pharmacy-licence-evidence-scan",
           "subject": "helivanta.in.pharmacy.licence_evidence_scan_requested.v1",
+          "after_commit": true
+        },
+        {
+          "name": "pharmacy-catalogue-source-scan",
+          "subject": "helivanta.in.pharmacy.catalogue_source_scan_requested.v1",
           "after_commit": true
         },
         {
@@ -7848,6 +8454,95 @@
           "sql_sha256": "ad6cce7d23eb95bfd376f5d38f7cb12a5cc0d6b1f8f7628af2c1e729bc3ecc38",
           "creates_tables": [
             "pharmacy_verification_policy_drafts"
+          ]
+        },
+        {
+          "id": "0077_pharmacy_barcodes",
+          "sql_sha256": "06d4ce6fb0e5e0f063ad32d4b497b302d18723aea82dbe388ac7944c48ee5463",
+          "creates_tables": [
+            "pharmacy_product_barcodes"
+          ]
+        },
+        {
+          "id": "0078_pharmacy_business_profiles",
+          "sql_sha256": "d06fb66dbe90f22f4cbf70c82f84a8be123aa3e31f48bbc9d9e175b68493c301",
+          "creates_tables": [
+            "pharmacy_business_profiles"
+          ]
+        },
+        {
+          "id": "0079_pharmacy_prescription_sale_evidence",
+          "sql_sha256": "8acc69f06789caf86c0af5e81bcdeb5ec518bf89af3e679f2eb73a137cde169b",
+          "creates_tables": []
+        },
+        {
+          "id": "0080_pharmacy_ward_indents",
+          "sql_sha256": "3126b7e8566937aacdc5fab762a8c33256cdf35c3902c738839d15e262478bbe",
+          "creates_tables": [
+            "pharmacy_ward_indents",
+            "pharmacy_ward_indent_lines",
+            "pharmacy_ward_indent_issues"
+          ]
+        },
+        {
+          "id": "0081_pharmacy_retail_licence_revocation",
+          "sql_sha256": "9745e2584595a6d3e649e94d8896a7f72cc8fea3e09a2fbd5e3c6d78e8ab4fba",
+          "creates_tables": []
+        },
+        {
+          "id": "0082_pharmacy_catalogue_templates",
+          "sql_sha256": "27050a68239d0f70bc73e9a7199732f4f52394dd44c30915602d319f66ce65dd",
+          "creates_tables": [
+            "pharmacy_catalogue_template_revisions"
+          ]
+        },
+        {
+          "id": "0083_pharmacy_catalogue_template_heads",
+          "sql_sha256": "47c0599052fefb8d88fdd3c6de193a9c9b2c8d97b32c1aaea5f8bf922042f884",
+          "creates_tables": [
+            "pharmacy_catalogue_template_heads"
+          ]
+        },
+        {
+          "id": "0084_pharmacy_catalogue_import_batches",
+          "sql_sha256": "d6f920cf0cbfb80c02a0e1a8bf22d06f20589d58fa38bf16975db69adcd5f3bf",
+          "creates_tables": [
+            "pharmacy_catalogue_import_batches",
+            "pharmacy_catalogue_import_source_state",
+            "pharmacy_catalogue_import_source_history",
+            "pharmacy_catalogue_import_scan_admissions"
+          ]
+        },
+        {
+          "id": "0085_pharmacy_catalogue_import_previews",
+          "sql_sha256": "8356a2233469c6b50fb90e8aa740679e526f7e5c82593047aed19a44ae212c3a",
+          "creates_tables": [
+            "pharmacy_catalogue_import_previews",
+            "pharmacy_catalogue_import_preview_rows"
+          ]
+        },
+        {
+          "id": "0086_pharmacy_catalogue_import_mapping_profiles",
+          "sql_sha256": "e34388a7dbd4afa2aa50105c6c7b61445f77d4392d8b9fb6c17ada55c67527fb",
+          "creates_tables": [
+            "pharmacy_catalogue_import_mapping_revisions",
+            "pharmacy_catalogue_import_mapping_heads"
+          ]
+        },
+        {
+          "id": "0087_pharmacy_catalogue_import_selections",
+          "sql_sha256": "a27c8dbf1e9efeeb7464824768d7e55076769a007fbca132b88ee014a5d4af48",
+          "creates_tables": [
+            "pharmacy_catalogue_import_selections"
+          ]
+        },
+        {
+          "id": "0088_pharmacy_catalogue_import_validations",
+          "sql_sha256": "0a705c3df5fc7f20ce82531fb018df0fc8264fd92931eb8fe1847bd5efb1f901",
+          "creates_tables": [
+            "pharmacy_catalogue_import_validations",
+            "pharmacy_catalogue_import_validation_chunks",
+            "pharmacy_catalogue_import_validation_rows"
           ]
         }
       ]
@@ -11399,6 +12094,15 @@
           "counted": false
         },
         {
+          "method": "PUT",
+          "path": "/v1/workforce/hospitals/:hospital/business-profile",
+          "permission": "workforce.hospital.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
           "scope_kind": "department",
           "scope_parameter": "hospital",
           "method": "GET",
@@ -13021,6 +13725,33 @@
         },
         {
           "method": "GET",
+          "path": "/v1/workforce/hospitals/:hospital/staff/:id/account-lock-state",
+          "permission": "workforce.login_links.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/workforce/hospitals/:hospital/staff/:id/account-unlocks/:command",
+          "permission": "workforce.login_links.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/workforce/hospitals/:hospital/staff/:id/account-unlocks/:command",
+          "permission": "workforce.login_links.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
           "path": "/v1/workforce/hospitals/:hospital/staff/:id/attendance",
           "permission": "public",
           "authentication_required": true,
@@ -13851,6 +14582,51 @@
         },
         {
           "method": "POST",
+          "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/admission",
+          "permission": "workforce.login_links.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "POST",
+          "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/cancellation",
+          "permission": "workforce.login_links.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/deliveries/:delivery",
+          "permission": "workforce.login_links.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation",
+          "permission": "workforce.login_links.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations",
+          "permission": "workforce.login_links.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "POST",
           "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-links/:link/decision",
           "permission": "public",
           "authentication_required": true,
@@ -14075,6 +14851,15 @@
           "counted": false
         },
         {
+          "method": "GET",
+          "path": "/v1/workforce/hospitals/:hospital",
+          "permission": "workforce.hospital.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
           "method": "PUT",
           "path": "/v1/workforce/hospitals/:hospital",
           "permission": "workforce.hospital.manage",
@@ -14279,6 +15064,33 @@
           "authentication_required": true,
           "membership_required": true,
           "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/account-lock-state",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
           "counted": false
         },
         {
@@ -14517,6 +15329,51 @@
         },
         {
           "method": "POST",
+          "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/admission",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "POST",
+          "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/cancellation",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/deliveries/:delivery",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
+          "method": "POST",
           "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/mfa-recoveries/:command/cancel",
           "permission": "workforce.independent_login.manage",
           "authentication_required": true,
@@ -14705,6 +15562,78 @@
           "counted": false
         },
         {
+          "method": "GET",
+          "path": "/v1/workforce/suppliers/:supplier/staff/:id/account-lock-state",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/workforce/suppliers/:supplier/staff/:id/account-unlocks/:command",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/workforce/suppliers/:supplier/staff/:id/account-unlocks/:command",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "POST",
+          "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/admission",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "POST",
+          "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/cancellation",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/deliveries/:delivery",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations",
+          "permission": "workforce.independent_login.manage",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": true,
+          "counted": false
+        },
+        {
           "method": "POST",
           "path": "/v1/workforce/suppliers/:supplier/staff/:id/mfa-recoveries/:command/cancel",
           "permission": "workforce.independent_login.manage",
@@ -14784,6 +15713,15 @@
           "membership_required": true,
           "paginated": true,
           "counted": false
+        },
+        {
+          "method": "GET",
+          "path": "/v1/workforce/workspace-context",
+          "permission": "public",
+          "authentication_required": true,
+          "membership_required": true,
+          "paginated": false,
+          "counted": false
         }
       ],
       "grants": [
@@ -14827,6 +15765,10 @@
         },
         {
           "permission": "workforce.stocktake_actor.use",
+          "roles": []
+        },
+        {
+          "permission": "workforce.ward_indent_actor.use",
           "roles": []
         },
         {
@@ -16345,6 +17287,21 @@
               ]
             }
           ]
+        },
+        {
+          "id": "0124_workforce_business_profiles",
+          "sql_sha256": "c004716281ceb75eefaab9198f5d8e1cfd37610c4267368541ce2ff9f5955feb",
+          "creates_tables": []
+        },
+        {
+          "id": "0125_workforce_login_link_provisional",
+          "sql_sha256": "5105751cb5e56dec02d6edbaec96b472c135794d96c5ecfdb86ca85d7ec21399",
+          "creates_tables": []
+        },
+        {
+          "id": "0126_workforce_independent_provisional_links",
+          "sql_sha256": "7ec7db8a7abe370a753f41d8181037fa465a235caa4397fdb583858daf066584",
+          "creates_tables": []
         }
       ]
     },
@@ -16682,18 +17639,21 @@
     "GET /v1/auth/accounts": "bounded display-only choices after mailbox proof, no session required",
     "GET /v1/auth/branding/:tenant": "published display-only branding must render before login; no identity or data access",
     "GET /v1/auth/login/request/:id": "renders the login form before any Helivanta session exists",
+    "GET /v1/auth/oidc/callback": "completes the sign-in that creates the Helivanta session, so it cannot require one",
+    "GET /v1/auth/oidc/start": "starts a sign-in before any session exists; seals its own state and redirects to the identity provider",
     "GET /v1/auth/password-recovery": "browser-bound retained recovery status; no session or native write",
     "GET /v1/auth/release-capabilities": "bounded global onboarding availability; no tenant, account or targeting rules",
     "GET /v1/auth/signup": "receipt-bound setup progress before a tenant session exists",
     "POST /v1/auth/accounts": "same-origin mailbox proof before private separate-account discovery",
     "POST /v1/auth/accounts/verify": "browser-bound one-use mailbox proof; no application access",
-    "POST /v1/auth/login": "creates the Helivanta session and therefore cannot require one",
     "POST /v1/auth/login/account": "continues a password already verified for several accounts with the one the person picked",
     "POST /v1/auth/login/enroll": "confirms the newly enrolled second factor that creates the session, so it cannot require one",
     "POST /v1/auth/login/factor": "checks the second factor that creates the session, so it cannot require one",
     "POST /v1/auth/login/password": "checks the credential that creates the session, so it cannot require one",
     "POST /v1/auth/login/password-change": "completes a sign-in whose password must change first, so it cannot require a session",
+    "POST /v1/auth/login/resume": "continues a sign-in right after password setup, so it cannot require a session",
     "POST /v1/auth/password-recovery": "same-origin rate-limited mailbox delivery bound to a validated native tenant request; no account lookup",
+    "POST /v1/auth/password-recovery/adopt": "browser-bound one-use adoption of a verified recovery-purpose mailbox proof for one owner-proven account; no session",
     "POST /v1/auth/password-recovery/cancel": "verified browser-bound cancellation of prepared intent only; processing commands remain fenced",
     "POST /v1/auth/password-recovery/password": "verified browser-bound retained native reset command; ordinary password/MFA sign-in remains required",
     "POST /v1/auth/password-recovery/prepare": "verified browser-bound no-password preparation and retained receipt; no session or credential change",

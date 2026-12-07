@@ -35,6 +35,8 @@ type Handlers struct {
 	base                 string
 	tokenFile            string
 	client               *http.Client
+	parker               SessionParker
+	admitter             InvitationAdmitter
 }
 
 // New accepts only the owned private onboarding origin and public browser origin.
@@ -244,6 +246,9 @@ func (h *Handlers) prove(c *gin.Context, password bool) {
 	}
 	next.id = id
 	setCapability(c, next)
+	if receipt.State != customercontract.PasswordActionRequired {
+		h.parkSetupSession(c, in.UserID, ownerOrganization(in.UserID), in.Password)
+	}
 	respond.OK(c, receipt)
 }
 
@@ -275,26 +280,35 @@ func (h *Handlers) deliver(c *gin.Context, password bool) {
 	}
 }
 func (h *Handlers) request(c *gin.Context, method, path string, cap capability, input any) (customercontract.Receipt, uuid.UUID, bool) {
+	receipt, id, refusal := h.call(c.Request.Context(), method, path, cap, input)
+	if refusal != nil {
+		refusal(c)
+		return customercontract.Receipt{}, uuid.Nil, false
+	}
+	return receipt, id, true
+}
+
+// call is request without a response to write: a refusal comes back as the
+// answer request would have written, so a caller that is not a JSON
+// endpoint (the server-side OIDC callback, #915) can answer its own way.
+func (h *Handlers) call(ctx context.Context, method, path string, cap capability, input any) (customercontract.Receipt, uuid.UUID, func(*gin.Context)) {
 	var empty customercontract.Receipt
 	token, err := os.ReadFile(h.tokenFile)
 	if err != nil || len(token) > 8192 || strings.TrimSpace(string(token)) == "" {
-		unavailable(c)
-		return empty, uuid.Nil, false
+		return empty, uuid.Nil, unavailable
 	}
 	var body []byte
 	if input != nil {
 		body, err = json.Marshal(input)
 		if err != nil {
-			respond.Error(c, 400, "invalid_request", "invalid signup request")
-			return empty, uuid.Nil, false
+			return empty, uuid.Nil, func(c *gin.Context) { respond.Error(c, 400, "invalid_request", "invalid signup request") }
 		}
 	}
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, method, h.base+"/internal/v1/customer-signups"+path, bytes.NewReader(body))
 	if err != nil {
-		unavailable(c)
-		return empty, uuid.Nil, false
+		return empty, uuid.Nil, unavailable
 	}
 	request.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(token)))
 	request.Header.Set("Content-Type", "application/json")
@@ -302,41 +316,39 @@ func (h *Handlers) request(c *gin.Context, method, path string, cap capability, 
 	request.Header.Set("X-Signup-Receipt-Hash", cap.hash())
 	response, err := h.client.Do(request)
 	if err != nil {
-		unavailable(c)
-		return empty, uuid.Nil, false
+		return empty, uuid.Nil, unavailable
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode == 404 && method == http.MethodGet {
-		return customercontract.Receipt{State: customercontract.NotStarted}, uuid.Nil, true
+		return customercontract.Receipt{State: customercontract.NotStarted}, uuid.Nil, nil
 	}
 	if response.StatusCode == 422 {
 		// The identity owner refused the password itself (one-shot signup,
 		// #1763): the link is intact, so the form keeps it and asks again.
-		respond.Error(c, 422, "password_policy", "That password doesn't meet your workspace's password rules. Try a longer one with letters, numbers and a symbol.")
-		return empty, uuid.Nil, false
+		return empty, uuid.Nil, func(c *gin.Context) {
+			respond.Error(c, 422, "password_policy", "That password doesn't meet your workspace's password rules. Try a longer one with letters, numbers and a symbol.")
+		}
 	}
 	if response.StatusCode == 400 || response.StatusCode == 409 || response.StatusCode == 404 {
-		respond.Error(c, 400, "signup_refused", "Check your details or request a fresh email link.")
-		return empty, uuid.Nil, false
+		return empty, uuid.Nil, func(c *gin.Context) {
+			respond.Error(c, 400, "signup_refused", "Check your details or request a fresh email link.")
+		}
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		unavailable(c)
-		return empty, uuid.Nil, false
+		return empty, uuid.Nil, unavailable
 	}
 	var receipt customercontract.Receipt
 	decoder := json.NewDecoder(io.LimitReader(response.Body, 8192))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(&receipt) != nil || decoder.Decode(new(any)) != io.EOF || receipt.Validate() != nil {
-		unavailable(c)
-		return empty, uuid.Nil, false
+		return empty, uuid.Nil, unavailable
 	}
 	var id uuid.UUID
 	if raw := response.Header.Get("X-Signup-Command"); raw != "" {
 		id, err = uuid.Parse(raw)
 		if err != nil || id == uuid.Nil || id.String() != raw {
-			unavailable(c)
-			return empty, uuid.Nil, false
+			return empty, uuid.Nil, unavailable
 		}
 	}
-	return receipt, id, true
+	return receipt, id, nil
 }

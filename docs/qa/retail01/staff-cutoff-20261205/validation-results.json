@@ -1,0 +1,256 @@
+[
+  {
+    "name": "audit-red",
+    "revision": "cfcd4fe7a8eaef8237043c4e72e6e69505bac080 plus regression assertion",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "test",
+      "-race",
+      "-v",
+      "-count=1",
+      "-timeout=10m",
+      "./internal/bootstrap",
+      "-run",
+      "^TestSoleOwnerIndependentEmployerLinkRetainsProvisionalReview/pharmacy/extra=$"
+    ],
+    "exit_code": 1,
+    "go_seconds": 21.586
+  },
+  {
+    "name": "audit-green",
+    "revision": "3296f6ef325a0e5eb34b55103f12d94d51ff92dd",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "test",
+      "-race",
+      "-v",
+      "-count=1",
+      "-timeout=10m",
+      "./internal/bootstrap",
+      "-run",
+      "^TestSoleOwnerIndependentEmployerLinkRetainsProvisionalReview$"
+    ],
+    "exit_code": 0,
+    "go_seconds": 39.838
+  },
+  {
+    "name": "source-matrix",
+    "revision": "3296f6ef325a0e5eb34b55103f12d94d51ff92dd",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "test",
+      "-race",
+      "-v",
+      "-count=1",
+      "-timeout=10m",
+      "./internal/bootstrap",
+      "-run",
+      "^(TestSoleOwnerIndependentEmployerLinkRetainsProvisionalReview|TestProvisionalLink|TestGovernanceAccountLinkReviewConsumesExactEmployerSourceWithoutManagerAccess|TestGovernanceOperatingSourceUsesExactIndependentEmployerWithoutLegacyManager)$"
+    ],
+    "exit_code": 0,
+    "go_seconds": 100.065
+  },
+  {
+    "name": "implementation-pharmacy-supplier-hospital",
+    "revision": "b9f4d4436560be961cd27e968f485fef747c5786",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "test",
+      "-race",
+      "-v",
+      "-count=1",
+      "-timeout=10m",
+      "./internal/bootstrap",
+      "-run",
+      "^(TestSoleOwnerIndependentEmployerLinkRetainsProvisionalReview|TestProvisionalLink.*)$"
+    ],
+    "exit_code": 0,
+    "go_seconds": 88.198
+  },
+  {
+    "name": "vet",
+    "command": [
+      "go",
+      "-C",
+      "backend",
+      "vet",
+      "./internal/bootstrap",
+      "./internal/modules/workforce"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "contractdocs",
+    "command": ["go", "-C", "backend", "run", "./cmd/contractdocs", "-check"],
+    "exit_code": 0
+  },
+  {
+    "name": "inventory",
+    "command": [
+      "node",
+      "scripts/staff-operational-access-inventory.mjs",
+      "--check"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "inventory-tests",
+    "command": [
+      "node",
+      "--test",
+      "scripts/staff-operational-access-inventory.test.mjs"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "e2e-typecheck",
+    "command": ["pnpm", "--dir", "e2e", "exec", "tsc", "--noEmit"],
+    "exit_code": 0
+  },
+  {
+    "name": "e2e-lint",
+    "command": [
+      "pnpm",
+      "--dir",
+      "e2e",
+      "exec",
+      "eslint",
+      "local-qa/retail-staff-cutoff.spec.ts",
+      "playwright.local-staff-cutoff.config.ts"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "secret-scan",
+    "command": [
+      "gitleaks",
+      "git",
+      ".",
+      "--redact",
+      "--log-opts=origin/main..HEAD"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "native-initial",
+    "command": [
+      "pnpm",
+      "exec",
+      "playwright",
+      "test",
+      "--config",
+      "e2e/playwright.local-staff-cutoff.config.ts",
+      "--reporter",
+      "list,json"
+    ],
+    "exit_code": 1,
+    "runner_seconds": 50.231,
+    "expected": 0,
+    "unexpected": 1,
+    "skipped": 0,
+    "flaky": 0
+  },
+  {
+    "name": "native-resume",
+    "command": [
+      "pnpm",
+      "exec",
+      "playwright",
+      "test",
+      "--config",
+      "e2e/playwright.local-staff-cutoff.config.ts",
+      "--reporter",
+      "list,json"
+    ],
+    "exit_code": 0,
+    "runner_seconds": 15.018,
+    "expected": 1,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+  },
+  {
+    "name": "native-repeat-initial",
+    "command": [
+      "pnpm",
+      "exec",
+      "playwright",
+      "test",
+      "--config",
+      "e2e/playwright.local-staff-cutoff.config.ts",
+      "--reporter",
+      "list,json"
+    ],
+    "exit_code": 1,
+    "runner_seconds": 1.842,
+    "expected": 0,
+    "unexpected": 1,
+    "skipped": 0,
+    "flaky": 0
+  },
+  {
+    "name": "native-repeat-resume",
+    "command": [
+      "pnpm",
+      "exec",
+      "playwright",
+      "test",
+      "--config",
+      "e2e/playwright.local-staff-cutoff.config.ts",
+      "--reporter",
+      "list,json"
+    ],
+    "exit_code": 0,
+    "runner_seconds": 48.582,
+    "expected": 1,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+  },
+  {
+    "name": "native-fresh-complete",
+    "command": [
+      "pnpm",
+      "exec",
+      "playwright",
+      "test",
+      "--config",
+      "e2e/playwright.local-staff-cutoff.config.ts",
+      "--reporter",
+      "list,json"
+    ],
+    "exit_code": 0,
+    "runner_seconds": 49.376,
+    "expected": 1,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+  },
+  {
+    "name": "native-settled-fresh-complete",
+    "command": [
+      "pnpm",
+      "exec",
+      "playwright",
+      "test",
+      "--config",
+      "e2e/playwright.local-staff-cutoff.config.ts",
+      "--reporter",
+      "list,json"
+    ],
+    "exit_code": 0,
+    "runner_seconds": 54.006,
+    "expected": 1,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+  }
+]

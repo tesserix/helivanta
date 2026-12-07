@@ -76,6 +76,7 @@ func newTestOIDCProvider(t *testing.T) *testOIDCProvider {
 type testClaims struct {
 	AuthTime  int64  `json:"auth_time,omitempty"`
 	SessionID string `json:"sid,omitempty"`
+	Nonce     string `json:"nonce,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -106,6 +107,32 @@ func validClaims(issuer, clientID, subject string) testClaims {
 }
 
 const testClientID = "test-client-id"
+
+// #915: the callback compares the id_token's nonce with the one it sealed,
+// so the verifier must expose it; it is never serialised.
+func TestZitadelVerifierExposesTheNonce(t *testing.T) {
+	p := newTestOIDCProvider(t)
+	verifier, err := NewZitadelVerifier(t.Context(), p.issuer, testClientID)
+	require.NoError(t, err)
+	claims := validClaims(p.issuer, testClientID, "386320787679739907")
+	claims.Nonce = "sealed-nonce"
+	principal, err := verifier.Verify(t.Context(), p.sign(t, claims))
+	require.NoError(t, err)
+	require.Equal(t, "sealed-nonce", principal.Nonce)
+	wire, err := json.Marshal(principal)
+	require.NoError(t, err)
+	require.NotContains(t, string(wire), "sealed-nonce")
+}
+
+func TestDiscoverEndpointReadsTheIssuersEndpoints(t *testing.T) {
+	p := newTestOIDCProvider(t)
+	endpoint, err := DiscoverEndpoint(t.Context(), p.issuer)
+	require.NoError(t, err)
+	require.Equal(t, p.issuer+"/oauth/v2/authorize", endpoint.AuthURL)
+	require.Equal(t, p.issuer+"/oauth/v2/token", endpoint.TokenURL)
+	_, err = DiscoverEndpoint(t.Context(), "")
+	require.Error(t, err)
+}
 
 func TestZitadelVerifierRetainsSignedNativeSessionWithoutDisclosure(t *testing.T) {
 	p := newTestOIDCProvider(t)

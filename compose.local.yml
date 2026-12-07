@@ -1,0 +1,317 @@
+# Overlay the existing development infrastructure with production app artifacts.
+# Start through make local-up so identity and database bootstrap finish first.
+services:
+  postgres:
+    ports: !override ["127.0.0.1:25432:5432"]
+  nats:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  openfga:
+    ports: !reset []
+  zitadel-db:
+    ports: !reset []
+  zitadel:
+    # The upstream CLI probe is unreliable (documented in the base file).
+    # identity-origin below owns a real HTTP readiness gate instead.
+    healthcheck:
+      disable: true
+  zitadel-proxy:
+    ports: !override ["127.0.0.1:${HELIVANTA_ZITADEL_PORT:-20080}:8080"]
+
+  identity-origin:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    command: ["caddy", "reverse-proxy", "--from", ":20080", "--to", "zitadel-proxy:8080"]
+    networks:
+      default:
+        aliases: [auth.tesserix.localhost]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "2", "-O", "/dev/null", "http://zitadel:8080/debug/ready"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    depends_on:
+      zitadel-proxy:
+        condition: service_started
+
+  app-network:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    image: node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c
+    entrypoint: ["node", "-e", "setInterval(() => {}, 2147483647)"]
+    user: "10001:10001"
+    networks:
+      default:
+        aliases: [api, global-api, global-idle, global-renewal]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  api:
+    image: helivanta-api:local
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+      args:
+        COMMIT: ${HELIVANTA_LOCAL_SOURCE_REVISION:-unknown}
+      labels:
+        app.helivanta.local.source-revision: ${HELIVANTA_LOCAL_SOURCE_REVISION:-unknown}
+    user: "${LOCAL_RUNTIME_UID:-1000}:${LOCAL_RUNTIME_GID:-1000}"
+    network_mode: service:app-network
+    env_file: ["${LOCAL_RUNTIME_ENV_FILE:-.local-qa/compose.env}"]
+    environment:
+      HELIVANTA_ENV: dev
+      HELIVANTA_LOCAL_ONBOARDING: "true"
+      HOSPITAL_PROVISIONING_ENABLED: "true"
+      KUBERNETES_SERVICE_HOST: local-kube-api
+      KUBERNETES_SERVICE_PORT: "6443"
+      HELIVANTA_IDENTITY_FIXTURE: "true"
+      HELIVANTA_PASSWORD_RECOVERY_FIXTURE: "true"
+      HELIVANTA_STAFF_MFA_RECOVERY_FIXTURE: "true"
+      APP_DATABASE_URL: postgres://hms_app:hms_app@postgres:5432/helivanta?sslmode=disable
+      ADMIN_DATABASE_URL: postgres://helivanta:helivanta@postgres:5432/helivanta?sslmode=disable
+      SYSTEM_DATABASE_URL: postgres://helivanta_system:helivanta_system@postgres:5432/helivanta?sslmode=disable
+      NATS_URL: nats://nats:4222
+      VALKEY_URL: redis://redis:6379/0
+      RAZORPAY_API_URL: http://127.0.0.1:18892
+      OPENFGA_URL: http://openfga:8080
+      ZITADEL_ISSUER_URL: http://auth.tesserix.localhost:20080
+      HELIVANTA_WEB_ORIGIN: http://helivanta.localhost:4301
+      WEBAUTHN_RP_ID: helivanta.localhost
+      SESSION_SIGNING_KEY: X5yoi73f6FRR8XH2ZfRBjanOZLm/bkae0QV7wGJRuf8=
+      ORGANIZATION_IDENTITY_URL: https://onboarding.identity-fixture.invalid
+      ORGANIZATION_IDENTITY_PRODUCT_KEY: helivanta
+      ORGANIZATION_IDENTITY_CLIENT_SECRET_FILE: /secrets/identity-product.secret
+      RATE_LIMIT_TENANT_PER_MIN: "100000"
+      RATE_LIMIT_PRINCIPAL_PER_MIN: "100000"
+      PORT: "8080"
+    volumes:
+      - ./dev/zitadel/secrets/identity-product.secret:/secrets/identity-product.secret:ro
+      - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/helivanta-api:/var/run/secrets/kubernetes.io/serviceaccount:ro
+      - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/helivanta-api/customer-onboarding:/var/run/customer-onboarding:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      identity-provisioner:
+        condition: service_healthy
+      identity-owner:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      openfga:
+        condition: service_healthy
+      zitadel-login:
+        condition: service_healthy
+      identity-origin:
+        condition: service_healthy
+
+  # The owner fixture requires loopback-only HTTP and SQL. A local sidecar
+  # preserves those guards rather than widening its accepted destinations.
+  identity-owner:
+    build:
+      context: .
+      dockerfile: Dockerfile.local-identity
+      labels:
+        app.helivanta.local.source-revision: ${HELIVANTA_LOCAL_SOURCE_REVISION:-unknown}
+    user: "${LOCAL_RUNTIME_UID:-1000}:${LOCAL_RUNTIME_GID:-1000}"
+    network_mode: service:app-network
+    environment:
+      HELIVANTA_ENV: dev
+      HELIVANTA_LOCAL_ONBOARDING: "true"
+      HELIVANTA_IDENTITY_FIXTURE: "true"
+      ZITADEL_ISSUER_URL: http://auth.tesserix.localhost:20080
+    volumes:
+      - ./dev/zitadel/secrets/identity-fixture.json:/secrets/identity-fixture.json:ro
+      - ./dev/zitadel/secrets/native-staff-setup.pat:/secrets/helivanta-seed.pat:ro
+      - ./dev/zitadel/secrets/password-recovery-mailbox:/secrets/password-recovery-mailbox
+      - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/onboarding-api:/local/onboarding-api:ro
+      - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/onboarding-api.kubeconfig:/local/onboarding-api.kubeconfig:ro
+      - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/ca.crt:/local/ca.crt:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:18787/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    depends_on:
+      local-kube-api:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+      app-network:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      identity-origin:
+        condition: service_healthy
+
+  global-api:
+    image: helivanta-api:local
+    entrypoint: ["/app/global-api"]
+    network_mode: service:app-network
+    environment:
+      HELIVANTA_ENV: dev
+      GLOBAL_API_UPSTREAM_URL: http://127.0.0.1:8080
+      GLOBAL_API_TRUSTED_PROXY_CIDRS: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      api:
+        condition: service_started
+      identity-owner:
+        condition: service_healthy
+
+  shell:
+    image: helivanta-shell:local
+    build:
+      context: .
+      dockerfile: Dockerfile.shell
+      labels:
+        app.helivanta.local.source-revision: ${HELIVANTA_LOCAL_SOURCE_REVISION:-unknown}
+      args:
+        NEXT_PUBLIC_ZITADEL_ISSUER_URL: http://auth.tesserix.localhost:20080
+        NEXT_PUBLIC_ZITADEL_CLIENT_ID: ${ZITADEL_CLIENT_ID:-local-api-owned-login}
+        API_URL: http://global-api:8081
+        NODE_OPTIONS: --max-old-space-size=4096
+    environment:
+      API_URL: http://global-api:8081
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4301/login?authRequest=synthetic').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    depends_on:
+      global-api:
+        condition: service_started
+
+  ingress:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    ports: ["127.0.0.1:4301:4301"]
+    volumes: ["./dev/local/Caddyfile:/etc/caddy/Caddyfile:ro"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "2", "-O", "/dev/null", "http://global-api:8081/readyz"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    depends_on:
+      shell:
+        condition: service_healthy
+
+  local-kube-api:
+    image: helivanta-local-onboarding-runtime:local
+    build:
+      context: .
+      dockerfile: Dockerfile.local-onboarding-runtime
+      labels:
+        app.helivanta.local.source-revision: ${HELIVANTA_LOCAL_SOURCE_REVISION:-unknown}
+    entrypoint: ["/local-runtime", "apiserver"]
+    user: "${LOCAL_RUNTIME_UID:-1000}:${LOCAL_RUNTIME_GID:-1000}"
+    environment:
+      HELIVANTA_ENV: dev
+      HELIVANTA_LOCAL_ONBOARDING: "true"
+      ZITADEL_ISSUER_URL: http://auth.tesserix.localhost:20080
+    volumes:
+      - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}:/local
+      - ./dev/zitadel/secrets/identity-fixture.json:/secrets/identity-fixture.json:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8087/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+
+  identity-provisioner:
+    image: helivanta-local-onboarding-runtime:local
+    build:
+      context: .
+      dockerfile: Dockerfile.local-onboarding-runtime
+      labels:
+        app.helivanta.local.source-revision: ${HELIVANTA_LOCAL_SOURCE_REVISION:-unknown}
+    entrypoint: ["/local-runtime", "operator"]
+    user: "${LOCAL_RUNTIME_UID:-1000}:${LOCAL_RUNTIME_GID:-1000}"
+    network_mode: service:app-network
+    environment:
+      HELIVANTA_ENV: dev
+      HELIVANTA_LOCAL_ONBOARDING: "true"
+      ZITADEL_ISSUER_URL: http://auth.tesserix.localhost:20080
+    volumes:
+      - ./dev/zitadel/secrets/identity-fixture.json:/secrets/identity-fixture.json:ro
+      - ./dev/zitadel/secrets/native-staff-setup.pat:/secrets/helivanta-seed.pat:ro
+      - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/identity-operator:/local/identity-operator:ro
+      - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/identity-operator.kubeconfig:/local/identity-operator.kubeconfig:ro
+      - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/ca.crt:/local/ca.crt:ro
+      - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/archive:/local/archive
+    read_only: true
+    tmpfs: ["/tmp:rw,nosuid,noexec,size=16m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      identity-owner:
+        condition: service_healthy
+      app-network:
+        condition: service_started
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8089/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 4s
+      retries: 60
+
+  mailpit:
+    image: docker.io/axllent/mailpit@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    user: "${LOCAL_RUNTIME_UID:-1000}:${LOCAL_RUNTIME_GID:-1000}"
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_SMTP_BIND_ADDR: 0.0.0.0:1025
+      MP_UI_BIND_ADDR: 0.0.0.0:8025
+      MP_MAX_MESSAGES: "1000"
+    ports: ["127.0.0.1:4304:8025"]
+    volumes:
+      - ${LOCAL_ONBOARDING_DIR:-.local-qa/local-onboarding}/mailpit:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 3s
+      timeout: 3s
+      retries: 40

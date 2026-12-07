@@ -1,6 +1,7 @@
 package pharmacy_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -13,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"github.com/tesserix/helivanta/internal/testutil"
+	"github.com/tesserix/helivanta/pkg/tenantdb"
 	"gorm.io/gorm"
 )
 
@@ -124,9 +126,46 @@ func TestStocktakeCapacityAt10000Buckets(t *testing.T) {
 	require.Less(t, submitElapsed, 5*time.Second, "complete snapshot submission must fit the command budget")
 	approvalPath := path + "/decisions/" + uuid.Must(uuid.NewV7()).String()
 	body := `{"decision":"approve","expected_version":101,"reason":"TEST independent capacity review","extra_units_disposition":"no_extra_units"}`
+	beforeCosts := stocktakeFunctionCosts(t, db)
+	profileCtx, stopProfile := context.WithCancel(t.Context())
+	profileDone := make(chan struct{})
+	var activeQueries []string
+	go func() {
+		defer close(profileDone)
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		last := ""
+		for {
+			select {
+			case <-profileCtx.Done():
+				return
+			case <-ticker.C:
+				var rows []struct {
+					WaitType  string
+					WaitEvent string
+					Query     string
+				}
+				err := db.WithTenant(profileCtx, testutil.TenantA, func(tx *gorm.DB) error {
+					return tx.Raw(`SELECT COALESCE(wait_event_type,'') AS wait_type,COALESCE(wait_event,'') AS wait_event,left(query,240) AS query FROM pg_stat_activity WHERE datname=current_database() AND usename=current_user AND pid<>pg_backend_pid() AND state='active'`).Scan(&rows).Error
+				})
+				if err == nil {
+					for _, row := range rows {
+						sample := row.WaitType + "/" + row.WaitEvent + " " + row.Query
+						if sample != last && len(activeQueries) < 24 {
+							activeQueries = append(activeQueries, sample)
+							last = sample
+						}
+					}
+				}
+			}
+		}
+	}()
 	start = time.Now()
 	response = do(r, "PUT", approvalPath, "reviewer", body)
 	postElapsed := time.Since(start)
+	stopProfile()
+	<-profileDone
+	t.Logf("500-adjustment approval returned HTTP %d in %s; active statements: %v", response.Code, postElapsed, activeQueries)
 	require.Equal(t, 200, response.Code, response.Body.String())
 	var receipt struct {
 		State           string `json:"state"`
@@ -151,5 +190,34 @@ func TestStocktakeCapacityAt10000Buckets(t *testing.T) {
 		require.EqualValues(t, 99500, ledger.Units, "only the 500 observed shortages reduce the opening 100000 units")
 		return nil
 	}))
+	for name, cost := range stocktakeFunctionCosts(t, db) {
+		before := beforeCosts[name]
+		if cost.Calls > before.Calls {
+			t.Logf("approval SQL function %s calls=%d total_ms=%.2f self_ms=%.2f", name, cost.Calls-before.Calls, cost.TotalMS-before.TotalMS, cost.SelfMS-before.SelfMS)
+		}
+	}
 	require.Less(t, postElapsed, 5*time.Second, "ADR-0073 post budget")
+}
+
+type stocktakeFunctionCost struct {
+	Function string
+	Calls    int64
+	TotalMS  float64
+	SelfMS   float64
+}
+
+func stocktakeFunctionCosts(t *testing.T, db *tenantdb.DB) map[string]stocktakeFunctionCost {
+	t.Helper()
+	result := map[string]stocktakeFunctionCost{}
+	require.NoError(t, db.WithTenant(t.Context(), testutil.TenantA, func(tx *gorm.DB) error {
+		var costs []stocktakeFunctionCost
+		if err := tx.Raw(`SELECT funcname AS function,calls,total_time AS total_ms,self_time AS self_ms FROM pg_stat_user_functions WHERE schemaname=current_schema()`).Scan(&costs).Error; err != nil {
+			return err
+		}
+		for _, cost := range costs {
+			result[cost.Function] = cost
+		}
+		return nil
+	}))
+	return result
 }

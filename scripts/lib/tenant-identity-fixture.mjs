@@ -31,8 +31,9 @@ export async function ensureTenantIdentityFixtures({
     });
     if (allowMissing && response.status === 404) return null;
     if (!response.ok)
-      throw new Error(
-        `local native fixture request refused: ${method} ${path} (${response.status})`,
+      throw Object.assign(
+        new Error(`local native fixture request refused: ${method} ${path} (${response.status})`),
+        { status: response.status },
       );
     const text = await response.text();
     if (text.length > 65536) throw new Error("oversized local native fixture response");
@@ -121,7 +122,10 @@ export async function verifyLocalIdentityUser({
     signal: AbortSignal.timeout(10000),
     headers: { Authorization: `Bearer ${pat}` },
   });
-  if (!response.ok) throw new Error("native Staff fixture account unavailable");
+  if (!response.ok)
+    throw Object.assign(new Error("native Staff fixture account unavailable"), {
+      status: response.status,
+    });
   const body = await response.text();
   if (body.length > 8192) throw new Error("native Staff fixture account proof oversized");
   let user;

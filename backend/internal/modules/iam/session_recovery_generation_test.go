@@ -38,7 +38,7 @@ func TestRenewRequiresCurrentAccountRecoveryAdmission(t *testing.T) {
 			roles := stubRoleLister{"user-1": {{TenantID: renewTestTenantA, Role: authz.RoleNurse}}}
 			provider := &stubUserState{recovery: map[string]*customercontract.StaffMFARecoveryRequirement{"user-1": tc.requirement}}
 			env := newRenewEnv(t, roles, provider, renewTestTTL)
-			raw, err := env.signer.Mint("user-1", renewTestTenantA, time.Now().Add(-time.Minute), time.Now().Add(time.Hour), tc.generation)
+			raw, err := env.signer.Mint("user-1", renewTestTenantA, time.Now().Add(-time.Minute), time.Now().Add(time.Hour), tc.generation, "")
 			require.NoError(t, err)
 			response := doRenew(env.r, raw)
 			require.Equal(t, tc.status, response.Code, response.Body.String())
@@ -53,7 +53,7 @@ func TestRenewPreservesRecoveryGeneration(t *testing.T) {
 	env := newRenewEnv(t, roles, &stubUserState{recovery: map[string]*customercontract.StaffMFARecoveryRequirement{"user-1": {State: "completed", GenerationID: admittedTestRecovery}}}, renewTestTTL)
 	authenticated := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
 	deadline := time.Now().UTC().Add(time.Hour).Truncate(time.Second)
-	raw, err := env.signer.Mint("user-1", renewTestTenantA, authenticated, deadline, admittedTestRecovery)
+	raw, err := env.signer.Mint("user-1", renewTestTenantA, authenticated, deadline, admittedTestRecovery, "")
 	require.NoError(t, err)
 	response := doRenew(env.r, raw)
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
@@ -73,7 +73,7 @@ func TestActivityPreservesRecoveryGeneration(t *testing.T) {
 	r.Use(requestid.Middleware(), authn.Middleware(authn.NewSessionVerifier(env.verifier), renewNeverRevoked{}))
 	r.POST("/v1/auth/session/activity", h.activity)
 	authenticated := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
-	raw, err := env.signer.Mint("user-1", renewTestTenantA, authenticated, time.Now().Add(time.Hour), admittedTestRecovery)
+	raw, err := env.signer.Mint("user-1", renewTestTenantA, authenticated, time.Now().Add(time.Hour), admittedTestRecovery, "")
 	require.NoError(t, err)
 	request := httptest.NewRequest(http.MethodPost, "/v1/auth/session/activity", nil)
 	request.AddCookie(&http.Cookie{Name: authn.SessionCookie, Value: raw})
@@ -103,9 +103,9 @@ func TestLoginIdleWindowSeparatesRecoveryGenerationsWithinTheSameSecond(t *testi
 		{"ordinary_renewal", "", "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			raw, err := env.signer.Mint("user-1", renewTestTenantA, authenticated, lapsed, tc.prior)
+			raw, err := env.signer.Mint("user-1", renewTestTenantA, authenticated, lapsed, tc.prior, "")
 			require.NoError(t, err)
-			request := httptest.NewRequest(http.MethodPost, "/v1/auth/login", nil)
+			request := httptest.NewRequest(http.MethodGet, "/v1/auth/oidc/callback", nil)
 			request.AddCookie(&http.Cookie{Name: authn.SessionCookie, Value: raw})
 			c, _ := gin.CreateTestContext(httptest.NewRecorder())
 			c.Request = request
@@ -118,4 +118,37 @@ func TestLoginIdleWindowSeparatesRecoveryGenerationsWithinTheSameSecond(t *testi
 			require.Equal(t, want, deadline)
 		})
 	}
+}
+
+// #915 spec D4: the Zitadel session the callback recorded survives every
+// re-mint, or sign-out could no longer end it after the first renewal.
+func TestRenewAndActivityCarryTheZitadelSession(t *testing.T) {
+	const sid = "386320787679739123"
+	roles := stubRoleLister{"user-1": {{TenantID: renewTestTenantA, Role: authz.RoleNurse}}}
+	env := newRenewEnv(t, roles, &stubUserState{recovery: map[string]*customercontract.StaffMFARecoveryRequirement{"user-1": {State: "none"}}}, renewTestTTL)
+	raw, err := env.signer.Mint("user-1", renewTestTenantA, time.Now().Add(-time.Minute), time.Now().Add(time.Hour), "", sid)
+	require.NoError(t, err)
+
+	response := doRenew(env.r, raw)
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	renewed, issued := renewSessionCookie(response)
+	require.True(t, issued)
+	claims, err := env.verifier.Verify(renewed)
+	require.NoError(t, err)
+	require.Equal(t, sid, claims.ZitadelSessionID, "renewal dropped the Zitadel session")
+
+	h := newActivityHandlers(env.signer, renewTestTTL, true, time.Hour)
+	r := gin.New()
+	r.Use(requestid.Middleware(), authn.Middleware(authn.NewSessionVerifier(env.verifier), renewNeverRevoked{}))
+	r.POST("/v1/auth/session/activity", h.activity)
+	request := httptest.NewRequest(http.MethodPost, "/v1/auth/session/activity", nil)
+	request.AddCookie(&http.Cookie{Name: authn.SessionCookie, Value: renewed})
+	activity := httptest.NewRecorder()
+	r.ServeHTTP(activity, request)
+	require.Equal(t, http.StatusOK, activity.Code, activity.Body.String())
+	extended, issued := renewSessionCookie(activity)
+	require.True(t, issued)
+	claims, err = env.verifier.Verify(extended)
+	require.NoError(t, err)
+	require.Equal(t, sid, claims.ZitadelSessionID, "the activity re-mint dropped the Zitadel session")
 }

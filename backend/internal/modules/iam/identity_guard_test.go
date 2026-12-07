@@ -57,7 +57,7 @@ func newIdentityGuardEnv(t *testing.T, withOutbox bool) *identityGuardEnv {
 
 func (h *identityGuardEnv) token(t *testing.T, subject string, at time.Time) string {
 	t.Helper()
-	token, err := h.signer.Mint(subject, "11111111-1111-1111-1111-111111111111", at, time.Now().Add(time.Hour), "")
+	token, err := h.signer.Mint(subject, "11111111-1111-1111-1111-111111111111", at, time.Now().Add(time.Hour), "", "")
 	require.NoError(t, err)
 	return token
 }
@@ -270,7 +270,7 @@ func TestIdentityGuardEnforcesRecoveryForLegacyTenantContexts(t *testing.T) {
 					requirement.GenerationID = generation
 				}
 				provider := &stubUserState{recovery: map[string]*customercontract.StaffMFARecoveryRequirement{"staff-user": requirement}}
-				token, err := h.signer.Mint("staff-user", tenant, time.Now().Add(-time.Minute), time.Now().Add(time.Hour), tc.tokenGeneration)
+				token, err := h.signer.Mint("staff-user", tenant, time.Now().Add(-time.Minute), time.Now().Add(time.Hour), tc.tokenGeneration, "")
 				require.NoError(t, err)
 				response := h.request(provider, h.checker, token)
 				require.Equal(t, tc.status, response.Code, response.Body.String())

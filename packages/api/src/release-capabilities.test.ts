@@ -69,6 +69,14 @@ it("maps pages exactly, so an unregistered path does not inherit staff access", 
   expect(capabilityForPage("/settings/security")).toBe("baseline");
 });
 
+// #1938: each organisation details page has the capability of the page it belongs to.
+it("classifies the organisation details pages with their parent pages", () => {
+  const id = "0199e000-0000-7000-8000-000000000010";
+  expect(capabilityForPage(`/workforce/hospitals/${id}/details`)).toBe("staff_core");
+  expect(capabilityForPage(`/pharmacy/setup/${id}/details`)).toBe("pharmacy_setup");
+  expect(capabilityForPage("/workforce/hospitals//details")).toBeUndefined();
+});
+
 it("keeps the pharmacy overview UI dependent on stock without unlocking its release", () => {
   const page = capabilityForPage("/pharmacy");
   expect(page).toBe("pharmacy_reports");

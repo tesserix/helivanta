@@ -77,6 +77,7 @@ func NewCustomerWorkspaceInitializer(deps platform.Deps) func(context.Context, c
 				}
 				profile = string(raw)
 			}
+			// The insert trigger makes intake version 1 of the current profile (#1767).
 			if err := tx.Exec(`INSERT INTO workforce_hospitals(tenant_id,id,name,establishment_kind,pharmacy_ownership_type,onboarding_profile) VALUES(?,?,?,?,NULLIF(?,''),?::jsonb)`, in.TenantID, resource, name, in.Kind, ownership, profile).Error; err != nil {
 				return err
 			}

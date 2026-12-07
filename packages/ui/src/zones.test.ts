@@ -3,7 +3,7 @@ import { ZONES, activePage, railName, visibleZones, type Zone } from "./zones";
 const permissionZones = (
   can: Parameters<typeof visibleZones>[0],
   zones?: Parameters<typeof visibleZones>[2],
-) => visibleZones(can, () => true, zones);
+) => visibleZones(can, () => true, zones, "hospital");
 
 // Mirrors the real can() semantics (packages/api/src/permissions.tsx):
 // "public" always resolves true, everything else must be explicitly
@@ -14,6 +14,44 @@ function canWith(granted: string[]): (permission: string) => boolean {
 }
 
 describe("visibleZones", () => {
+  it("uses onboarding type in addition to permissions and enabled modules", () => {
+    const paths = (kind: "hospital" | "pharmacy" | null) =>
+      visibleZones(
+        () => true,
+        () => true,
+        ZONES,
+        kind,
+      ).flatMap((zone) => zone.pages.map((page) => page.href));
+    const pharmacy = paths("pharmacy");
+    expect(pharmacy).toContain("/pharmacy/setup");
+    expect(pharmacy).toContain("/workforce/pharmacy-staff");
+    expect(pharmacy).toContain("/workforce/access");
+    for (const hospital of [
+      "/workforce",
+      "/workforce/postings",
+      "/workforce/credentials",
+      "/medicore/opd",
+      "/lab",
+      "/settings/organization",
+      "/pharmacy/ward-indents",
+      "/pharmacy/ward-indent-requests",
+    ])
+      expect(pharmacy).not.toContain(hospital);
+    expect(paths("hospital")).toContain("/medicore/opd");
+    expect(paths("hospital")).toContain("/pharmacy/setup");
+    expect(paths("hospital")).toContain("/pharmacy/ward-indents");
+    expect(paths("hospital")).toContain("/pharmacy/ward-indent-requests");
+    expect(paths(null)).not.toContain("/pharmacy/setup");
+    expect(paths(null)).not.toContain("/workforce");
+    expect(paths(null)).toContain("/settings/security");
+    const disabledPharmacy = visibleZones(
+      () => true,
+      (key) => key === "baseline",
+      ZONES,
+      "hospital",
+    );
+    expect(disabledPharmacy.some((zone) => zone.key === "pharmacy")).toBe(false);
+  });
   it("opens country policies for a reviewer without branding administration", () => {
     const settings = permissionZones(canWith(["workspace.country_policy.read"])).find(
       (zone) => zone.key === "settings",
@@ -32,6 +70,7 @@ describe("visibleZones", () => {
     expect(pharmacy?.pages.map((page) => page.href)).toEqual([
       "/pharmacy",
       "/pharmacy/catalogue",
+      "/pharmacy/catalogue-proposals",
       "/pharmacy/staff",
     ]);
   });
@@ -57,7 +96,11 @@ describe("visibleZones", () => {
   });
 
   it("always keeps the dashboard", () => {
-    expect(permissionZones(canWith([])).map((z) => z.key)).toEqual(["dashboard", "workforce"]);
+    expect(permissionZones(canWith([])).map((z) => z.key)).toEqual([
+      "dashboard",
+      "workforce",
+      "docs",
+    ]);
   });
 
   it("filters pages within a visible zone", () => {
@@ -222,6 +265,7 @@ describe("zone order", () => {
       "billing",
       "supply",
       "workforce",
+      "docs",
       "settings",
     ]);
   });
@@ -273,6 +317,8 @@ describe("zone icons and sections", () => {
       ["Dispensing", "Prescriptions", "/pharmacy/prescriptions"],
       ["Dispensing", "Past dispenses", "/pharmacy/dispense"],
       ["Dispensing", "Medication list", "/pharmacy/medications"],
+      ["Dispensing", "Ward indents", "/pharmacy/ward-indents"],
+      ["Dispensing", "Ward medicine requests", "/pharmacy/ward-indent-requests"],
       ["Inventory", "Low stock", "/pharmacy/low-stock"],
       ["Inventory", "Stock across outlets", "/pharmacy/stock-overview"],
       ["Inventory", "Stock on hand", "/pharmacy/stock"],
@@ -280,6 +326,7 @@ describe("zone icons and sections", () => {
       ["Inventory", "Receiving", "/pharmacy/receiving"],
       ["Inventory", "Expiry & safety", "/pharmacy/safety"],
       ["Inventory", "Product catalogue", "/pharmacy/catalogue"],
+      ["Inventory", "Catalogue proposals", "/pharmacy/catalogue-proposals"],
       ["Recovery", "Retained stocktakes", "/pharmacy/stocktake-recovery"],
       ["Purchasing", "Supplier bills", "/pharmacy/accounts"],
       ["Staff", "Staff source", "/pharmacy/staff"],
@@ -296,6 +343,7 @@ describe("zone width", () => {
       "dashboard",
       "pharmacy",
       "workforce",
+      "docs",
     ]);
   });
 });

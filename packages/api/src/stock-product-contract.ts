@@ -13,28 +13,28 @@ export const ReferenceContract = z
     brand_name: z
       .string()
       .min(1)
-      .max(500)
+      .max(500, "Use at most 500 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     manufacturer: z
       .string()
       .min(1)
-      .max(500)
+      .max(500, "Use at most 500 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     formulation_label: z
       .string()
       .min(1)
-      .max(500)
+      .max(500, "Use at most 500 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     pack_size: z.number().int().min(1).max(9007199254740991),
     unit_of_issue: z
       .string()
       .min(1)
-      .max(100)
+      .max(100, "Use at most 100 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     regulatory_class: z
       .string()
       .min(1)
-      .max(100)
+      .max(100, "Use at most 100 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     ndps: z.boolean(),
   })
@@ -47,17 +47,17 @@ export const CatalogueIngredientContract = z
     inn_name: z
       .string()
       .min(1)
-      .max(200)
+      .max(200, "Use at most 200 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     strength_value: z
       .string()
       .min(1)
-      .max(30)
+      .max(30, "Use at most 30 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     strength_unit: z
       .string()
       .min(1)
-      .max(40)
+      .max(40, "Use at most 40 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     per_value: z
       .string()
@@ -71,6 +71,41 @@ export const CatalogueIngredientContract = z
   .strict();
 export type CatalogueIngredient = z.infer<typeof CatalogueIngredientContract>;
 
+export const CatalogueFormulationContract = z
+  .object({
+    formulation_id: identifier,
+    version_id: identifier,
+    valid_from: z
+      .string()
+      .date("Use a valid date.")
+      .refine((value) => value >= "0001-01-01", "Use a valid date.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    label: z
+      .string()
+      .min(1)
+      .max(500, "Use at most 500 characters.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    dose_form: z
+      .string()
+      .min(1)
+      .max(500, "Use at most 500 characters.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    route: z
+      .string()
+      .min(1)
+      .max(500, "Use at most 500 characters.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    regulatory_class: z
+      .string()
+      .min(1)
+      .max(100, "Use at most 100 characters.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    ndps: z.boolean(),
+    ingredients: z.array(CatalogueIngredientContract).min(1).max(20),
+  })
+  .strict();
+export type CatalogueFormulation = z.infer<typeof CatalogueFormulationContract>;
+
 export const CatalogueProductContract = z
   .object({
     product_id: identifier,
@@ -81,47 +116,47 @@ export const CatalogueProductContract = z
     source_name: z
       .string()
       .min(1)
-      .max(500)
+      .max(500, "Use at most 500 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     source_version: z
       .string()
       .min(1)
-      .max(500)
+      .max(500, "Use at most 500 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     licence_ref: z
       .string()
       .min(1)
-      .max(500)
+      .max(500, "Use at most 500 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     brand_name: z
       .string()
       .min(1)
-      .max(500)
+      .max(500, "Use at most 500 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     manufacturer: z
       .string()
       .min(1)
-      .max(500)
+      .max(500, "Use at most 500 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     formulation_label: z
       .string()
       .min(1)
-      .max(500)
+      .max(500, "Use at most 500 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     dose_form: z
       .string()
       .min(1)
-      .max(500)
+      .max(500, "Use at most 500 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     route: z
       .string()
       .min(1)
-      .max(500)
+      .max(500, "Use at most 500 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     regulatory_class: z
       .string()
       .min(1)
-      .max(500)
+      .max(500, "Use at most 500 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     valid_from: z
       .string()
@@ -132,7 +167,7 @@ export const CatalogueProductContract = z
     unit_of_issue: z
       .string()
       .min(1)
-      .max(40)
+      .max(40, "Use at most 40 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     gtin: z
       .string()
@@ -141,7 +176,7 @@ export const CatalogueProductContract = z
     hsn_code: z
       .string()
       .min(4)
-      .max(8)
+      .max(8, "Use at most 8 characters.")
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
     ndps: z.boolean(),
     ingredients: z.array(CatalogueIngredientContract).min(1).max(20),
@@ -155,6 +190,114 @@ export const CatalogueImportContract = z
     formulation_version_id: identifier,
     currency: z.enum(["INR"]),
     mrp_minor: z.number().int().min(0).max(1000000000000),
+    sku: z
+      .string()
+      .min(1)
+      .max(40, "Use at most 40 characters.")
+      .regex(new RegExp("^[A-Z0-9][A-Z0-9._-]{0,39}$", "u"), "Use a valid identifier.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters.")
+      .nullable()
+      .optional(),
   })
   .strict();
 export type CatalogueImport = z.infer<typeof CatalogueImportContract>;
+
+export const CatalogueSearchContract = z
+  .object({
+    q: z
+      .string()
+      .min(2)
+      .max(200, "Use at most 200 characters.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    matching: z.enum(["prefix", "similar"]).optional(),
+    form: z
+      .enum([
+        "tablet",
+        "capsule",
+        "syrup",
+        "suspension",
+        "solution",
+        "drops",
+        "injection",
+        "infusion",
+        "ointment",
+        "cream",
+        "gel",
+        "lotion",
+        "inhaler",
+        "powder",
+        "granules",
+        "suppository",
+        "patch",
+        "spray",
+        "lozenge",
+      ])
+      .optional(),
+    strength_value: z
+      .string()
+      .min(1)
+      .max(15, "Use at most 15 characters.")
+      .regex(new RegExp("^[0-9]{1,8}(\\.[0-9]{1,6})?$", "u"), "Use a valid identifier.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters.")
+      .optional(),
+    strength_unit: z.enum(["mg", "g", "mcg", "IU", "mL", "%"]).optional(),
+    per_value: z
+      .string()
+      .min(1)
+      .max(15, "Use at most 15 characters.")
+      .regex(new RegExp("^[0-9]{1,8}(\\.[0-9]{1,6})?$", "u"), "Use a valid identifier.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters.")
+      .optional(),
+    per_unit: z.enum(["mg", "g", "mL", "dose", "unit"]).optional(),
+  })
+  .strict();
+export type CatalogueSearch = z.infer<typeof CatalogueSearchContract>;
+
+export const CatalogueSearchResultContract = z
+  .object({
+    data: z.array(CatalogueProductContract).max(20),
+    matching: z.enum(["prefix", "similar", "gtin"]),
+    truncated: z.boolean(),
+  })
+  .strict();
+export type CatalogueSearchResult = z.infer<typeof CatalogueSearchResultContract>;
+
+export const CatalogueSnapshotContract = z
+  .object({
+    published_releases: z.number().int().min(1).max(9007199254740991),
+    last_sequence: z.number().int().min(1).max(9007199254740991),
+    effective_date: z
+      .string()
+      .regex(new RegExp("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "u"), "Use a valid identifier.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+    sha256: z
+      .string()
+      .regex(new RegExp("^[a-f0-9]{64}$", "u"), "Use a valid identifier.")
+      .refine((value) => !value.includes("\0"), "Remove invalid characters."),
+  })
+  .strict();
+export type CatalogueSnapshot = z.infer<typeof CatalogueSnapshotContract>;
+
+export const catalogueDoseForms = [
+  "tablet",
+  "capsule",
+  "syrup",
+  "suspension",
+  "solution",
+  "drops",
+  "injection",
+  "infusion",
+  "ointment",
+  "cream",
+  "gel",
+  "lotion",
+  "inhaler",
+  "powder",
+  "granules",
+  "suppository",
+  "patch",
+  "spray",
+  "lozenge",
+] as const;
+export const catalogueStrengthUnits = ["mg", "g", "mcg", "IU", "mL", "%"] as const;
+export const cataloguePerUnits = ["mg", "g", "mL", "dose", "unit"] as const;

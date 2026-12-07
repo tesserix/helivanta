@@ -1,0 +1,17 @@
+# Development-only adapter; never included in the production API image.
+ARG GO_BUILDER_IMAGE=ghcr.io/tesserix/base-go-builder@sha256:3383059c332857daa28e2b44db3db1d05c95c58bf8b936fdfaa14bf912e4bdd9
+FROM ${GO_BUILDER_IMAGE} AS builder
+USER 0:0
+ENV GOTOOLCHAIN=go1.27.4
+WORKDIR /src
+COPY backend/go.mod backend/go.sum ./
+RUN go mod download github.com/tesserix/onboarding-service/api
+RUN owner_dir=$(go list -m -f '{{.Dir}}' github.com/tesserix/onboarding-service/api) \
+ && cd "$owner_dir" \
+ && CGO_ENABLED=0 GOOS=linux go build -mod=readonly -tags identityfixture -trimpath -o /out/identity-owner ./cmd/helivanta-identity-fixture
+
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c
+COPY --from=builder /out/identity-owner /identity-owner
+COPY scripts/local-identity.mjs /local-identity.mjs
+USER node
+ENTRYPOINT ["node", "/local-identity.mjs"]

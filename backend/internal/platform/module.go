@@ -56,6 +56,8 @@ type Deps struct {
 	GovernanceTopology        authz.CurrentGovernanceTopologyGuard
 	StaffAccounts             *staffclient.Client
 	StaffMFARecovery          StaffMFARecoveryService
+	StaffInvitationTargets    StaffInvitationTargets
+	StaffLoginInvitations     StaffLoginInvitationService
 	TradingEndpoints          suppliertrade.CurrentEndpointGuard
 	SourceChecks              suppliertrade.SourceChecker
 	TradingRelationships      suppliertrade.CurrentRelationshipGuard
@@ -76,6 +78,7 @@ type Deps struct {
 	AssignmentTargets         authz.GovernedAssignmentTargetReader
 	PurchaseOrderActors       authz.CurrentPurchaseOrderActorGuard
 	StocktakeActors           authz.HospitalStocktakeActorGuard
+	WardIndentActors          authz.CurrentWardIndentActorGuard
 	StaffPostingSources       authz.CurrentStaffPostingSourceGuard
 	PartnerMembers            authz.CurrentPartnerMemberGuard
 	DepartmentReferences      authz.DepartmentReferenceGuard

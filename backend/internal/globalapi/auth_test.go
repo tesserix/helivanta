@@ -29,7 +29,7 @@ func TestProxyPreservesRealSessionVerification(t *testing.T) {
 	verifier, err := session.NewVerifier(public, "test", "synthetic")
 	require.NoError(t, err)
 	now := time.Now().Truncate(time.Second)
-	token, err := signer.Mint("synthetic-user", "00000000-0000-4000-8000-000000000001", now, now.Add(time.Hour), "")
+	token, err := signer.Mint("synthetic-user", "00000000-0000-4000-8000-000000000001", now, now.Add(time.Hour), "", "")
 	require.NoError(t, err)
 	for _, revoked := range []bool{false, true} {
 		rev := revocationState{}
@@ -84,7 +84,7 @@ func TestLoginCookieAndNoWriteRetry(t *testing.T) {
 	gateway, err := New(Config{Development: true, Timeout: time.Second, Upstreams: map[string]string{"platform": upstream.URL}})
 	require.NoError(t, err)
 	res := httptest.NewRecorder()
-	gateway.ServeHTTP(res, httptest.NewRequest(http.MethodPost, "/v1/auth/login", nil))
+	gateway.ServeHTTP(res, httptest.NewRequest(http.MethodPost, "/v1/auth/login/password", nil))
 	require.Equal(t, 201, res.Code)
 	cookies := res.Result().Cookies()
 	require.Len(t, cookies, 1)

@@ -150,7 +150,7 @@ func zitadelHappyPath(t *testing.T) *loginclient.Client {
 		_, _ = w.Write([]byte(`{"authMethodTypes":["AUTHENTICATION_METHOD_TYPE_PASSWORD"]}`))
 	})
 	mux.HandleFunc("POST /v2/oidc/auth_requests/{id}", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"callbackUrl":"https://hms.test/api/auth/callback?code=abc&state=xyz"}`))
+		_, _ = w.Write([]byte(`{"callbackUrl":"https://hms.test/api/v1/auth/oidc/callback?code=abc&state=xyz"}`))
 	})
 	registerPasswordCurrent(mux)
 	return newZitadelTestClient(t, mux)
@@ -331,7 +331,7 @@ func TestPasswordSuccessReturnsCallbackURL(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
-	if !strings.Contains(rec.Body.String(), "/api/auth/callback") {
+	if !strings.Contains(rec.Body.String(), "/api/v1/auth/oidc/callback") {
 		t.Errorf("body = %s, want a callback_url", rec.Body.String())
 	}
 }
@@ -795,7 +795,7 @@ func finalizeRequireRotatedToken(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"message":"session token is stale (not the rotated token)","details":[{"id":"COMMAND-stale-token"}]}`))
 		return
 	}
-	_, _ = w.Write([]byte(`{"callbackUrl":"https://hms.test/api/auth/callback?code=mfa&state=mfa"}`))
+	_, _ = w.Write([]byte(`{"callbackUrl":"https://hms.test/api/v1/auth/oidc/callback?code=mfa&state=mfa"}`))
 }
 
 // finalizeUnavailable always answers 503 regardless of body — used by
@@ -928,7 +928,7 @@ func TestFactorGoodCodeReturnsCallbackAndDeletesRow(t *testing.T) {
 
 	w := doFactor(t, r, loginUITestAuthRequestID, "totp", "123456")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	require.Contains(t, w.Body.String(), "/api/auth/callback")
+	require.Contains(t, w.Body.String(), "/api/v1/auth/oidc/callback")
 
 	_, err := h.store.Get(context.Background(), loginUITestAuthRequestID, stageFactor)
 	require.ErrorIs(t, err, errAttemptNotFound, "a finalized attempt's row must be deleted")
@@ -1379,6 +1379,11 @@ type zitadelEnrollmentFake struct {
 	// authFactorsDown makes the READY-key read answer 503 (#1898).
 	totpVerifies    atomic.Int32
 	authFactorsDown atomic.Bool
+	// requestOrg, when set, scopes GET /v2/oidc/auth_requests/{id} to that
+	// organisation (#1778 resume tests).
+	requestOrg atomic.Value
+	// sessionOrg overrides the session's organisation (default org-1).
+	sessionOrg atomic.Value
 }
 
 func newZitadelEnrollmentFake(t *testing.T) *zitadelEnrollmentFake {
@@ -1399,7 +1404,11 @@ func newZitadelEnrollmentFake(t *testing.T) *zitadelEnrollmentFake {
 		if f.sessionKey.Load() {
 			totp += `,"webAuthN":{"verifiedAt":"2026-11-27T00:00:00Z"}`
 		}
-		_, _ = w.Write([]byte(`{"session":{"id":"sess-enrol","factors":{"user":{"id":"user-enrol","organizationId":"org-1"},"password":{"verifiedAt":"2026-10-08T00:00:00Z"}` + totp + `}}}`))
+		org, _ := f.sessionOrg.Load().(string)
+		if org == "" {
+			org = "org-1"
+		}
+		_, _ = w.Write([]byte(`{"session":{"id":"sess-enrol","factors":{"user":{"id":"user-enrol","organizationId":"` + org + `"},"password":{"verifiedAt":"2026-10-08T00:00:00Z"}` + totp + `}}}`))
 	})
 	mux.HandleFunc("GET /v2/users/{id}/authentication_methods", func(w http.ResponseWriter, _ *http.Request) {
 		methods := []string{"AUTHENTICATION_METHOD_TYPE_PASSWORD"}
@@ -1526,6 +1535,13 @@ func newZitadelEnrollmentFake(t *testing.T) *zitadelEnrollmentFake {
 		f.finalized.Store(true)
 		finalizeRequireRotatedToken(w, r)
 	})
+	mux.HandleFunc("GET /v2/oidc/auth_requests/{id}", func(w http.ResponseWriter, r *http.Request) {
+		scope := []string{"openid"}
+		if org, _ := f.requestOrg.Load().(string); org != "" {
+			scope = append(scope, "urn:zitadel:iam:org:id:"+org)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"authRequest": map[string]any{"id": r.PathValue("id"), "clientId": "helivanta-web", "redirectUri": "https://helivanta.app/api/v1/auth/oidc/callback", "scope": scope}})
+	})
 	mux.HandleFunc("GET /v2/users/{id}", func(w http.ResponseWriter, _ *http.Request) {
 		human := `"passwordChanged":"2026-01-01T00:00:00Z"`
 		if f.passwordChangeRequired.Load() {
@@ -1583,7 +1599,7 @@ func TestEnrollGoodCodeVerifiesThenCompletesAndDeletesRow(t *testing.T) {
 
 	w := doEnroll(t, r, loginUITestAuthRequestID, "totp", enrollmentGoodCode)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	require.Contains(t, w.Body.String(), "/api/auth/callback")
+	require.Contains(t, w.Body.String(), "/api/v1/auth/oidc/callback")
 	require.True(t, fake.verified.Load(), "POST /totp/verify must run before the session check")
 	require.True(t, fake.sessionTOTP.Load(), "the session must carry the verified TOTP factor")
 	require.True(t, fake.finalized.Load())

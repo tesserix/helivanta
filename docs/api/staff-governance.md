@@ -56,6 +56,29 @@ revocation command. Automated component/SDK tests are recorded in the QA ledger;
 hosted CI, live owner appointment and independent-consumer acceptance remain
 separate gates. It does not complete every lifecycle consumer described below.
 
+## Retail pharmacy appointment context
+
+Staff access and reviewer appointments consume the existing verified, account-bound
+`GET /workforce/workspace-context` contract. Independent pharmacy workspaces default
+to Pharmacy and filter the canonical template `scope_kinds` to pharmacy/workspace
+scopes that are released. They do not request a hospital list or display hospital
+assignment panels. Hospital workspaces retain their existing hospital/pharmacy
+flows. When the template supports Pharmacy, the shared form prefers Pharmacy as
+a presentation default; Hospital remains an explicit option in a verified hospital
+workspace. A supported explicit scope survives template changes. Loading,
+unavailable or switched context withholds domain controls; a
+verified context is retained during background refresh without remounting drafts.
+Changing the verified account or kind resets the form and selected source.
+
+Pharmacy choices still come from the authorized Workforce employer projection.
+An empty page with continuation remains pageable. A terminal empty page explains
+employer registration/current Staff access, while dependency failure remains an
+explicit retryable error. No pharmacy ID is selected automatically. These are
+presentation rules over existing contracts, not new authority: canonical
+`GovernanceGrantInput` membership epoch, scope, validity, immutable retry and all
+server-side current-source/independence checks remain unchanged. No schema,
+endpoint, migration or release availability is added by this UI correction.
+
 ## Candidate hospital assignment administration
 
 ### Qualified Staff/account choices (candidate)
@@ -265,11 +288,12 @@ remain required. IAM0049 has not been deployed or approved for a live migration.
 Browser calls enter Global API with the IAM destination. Backend paths below
 are `/v1`; preserve the Global API client's existing path mapping.
 
-| Operation                           | Current authority and outcome                                                                                                                                                                                                                                                      |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PUT /v1/iam/governance-grants/:id` | `iam.governance.manage` plus a current IAM owner and credential watermark. A canonical UUIDv7 command admits a separately named recipient, subject to native eligibility, current membership incarnation and exact Workforce scope. Returns 202 with an original creation receipt. |
-| `GET /v1/iam/governance-grants/:id` | `iam.governance.read` plus current owner or tenant-auditor source proof; returns retained origin with current stored status/version. It does not report effective route or product access.                                                                                         |
-| `GET /v1/iam/governance-notices`    | `iam.governance.read` plus current owner proof; bounded cursor list limited to that owner's own recipient subject.                                                                                                                                                                 |
+| Operation                           | Current authority and outcome                                                                                                                                                                                                                                                               |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUT /v1/iam/governance-grants/:id` | `iam.governance.manage` plus a current IAM owner and credential watermark. A canonical UUIDv7 command admits a separately named recipient, subject to native eligibility, current membership incarnation and exact Workforce scope. Returns 202 with an original creation receipt.          |
+| `GET /v1/iam/governance-grants/:id` | `iam.governance.read` plus current owner or tenant-auditor source proof; returns retained origin with current stored status/version. It does not report effective route or product access.                                                                                                  |
+| `GET /v1/iam/governance-notices`    | `iam.governance.read` plus current owner proof; bounded cursor list limited to that owner's own recipient subject.                                                                                                                                                                          |
+| `GET /v1/iam/login-link-reviews`    | `iam.governance.read` plus current owner or tenant-auditor source proof; bounded cursor list of single-owner provisional hospital account links (#1948 D3). Each immutable row names the employer, Staff, link, proposer and linked account; the link's current state stays with Workforce. |
 
 `PUT /v1/iam/governance-grants/:id/decisions/:command` requires
 `iam.governance.review` and a current owner or tenant-auditor source. Both IDs

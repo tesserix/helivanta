@@ -44,7 +44,7 @@ func loadLicenceRevocation(tx *gorm.DB, p authn.Principal, outlet, licence, id u
 	return result, nil
 }
 func (h *tradingScopeHandlers) revokeLicence(c *gin.Context) {
-	if _, _, ok := pharmacyPrincipal(c); !ok {
+	if !licenceRevocationAccount(c) {
 		return
 	}
 	id, licence, ok := licenceRevocationID(c)
@@ -72,7 +72,7 @@ func (h *tradingScopeHandlers) revokeLicence(c *gin.Context) {
 			}
 			result = existing
 			status = 200
-			return nil
+			return auditLicenceRevocationRead(tx, p, id)
 		}
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return err
@@ -102,6 +102,9 @@ func (h *tradingScopeHandlers) revokeLicence(c *gin.Context) {
 	}
 }
 func (h *tradingScopeHandlers) getLicenceRevocation(c *gin.Context) {
+	if !licenceRevocationAccount(c) {
+		return
+	}
 	id, licence, ok := licenceRevocationID(c)
 	if !ok {
 		return
@@ -120,7 +123,7 @@ func (h *tradingScopeHandlers) getLicenceRevocation(c *gin.Context) {
 		if result.ActorSubject != p.Subject {
 			return gorm.ErrRecordNotFound
 		}
-		return tx.Exec(`INSERT INTO audit_events(tenant_id,actor_subject,action,resource_type,resource_id)VALUES(?,?,'licence_revocation_read','pharmacy_licence_revocations',?)`, p.TenantID, p.Subject, id).Error
+		return auditLicenceRevocationRead(tx, p, id)
 	})
 	if err != nil {
 		tradeScopeError(c, err)
@@ -130,4 +133,21 @@ func (h *tradingScopeHandlers) getLicenceRevocation(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
 		respond.OK(c, result)
 	}
+}
+
+func auditLicenceRevocationRead(tx *gorm.DB, p authn.Principal, id uuid.UUID) error {
+	return tx.Exec(`INSERT INTO audit_events(tenant_id,actor_subject,action,resource_type,resource_id)VALUES(?,?,'licence_revocation_read','pharmacy_licence_revocations',?)`, p.TenantID, p.Subject, id).Error
+}
+
+func licenceRevocationAccount(c *gin.Context) bool {
+	p, _, ok := pharmacyPrincipal(c)
+	if !ok {
+		return false
+	}
+	expected := c.Request.Header.Values("X-Helivanta-Expected-Subject")
+	if len(expected) > 0 && (len(expected) != 1 || expected[0] != p.Subject) {
+		respond.Error(c, 409, "session_changed", "Your signed-in account changed. Refresh before continuing.")
+		return false
+	}
+	return true
 }

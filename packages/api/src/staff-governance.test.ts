@@ -6,6 +6,7 @@ import {
   issueGovernanceGrant,
   readGovernanceGrant,
   listGovernanceNotices,
+  listLoginLinkReviews,
 } from "./staff-governance";
 
 vi.mock("./client", () => ({ apiFetch: vi.fn() }));
@@ -230,5 +231,32 @@ describe("owner governance inbox", () => {
     await expect(listGovernanceNotices(scope, null, abort.signal)).rejects.toThrow();
     await expect(listGovernanceNotices(scope, "x".repeat(2049))).rejects.toThrow();
     expect(request).not.toHaveBeenCalled();
+  });
+});
+
+describe("account-link review notices (#1948 D3)", () => {
+  const review = () => ({
+    id: command,
+    tenant_id: tenant,
+    employer_id: foreign,
+    staff_id: "33333333-3333-4333-8333-333333333333",
+    link_id: grant,
+    proposer_subject: "synthetic-owner",
+    account_subject: "synthetic-reviewer",
+    created_at: "2026-11-13T05:00:00Z",
+  });
+  const reviewPage = () => ({ data: [review()], page: { has_more: false, next_cursor: null } });
+  it("reads the tenant's bounded queue", async () => {
+    request.mockResolvedValue(reviewPage());
+    await expect(listLoginLinkReviews(scope)).resolves.toEqual(reviewPage());
+    expect(request).toHaveBeenCalledWith("/iam/login-link-reviews?limit=50", expect.anything());
+  });
+  it.each([
+    { data: [{ ...review(), tenant_id: foreign }] },
+    { data: [review(), review()] },
+    { data: [{ ...review(), email: "private@example.test" }] },
+  ])("refuses another workspace, duplicates or extra fields: %j", async (change) => {
+    request.mockResolvedValue({ ...reviewPage(), ...change });
+    await expect(listLoginLinkReviews(scope)).rejects.toThrow();
   });
 });

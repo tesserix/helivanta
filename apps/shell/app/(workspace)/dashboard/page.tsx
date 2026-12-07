@@ -1,13 +1,23 @@
 "use client";
 
-import { usePermissions, useReleaseCapabilities } from "@helivanta/api";
-import { PanelLink, visibleZones, type Zone, type ZoneHue } from "@helivanta/ui";
+import { usePermissions, useReleaseCapabilities, useWorkspaceContext } from "@helivanta/api";
+import {
+  Panel,
+  PanelLink,
+  RequestFailure,
+  visibleZones,
+  type Zone,
+  type ZoneHue,
+} from "@helivanta/ui";
+import { ReceivingWorkShortcut } from "@/components/pharmacy/receiving-work-shortcut";
 import { StocktakeWorkShortcut } from "@/components/pharmacy/stocktake-work-shortcut";
+import { BusinessProfilePrompt } from "@/components/organization/business-profile-prompt";
 import { OperationalDashboard } from "@/components/dashboard/operational-dashboard";
 
 // Per-page descriptions, keyed by href — the registry (packages/ui/src/zones.ts)
 // owns titles and hrefs, this map only supplies the dashboard-card copy.
 const DESCRIPTIONS: Record<string, string> = {
+  "/docs": "Workflow guides, pharmacy concepts and manual test procedures",
   "/patients": "Hospital-scoped registration, patient search and consent receipts",
   "/workforce": "Hospital teams, staff profiles and employment status",
   "/settings/branding": "Your logo, medical theme and sign-in experience",
@@ -81,18 +91,47 @@ function cardsFor(zones: Zone[]) {
 export default function Dashboard() {
   const { can } = usePermissions();
   const release = useReleaseCapabilities();
-  const cards = cardsFor(visibleZones(can, release.available));
+  const workspace = useWorkspaceContext();
+  const verified = workspace.kind !== null && !workspace.error;
+  const cards = cardsFor(visibleZones(can, release.available, undefined, workspace.kind));
 
   return (
-    <>
-      {release.available("unreleased") && <OperationalDashboard />}
-      <StocktakeWorkShortcut />
+    <section aria-label={verified ? "Workspace overview" : undefined}>
+      {verified ? (
+        <>
+          {workspace.kind === "hospital" && release.available("unreleased") && (
+            <OperationalDashboard />
+          )}
+          <BusinessProfilePrompt />
+          <StocktakeWorkShortcut />
+          <ReceivingWorkShortcut />
+        </>
+      ) : workspace.error ? (
+        <RequestFailure
+          message="Your workspace type could not be verified."
+          error={workspace.error}
+          retry={workspace.refresh}
+        />
+      ) : (
+        <Panel role="status" aria-label="Workspace verification" className="mb-6">
+          <h2 className="font-semibold">Checking your workspace</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Waiting for your current account and workspace to be verified.
+          </p>
+        </Panel>
+      )}
       <div className="mb-6 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-        <h2 className="text-sm font-semibold text-muted-foreground">Jump into a department</h2>
-        <p className="text-xs text-muted-foreground">Manage your team and available departments.</p>
+        <h2 className="text-sm font-semibold text-muted-foreground">
+          {verified ? "Jump into a department" : "Account and help"}
+        </h2>
+        <p className="text-xs text-muted-foreground">
+          {verified
+            ? "Manage your team and available departments."
+            : "Manage your account or open help."}
+        </p>
       </div>
       <nav
-        aria-label="Department shortcuts"
+        aria-label={verified ? "Department shortcuts" : "Account shortcuts"}
         className="grid gap-4 @3xl/main:grid-cols-2 @6xl/main:grid-cols-3"
       >
         {cards.map((z) => (
@@ -115,6 +154,6 @@ export default function Dashboard() {
           </PanelLink>
         ))}
       </nav>
-    </>
+    </section>
   );
 }

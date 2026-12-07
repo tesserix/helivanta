@@ -28,6 +28,8 @@ import {
   useStaffHospitalsPage,
   usePharmacyStaffSourcesPage,
   useTenantTransition,
+  useWorkspaceContext,
+  type WorkspaceKind,
   type GovernanceGrantInput,
   type GovernanceRequestScope,
 } from "@helivanta/api";
@@ -35,7 +37,11 @@ import {
 const schema = z.object({
   subject: z.string().min(1, "Choose a current member."),
   scope_id: z.string(),
-  reason: z.string().trim().min(1, "Enter an appointment reason.").max(500),
+  reason: z
+    .string()
+    .trim()
+    .min(1, "Enter an appointment reason.")
+    .max(500, "Use at most 500 characters."),
   start: z.string().min(1, "Choose a start time."),
   end: z.string().min(1, "Choose an expiry."),
   acknowledged: z.boolean().refine(Boolean, "Review the appointment first."),
@@ -47,20 +53,47 @@ const recoverySchema = z.object({ id: z.uuidv7() });
 export function GovernanceAppointments({ scope }: { scope: GovernanceRequestScope }) {
   const switching = useTenantTransition();
   const release = useReleaseCapabilities();
+  const workspace = useWorkspaceContext();
   if (switching || !release.available(capabilityForPanel("staff.governance.scope.tenant")))
     return null;
-  return <Appointments key={`${scope.tenantId}:${scope.subject}`} scope={scope} />;
+  if (workspace.isLoading && !workspace.kind)
+    return <p role="status">Checking reviewer workspace…</p>;
+  if (workspace.error || !workspace.kind)
+    return (
+      <RequestFailure
+        message="Could not verify reviewer workspace."
+        error={workspace.error}
+        retry={workspace.refresh}
+      />
+    );
+  return (
+    <Appointments
+      key={`${scope.tenantId}:${scope.subject}:${workspace.kind}`}
+      scope={scope}
+      workspaceKind={workspace.kind}
+    />
+  );
 }
 
-function Appointments({ scope }: { scope: GovernanceRequestScope }) {
+function Appointments({
+  scope,
+  workspaceKind,
+}: {
+  scope: GovernanceRequestScope;
+  workspaceKind: WorkspaceKind;
+}) {
   const prefix = useId();
   const release = useReleaseCapabilities();
+  const inWorkspace = (kind: Kind) =>
+    kind === "tenant" ||
+    kind === "pharmacy" ||
+    (workspaceKind === "hospital" && kind === "hospital");
   const templates = governanceTemplates.filter(
     (t) =>
       release.available(capabilityForPanel(`staff.governance.template.${t.key}`)) &&
       t.scope_kinds.some(
         (k) =>
-          k !== "supplier" && release.available(capabilityForPanel(`staff.governance.scope.${k}`)),
+          inWorkspace(k) && release.available(capabilityForPanel(`staff.governance.scope.${k}`)),
       ),
   );
   const [template, setTemplate] = useState<GovernanceGrantInput["template_key"]>(
@@ -69,10 +102,11 @@ function Appointments({ scope }: { scope: GovernanceRequestScope }) {
   const definition = templates.find((t) => t.key === template);
   const kinds = (definition?.scope_kinds ?? []).filter(
     (kind) =>
-      kind !== "supplier" &&
-      release.available(capabilityForPanel(`staff.governance.scope.${kind}`)),
+      inWorkspace(kind) && release.available(capabilityForPanel(`staff.governance.scope.${kind}`)),
   );
-  const [kind, setKind] = useState<Kind>("hospital");
+  const [kind, setKind] = useState<Kind>(() =>
+    kinds.includes("pharmacy") ? "pharmacy" : (kinds[0] ?? workspaceKind),
+  );
   const allowed = Boolean(definition && kinds.some((value) => value === kind));
   const form = useZodForm(schema, {
     subject: "",
@@ -143,7 +177,15 @@ function Appointments({ scope }: { scope: GovernanceRequestScope }) {
 
   return (
     <Panel className="my-5 space-y-4">
-      <h2 className="text-lg font-semibold">Reviewer appointments</h2>
+      <h2 className="text-lg font-semibold">
+        {workspaceKind === "pharmacy" ? "Pharmacy reviewer appointments" : "Reviewer appointments"}
+      </h2>
+      {workspaceKind === "pharmacy" && (
+        <p>
+          Choose your pharmacy and a time-limited nonclinical review role. Staff review does not
+          authorize dispensing or outlet operations.
+        </p>
+      )}
       <p>
         Appoint a current ordinary member to a bounded nonclinical review role. This does not grant
         clinical authority, outlet operations or native organization administration. A single-owner
@@ -301,11 +343,16 @@ function Appointments({ scope }: { scope: GovernanceRequestScope }) {
               onValueChange={(value) => {
                 const t = templates.find((item) => item.key === value);
                 if (!t) return;
-                const nextKind = t.scope_kinds.find(
+                const nextKinds = t.scope_kinds.filter(
                   (k) =>
-                    k !== "supplier" &&
+                    inWorkspace(k) &&
                     release.available(capabilityForPanel(`staff.governance.scope.${k}`)),
                 );
+                const nextKind = nextKinds.includes(kind)
+                  ? kind
+                  : nextKinds.includes("pharmacy")
+                    ? "pharmacy"
+                    : nextKinds[0];
                 if (!nextKind) return;
                 setTemplate(t.key);
                 setKind(nextKind);
@@ -359,7 +406,6 @@ function Appointments({ scope }: { scope: GovernanceRequestScope }) {
                 id={`${prefix}-${key}`}
                 type={key === "reason" ? "text" : "datetime-local"}
                 disabled={locked}
-                maxLength={key === "reason" ? 500 : undefined}
                 {...form.register(key)}
               />
             </Field>
@@ -389,6 +435,7 @@ function Appointments({ scope }: { scope: GovernanceRequestScope }) {
               locked ||
               !allowed ||
               !selected ||
+              (kind !== "tenant" && !source) ||
               members.isError ||
               identities.isError ||
               members.isFetching ||
@@ -544,10 +591,19 @@ function SourceChoice({
     );
   return (
     <div className="space-y-2">
+      {!options.length && (
+        <p role="status">
+          {query.data?.page.has_more
+            ? `No ${label === "Pharmacy" ? "pharmacies" : "hospitals"} on this page. Continue to the next page.`
+            : label === "Pharmacy"
+              ? "No pharmacies are available for reviewer appointments. Check that your pharmacy is registered as an employer and that you have current Staff access."
+              : "No hospitals are available for reviewer appointments. Ask a Staff administrator to check your access."}
+        </p>
+      )}
       <Field id={prefix} label={label}>
         <SelectControl
           id={prefix}
-          disabled={disabled || query.isFetching}
+          disabled={disabled || query.isFetching || options.length === 0}
           value={options.some((o) => o.id === selected) ? selected : ""}
           onValueChange={(value) => onChange(options.find((o) => o.id === value) ?? null)}
           options={options.map((o) => ({ value: o.id, label: o.name }))}

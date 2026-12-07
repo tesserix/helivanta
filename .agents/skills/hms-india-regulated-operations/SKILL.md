@@ -7,7 +7,10 @@ description: Design or review India-specific pharmacy and supply controls, facil
 
 Read only the applicable references:
 
-- [Pharmacy and supply](../../../docs/domain/india/pharmacy-and-supply.md),
+- For pharmacy/supply work, first read the
+  [pharmacy domain atlas](../../../docs/domain/pharmacy/README.md) and inspect its
+  diagram to locate the affected subdomain and owner boundaries. Then read
+  [Pharmacy and supply](../../../docs/domain/india/pharmacy-and-supply.md),
   [PharmaConnect](../../../docs/api/domains/pharmacy.md) and
   [SupplyConnect](../../../docs/api/domains/supply.md).
 - [Facility and quality](../../../docs/domain/india/facility-and-quality.md) for

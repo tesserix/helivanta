@@ -6,6 +6,46 @@
 This is source-review tooling. No employment guard, grant classification in a live
 database, migration, account change or runtime activation is performed by it.
 
+## Dependency source pin recheck — 4 December 2026
+
+For #1985 on 5 December, the onboarding API dependency moves from `225a40ececb4`
+to `5a371429af76` for the build-tagged local customer runtime. The production
+onboarding, HTTP API, store, native identity and workload verification packages
+are byte-identical. The ordinary signup mail constructor retains the fixed
+production verification origin; only the tagged local constructor changes it.
+The operator dependency adds a tagged local command and documentation. The nine
+existing MFA reviews preserve their handler/fence sources, authority, scope and
+remaining acceptance obligations. Their dependency hashes were refreshed after
+that comparison. This is source review, not new runtime cutoff acceptance.
+
+For #1978, nine Staff MFA recovery reviews pin the full `backend/go.mod` file
+as evidence of the onboarding-service API version. The grouped dependency update
+leaves that API pin and every other authority source in those reviews unchanged.
+The source hashes and generated inventory are refreshed after that comparison.
+Classifications, permissions, scope checks and remaining runtime acceptance
+obligations are preserved. This refresh does not assert live MFA acceptance.
+
+## Registry response wording recheck — 4 December 2026
+
+For #1972, the only `registry.go` changes select registration-specific error
+wording for pharmacy and outlet PUTs. Their principal, transaction, identity and
+tenant checks remain unchanged. The two pinned business-profile registrations,
+permissions, handlers, visibility checks and audited queries are unchanged. Their
+source pins were refreshed after that comparison; remaining runtime acceptance
+obligations are preserved. The new mapper changes conflict messages only.
+
+## Ward indent actor purpose recheck — 26 November 2026
+
+Thirty Workforce reviews pin `module.go`. Its only change declares
+`workforce.ward_indent_actor.use` in `Permissions()` with no role default, as
+`workforce.stocktake_actor.use` is declared. Ten reviews pin `staff_actor_guard.go`,
+whose closed purpose allowlist in `withCurrentEmployeeActor` now admits that purpose;
+every reviewed caller still passes its own fixed purpose, so none gains authority. Ten
+IAM reviews pin `module.go`, which only appends `0065_iam_pharmacy_ward_indent_templates`;
+its seal checks refuse any change to earlier templates or guards. Classifications and
+remaining obligations are unchanged. The new purpose is consumed only by the ward
+indent actor guard and is not reviewed Staff employment authority or live acceptance.
+
 ## Retained catalogue source frame recheck — 22 November 2026
 
 The stock-reference registration, permission, barcode validation and current
@@ -96,6 +136,23 @@ registrations, authority and remaining runtime obligations are unchanged. The ne
 review pins the candidate scan/filter, authority union, scoped guard and shared
 filtered-pagination implementation. This source review grants no operational
 access and does not establish full onboarding or production acceptance.
+
+## Business-profile edit source review — 30 November 2026
+
+#1767 adds `PUT /v1/workforce/hospitals/:hospital/business-profile` and
+`PUT /v1/pharmacy/pharmacies/:pharmacy/business-profile`. Both are classified
+`governance_recovery` with the same permission and scope as their reads. The pins
+cover:
+
+- the owner handler;
+- the scope check;
+- the version-trigger migration.
+
+Pinned sources changed by the onboarding-service pin in `go.mod`, the appended
+migrations (Workforce 0124, Pharmacy 0078), the list completeness flags and the
+reads' move to the current profile (hospital columns, pharmacy table). Each was rechecked, and the reviewed
+registrations and permissions are unchanged. Authenticated save and read-back for
+both tenant kinds is a new acceptance obligation.
 
 ## Business-profile source review — 11 November 2026
 
@@ -342,3 +399,12 @@ all WITH CHECK expressions, policy roles and restrictive purpose policies remain
 retained. Hosted predecessor/new visibility and unexpected-predecessor refusal,
 both ownership regressions and the original performance gate remain required.
 No source-review entry claims this migration is already approved or deployed.
+
+## Workspace-type registration recheck — 4 December 2026
+
+For #1967, the Workforce module's only registration change adds the read-only
+`/workforce/workspace-context` projection. The existing route registrations,
+middleware, dependencies and Staff authority checks are unchanged. Affected
+source pins were refreshed after comparing that one-line diff; existing review
+classifications and remaining runtime obligations are preserved. The new minimal
+tenant onboarding metadata supplies no Staff, clinical or operating authority.

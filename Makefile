@@ -85,10 +85,11 @@ NATS_URL ?= nats://localhost:$(HELIVANTA_NATS_PORT)
 OPENFGA_URL ?= http://localhost:$(HELIVANTA_OPENFGA_PORT)
 ZITADEL_ISSUER_URL ?= http://$(HELIVANTA_ZITADEL_HOST):$(HELIVANTA_ZITADEL_PORT)
 
-# ZITADEL_HOSTED_LOGIN_URL and HELIVANTA_WEB_ORIGIN used to be derived and
-# exported here. Both existed only for the hosted-login handoff, which #947
-# deleted — Helivanta never sends a user to Zitadel's login UI — so the API no
-# longer reads either variable, and neither is set here any more.
+# ZITADEL_HOSTED_LOGIN_URL used to be derived and exported here for the
+# hosted-login handoff #947 deleted. HELIVANTA_WEB_ORIGIN is read again since
+# #915, for a different purpose: the origin of the server-side OIDC
+# redirect_uri. Each dev-api recipe below passes its own shell's origin, so the
+# idle-timeout and renewal fixtures redirect to their own ports.
 
 # API_URL is what each app's next.config.ts rewrites /api to (server side).
 API_URL ?= http://localhost:$(HELIVANTA_GLOBAL_API_PORT)
@@ -102,9 +103,9 @@ API_URL ?= http://localhost:$(HELIVANTA_GLOBAL_API_PORT)
 # it, so that recursive invocation re-parses this file with the real
 # value already written to dev/zitadel/secrets/zitadel.env. A developer
 # running `make dev-web` on its own, before `make dev-infra`, gets an
-# empty NEXT_PUBLIC_ZITADEL_CLIENT_ID — apps/shell/lib/env.ts refuses to
-# construct with one, the same fail-closed shape as `dev-api`'s own guard
-# just above.
+# empty NEXT_PUBLIC_ZITADEL_CLIENT_ID. The shell no longer reads it (#915:
+# the API starts every sign-in with ZITADEL_CLIENT_ID); it stays exported
+# for the e2e shell builds until the old browser flow is removed (slice 4).
 NEXT_PUBLIC_ZITADEL_ISSUER_URL ?= $(ZITADEL_ISSUER_URL)
 NEXT_PUBLIC_ZITADEL_CLIENT_ID ?= $(ZITADEL_CLIENT_ID)
 
@@ -169,11 +170,12 @@ preflight:
 # comment above) — the alternative, guessing each image's uid and chowning,
 # needs root on the host and breaks the next time an image changes its user.
 # This is the dev stack only; nothing here is ever deployed.
+DEV_COMPOSE_FILES ?= -f docker-compose.dev.yml
 dev-infra: preflight
 	mkdir -p dev/zitadel/secrets
 	chmod 0777 dev/zitadel/secrets
-	docker compose -f docker-compose.dev.yml up -d --wait postgres nats redis openfga
-	docker compose -f docker-compose.dev.yml up -d zitadel-db zitadel zitadel-login zitadel-proxy
+	docker compose $(DEV_COMPOSE_FILES) up -d --wait postgres nats redis openfga
+	docker compose $(DEV_COMPOSE_FILES) up -d zitadel-db zitadel zitadel-login zitadel-proxy
 	@printf 'Waiting for Zitadel on http://$(HELIVANTA_ZITADEL_HOST):$(HELIVANTA_ZITADEL_PORT)…'
 	@until curl -fsS --max-time 2 http://$(HELIVANTA_ZITADEL_HOST):$(HELIVANTA_ZITADEL_PORT)/debug/healthz >/dev/null 2>&1; do printf '.'; sleep 1; done
 	@echo ' ready.'
@@ -215,17 +217,18 @@ dev-infra: preflight
 	@printf 'Waiting for zitadel-login to report healthy…'
 	@login_status=""; i=0; \
 	while [ "$$i" -le 210 ]; do \
-		login_status=$$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}no-healthcheck{{end}}' helivanta-dev-zitadel-login-1 2>/dev/null || echo ""); \
+		login_container=$$(docker compose $(DEV_COMPOSE_FILES) ps -q zitadel-login); \
+		login_status=$$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}no-healthcheck{{end}}' "$$login_container" 2>/dev/null || echo ""); \
 		if [ "$$login_status" = "healthy" ] || [ "$$login_status" = "no-healthcheck" ]; then break; fi; \
 		i=$$((i + 1)); printf '.'; sleep 2; \
 	done; \
 	if [ "$$login_status" = "no-healthcheck" ]; then \
 		echo; \
 		echo "zitadel-login is running but reports no Docker HEALTHCHECK at all." >&2; \
-		echo "Cause: this gate depends entirely on the HEALTHCHECK baked into" >&2; \
-		echo "ghcr.io/zitadel/zitadel-login:v4.15.3 — if that image pin moved, or" >&2; \
-		echo "upstream dropped/restructured the probe, this gate is now blind to a" >&2; \
-		echo "wedged login the same way #923 found the rest of the stack to be." >&2; \
+		echo "Cause: the Compose-owned readiness healthcheck is missing." >&2; \
+		echo "Restore docker-compose.dev.yml and the healthcheck script mount." >&2; \
+		echo "The upstream image supplies no HEALTHCHECK. Restore our probe" >&2; \
+		echo "before continuing; missing readiness cannot be treated as healthy." >&2; \
 		echo "Remedy: 'docker inspect --format {{.Config.Healthcheck}}" >&2; \
 		echo "helivanta-dev-zitadel-login-1' to see what changed, then update this" >&2; \
 		echo "gate (and docker-compose.dev.yml) to match." >&2; \
@@ -236,8 +239,7 @@ dev-infra: preflight
 		echo "Cause: unknown from here — this is NOT the cached-PAT wedge (that" >&2; \
 		echo "requires a running container). Check 'docker compose -f" >&2; \
 		echo "docker-compose.dev.yml ps zitadel-login' and its logs; also confirm" >&2; \
-		echo "no COMPOSE_PROJECT_NAME override renamed the container away from" >&2; \
-		echo "helivanta-dev-zitadel-login-1." >&2; \
+		echo "the selected Compose project contains its zitadel-login service." >&2; \
 		exit 1; \
 	elif [ "$$login_status" != "healthy" ]; then \
 		echo; \
@@ -320,7 +322,7 @@ dev-api:
 		echo "service comment for why this can lag the container starting)." >&2; \
 		exit 1; \
 	fi
-	cd backend && HELIVANTA_ENV=$${HELIVANTA_ENV:-dev} HELIVANTA_IDENTITY_FIXTURE=$${HELIVANTA_IDENTITY_FIXTURE:-true} ZITADEL_ISSUER_URL=$${ZITADEL_ISSUER_URL:-$(ZITADEL_ISSUER_URL)} ZITADEL_CLIENT_ID=$${ZITADEL_CLIENT_ID:-$(ZITADEL_CLIENT_ID)} ZITADEL_LOGIN_CLIENT_TOKEN=$${ZITADEL_LOGIN_CLIENT_TOKEN:-$$(cat ../$(ZITADEL_LOGIN_CLIENT_PAT_FILE))} SESSION_SIGNING_KEY=$${SESSION_SIGNING_KEY:-$(HELIVANTA_DEV_SESSION_SIGNING_KEY)} PORT=$${PORT:-$(HELIVANTA_API_PORT)} RATE_LIMIT_TENANT_PER_MIN=$(RATE_LIMIT_TENANT_PER_MIN) RATE_LIMIT_PRINCIPAL_PER_MIN=$(RATE_LIMIT_PRINCIPAL_PER_MIN) go run ./cmd/api
+	cd backend && HELIVANTA_ENV=$${HELIVANTA_ENV:-dev} HELIVANTA_IDENTITY_FIXTURE=$${HELIVANTA_IDENTITY_FIXTURE:-true} ZITADEL_ISSUER_URL=$${ZITADEL_ISSUER_URL:-$(ZITADEL_ISSUER_URL)} ZITADEL_CLIENT_ID=$${ZITADEL_CLIENT_ID:-$(ZITADEL_CLIENT_ID)} ZITADEL_LOGIN_CLIENT_TOKEN=$${ZITADEL_LOGIN_CLIENT_TOKEN:-$$(cat ../$(ZITADEL_LOGIN_CLIENT_PAT_FILE))} SESSION_SIGNING_KEY=$${SESSION_SIGNING_KEY:-$(HELIVANTA_DEV_SESSION_SIGNING_KEY)} HELIVANTA_WEB_ORIGIN=$${HELIVANTA_WEB_ORIGIN:-http://$(HELIVANTA_WEB_HOST):4301} PORT=$${PORT:-$(HELIVANTA_API_PORT)} RATE_LIMIT_TENANT_PER_MIN=$(RATE_LIMIT_TENANT_PER_MIN) RATE_LIMIT_PRINCIPAL_PER_MIN=$(RATE_LIMIT_PRINCIPAL_PER_MIN) go run ./cmd/api
 
 dev-global-api:
 	cd backend && HELIVANTA_ENV=$${HELIVANTA_ENV:-dev} GLOBAL_API_PORT=$(HELIVANTA_GLOBAL_API_PORT) GLOBAL_API_UPSTREAM_URL=http://localhost:$(HELIVANTA_API_PORT) go run ./cmd/global-api
@@ -383,7 +385,7 @@ dev-api-idle-timeout:
 		exit 1; \
 	fi
 	set -a; . ./$(ZITADEL_IDLE_TIMEOUT_ENV_FILE); set +a; \
-	cd backend && HELIVANTA_ENV=$${HELIVANTA_ENV:-dev} HELIVANTA_IDENTITY_FIXTURE=$${HELIVANTA_IDENTITY_FIXTURE:-true} ZITADEL_ISSUER_URL=$${ZITADEL_ISSUER_URL:-$(ZITADEL_ISSUER_URL)} ZITADEL_CLIENT_ID=$$ZITADEL_CLIENT_ID ZITADEL_LOGIN_CLIENT_TOKEN=$${ZITADEL_LOGIN_CLIENT_TOKEN:-$$(cat ../$(ZITADEL_LOGIN_CLIENT_PAT_FILE))} SESSION_SIGNING_KEY=$${SESSION_SIGNING_KEY:-$(HELIVANTA_DEV_SESSION_SIGNING_KEY)} PORT=$(HELIVANTA_IDLE_API_PORT) IDLE_TIMEOUT=$(IDLE_TIMEOUT_TEST_VALUE) RATE_LIMIT_TENANT_PER_MIN=$(RATE_LIMIT_TENANT_PER_MIN) RATE_LIMIT_PRINCIPAL_PER_MIN=$(RATE_LIMIT_PRINCIPAL_PER_MIN) go run ./cmd/api
+	cd backend && HELIVANTA_ENV=$${HELIVANTA_ENV:-dev} HELIVANTA_IDENTITY_FIXTURE=$${HELIVANTA_IDENTITY_FIXTURE:-true} ZITADEL_ISSUER_URL=$${ZITADEL_ISSUER_URL:-$(ZITADEL_ISSUER_URL)} ZITADEL_CLIENT_ID=$$ZITADEL_CLIENT_ID ZITADEL_LOGIN_CLIENT_TOKEN=$${ZITADEL_LOGIN_CLIENT_TOKEN:-$$(cat ../$(ZITADEL_LOGIN_CLIENT_PAT_FILE))} SESSION_SIGNING_KEY=$${SESSION_SIGNING_KEY:-$(HELIVANTA_DEV_SESSION_SIGNING_KEY)} HELIVANTA_WEB_ORIGIN=http://$(HELIVANTA_WEB_HOST):$(HELIVANTA_IDLE_WEB_PORT) PORT=$(HELIVANTA_IDLE_API_PORT) IDLE_TIMEOUT=$(IDLE_TIMEOUT_TEST_VALUE) RATE_LIMIT_TENANT_PER_MIN=$(RATE_LIMIT_TENANT_PER_MIN) RATE_LIMIT_PRINCIPAL_PER_MIN=$(RATE_LIMIT_PRINCIPAL_PER_MIN) go run ./cmd/api
 
 # Only apps/shell, run directly, not `pnpm turbo dev` (which would start the
 # main shell again on its default 4301 and collide with dev-web's own
@@ -406,11 +408,11 @@ dev-web-idle-timeout:
 #
 # This was six minutes until #916 Task 4's F3 fix, because apps/shell
 # scheduled its FIRST renewal from a hardcoded five-minute client constant
-# rather than from the server: POST /v1/auth/login returned no `renew_at`,
-# so anything under five minutes killed the session before the first
-# renewal fired. Login now returns `renew_at` from the same helper the
-# renewal endpoint uses, so the cadence is server-driven from the first
-# tick and the TTL can be far shorter.
+# rather than from the server, so anything under five minutes killed the
+# session before the first renewal fired. The first renewal is now at the
+# 30s floor (FIRST_RENEWAL_DELAY_MS: the server-side OIDC callback, #915,
+# cannot hand the browser a `renew_at`), and every later one at the
+# `renew_at` POST /v1/auth/renew answers, so the TTL can be far shorter.
 #
 # THREE MINUTES, not the 90s this was briefly set to. The margin that
 # matters is X, the gap between the login mint and SessionRenewal
@@ -457,7 +459,7 @@ dev-api-renewal:
 		exit 1; \
 	fi
 	set -a; . ./$(ZITADEL_RENEWAL_ENV_FILE); set +a; \
-	cd backend && HELIVANTA_ENV=$${HELIVANTA_ENV:-dev} HELIVANTA_IDENTITY_FIXTURE=$${HELIVANTA_IDENTITY_FIXTURE:-true} ZITADEL_ISSUER_URL=$${ZITADEL_ISSUER_URL:-$(ZITADEL_ISSUER_URL)} ZITADEL_CLIENT_ID=$$ZITADEL_CLIENT_ID ZITADEL_LOGIN_CLIENT_TOKEN=$${ZITADEL_LOGIN_CLIENT_TOKEN:-$$(cat ../$(ZITADEL_LOGIN_CLIENT_PAT_FILE))} SESSION_SIGNING_KEY=$${SESSION_SIGNING_KEY:-$(HELIVANTA_DEV_SESSION_SIGNING_KEY)} PORT=$(HELIVANTA_RENEWAL_API_PORT) SESSION_TTL=$(SESSION_TTL_TEST_VALUE) RATE_LIMIT_TENANT_PER_MIN=$(RATE_LIMIT_TENANT_PER_MIN) RATE_LIMIT_PRINCIPAL_PER_MIN=$(RATE_LIMIT_PRINCIPAL_PER_MIN) go run ./cmd/api
+	cd backend && HELIVANTA_ENV=$${HELIVANTA_ENV:-dev} HELIVANTA_IDENTITY_FIXTURE=$${HELIVANTA_IDENTITY_FIXTURE:-true} ZITADEL_ISSUER_URL=$${ZITADEL_ISSUER_URL:-$(ZITADEL_ISSUER_URL)} ZITADEL_CLIENT_ID=$$ZITADEL_CLIENT_ID ZITADEL_LOGIN_CLIENT_TOKEN=$${ZITADEL_LOGIN_CLIENT_TOKEN:-$$(cat ../$(ZITADEL_LOGIN_CLIENT_PAT_FILE))} SESSION_SIGNING_KEY=$${SESSION_SIGNING_KEY:-$(HELIVANTA_DEV_SESSION_SIGNING_KEY)} HELIVANTA_WEB_ORIGIN=http://$(HELIVANTA_WEB_HOST):$(HELIVANTA_RENEWAL_WEB_PORT) PORT=$(HELIVANTA_RENEWAL_API_PORT) SESSION_TTL=$(SESSION_TTL_TEST_VALUE) RATE_LIMIT_TENANT_PER_MIN=$(RATE_LIMIT_TENANT_PER_MIN) RATE_LIMIT_PRINCIPAL_PER_MIN=$(RATE_LIMIT_PRINCIPAL_PER_MIN) go run ./cmd/api
 
 # Only apps/shell, run directly, for the same reason dev-web-idle-timeout
 # is: `pnpm turbo dev` would re-bind the main shell's 4301.
@@ -512,7 +514,7 @@ e2e-evidence-provider:
 	HELIVANTA_ENV=dev HELIVANTA_E2E=1 node scripts/e2e-evidence-provider.mjs
 
 .PHONY: seed-e2e-clinical
-# Synthetic owner-controlled drug catalogue for the #1389 browser journey only.
+# Synthetic owner-controlled catalogue for OPD and medicine-pack browser journeys.
 seed-e2e-clinical:
 	HELIVANTA_ENV=dev node scripts/seed-clinical-e2e.mjs
 
@@ -618,8 +620,46 @@ image-shell:
 		-t $(IMAGE_SHELL_TAG) .
 
 .PHONY: dev-identity-owner-setup dev-identity-owner
+.PHONY: qa qa-check qa-compose qa-zitadel-plan qa-zitadel-apply qa-test
+qa:
+	node scripts/remote-qa.mjs
+
+qa-check:
+	node scripts/remote-qa.mjs --check
+
+qa-compose:
+	QA_RUNTIME=compose node scripts/remote-qa.mjs
+
+qa-zitadel-plan:
+	node scripts/remote-qa-zitadel.mjs
+
+qa-zitadel-apply:
+	node scripts/remote-qa-zitadel.mjs --apply
+
+qa-test:
+	node --test scripts/lib/remote-qa*.test.mjs scripts/lib/ui-assets.test.mjs
+
 dev-identity-owner-setup:
 	HELIVANTA_ENV=dev HELIVANTA_IDENTITY_FIXTURE=true ZITADEL_ISSUER_URL=$(ZITADEL_ISSUER_URL) bash scripts/ci/identity-owner-fixture.sh setup
 
 dev-identity-owner:
 	HELIVANTA_ENV=dev HELIVANTA_IDENTITY_FIXTURE=true ZITADEL_ISSUER_URL=$(ZITADEL_ISSUER_URL) bash scripts/ci/identity-owner-fixture.sh run
+
+.PHONY: local-up local-rebuild local-down local-status local-logs local-test
+local-up:
+	node scripts/local-compose.mjs up
+
+local-rebuild:
+	node scripts/local-compose.mjs rebuild
+
+local-down:
+	node scripts/local-compose.mjs down
+
+local-status:
+	node scripts/local-compose.mjs status
+
+local-logs:
+	node scripts/local-compose.mjs logs
+
+local-test:
+	node scripts/local-compose-e2e.mjs

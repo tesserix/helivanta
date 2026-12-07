@@ -245,7 +245,7 @@ type Product struct {
 }
 
 const productQuery = `SELECT p.id AS product_id, v.id AS version_id, p.formulation_id, v.valid_from::text AS valid_from, v.brand_name,
-	v.manufacturer, v.pack_size, v.unit_of_issue, v.gtin, v.hsn_code, v.status
+	v.manufacturer, v.pack_size, v.unit_of_issue, v.gtin, v.hsn_code, v.status, v.release_id, v.search_key
 	FROM drugmaster_products p JOIN LATERAL (SELECT x.* FROM drugmaster_product_versions x JOIN drugmaster_releases r ON r.id=x.release_id
 	 WHERE x.product_id=p.id AND x.valid_from<=` + todayIST + ` ORDER BY x.valid_from DESC, r.sequence DESC LIMIT 1) v ON true `
 

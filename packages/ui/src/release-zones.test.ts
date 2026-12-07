@@ -16,6 +16,8 @@ describe("released navigation", () => {
     const zones = visibleZones(
       () => true,
       (key) => foundation.has(key ?? ""),
+      undefined,
+      "hospital",
     );
     for (const key of ["patients", "medicore", "lab", "supply", "emergency", "billing"])
       expect(zones.some((zone) => zone.key === key)).toBe(false);
@@ -43,9 +45,12 @@ describe("released navigation", () => {
     const zones = visibleZones(
       () => true,
       (key) => key === "baseline",
+      undefined,
+      "hospital",
     );
     expect(zones.flatMap((zone) => zone.pages.map((page) => page.href))).toEqual([
       "/dashboard",
+      "/docs",
       "/settings/security",
     ]);
   });
@@ -54,6 +59,8 @@ describe("released navigation", () => {
     const zones = visibleZones(
       (permission) => permission === "public",
       () => true,
+      undefined,
+      "hospital",
     );
     expect(
       zones.flatMap((zone) => zone.pages).some((page) => page.permission === "iam.member.manage"),
@@ -66,6 +73,8 @@ it("keeps retained stocktake recovery reachable to stock staff without access-ma
     (permission) =>
       ["public", "pharmacy.catalogue.read", "pharmacy.stock.read"].includes(permission),
     (key) => foundation.has(key ?? ""),
+    undefined,
+    "hospital",
   );
   const pharmacy = zones.find((zone) => zone.key === "pharmacy")!;
   expect(pharmacy?.pages.map((page) => page.href)).toEqual([
@@ -78,7 +87,9 @@ it("keeps retained stocktake recovery reachable to stock staff without access-ma
 it("offers the shared shipment workspace only with the release flag and shipment permission", () => {
   const can = (permission: string) => ["public", "partner.shipment.read"].includes(permission);
   const paths = (released: (key: string | undefined) => boolean) =>
-    visibleZones(can, released).flatMap((zone) => zone.pages.map((page) => page.href));
+    visibleZones(can, released, undefined, "hospital").flatMap((zone) =>
+      zone.pages.map((page) => page.href),
+    );
   expect(paths((key) => key === "baseline" || key === "supplier_collaboration")).toContain(
     "/workforce/shared-shipments",
   );
@@ -87,6 +98,8 @@ it("offers the shared shipment workspace only with the release flag and shipment
     visibleZones(
       (permission) => permission === "public",
       () => true,
+      undefined,
+      "hospital",
     ).flatMap((zone) => zone.pages.map((page) => page.href)),
   ).not.toContain("/workforce/shared-shipments");
 });

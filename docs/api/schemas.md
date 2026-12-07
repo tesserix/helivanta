@@ -1,5 +1,13 @@
 # Schema sources, ownership and data dictionary
 
+The unreleased IAM manual-person identity contracts are owned by
+[`contracts/manual-person-identity.json`](../../contracts/manual-person-identity.json).
+Generate with `node scripts/generate-manual-person-identity.mjs`; append `--check`
+to verify the Go/Zod outputs. The generator also emits SQL bounds for the
+operator-only source import. Models and internal transitions confer no clinical
+authority or application-role source access.
+See [the implementation boundary](manual-person-identity.md).
+
 The draft pharmacist-verification command contract is
 [`contracts/pharmacy-verification.json`](../../contracts/pharmacy-verification.json).
 Run `node scripts/generate-pharmacy-verification.mjs` (or `--check`) to generate
@@ -46,6 +54,8 @@ The proposed OpenAPI-first direction in #4 needs a migration decision. Preserve 
 | `country-profiles.json`             | Country/tax vocabulary; `generate-country-profiles.mjs`                                                                                                                                                                |
 | `trading-policy.json`               | Reviewed policy requirements/access/versions; `generate-trading-policy.mjs`                                                                                                                                            |
 | `pharmacy.json`                     | Organization/outlet, catalogue, inventory, safety and accounts inputs; `generate-pharmacy-contract.mjs`                                                                                                                |
+| `catalogue-import-selections.json`  | Proposed private row-selection/recovery DTOs; `generate-catalogue-import-selections.mjs`. Composes the existing canonical stock-product source type; server persistence/UI remain under development.                   |
+| `catalogue-import-validation.json` | Bounded immutable identity chunks, row evidence and progress DTOs; `generate-catalogue-import-validation.mjs`. Composes canonical Pharmacy concerns/issues and stock-product/snapshot types; compiled-unreleased. |
 | `supply.json`                       | Parties, licences, premises, access and operations inputs; `generate-supply-contract.mjs`                                                                                                                              |
 | `emergency-dispatch.json`           | Dispatch/receiving models, commands, states and capabilities; `generate-emergency-dispatch.mjs`                                                                                                                        |
 | `workforce-enrollment.json`         | Staff enrollment; `generate-workforce-enrollment.mjs`                                                                                                                                                                  |
@@ -197,6 +207,19 @@ in `contracts/pharmacy.json`; the SDK composes those inputs with generated recei
 metadata rather than creating another payable model. See the supplier acquisition
 handoff in [PharmaConnect](domains/pharmacy.md).
 
+The additive `CatalogueTemplateInput` and `CatalogueTemplateLineInput` models in
+`contracts/pharmacy.json` describe the proposed outlet-template intent in the
+[medicine implementation specification](../superpowers/specs/2026-12-05-medicine-identity-formulary.md#proposed-outlet-templates-988).
+Their presence does not register a template API or establish approval or current
+product/source authority. The owner's JSON decoder adds strict calendar-date,
+UUIDv7, text normalization and control-character checks before generated binding
+validation. Publication, persistence, replay and UI/consumer acceptance remain
+separate implementation gates.
+Canonical `variants` metadata generates the product-versus-formulation Zod
+discriminated union and the corresponding Go presence checks. Generic identity
+does not require a local branded product; non-applicable references are null or
+absent, and conflicting identity values are rejected.
+
 ## Staff identity owner consumer contracts
 
 Staff initiation and recipient setup consume onboarding-service staffcontract Go
@@ -246,3 +269,21 @@ contracts are canonical in `contracts/pharmacy-verification.json`. Run
 Go, Zod and the generated SQL policy-input predicate. The maximum draft interval
 is a representation bound, not a clinical policy. See the
 [unreleased preparation contract](pharmacy-verification-policies.md).
+
+### Catalogue import mapping vocabulary
+
+`contracts/catalogue-import-fields.json` is PharmaConnect's canonical set of
+supported source-to-field targets and UI labels. Run
+`node scripts/generate-catalogue-import-fields.mjs` and `--check`. It emits the
+private `catalogueimport/fields_generated.go` recognizer and SDK
+`pharmacy-catalogue-import-fields-contract.ts` choices/schema. The initial19
+values exactly preserve the former owner switch; labels disclose minor currency
+units and GST basis points without converting or validating imported values.
+
+The SDK's staging command preflights targets against this vocabulary before
+network I/O. Existing wire inputs/retained receipts still use their published
+string field representation; historical reads are not reinterpreted or rejected
+against today's choice list. Vocabulary changes need owner/consumer review;
+this is a repository contract, not an operator-defined medicine or tax policy.
+API typecheck and the focused medicine SDK job verify generation. The input
+target runs parser/race/fuzz acceptance alongside vocabulary/SDK checks.

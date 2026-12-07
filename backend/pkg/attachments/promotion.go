@@ -43,6 +43,30 @@ type Release struct {
 }
 
 func (g *GCS) ScanQuarantine(ctx context.Context, scope ObjectScope, generation int64, declared string, scanner *ClamAV) (*VerifiedScan, error) {
+	if scope.RecordKind == "catalogue_import" {
+		return nil, ErrUnsupportedContent
+	}
+	return g.scanQuarantine(ctx, scope, generation, declared, scanner, InspectContent)
+}
+
+// ScanCatalogueSourceQuarantine requires owner validation and an attributable clean scan.
+func (g *GCS) ScanCatalogueSourceQuarantine(ctx context.Context, scope ObjectScope, generation int64, declared string, scanner *ClamAV, inspect func([]byte, string) error) (*VerifiedScan, error) {
+	if scope.OwnerKind != "pharmacy_outlet" || scope.RecordKind != "catalogue_import" || inspect == nil || (declared != "text/csv" && declared != "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") {
+		return nil, ErrUnsupportedContent
+	}
+	return g.scanQuarantine(ctx, scope, generation, declared, scanner, func(data []byte, mediaType string) (string, error) {
+		if len(data) == 0 || len(data) > 5*1024*1024 {
+			return "", ErrUnsupportedContent
+		}
+		checked := bytes.Clone(data)
+		if err := inspect(checked, mediaType); err != nil || !bytes.Equal(checked, data) {
+			return "", ErrUnsupportedContent
+		}
+		return mediaType, nil
+	})
+}
+
+func (g *GCS) scanQuarantine(ctx context.Context, scope ObjectScope, generation int64, declared string, scanner *ClamAV, inspect func([]byte, string) (string, error)) (*VerifiedScan, error) {
 	if scanner == nil {
 		return nil, ErrScannerUnavailable
 	}
@@ -50,7 +74,7 @@ func (g *GCS) ScanQuarantine(ctx context.Context, scope ObjectScope, generation 
 	if err != nil {
 		return nil, ErrStorageUnavailable
 	}
-	typ, err := InspectContent(content.Bytes, declared)
+	typ, err := inspect(content.Bytes, declared)
 	if err != nil {
 		return nil, ErrUnsupportedContent
 	}

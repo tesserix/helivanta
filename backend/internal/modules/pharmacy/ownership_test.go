@@ -1,6 +1,7 @@
 package pharmacy_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -89,8 +90,29 @@ func TestRegistryRejectsDuplicateIdentityInvalidTimezoneAndImplicitSharing(t *te
 	r, _ := catalogueHarness(t)
 	root := "/v1/pharmacy/pharmacies/" + pharmaOrganization
 	duplicate := `{"code":"test-pharmacy","name":"TEST Other Pharmacy","ownership_type":"independent"}`
-	require.Equal(t, 409, do(r, "PUT", "/v1/pharmacy/pharmacies/"+uuid.Must(uuid.NewV7()).String(), "editor", duplicate).Code)
-	require.Equal(t, 409, do(r, "PUT", root, "editor", duplicate).Code)
+	conflict := do(r, "PUT", "/v1/pharmacy/pharmacies/"+uuid.Must(uuid.NewV7()).String(), "editor", duplicate)
+	require.Equal(t, 409, conflict.Code)
+	require.Contains(t, conflict.Body.String(), "pharmacy code or registration reference already exists")
+	conflict = do(r, "PUT", root, "editor", duplicate)
+	require.Equal(t, 409, conflict.Code)
+	require.Contains(t, conflict.Body.String(), "pharmacy registration already exists with different details")
+	outletInput := `{"code":"test-main","name":"TEST Duplicate Outlet","country_code":"IN","timezone":"Asia/Kolkata"}`
+	conflict = do(r, "PUT", root+"/outlets/"+uuid.Must(uuid.NewV7()).String(), "editor", outletInput)
+	require.Equal(t, 409, conflict.Code)
+	require.Contains(t, conflict.Body.String(), "outlet code or registration reference already exists")
+	conflict = do(r, "PUT", root+"/outlets/"+pharmaOutlet, "editor", outletInput)
+	require.Equal(t, 409, conflict.Code)
+	require.Contains(t, conflict.Body.String(), "outlet registration already exists with different details")
+	retained := do(r, "GET", root+"/outlets/"+pharmaOutlet, "editor", "")
+	require.Equal(t, 200, retained.Code)
+	var original struct{ Name string }
+	require.NoError(t, json.Unmarshal(retained.Body.Bytes(), &original))
+	require.Equal(t, "TEST Main Outlet", original.Name)
+	outlets := do(r, "GET", root+"/outlets", "editor", "")
+	require.Equal(t, 200, outlets.Code)
+	var page struct{ Data []json.RawMessage }
+	require.NoError(t, json.Unmarshal(outlets.Body.Bytes(), &page))
+	require.Len(t, page.Data, 1)
 	for _, zone := range []string{"invalid/zone", "Local"} {
 		body := fmt.Sprintf(`{"code":"TEST-NEW","name":"TEST New","country_code":"IN","timezone":%q}`, zone)
 		require.Equal(t, 400, do(r, "PUT", root+"/outlets/"+uuid.Must(uuid.NewV7()).String(), "editor", body).Code)

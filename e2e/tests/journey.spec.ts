@@ -17,22 +17,60 @@ test("admin creates a visit and it lands in lab, not the retired dispense queue"
   await login(page, specAdmin());
 
   const patient = `Journey Patient ${Date.now()}`;
-  await page.locator('a[href="/medicore/opd"]').first().click();
-  await expect(page).toHaveURL(/\/medicore\/opd$/);
-  await page.waitForLoadState("networkidle");
-
-  await page.getByLabel("Patient name").fill(patient);
-  await page.getByRole("button", { name: "Create visit" }).click();
-  await expect(page.getByText(patient).first()).toBeVisible();
-
-  // visit_created reaches lab through JetStream. Pharmacy no longer
-  // consumes it (#1680): the free-text dispense queue it fed is retired.
-  await page.goto("/lab");
-  await expect(page.getByText(patient).first()).toBeVisible({
-    timeout: 30_000,
+  let releaseSnapshot!: () => void;
+  const release = new Promise<void>((resolve) => {
+    releaseSnapshot = resolve;
   });
-  await page.goto(waitingFor(patient));
-  await expect(page.getByText("No waiting patient matches")).toBeVisible();
+  let snapshotReady!: (status: number) => void;
+  const snapshot = new Promise<number>((resolve) => {
+    snapshotReady = resolve;
+  });
+  let first = true;
+  await page.route("**/api/v1/medicore/visits", async (route) => {
+    if (route.request().method() !== "GET" || !first) {
+      await route.continue();
+      return;
+    }
+    first = false;
+    const response = await route.fetch();
+    snapshotReady(response.status());
+    await release;
+    try {
+      await route.fulfill({ response });
+    } catch (error) {
+      // The corrected UI cancels this deliberately stale request before refreshing.
+      if (route.request().failure()?.errorText !== "net::ERR_ABORTED") throw error;
+    }
+  });
+  try {
+    await page.locator('a[href="/medicore/opd"]').first().click();
+    await expect(page).toHaveURL(/\/medicore\/opd$/);
+    expect(await snapshot).toBe(200);
+
+    await page.getByLabel("Patient name").fill(patient);
+    const [created] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.url().endsWith("/api/v1/medicore/visits") &&
+          response.request().method() === "POST",
+      ),
+      page.getByRole("button", { name: "Create visit" }).click(),
+    ]);
+    expect(created.status()).toBe(202);
+    releaseSnapshot();
+    await expect(page.getByText(patient).first()).toBeVisible();
+
+    // visit_created reaches lab through JetStream. Pharmacy no longer
+    // consumes it (#1680): the free-text dispense queue it fed is retired.
+    await page.goto("/lab");
+    await expect(page.getByText(patient).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.goto(waitingFor(patient));
+    await expect(page.getByText("No waiting patient matches")).toBeVisible();
+  } finally {
+    releaseSnapshot();
+  }
 });
 
 test("pharmacist sees only the pharmacy zone, in the sidebar and on the dashboard", async ({

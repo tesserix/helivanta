@@ -663,7 +663,7 @@ func TestTheCatalogueIsReadOnlyToTheApp(t *testing.T) {
 			FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
 			WHERE n.nspname='public' AND c.relkind='r' AND c.relname LIKE 'drugmaster\_%' ORDER BY c.relname`).Scan(&rows).Error
 	}))
-	require.Len(t, rows, 7)
+	require.Len(t, rows, 9)
 	for _, r := range rows {
 		require.True(t, r.Forced, r.Relname)
 		require.True(t, r.Select, r.Relname)

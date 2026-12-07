@@ -649,6 +649,106 @@ wrong passwords at once, then one every three minutes. A right password does
 not spend it. Login names without `@` and scoped requests are
 unchanged.
 
+### Server-side OIDC handshake (#915)
+
+`GET /v1/auth/oidc/start?purpose=&tenant=&login_hint=` and
+`GET /v1/auth/oidc/callback?code=&state=` move the authorization-code exchange
+from the browser to the API
+([design](../../superpowers/specs/2026-11-20-server-side-oidc-handshake-design.md),
+D1, D2). Both are unauthenticated, outside the `/v1` chain, baseline, and
+rate-limited per client IP in their own buckets.
+
+Start accepts the shell's sign-in purposes: `email-login` and `customer-signup`
+with no tenant, `workspace-login` with a lowercase GUID tenant that is not the
+nil UUID, and `customer-signup-login` with a lowercase RFC UUID tenant.
+`login_hint` is at most 320 characters. Anything else is HTTP 400
+`invalid_request` and sets no cookie. A valid start seals the state, nonce,
+PKCE verifier, purpose, tenant, login hint and issue time with AES-256-GCM
+under a key derived by HKDF-SHA256 from the session signing key (info
+`helivanta-oidc-handshake-v1`) into `helivanta_oidc`
+(`HttpOnly; SameSite=Lax; Path=/api/v1/auth/oidc; Max-Age=3600`, and `Secure`
+outside dev), refusing to mint above 3,800 bytes. It answers 302 to the issuer's authorize endpoint
+with the configured client, `redirect_uri` `HELIVANTA_WEB_ORIGIN` +
+`/api/v1/auth/oidc/callback`, `response_type=code`, scope
+`openid profile email` plus `urn:zitadel:iam:org:id:helivanta-<tenant>` for
+the two tenant purposes, S256 PKCE, `prompt=login` and the login hint. The
+redirect URI never comes from the request's Host.
+
+The callback always expires `helivanta_oidc`. It opens the seal (refusing a
+tampered seal or one issued more than 60 minutes ago), compares `state` in
+constant time, records the state's hash in `iam_oidc_handshakes` so each
+cookie completes at most once, exchanges the code with the verifier as a
+public client, verifies the ID token with the existing Zitadel verifier and
+compares its `nonce`. It also refuses an `auth_time` from before the start
+(less one minute of clock skew), more than one `helivanta_oidc` cookie, and
+an over-budget request, each with the same start-again redirect. The ledger
+row lives until the seal's lifetime plus that skew. Login purposes then run
+the sign-in decision (per-subject budget, OpenFGA membership, native
+credential evidence; tenant from `workspace-login`/`customer-signup-login`,
+the first binding for `email-login`), set `helivanta_session` recording the
+ID token's `sid` as the session's Zitadel session, and answer 302
+`/dashboard`. `customer-signup` runs the `POST /v1/auth/signup/sign-in`
+continuation with the verified principal and answers 302 `/signup`. Every
+refusal mints nothing and answers 302 `/login?again=1`, or
+`/login?workspace=<tenant>&start=1` for a tenant purpose; only the refusal
+stage is logged. A ledger that cannot be written refuses.
+
+Renewal, activity and tenant switching carry the recorded Zitadel session
+forward. An ID token whose `sid` exceeds 128 bytes is refused
+(`session_unavailable`).
+
+The shell's `/login` decides on the server (D3, `apps/shell/lib/login-decision.ts`,
+applied by `middleware.ts` as real 302s): `?authRequest=` renders the card,
+`?workspace=<tenant>&start=1` starts `workspace-login` for a tenant start
+accepts (anything else renders the landing, never a guess), `?workspace=<tenant>`
+does the same unless a `helivanta_ended` cookie is present, which renders the
+landing (#1947), `?again=1` starts `email-login` (a confirmed Switch account
+lands here), a `helivanta_ended` cookie renders the landing with its
+wording, a `helivanta_session` cookie renders the client session check, and
+anything else starts `email-login`. `?signout=failed` comes first and renders
+the failed sign-out landing, never the session check. Only a document
+navigation (`sec-fetch-dest: document`, or no Fetch Metadata) reaches a start
+row or `/api/v1/auth/oidc/start`; a prefetch, RSC or other fetch is answered
+204, and both `/login` answers are `Cache-Control: no-store`. The
+browser holds no ID token, PKCE verifier or state, and runs no code exchange.
+
+`POST /v1/iam/me/sign-out` (D4, D5) admits a session past its idle deadline
+(that route only; signature, `exp` and watermark still apply), writes the
+revocation watermark, then
+deletes the recorded Zitadel session with `DELETE /v2/sessions/{sid}` on the
+login-client PAT. A failed delete is logged at error level and a session
+with no recorded `sid` skips it with a warning; neither fails the sign-out,
+which still revokes and clears its cookies. It sets
+`helivanta_ended=signed_out` (`HttpOnly; Secure; SameSite=Lax; Path=/login;
+Max-Age=300`). The shell's `POST /logout`, which answers the browser, sets the
+same cookie: `signed_out` after a confirmed revoke, `idle` for
+`?ended=idle` (whether or not the revoke answered), none for `?ended=none`
+or a failed sign-out. A sign-out the API did not confirm answers 502 without
+`ok`, clears the session cookie and holds the token in
+`helivanta_signout_pending` (`HttpOnly; Secure; SameSite=Strict;
+Path=/logout`, at most 15 minutes and never past the token's `exp`), which is
+never read as a session; the browser goes to `/login?signout=failed`, whose
+"Sign out again" posts `/logout` to revoke the held token. A 401 counts as
+nothing left to revoke only for `unauthenticated`/"credential revoked",
+`session_expired`, or `session_idle` during idle teardown; any other 401 is a
+failure. Every `/v1` route now answers a session past its `exp` with 401
+`session_expired` ("your session has expired") instead of
+`unauthenticated`/"invalid credentials", which stays the answer for a token
+that cannot be verified. `/login` reads the session-end cookie once and expires
+it.
+
+`?scope=session` ends only the calling session (idle teardown, #848 D6): it
+deletes that token's Zitadel session, writes no revocation watermark, and sets
+`helivanta_ended=idle`; any other `scope` is 400. The shell's
+`POST /logout?ended=idle` uses it.
+
+Slice 4 (D7.3) removed the browser-era path: the `/api/auth/callback` redirect
+URI is no longer registered on any Helivanta OIDC app (dev bootstrap and the
+production claim), the shell's `app/api/auth/callback` route is gone, and
+`POST /v1/auth/login`, which exchanged a browser-held ID token for a session,
+is no longer mounted (404). The server-side callback is the only way a
+Zitadel sign-in becomes a Helivanta session.
+
 ### Explicit security-key continuation
 
 `POST /v1/auth/login/password` may return HTTP 200
@@ -690,6 +790,13 @@ already owner-admitted matching generation; ordinary identity, password freshnes
 global revocation, tenant membership and narrower resource checks still apply.
 The same native subject cannot bypass this requirement through a legacy membership
 in another tenant. Separate accounts sharing email remain distinct.
+
+A reset removes the account's authenticator app and every security key (#1905,
+[design](../../superpowers/specs/2026-11-28-reset-removes-security-keys-design.md)).
+Once the owner confirms the removal, the account's `iam_security_keys` rows
+registered before the reset fence are deleted. A prepared, cancelled or
+unconfirmed reset keeps them. Admission needs a new TOTP or key enrolled after the
+removal, and the native session must prove that same factor.
 
 The projection exposes no originating employer, actor, reason or native evidence.
 HMS login obtains a generation only from the private credential owner's native

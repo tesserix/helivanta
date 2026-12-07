@@ -28,12 +28,17 @@ const row = {
 };
 const page = (data: unknown[]) => ({ data, page: { has_more: false, next_cursor: null } });
 afterEach(() => vi.unstubAllGlobals());
+// Account-link review notices (#1948 D3) share the inbox; empty unless a test says otherwise.
+const inbox = (handler: (url: string, init?: RequestInit) => Promise<Response>) =>
+  vi.fn(async (url: string, init?: RequestInit) =>
+    url.includes("/login-link-reviews?") ? Response.json(page([])) : handler(url, init),
+  );
 
 it("opens the current grant separately from its historical owner notice", async () => {
   const requests: string[] = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init?: RequestInit) => {
+    inbox(async (url: string, init?: RequestInit) => {
       requests.push(url);
       expect(new Headers(init?.headers).get("X-Helivanta-Expected-Tenant")).toBe(tenant);
       expect(new Headers(init?.headers).get("X-Helivanta-Expected-Subject")).toBe(scope.subject);
@@ -72,7 +77,7 @@ it("opens the current grant separately from its historical owner notice", async 
 it("discloses no notice from another owner", async () => {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => Response.json(page([{ ...row, recipient_subject: "another-owner" }]))),
+    inbox(async () => Response.json(page([{ ...row, recipient_subject: "another-owner" }]))),
   );
   renderWithProviders(<GovernanceInbox scope={scope} />);
   expect(await screen.findByRole("alert")).toBeInTheDocument();
@@ -82,7 +87,7 @@ it("discloses no notice from another owner", async () => {
 it("shows an empty inbox without claiming grants are effective", async () => {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => Response.json(page([]))),
+    inbox(async () => Response.json(page([]))),
   );
   renderWithProviders(<GovernanceInbox scope={scope} />);
   expect(await screen.findByText("No governance notices.")).toBeInTheDocument();
@@ -92,7 +97,7 @@ it("uses the returned cursor for the next owner page", async () => {
   const requests: string[] = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string) => {
+    inbox(async (url: string) => {
       requests.push(url);
       return Response.json(
         url.includes("cursor=")
@@ -112,7 +117,7 @@ it("uses the returned cursor for the next owner page", async () => {
 it("clears the prior owner notices when the signed-in account changes", async () => {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (_url: string, init?: RequestInit) => {
+    inbox(async (_url: string, init?: RequestInit) => {
       const subject = new Headers(init?.headers).get("X-Helivanta-Expected-Subject");
       return Response.json(subject === scope.subject ? page([row]) : page([]));
     }),
@@ -131,4 +136,48 @@ it("clears the prior owner notices when the signed-in account changes", async ()
   await user.click(screen.getByRole("button", { name: "Change account" }));
   expect(screen.queryByRole("button", { name: "View current grant" })).not.toBeInTheDocument();
   expect(await screen.findByText("No governance notices.")).toBeInTheDocument();
+});
+
+const review = {
+  id: "019ccccc-cccc-7ccc-8ccc-cccccccccccc",
+  tenant_id: tenant,
+  employer_id: "22222222-2222-4222-8222-222222222222",
+  staff_id: "33333333-3333-4333-8333-333333333333",
+  link_id: "019ddddd-dddd-7ddd-8ddd-dddddddddddd",
+  proposer_subject: "synthetic-owner",
+  account_subject: "synthetic-reviewer",
+  created_at: timestamp,
+};
+
+it("tells every owner a provisional account link needs a second reviewer", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      Response.json(url.includes("/login-link-reviews?") ? page([review]) : page([])),
+    ),
+  );
+  renderWithProviders(<GovernanceInbox scope={scope} />);
+  expect(
+    await screen.findByText(
+      accountText("QA Owner linked QA Reviewer's account. A second reviewer must confirm it."),
+    ),
+  ).toBeInTheDocument();
+});
+
+it("discloses no account-link review from another workspace", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      Response.json(
+        url.includes("/login-link-reviews?")
+          ? page([{ ...review, tenant_id: "99999999-9999-4999-8999-999999999999" }])
+          : page([]),
+      ),
+    ),
+  );
+  renderWithProviders(<GovernanceInbox scope={scope} />);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not verify your governance inbox.",
+  );
+  expect(screen.queryByText(/A second reviewer must confirm it/)).not.toBeInTheDocument();
 });

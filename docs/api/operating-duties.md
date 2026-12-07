@@ -33,8 +33,9 @@ a worker choice. Missing/mismatched account headers return `409 session_changed`
 malformed filters/cursors return 400, credential cutoff 401 and unavailable
 graph/source/audit or inconsistent metadata 503 without partial names.
 
-`StocktakeDutyLocationChoice` is defined in the canonical operating-assignment
-input. Pharmacy supplies current employer/outlet names, code, country and
+`OperatingDutyLocationChoice` is defined in the canonical operating-assignment
+input. Generated `StocktakeDutyLocationChoice` aliases preserve existing SDK/Go
+names and the unchanged stocktake wire contract. Pharmacy supplies current employer/outlet names, code, country and
 timezone through its guarded source reference; IAM does not join or persist a
 second Pharmacy master. Each choice identifies its exact duty, template label,
 assigned permissions, snapshot/epoch and expiry. Assigned permissions are a
@@ -48,7 +49,31 @@ The worker-discovery and named stock-choice acceptance remains tracked in
 [#1686](https://github.com/tesserix/helivanta/issues/1686) and the
 [worker discovery design](../superpowers/specs/2026-11-23-stocktake-worker-discovery.md).
 
-Initial templates are `supply.inventory_receiver.v1` and `pharmacy.inventory_receiver.v1`. Both permit own-source quarantined receiving/history and the published stock-reference purpose. They do not authorize release, dispensing, dispatch, hospital/patient access or financial approval. The pharmacy template does not yet have a product consumer in this candidate; its presence is not working pharmacy end-to-end evidence.
+### Current worker receiving locations
+
+The unreleased `GET /v1/iam/me/pharmacy-receiving-locations` directory uses the
+same bounded, audited current-source discovery, restricted to
+`pharmacy.inventory_receiver.v1` and exact-duty `pharmacy.stock.read` admission.
+The stocktake directory remains restricted to stocktake templates and its current
+read permission. Both use the canonical `OperatingDutyLocationChoice` descriptor;
+no alternate master or tenant-wide worker permission is created.
+
+The unreleased `/pharmacy/working-receiving` page names each current employer,
+outlet and duty, linking only to its existing exact-outlet receiving route.
+Its dashboard shortcut requires the same canonical destination availability and
+current account-bound directory. Loading, account transition and failed refresh
+hide old names and links. An empty filtered page retains continuation. Directory
+reads and outlet choice create no stock movement. See the
+[design and acceptance boundaries](../superpowers/specs/2026-12-07-receiving-worker-discovery.md).
+Full native personal-worker re-login/two-outlet acceptance remains pending.
+
+Initial templates include `supply.inventory_receiver.v1` and
+`pharmacy.inventory_receiver.v1`. Both permit own-source quarantined
+receiving/history and the published stock-reference purpose. They do not authorize
+release, dispensing, dispatch, hospital/patient access or financial approval.
+Pharmacy receiving has its own exact-outlet product consumer, with real owner
+receipt/replay/isolation coverage; this does not establish native worker or full
+supplier-workflow acceptance.
 
 Preparation/revocation requires an actual IAM owner/admin or pharmacy-owner membership with the corresponding permission. Compliance can review; auditors can read. TenantAdmin is implicit. Current employer-manager access is additionally mandatory for new decisions, and reader/manager access for retained reads. The IAM membership and employer access rows remain locked through the command, so deletion cannot race a completed authorization check. Structural employer registration remains a separate TenantAdmin bootstrap action.
 

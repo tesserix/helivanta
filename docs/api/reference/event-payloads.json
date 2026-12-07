@@ -2352,6 +2352,70 @@
       "type": "object"
     }
   },
+  "helivanta.in.pharmacy.catalogue_source_changed.v1": {
+    "source": "backend/internal/modules/pharmacy/contract/catalogue_source.go:22",
+    "go_type": "CatalogueSourceChangedData",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "batch_id": {
+          "type": "string"
+        },
+        "file_id": {
+          "type": "string"
+        },
+        "outlet_id": {
+          "type": "string"
+        },
+        "scan_attempt": {
+          "type": "integer"
+        },
+        "source_version": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "outlet_id",
+        "batch_id",
+        "file_id",
+        "scan_attempt",
+        "source_version",
+        "status"
+      ],
+      "type": "object"
+    }
+  },
+  "helivanta.in.pharmacy.catalogue_source_scan_requested.v1": {
+    "source": "backend/internal/modules/pharmacy/contract/catalogue_source.go:5",
+    "go_type": "CatalogueSourceScanRequestedData",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "batch_id": {
+          "type": "string"
+        },
+        "file_id": {
+          "type": "string"
+        },
+        "outlet_id": {
+          "type": "string"
+        },
+        "scan_attempt": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "outlet_id",
+        "batch_id",
+        "file_id",
+        "scan_attempt"
+      ],
+      "type": "object"
+    }
+  },
   "helivanta.in.pharmacy.catalogue_updated.v1": {
     "source": "backend/internal/modules/pharmacy/contract/events.go:33",
     "go_type": "CatalogueUpdatedData",
@@ -3163,6 +3227,73 @@
         "payment_request_id",
         "amount_minor",
         "currency"
+      ],
+      "type": "object"
+    }
+  },
+  "helivanta.in.pharmacy.ward_indent_closed.v1": {
+    "source": "backend/internal/modules/pharmacy/contract/events.go:325",
+    "go_type": "WardIndentClosedData",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "closed_at": {
+          "type": "string"
+        },
+        "indent_id": {
+          "type": "string"
+        },
+        "outlet_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "indent_id",
+        "outlet_id",
+        "status",
+        "closed_at"
+      ],
+      "type": "object"
+    }
+  },
+  "helivanta.in.pharmacy.ward_indent_raised.v1": {
+    "source": "backend/internal/modules/pharmacy/contract/events.go:310",
+    "go_type": "WardIndentRaisedData",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "admission_id": {
+          "type": "string"
+        },
+        "department_id": {
+          "type": "string"
+        },
+        "hospital_id": {
+          "type": "string"
+        },
+        "indent_id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "outlet_id": {
+          "type": "string"
+        },
+        "raised_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "indent_id",
+        "outlet_id",
+        "hospital_id",
+        "department_id",
+        "kind",
+        "raised_at"
       ],
       "type": "object"
     }

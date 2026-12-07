@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"net/http/httputil"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -47,10 +48,11 @@ import (
 
 type workforceBeforeDocumentProvenance struct{ *workforce.Module }
 
-// Served routes read 0088's registry column, so the legacy phase adds it and the upgrade drops it before the real 0088.
+// Served routes read 0088's registry column and 0125's link authorization mode, so the legacy
+// phase adds them and the upgrade drops them before the real migrations.
 var (
-	legacyEstablishmentKind        = tenantdb.Migration{ID: "test_legacy_establishment_kind", SQL: `ALTER TABLE workforce_hospitals ADD COLUMN establishment_kind text NOT NULL DEFAULT 'hospital'`}
-	legacyEstablishmentKindRemoval = tenantdb.Migration{ID: "test_legacy_establishment_kind_removal", SQL: `ALTER TABLE workforce_hospitals DROP COLUMN establishment_kind`}
+	legacyEstablishmentKind        = tenantdb.Migration{ID: "test_legacy_establishment_kind", SQL: `ALTER TABLE workforce_hospitals ADD COLUMN establishment_kind text NOT NULL DEFAULT 'hospital'; ALTER TABLE workforce_login_links ADD COLUMN authorization_mode text NOT NULL DEFAULT 'independent_review'`}
+	legacyEstablishmentKindRemoval = tenantdb.Migration{ID: "test_legacy_establishment_kind_removal", SQL: `ALTER TABLE workforce_hospitals DROP COLUMN establishment_kind; ALTER TABLE workforce_login_links DROP COLUMN authorization_mode`}
 )
 
 func (m *workforceBeforeDocumentProvenance) Migrations() []tenantdb.Migration {
@@ -104,7 +106,12 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 	t.Cleanup(fgaBoundary.Close)
 	graph, err := authz.NewClient(ctx, fgaBoundary.URL, testinfra.IsolationKey(t))
 	require.NoError(t, err)
-	modules := []platform.Module{&scopedLeaveIAMModule{iam.New(nil).SetMembershipIdentityReader(globalEnrollmentIdentity{})}, &workforceBeforeDocumentProvenance{workforce.New()}, organization.New(), drugmaster.New(), pharmacy.New(), supply.New(), workspace.New()}
+	browserProfiles := new(wardBrowserProfiles)
+	identityModule := iam.New(nil).SetMembershipIdentityReader(globalEnrollmentIdentity{})
+	if os.Getenv("HELIVANTA_WARD_INDENT_BROWSER_URL") != "" {
+		identityModule.SetUserProfileReader(browserProfiles)
+	}
+	modules := []platform.Module{&scopedLeaveIAMModule{identityModule}, &workforceBeforeDocumentProvenance{workforce.New()}, organization.New(), drugmaster.New(), pharmacy.New(), supply.New(), workspace.New()}
 	registry := platform.NewRegistry()
 	for _, module := range modules {
 		require.NoError(t, registry.Register(module))
@@ -119,7 +126,7 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 	}
 	signer, verifier := testutil.NewSessionSignerForTest(t)
 	var postingQueryObserver *postingLifecycleQueryObserver
-	owner, db, _, _ := testutil.NewHarness(t, testutil.HarnessOptions{GovernanceSources: testutil.GovernanceReviewProtocol,
+	harnessOptions := testutil.HarnessOptions{GovernanceSources: testutil.GovernanceReviewProtocol,
 		EmploymentActivationEnabled: true,
 		OrganizationIdentity:        supplierIdentityForTest(t),
 		PharmacyEvidenceEnabled:     true,
@@ -145,7 +152,12 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 			postingQueryObserver = newPostingLifecycleQueryObserver(t, db, testutil.TenantA)
 			return iam.NewScopedAuthorizer(db, graph)
 		},
-	})
+	}
+	if os.Getenv("HELIVANTA_WARD_INDENT_BROWSER_URL") != "" {
+		harnessOptions.SessionSigner = signer
+		harnessOptions.SessionTTL = testutil.TestSessionTTL
+	}
+	owner, db, _, _ := testutil.NewHarness(t, harnessOptions)
 	upstream := httptest.NewServer(owner)
 	t.Cleanup(upstream.Close)
 	gateway, err := New(Config{Development: true, Timeout: 10 * time.Second, Upstreams: map[string]string{"platform": upstream.URL, "workforce": upstream.URL, "pharmacy": upstream.URL, "supply": upstream.URL}})
@@ -153,7 +165,7 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 	tokens := map[string]string{}
 	var sessionInputs sync.Map
 	mintSession := func(subject string, authTime, idleDeadline time.Time) string {
-		token, mintErr := signer.Mint(subject, testutil.TenantA, authTime, idleDeadline, "")
+		token, mintErr := signer.Mint(subject, testutil.TenantA, authTime, idleDeadline, "", "")
 		require.NoError(t, mintErr)
 		claims, verifyErr := verifier.Verify(token)
 		require.NoError(t, verifyErr)
@@ -167,7 +179,7 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 		original, ok := sessionInputs.Load(tokens[subject])
 		require.True(t, ok, "the test must retain its original signed authentication and idle bounds")
 		claims := original.(session.Claims)
-		renewed, mintErr := signer.Mint(claims.Subject, claims.TenantID, claims.AuthTime, claims.IdleDeadline, claims.RecoveryGeneration)
+		renewed, mintErr := signer.Mint(claims.Subject, claims.TenantID, claims.AuthTime, claims.IdleDeadline, claims.RecoveryGeneration, "")
 		require.NoError(t, mintErr)
 		return renewed
 	}
@@ -366,7 +378,7 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 		require.NoError(t, platform.ReconcileTenant(ctx, registry, graph, testutil.TenantB))
 		require.NoError(t, graph.GrantTenantRole(ctx, testutil.TenantB, authz.RoleStaffMember))
 		require.NoError(t, graph.GrantRole(ctx, testutil.TenantB, reviewer, authz.RoleStaffMember))
-		foreignToken, e := signer.Mint(reviewer, testutil.TenantB, time.Now(), time.Now().Add(time.Hour), "")
+		foreignToken, e := signer.Mint(reviewer, testutil.TenantB, time.Now(), time.Now().Add(time.Hour), "", "")
 		require.NoError(t, e)
 		r := httptest.NewRequest("GET", "/v1/workforce/person-review-scopes", nil)
 		r.Header.Set("Authorization", "Bearer "+foreignToken)
@@ -458,7 +470,7 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 	var generationMigration tenantdb.Migration
 	upgrade, partnerGroupScope := false, false
 	for _, migration := range workforce.New().Migrations() {
-		if migration.ID == "0102_workforce_governance_topology" || migration.ID == "0103_workforce_login_review_authority" || migration.ID == "0104_workforce_person_review_authority" || migration.ID == "0105_workforce_employment_review_authority" || migration.ID == "0106_workforce_employment_activation_authority" || migration.ID == "0107_workforce_employment_authority_inbox" || migration.ID == "0108_workforce_employment_inbox_staff_index" || migration.ID == "0109_workforce_employment_governance_findings" || migration.ID == "0110_workforce_employment_preparation" || migration.ID == "0111_workforce_employment_preparation_receipt" || migration.ID == "0112_workforce_employment_preparation_targets" || migration.ID == "0113_workforce_employment_document_preparation" || migration.ID == "0114_workforce_employment_binding_preparation" || migration.ID == "0115_workforce_finding_file_isolation" || migration.ID == "0116_workforce_operating_staff_choices" || migration.ID == "0118_workforce_operating_selection_plans" || migration.ID == "0119_workforce_assignment_targets" || migration.ID == "0120_workforce_staff_policy_plans" || migration.ID == "0121_workforce_staff_generic_plans" || migration.ID == "0122_workforce_stocktake_actor_history" || migration.ID == "0123_workforce_stocktake_actor_history_index" {
+		if migration.ID == "0102_workforce_governance_topology" || migration.ID == "0103_workforce_login_review_authority" || migration.ID == "0104_workforce_person_review_authority" || migration.ID == "0105_workforce_employment_review_authority" || migration.ID == "0106_workforce_employment_activation_authority" || migration.ID == "0107_workforce_employment_authority_inbox" || migration.ID == "0108_workforce_employment_inbox_staff_index" || migration.ID == "0109_workforce_employment_governance_findings" || migration.ID == "0110_workforce_employment_preparation" || migration.ID == "0111_workforce_employment_preparation_receipt" || migration.ID == "0112_workforce_employment_preparation_targets" || migration.ID == "0113_workforce_employment_document_preparation" || migration.ID == "0114_workforce_employment_binding_preparation" || migration.ID == "0115_workforce_finding_file_isolation" || migration.ID == "0116_workforce_operating_staff_choices" || migration.ID == "0118_workforce_operating_selection_plans" || migration.ID == "0119_workforce_assignment_targets" || migration.ID == "0120_workforce_staff_policy_plans" || migration.ID == "0121_workforce_staff_generic_plans" || migration.ID == "0122_workforce_stocktake_actor_history" || migration.ID == "0123_workforce_stocktake_actor_history_index" || migration.ID == "0124_workforce_business_profiles" || migration.ID == "0126_workforce_independent_provisional_links" {
 			continue
 		}
 		if migration.ID == "0066_workforce_employment_generations" {
@@ -2309,7 +2321,7 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 				require.EqualValues(t, beforeEvidenceBoundary+1, sourceAudits(), "only the original authorized source use commits audit evidence")
 
 				for _, migration := range workforce.New().Migrations() {
-					if migration.ID == "0073_workforce_posting_drafts" || migration.ID == "0074_workforce_scoped_postings" || migration.ID == "0075_workforce_posting_proposals" || migration.ID == "0076_workforce_posting_proposal_browse" || migration.ID == "0077_workforce_posting_proposal_inbox_index" || migration.ID == "0079_workforce_posting_supervision_intents" || migration.ID == "0080_workforce_posting_root_approvals" || migration.ID == "0081_workforce_posting_chain_approvals" || migration.ID == "0082_workforce_posting_supervisor_choices" || migration.ID == "0083_workforce_posting_supervisor_choice_index" || migration.ID == "0084_workforce_posting_cutoffs" || migration.ID == "0085_workforce_posting_lifecycle_reviews" || migration.ID == "0086_workforce_posting_source_use" || migration.ID == "0087_workforce_department_posting_scope" || migration.ID == "0091_workforce_partner_member_candidates" || migration.ID == "0089_workforce_leave_department_scope" || migration.ID == "0092_workforce_pharmacy_staff_directory" || migration.ID == "0093_workforce_supplier_staff" || migration.ID == "0094_workforce_independent_identity" || migration.ID == "0095_workforce_pharmacy_enrollment" || migration.ID == "0096_workforce_business_profile" || migration.ID == "0097_workforce_hospital_names" || migration.ID == "0098_workforce_pharmacy_documents" || migration.ID == "0099_workforce_pharmacy_employment_periods" || migration.ID == "0100_workforce_pharmacy_credential_reviews" || migration.ID == "0101_workforce_hospital_name_receipts" || migration.ID == "0102_workforce_governance_topology" || migration.ID == "0103_workforce_login_review_authority" || migration.ID == "0104_workforce_person_review_authority" || migration.ID == "0105_workforce_employment_review_authority" || migration.ID == "0106_workforce_employment_activation_authority" || migration.ID == "0107_workforce_employment_authority_inbox" || migration.ID == "0108_workforce_employment_inbox_staff_index" || migration.ID == "0109_workforce_employment_governance_findings" || migration.ID == "0110_workforce_employment_preparation" || migration.ID == "0111_workforce_employment_preparation_receipt" || migration.ID == "0112_workforce_employment_preparation_targets" || migration.ID == "0113_workforce_employment_document_preparation" || migration.ID == "0114_workforce_employment_binding_preparation" || migration.ID == "0115_workforce_finding_file_isolation" || migration.ID == "0116_workforce_operating_staff_choices" || migration.ID == "0118_workforce_operating_selection_plans" || migration.ID == "0119_workforce_assignment_targets" || migration.ID == "0120_workforce_staff_policy_plans" || migration.ID == "0121_workforce_staff_generic_plans" || migration.ID == "0122_workforce_stocktake_actor_history" || migration.ID == "0123_workforce_stocktake_actor_history_index" || migration.ID == "0117_workforce_posting_approval_plans" {
+					if migration.ID == "0073_workforce_posting_drafts" || migration.ID == "0074_workforce_scoped_postings" || migration.ID == "0075_workforce_posting_proposals" || migration.ID == "0076_workforce_posting_proposal_browse" || migration.ID == "0077_workforce_posting_proposal_inbox_index" || migration.ID == "0079_workforce_posting_supervision_intents" || migration.ID == "0080_workforce_posting_root_approvals" || migration.ID == "0081_workforce_posting_chain_approvals" || migration.ID == "0082_workforce_posting_supervisor_choices" || migration.ID == "0083_workforce_posting_supervisor_choice_index" || migration.ID == "0084_workforce_posting_cutoffs" || migration.ID == "0085_workforce_posting_lifecycle_reviews" || migration.ID == "0086_workforce_posting_source_use" || migration.ID == "0087_workforce_department_posting_scope" || migration.ID == "0091_workforce_partner_member_candidates" || migration.ID == "0089_workforce_leave_department_scope" || migration.ID == "0092_workforce_pharmacy_staff_directory" || migration.ID == "0093_workforce_supplier_staff" || migration.ID == "0094_workforce_independent_identity" || migration.ID == "0095_workforce_pharmacy_enrollment" || migration.ID == "0096_workforce_business_profile" || migration.ID == "0097_workforce_hospital_names" || migration.ID == "0098_workforce_pharmacy_documents" || migration.ID == "0099_workforce_pharmacy_employment_periods" || migration.ID == "0100_workforce_pharmacy_credential_reviews" || migration.ID == "0101_workforce_hospital_name_receipts" || migration.ID == "0102_workforce_governance_topology" || migration.ID == "0103_workforce_login_review_authority" || migration.ID == "0104_workforce_person_review_authority" || migration.ID == "0105_workforce_employment_review_authority" || migration.ID == "0106_workforce_employment_activation_authority" || migration.ID == "0107_workforce_employment_authority_inbox" || migration.ID == "0108_workforce_employment_inbox_staff_index" || migration.ID == "0109_workforce_employment_governance_findings" || migration.ID == "0110_workforce_employment_preparation" || migration.ID == "0111_workforce_employment_preparation_receipt" || migration.ID == "0112_workforce_employment_preparation_targets" || migration.ID == "0113_workforce_employment_document_preparation" || migration.ID == "0114_workforce_employment_binding_preparation" || migration.ID == "0115_workforce_finding_file_isolation" || migration.ID == "0116_workforce_operating_staff_choices" || migration.ID == "0118_workforce_operating_selection_plans" || migration.ID == "0119_workforce_assignment_targets" || migration.ID == "0120_workforce_staff_policy_plans" || migration.ID == "0121_workforce_staff_generic_plans" || migration.ID == "0122_workforce_stocktake_actor_history" || migration.ID == "0123_workforce_stocktake_actor_history_index" || migration.ID == "0117_workforce_posting_approval_plans" || migration.ID == "0126_workforce_independent_provisional_links" {
 						if migration.ID == "0082_workforce_posting_supervisor_choices" {
 							applySupervisorDiscoveryMigration(t, db, ctx, migration)
 						} else {
@@ -2591,6 +2603,29 @@ func TestPreEmploymentPersonReviewPreservesInactiveJoiner(t *testing.T) {
 						require.Equal(t, departmentRevision, binding["department_revision_id"])
 						grantDepartment(postingRootReviewer, departmentID, []string{departmentID}, "pharmacy.department_stocktake_counter.v1", pharmacy.PermStocktakeCount)
 						grantDepartment(recipient, departmentID, []string{departmentID}, "pharmacy.department_stocktake_reviewer.v1", pharmacy.PermStocktakeReview)
+						grantDepartment(recipient, departmentID, []string{departmentID}, "pharmacy.department_ward_indent_reader.v1", authz.WardIndentActorUse)
+						grantDepartment(postingRootReviewer, departmentID, []string{departmentID}, "pharmacy.department_ward_indent_requester.v1", authz.Permission("pharmacy.indent.raise"))
+						assertHospitalWardIndentScopeDiscovery(t, db, call, maker, recipient, postingRootReviewer, hospital, departmentID)
+						wardIndentFixture := assertWardIndentRequesterHTTP(t, db, call, hospital, departmentID, maker, recipient, postingRootReviewer)
+						if os.Getenv("HELIVANTA_WARD_INDENT_BROWSER_URL") != "" {
+							func() {
+								require.NoError(t, graph.GrantTenantRole(ctx, testutil.TenantA, authz.RolePharmacist))
+								require.NoError(t, graph.GrantTenantRole(ctx, testutil.TenantA, authz.RolePharmacyOwner))
+								require.NoError(t, graph.GrantRole(ctx, testutil.TenantA, checker, authz.RolePharmacist))
+								require.NoError(t, graph.GrantRole(ctx, testutil.TenantA, checker, authz.RolePharmacyOwner))
+								require.NoError(t, graph.RevokeRole(ctx, testutil.TenantA, checker, authz.RoleTenantAdmin))
+								defer func() {
+									require.NoError(t, graph.GrantRole(ctx, testutil.TenantA, checker, authz.RoleTenantAdmin))
+									require.NoError(t, graph.RevokeRole(ctx, testutil.TenantA, checker, authz.RolePharmacyOwner))
+									require.NoError(t, graph.RevokeRole(ctx, testutil.TenantA, checker, authz.RolePharmacist))
+								}()
+								browserProfiles.add(maker, "TEST Workspace owner")
+								browserProfiles.add(checker, "TEST Pharmacist")
+								browserProfiles.add(postingRootReviewer, "TEST Ward requester")
+								freshBrowserTokens := map[string]string{maker: accessToken(maker), checker: accessToken(checker), postingRootReviewer: accessToken(postingRootReviewer)}
+								assertWardIndentBrowser(t, db, documents, gateway, authn.NewSessionVerifier(verifier), freshBrowserTokens, wardIndentFixture, maker, checker, postingRootReviewer, call, request, func() { require.NoError(t, graph.RevokeRole(ctx, testutil.TenantA, checker, authz.RolePharmacyOwner)) })
+							}()
+						}
 						assertHospitalStocktakeWorkflow(t, db, call, hospital, departmentID, departmentRevision, maker, postingRootReviewer, recipient, func() {
 							grantDepartment(postingRootReviewer, departmentID, []string{departmentID}, "pharmacy.department_stocktake_reviewer.v1", pharmacy.PermStocktakeReview)
 						}, hospitalStocktakeBrowserAcceptance(t, db, gateway, tokens, hospital, departmentID, maker, postingRootReviewer, recipient))

@@ -30,3 +30,14 @@ schema/identity-owner/consumer rollout, real Resend mailbox delivery, source log
 and destination password/MFA success/failure, shared-terminal/cross-tab cleanup,
 revoked eligibility, and foreign-tenant denial. Account discovery is not evidence
 that hospital employment enforcement or all staff operating gates are complete.
+
+## Signup recovery consumer source refresh
+
+The signup recovery change alters only proof-result handling in `Handlers.prove`:
+`password_action_required` retains the verified recovery receipt without parking
+a sign-in session with an unconfirmed password. The `Handlers.browser` function
+is byte-identical to its previously reviewed version, as are all account-discovery
+handlers. The three account-discovery classifications retain their exact browser,
+mailbox and workload boundaries and all outstanding runtime obligations. Their
+whole-file source pins and the generated ledger are refreshed; this review adds
+no runtime or clinical acceptance claim.

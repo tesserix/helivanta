@@ -27,6 +27,12 @@ function mount(keys: string[], options: { unavailable?: boolean; expired?: boole
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
+      if (url.endsWith("/workforce/workspace-context"))
+        return Response.json({
+          tenant_id: scope.tenantId,
+          subject: scope.subject,
+          kind: "hospital",
+        });
       if (url.endsWith("/iam/me/permissions"))
         return Response.json({
           tenant_id: scope.tenantId,

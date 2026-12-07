@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gin-gonic/gin/binding"
@@ -22,24 +23,40 @@ func (h *catalogueHandlers) searchDrugCatalogue(c *gin.Context) {
 		catalogueError(c, err)
 		return
 	}
-	if len(c.Request.URL.Query()) != 1 || len(c.QueryArray("q")) != 1 {
+	query := c.Request.URL.Query()
+	for key, values := range query {
+		if (key != "q" && key != "matching" && key != "form" && key != "strength_value" && key != "strength_unit" && key != "per_value" && key != "per_unit") || len(values) != 1 || values[0] == "" {
+			respond.BadRequest(c, stockproduct.ErrInvalidSearch)
+			return
+		}
+	}
+	if len(query["q"]) != 1 {
 		respond.BadRequest(c, stockproduct.ErrInvalidSearch)
 		return
 	}
+	optional := func(key string) *string {
+		if values, present := query[key]; present {
+			return &values[0]
+		}
+		return nil
+	}
+	in := stockproduct.CatalogueSearch{Q: c.Query("q"), Matching: optional("matching"), Form: optional("form"),
+		StrengthValue: optional("strength_value"), StrengthUnit: optional("strength_unit"),
+		PerValue: optional("per_value"), PerUnit: optional("per_unit")}
 	if h.drugCatalogue == nil {
 		drugCatalogueError(c, stockproduct.ErrUnavailable)
 		return
 	}
-	rows, err := h.drugCatalogue.SearchCatalogue(c.Request.Context(), c.Query("q"))
+	rows, err := h.drugCatalogue.SearchCatalogue(c.Request.Context(), in)
 	if err != nil {
 		drugCatalogueError(c, err)
 		return
 	}
-	respond.OK(c, gin.H{"data": rows})
+	respond.OK(c, rows)
 }
 
 func (h *catalogueHandlers) importDrugProduct(c *gin.Context) {
-	p, outlet, ok := catalogueScope(c)
+	p, outlet, ok := stockCommandScope(c)
 	if !ok {
 		return
 	}
@@ -65,6 +82,14 @@ func (h *catalogueHandlers) importDrugProduct(c *gin.Context) {
 		respond.BadRequest(c, errors.New("enter a valid INR pack MRP"))
 		return
 	}
+	sku := strings.ToUpper("DM-" + id.String())
+	if in.Sku != nil {
+		sku = strings.ToUpper(strings.TrimSpace(*in.Sku))
+		if !skuPattern.MatchString(sku) {
+			respond.BadRequest(c, errors.New("enter a 1 to 40 character local item code starting with a letter or digit and using only letters, digits, dots, underscores or hyphens"))
+			return
+		}
+	}
 	var replay *catalogueProduct
 	err := h.transaction(c.Request.Context(), p, outlet, true, func(tx *gorm.DB) error {
 		var rows []catalogueProduct
@@ -82,7 +107,7 @@ func (h *catalogueHandlers) importDrugProduct(c *gin.Context) {
 		if err := json.Unmarshal(revision.Snapshot, &original); err != nil {
 			return err
 		}
-		if original.DrugMaster == nil || original.DrugMaster.VersionID != in.VersionID || original.DrugMaster.FormulationVersionID != in.FormulationVersionID || original.Currency != in.Currency || original.MRPMinor != *in.MrpMinor {
+		if original.DrugMaster == nil || original.DrugMaster.VersionID != in.VersionID || original.DrugMaster.FormulationVersionID != in.FormulationVersionID || original.Currency != in.Currency || original.MRPMinor != *in.MrpMinor || original.SKU != sku {
 			return errCatalogueVersion
 		}
 		replay = &original
@@ -106,7 +131,7 @@ func (h *catalogueHandlers) importDrugProduct(c *gin.Context) {
 			return stockproduct.ErrIneligible
 		}
 		fields := importedProductFields(source, in)
-		fields.SKU = "DM-" + id.String()
+		fields.SKU = sku
 		if !fields.normalize() || binding.Validator.ValidateStruct(&fields) != nil {
 			return stockproduct.ErrIneligible
 		}

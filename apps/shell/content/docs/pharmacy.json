@@ -1,0 +1,2313 @@
+{
+  "version": "2026-11-30.1",
+  "articles": [
+    {
+      "slug": "overview",
+      "title": "How Helivanta pharmacy works",
+      "summary": "Understand the business, the stock journey and the boundaries of the delivered product.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": null,
+      "related": ["roles", "stock", "limitations"],
+      "sections": [
+        {
+          "id": "business-model",
+          "title": "Two ownership models",
+          "paragraphs": [
+            "A tenant is a customer isolation boundary. A pharmacy organisation owns outlets. Each outlet has its own catalogue, batches, locations, stock movements and operational accounts.",
+            "Hospital-owned pharmacies use hospital Staff and department responsibility. Independent or chain pharmacies use their own pharmacy employer and reviewed outlet duties. Supplying a hospital does not make an independent pharmacy hospital-owned."
+          ]
+        },
+        {
+          "id": "stock-journey",
+          "title": "From receipt to return",
+          "paragraphs": [
+            "Identify the product and exact unit of issue. Receive actual goods into quarantine. A separate authorised release makes eligible units sellable. Quote before posting a supported sale. A customer return creates a linked credit and puts returned goods in quarantine.",
+            "A stocktake freezes book quantities, records truthful observations and requires independent review before adjustments. A supplier return is an outward movement against acquisition evidence, not a customer credit."
+          ]
+        },
+        {
+          "id": "readiness",
+          "title": "Four different delivery claims",
+          "paragraphs": [
+            "Keep implemented, deployed, available to this account and accepted in this test run separate. A healthy deployment or a closed issue is not proof of every user workflow.",
+            "The 30 November review found substantial pharmacy components in the running release. Full clinical verification, opening-stock import, complete licensed catalogue activation, ward indents, full supplier acceptance and Tally company reconciliation still had open work. Review dated scope evidence before use."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "concepts",
+      "title": "Products packs lots and locations",
+      "summary": "Use exact identities and units so inventory and pricing retain their meaning.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": null,
+      "related": ["catalogue", "stock", "barcode"],
+      "sections": [
+        {
+          "id": "product",
+          "title": "Product and pack",
+          "paragraphs": [
+            "A product identifies formulation, strength, dosage form, manufacturer, pack and unit of issue. One pack containing 10 base units represents 10 units. Ten such packs represent 100 units. A familiar brand name alone is not identity."
+          ]
+        },
+        {
+          "id": "lot",
+          "title": "Batch and expiry",
+          "paragraphs": [
+            "A batch or lot is a particular product lot with its own manufacturing/expiry dates and printed MRP. Product identity and batch identity are separate. Stock cannot be silently reinterpreted after a pack or identity change."
+          ]
+        },
+        {
+          "id": "location",
+          "title": "Location and movement",
+          "paragraphs": [
+            "A location belongs to an exact outlet and is fixed as quarantine or sellable. Movements are attributable signed quantity consequences. The history is retained; deleting a document is not a physical reversal."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "roles",
+      "title": "Roles authority and independent review",
+      "summary": "Understand why owning the organisation is different from performing a pharmacy action.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": null,
+      "related": ["setup", "staff", "stocktakes"],
+      "sections": [
+        {
+          "id": "layers",
+          "title": "The checks are separate",
+          "paragraphs": [
+            "A role label, Staff record, reviewed login link, effective employment, scoped duty, released feature and professional qualification are different facts. Each action must satisfy its own current prerequisites.",
+            "An owner can manage an organisation without automatically being allowed to view prescription patient data or perform a clinical review. Interface visibility never replaces server-side checks."
+          ]
+        },
+        {
+          "id": "independence",
+          "title": "A reviewer has a specific purpose",
+          "paragraphs": [
+            "Staff-account links, department-outlet bindings, licences, stocktakes, quality decisions, clinical policies and financial decisions have different review authority. There is no universal Reviewer role.",
+            "Use distinct actual people when independence is required. A second login or email for one person does not establish independence. A stocktake starter or historical counter cannot approve their own count."
+          ]
+        },
+        {
+          "id": "models",
+          "title": "Hospital and independent sources",
+          "paragraphs": [
+            "Hospital stocktake requires current hospital Staff/employment, department assignment/revision and an approved outlet binding. Independent stocktake requires the pharmacy employer, reviewed Staff-account link and acknowledged exact-outlet duty.",
+            "Receiver, counter and reviewer rights are separate. A legacy editor grant is not a substitute for a reviewed operating duty."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "setup",
+      "title": "Organisation and outlet setup",
+      "summary": "Set up the right business model without treating registration as operating approval.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": "/pharmacy/setup",
+      "related": ["roles", "staff", "licences"],
+      "sections": [
+        {
+          "id": "registration",
+          "title": "Register the business",
+          "paragraphs": [
+            "In Pharmacy setup, register the pharmacy with its intended ownership type, unique code and name. Add outlets with explicit country and timezone. Organisation and outlet registration identities are immutable; changed replay is a conflict rather than an ownership transfer."
+          ]
+        },
+        {
+          "id": "hospital",
+          "title": "Hospital-owned setup",
+          "paragraphs": [
+            "Select the owning hospital and declare the ownership affiliation. Pending validation does not grant patient, prescription or stock access. Hospital acceptance and the department-to-outlet responsibility binding are separate reviewed decisions."
+          ]
+        },
+        {
+          "id": "outlet",
+          "title": "Operating readiness",
+          "paragraphs": [
+            "Registration alone grants nobody operational outlet access. Verify the exact account, employer, Staff basis, duty, licence, product, feature availability and action-specific checks before starting work."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "staff",
+      "title": "Staff accounts and operating duties",
+      "summary": "Keep the person, employer, login and duty distinct.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": "/pharmacy/staff",
+      "related": ["roles", "stocktakes", "availability"],
+      "sections": [
+        {
+          "id": "source",
+          "title": "Staff source and login",
+          "paragraphs": [
+            "Create the account through supported setup and the Staff source in the correct employing establishment. Hospital Staff remain hospital-employed; do not invent an independent employer for a hospital-owned pharmacy.",
+            "The reviewed account link names the exact Staff version, account and employer. Maker, target and known same-person aliases cannot supply independent approval. An invitation alone grants no stock duty."
+          ]
+        },
+        {
+          "id": "duties",
+          "title": "Purpose and outlet",
+          "paragraphs": [
+            "A reviewed duty names the action, outlet and effective period. Receiving, stocktake reading, counting and review are separate purposes. Another branch remains inaccessible without its own current source."
+          ]
+        },
+        {
+          "id": "changes",
+          "title": "Source changes and recovery",
+          "paragraphs": [
+            "Changes to Staff, employment, login links or duties may invalidate current work. Reactivation does not silently restore the old source basis. Retained history is not erased and still requires current disclosure authority.",
+            "For sign-in or lost-factor problems use supported recovery on an approved disposable test account. Never share passwords or OTPs, bypass MFA or reset the primary owner as a test."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "licences",
+      "title": "Licences evidence and expiry",
+      "summary": "A declaration a scanned document and an approved operating scope are different.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": "/pharmacy/setup",
+      "related": ["roles", "catalogue", "limitations"],
+      "sections": [
+        {
+          "id": "evidence",
+          "title": "Retain exact evidence",
+          "paragraphs": [
+            "A licence declaration belongs to an exact outlet and has dates and scope. Upload only authorised private specimen evidence through the supported flow. Pending scan, scan error or rejected content is not approved evidence.",
+            "A ready evidence worker does not prove that a particular file was scanned, released and reviewed correctly. The reviewer must inspect the exact released evidence and cannot approve their own declaration."
+          ]
+        },
+        {
+          "id": "validity",
+          "title": "Current applicability",
+          "paragraphs": [
+            "An expired licence, wholesale-only scope or another outlet document is not current retail operating authority. Renewal reminders are advice, not renewal. Qualified review determines legal applicability. Full licence evidence acceptance remained open at the dated review."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "catalogue",
+      "title": "Medicine catalogue and source identity",
+      "summary": "Maintain outlet products while preserving the governed medicine source.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": "/pharmacy/catalogue",
+      "related": ["concepts", "licences", "pricing"],
+      "sections": [
+        {
+          "id": "owner",
+          "title": "One identity owner",
+          "paragraphs": [
+            "Drug Master owns governed medicine identity and source versions. PharmaConnect owns the private outlet catalogue and commercial fields. An authorised import retains both product and formulation versions and source provenance.",
+            "Manual products remain supported. A manual entry or a searchable fixture is not proof of a complete licensed Indian branded drug release. An import does not replace local schedule, tax, category, price or stock-release review."
+          ]
+        },
+        {
+          "id": "source",
+          "title": "Data and classification",
+          "paragraphs": [
+            "A catalogue supplier must permit the intended storage, refresh and display use. Transport can fetch and stage licensed releases, but publication and vendor activation need their own stewardship and agreement.",
+            "Tenant users cannot lower authoritative drug restrictions through ordinary declarations. Unknown classification is not OTC. Schedule X and NDPS must not be supplied through unsupported controls."
+          ]
+        },
+        {
+          "id": "imports",
+          "title": "Import boundaries",
+          "paragraphs": [
+            "Opening-stock and formulary imports require their own accepted contracts, unit reconciliation and rejected-row handling. A one-off seeded receipt does not pass opening-stock import acceptance."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "stock",
+      "title": "Physical stock sellable stock and reconciliation",
+      "summary": "Follow quantities from a physical receipt to an attributable consequence.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": "/pharmacy/stock",
+      "related": ["receiving", "stocktakes", "reports"],
+      "sections": [
+        {
+          "id": "quantity",
+          "title": "Physical is not usable",
+          "paragraphs": [
+            "Physical on-hand includes goods that may be quarantined, expired, unsafe or held. Those units may not be available. A positive dispensable balance is not a complete sale preflight: product, licence, classification, tax, pricing and authority checks still apply."
+          ]
+        },
+        {
+          "id": "example",
+          "title": "Worked quantity journey",
+          "paragraphs": [
+            "Receive 10 packs of 10 units: physical 100, quarantine 100, sellable contribution 0. Release the eligible 100: physical stays 100 and sellable becomes 100.",
+            "Sell 6: sellable 94. Accept a supported return of 2: physical 96 equals sellable 94 plus quarantine 2. These returned units are not automatically available for resale."
+          ]
+        },
+        {
+          "id": "reconciliation",
+          "title": "The movement equation",
+          "paragraphs": [
+            "For one outlet, batch, location and period: opening plus every signed receipt, correction, release, sale, return, supplier dispatch and quarantine hold equals closing. A location transfer is negative at source and positive at destination.",
+            "Historical registers retain quantities; they do not reconstruct historical dispensability. Missing or unavailable data is not zero."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "receiving",
+      "title": "Receiving quarantine and release",
+      "summary": "Record actual goods first and release only through the separate supported action.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": "/pharmacy/stock",
+      "related": ["stock", "barcode", "supplier-returns"],
+      "sections": [
+        {
+          "id": "receive",
+          "title": "Receipt",
+          "paragraphs": [
+            "Select the exact outlet, product, lot, unit and quarantine location. Record actual received quantity rather than assuming the ordered quantity arrived. Receipt adds physical stock in quarantine and does not by itself create a supplier bill or payment."
+          ]
+        },
+        {
+          "id": "release",
+          "title": "Release",
+          "paragraphs": [
+            "An authorised release transfers eligible quantity to a sellable location while preserving physical total and linked movements. Receiving authority alone cannot release stock. Safety, expiry, classification, licence and source conditions still matter."
+          ]
+        },
+        {
+          "id": "recovery",
+          "title": "Uncertain response",
+          "paragraphs": [
+            "Retain the original command identity when a response is lost. Recover the recorded outcome or replay the same intent under current authority. A new command can double-receive goods.",
+            "Supported direct receiving inside Stock, reviewed independent operating receiving and supplier-collaboration receiving have different route and authority boundaries. Barcode support is not claimed on every receiving screen."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "low-stock",
+      "title": "Low stock and reorder levels",
+      "summary": "Warn on safe available issue units without creating an order.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": "/pharmacy/low-stock",
+      "related": ["stock", "stocktakes", "availability"],
+      "sections": [
+        {
+          "id": "minimum",
+          "title": "At or below minimum",
+          "paragraphs": [
+            "An active product warns when available units are at or below its enabled outlet minimum. At minimum 10, both availability 10 and 9 warn. An enabled minimum 0 can warn at availability 0. Explicitly disabling the minimum is different from entering zero."
+          ]
+        },
+        {
+          "id": "availability",
+          "title": "Use safe availability",
+          "paragraphs": [
+            "Quarantine, unsafe or expired lots and live supplier holds are excluded according to the owning stock contract. A warning does not place an order or prove the product can legally be sold.",
+            "Low stock has its own narrow capability. Enabling broad Stock or Reports is not a workaround for missing low-stock access."
+          ]
+        },
+        {
+          "id": "changes",
+          "title": "Versions and isolation",
+          "paragraphs": [
+            "Changes retain an immutable versioned receipt. Stale edits require refresh rather than overwriting. Product unit, source version and outlet are checked. Another branch has its own configuration and balances."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "stocktakes",
+      "title": "Stocktakes and independent approval",
+      "summary": "Compare a frozen book with truthful physical observations.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": "/pharmacy/working-stocktakes",
+      "related": ["roles", "stock", "low-stock"],
+      "sections": [
+        {
+          "id": "start",
+          "title": "Find the right working location",
+          "paragraphs": [
+            "Use My stocktakes and select a current named hospital department or independent pharmacy duty. The source must permit the exact outlet and action. Owner title, receiver rights or a legacy editor grant do not replace it."
+          ]
+        },
+        {
+          "id": "count",
+          "title": "Count and submit",
+          "paragraphs": [
+            "Freeze the book snapshot and record every physical observation, including actual zero-balance buckets. Blank is uncounted, not zero. Counting and submission do not move stock or create money entries.",
+            "Submission requires complete observations and the exact version. Later movement or source changes may cause a conflict; do not silently refresh the snapshot into a different count."
+          ]
+        },
+        {
+          "id": "independent-review",
+          "title": "Independent review and posting",
+          "paragraphs": [
+            "A distinct eligible reviewer checks all participant history and exact source/version. For a separate stable fixture, books A=60 and B=40 with observations A=50 and B=45 post a shortage of 10 and surplus of 5.",
+            "The result is physical 95, sellable 90 and quarantine 5. Surplus disposition must be truthful; approval does not release it or create a payable. Self-participants and known aliases cannot approve."
+          ]
+        },
+        {
+          "id": "recover",
+          "title": "Recovery and terminal work",
+          "paragraphs": [
+            "Recover original count or decision receipts after uncertainty. Approval replay posts once. Rejection or cancellation retains history and posts no adjustment. Retained recovery/cancellation are distinct from admission to new work."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "barcode",
+      "title": "Desktop barcode input",
+      "summary": "Resolve an exact pack without silently creating goods or a sale.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": "/pharmacy/counter",
+      "related": ["concepts", "receiving", "counter"],
+      "sections": [
+        {
+          "id": "scan",
+          "title": "Scan a pack",
+          "paragraphs": [
+            "The supported Counter and Stock receipt form accept keyboard-wedge barcode input. A 10-unit pack adds 10 base units and a second scan adds another 10. Scanning alone does not post a sale, payment or receipt."
+          ]
+        },
+        {
+          "id": "unknown",
+          "title": "Unknown and invalid codes",
+          "paragraphs": [
+            "An unknown GTIN must not be guessed from a similar brand or SKU. Linking requires authorised catalogue review of the exact product and pack. Ambiguous, inactive, unavailable or malformed matches add nothing."
+          ]
+        },
+        {
+          "id": "boundary",
+          "title": "Limits",
+          "paragraphs": [
+            "Changing outlet/account or a payment hold invalidates stale scan results. A basket edit invalidates its quote. Physical hardware needs its own test; camera scanning and every supplier/operating receiving variant are separate scope."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "counter",
+      "title": "Counter sales and invoices",
+      "summary": "Quote first then post a supported sale with exact stock and tender consequences.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": "/pharmacy/counter",
+      "related": ["pricing", "tax", "payments"],
+      "sections": [
+        {
+          "id": "preflight",
+          "title": "Eligibility and quote",
+          "paragraphs": [
+            "A supported counter sale requires current exact-outlet authority, reviewed retail licence, effective seller registration, invoice profile, supported product classification, currency, tax and eligible stock. A quote checks but posts nothing.",
+            "Schedule-controlled products require their supported source/evidence; a recorded prescription is not full clinical verification. Unsupported Schedule X or NDPS controls must not be bypassed."
+          ]
+        },
+        {
+          "id": "post",
+          "title": "Post once",
+          "paragraphs": [
+            "The sale allocates otherwise eligible lots earliest expiry first. Quarantine, expiry and safety restrictions override FEFO ordering. Printed lot MRP and exact pack units determine the supported price basis.",
+            "A successful command retains immutable invoice, lot lines, tenders and stock movements atomically. Tenders must match the total. If stock, pricing or policy changes after quote, refresh instead of forcing the old tender."
+          ]
+        },
+        {
+          "id": "recovery",
+          "title": "Original command",
+          "paragraphs": [
+            "An uncertain result is not proof of failure. Recover/retry the original intent; do not create a second sale. Invoice numbering and history remain attributable. An inpatient hospital bill, ward indent and medication administration are different workflows."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "pricing",
+      "title": "MRP ceilings discounts and service charges",
+      "summary": "Keep goods price tax discount and separately reviewed fees distinct.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": "/pharmacy/counter",
+      "related": ["counter", "tax", "returns"],
+      "sections": [
+        {
+          "id": "mrp",
+          "title": "MRP and configured ceiling",
+          "paragraphs": [
+            "A line never exceeds its own batch MRP basis. Where a supported effective price-control declaration applies, the configured ceiling check uses that exact source and unit. Missing source is not a completed authoritative NPPA check.",
+            "The application does not infer live legal medicine prices from an address or fetch all statutory rates automatically. Qualified reviewers determine applicability and current source evidence."
+          ]
+        },
+        {
+          "id": "discount",
+          "title": "Discounts",
+          "paragraphs": [
+            "Discounts need the exact permission, reason and outlet ceiling. A 1000-basis-point discount on gross INR 118.00 is INR 11.80, leaving INR 106.20. An invalidated quote or a lowered ceiling cannot be overridden by the cashier.",
+            "Fixed-amount, whole-sale promotions and arbitrary price overrides are not implied by this line-percentage feature."
+          ]
+        },
+        {
+          "id": "charges",
+          "title": "Service charges",
+          "paragraphs": [
+            "Delivery/handling charge versions are separately declared and independently reviewed with accountant-recorded tax treatment. They are separate invoice lines, not hidden medicine price changes.",
+            "A supported charge credit reverses the whole charge once and moves no medicine stock. Interstate independently taxed own-service fees and the legal permissibility of a fee have separate limits and review."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "tax",
+      "title": "GST and original invoice tax",
+      "summary": "Understand the engine inputs and the expected component arithmetic.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": "/pharmacy/setup",
+      "related": ["pricing", "returns", "reports"],
+      "sections": [
+        {
+          "id": "inputs",
+          "title": "Owner inputs",
+          "paragraphs": [
+            "The authorised tax administrator records seller registration/jurisdiction, invoice details and effective product classification. The engine computes supported components. It does not independently verify GSTIN registration or determine a medicine tax rate."
+          ]
+        },
+        {
+          "id": "example",
+          "title": "Synthetic INR 118 example",
+          "paragraphs": [
+            "Use a finance-approved fixture with 2 units at gross INR 59.00 each and a configured 18 percent test rate. Gross INR 118.00 contains taxable INR 100.00 and tax INR 18.00; this is not a recommended rate for any medicine.",
+            "Same SGST jurisdiction: CGST 9 and SGST 9. Different supported jurisdictions: IGST 18. Same configured UTGST jurisdiction: CGST 9 and UTGST 9. Do not assume all union territories have identical treatment."
+          ]
+        },
+        {
+          "id": "history",
+          "title": "Keep original components",
+          "paragraphs": [
+            "A one-unit return from the synthetic interstate fixture reverses original taxable INR 50 plus original IGST INR 9, gross INR 59, even if the current rate changes. Cumulative partial credits cannot exceed the original invoice.",
+            "B2B recipient, SEZ, export, composition, cess, e-invoicing and statutory filing support are not established by the ordinary counter scope."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "payments",
+      "title": "Payments and uncertain outcomes",
+      "summary": "Distinguish a recorded tender from provider-verified funds.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": "/pharmacy/counter",
+      "related": ["counter", "returns", "manual-testing"],
+      "sections": [
+        {
+          "id": "tenders",
+          "title": "Tender types",
+          "paragraphs": [
+            "Cash records amount handed over and change. Card and typed UPI carry a reference; typing a reference does not verify payment. Verified UPI names a paid request for the exact outlet, currency and amount and cannot fund two sales."
+          ]
+        },
+        {
+          "id": "recovery",
+          "title": "Payment recovery",
+          "paragraphs": [
+            "A payment timeout may have an unknown outcome. Check the original request and supported provider result rather than issuing another charge. Use an authorised sandbox or approved isolated payment fixture for tests, never real money.",
+            "Unused verified-UPI recovery records an actually completed external refund with evidence. Recording that action is not a provider refund command or proof from the bank."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "returns",
+      "title": "Customer returns and credit notes",
+      "summary": "Retain original invoice lineage and return physical goods to quarantine.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": "/pharmacy/returns",
+      "related": ["counter", "tax", "supplier-returns"],
+      "sections": [
+        {
+          "id": "credit",
+          "title": "Original sale",
+          "paragraphs": [
+            "Select the original sale and supported remaining return budget. A credit retains the original goods/tax source and corresponding refund. It does not recalculate the original transaction from today's tax facts."
+          ]
+        },
+        {
+          "id": "quantity",
+          "title": "Quantity and money limits",
+          "paragraphs": [
+            "Customer returns cannot exceed sold units or original charged amounts across all credits. Goods go to quarantine; returned physical stock is not automatically safe for resale.",
+            "In the synthetic two-unit interstate invoice for INR 118, each one-unit return credits INR 59 including original IGST INR 9. Both together equal the original; another unit must refuse."
+          ]
+        },
+        {
+          "id": "different",
+          "title": "Different reversals",
+          "paragraphs": [
+            "Customer credit, supplier return, ward return, destruction and disposal are distinct. A whole service-charge credit has no medicine stock movement. Preserve history rather than deleting a sale to reverse it."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "reports",
+      "title": "Reports registers and reconciliation",
+      "summary": "Compare retained documents quantities tax and exact reporting periods.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": "/pharmacy/daily-report",
+      "related": ["stock", "tax", "tally"],
+      "sections": [
+        {
+          "id": "reports",
+          "title": "Operational reports",
+          "paragraphs": [
+            "Review daily totals, item/lot/prescriber/category views, patient-wise sales where authorised, receipts/refunds and stock reports with their actual supported filters. Scope, currency, units, timezone and observation period must stay visible and match exports."
+          ]
+        },
+        {
+          "id": "registers",
+          "title": "Protected registers",
+          "paragraphs": [
+            "Prescription and H1 registers include private patient/prescriber facts and require their own current pharmacist permissions and scoped read audit. Business ownership alone does not authorise disclosure.",
+            "A register is evidence of recorded facts, not completion of clinical verification, a legal filing or automatic retention-policy approval."
+          ]
+        },
+        {
+          "id": "reconcile",
+          "title": "Reconcile effects",
+          "paragraphs": [
+            "Invoice/credit print, report and CSV amounts should agree on original retained components. Stock opening plus all signed movements equals closing. Missing categories, partial exports or unavailable services must not become zero-valued successful reports."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "supplier-returns",
+      "title": "Supplier returns and credit boundaries",
+      "summary": "Separate preparation physical dispatch and actual financial credit.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": "/pharmacy/accounts",
+      "related": ["receiving", "returns", "tally"],
+      "sections": [
+        {
+          "id": "physical",
+          "title": "Prepare and dispatch",
+          "paragraphs": [
+            "Retain original acquisition, lot, quantity and quarantine evidence. Preparing a return does not mean goods left. An actual supported handoff has its own immutable dispatch/outward evidence.",
+            "For a separate 10-unit acquisition fixture, dispatching 3 leaves physical 7. It does not automatically reduce a payable, record a received supplier credit or restore goods on a later financial reversal."
+          ]
+        },
+        {
+          "id": "financial",
+          "title": "Bill credit and allocation",
+          "paragraphs": [
+            "An original supplier bill is linked to receipt/acquisition evidence without receiving stock again. Expected credit, actual retained supplier credit, matching/allocation and reversal are separate facts.",
+            "For an isolated bill INR 40 and valid allocated credit INR 12 with no other effects, outstanding is INR 28. Reversing the financial allocation does not restore physically dispatched stock."
+          ]
+        },
+        {
+          "id": "collaboration",
+          "title": "Cross-tenant collaboration",
+          "paragraphs": [
+            "An independent pharmacy supplying a hospital remains a separate owner. Bilateral grants, reviewed orders, source dispatch, actual destination receipt, discrepancy, quality clearance and release have separate authority and acknowledgements.",
+            "The dated review did not establish complete released cross-tenant supplier collaboration or full supplier-return acceptance. Local components cannot be used to mark that entire integration passed."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "tally",
+      "title": "Tally export and reconciliation",
+      "summary": "An exported XML file is the beginning of accounting integration acceptance.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": "/pharmacy/accounts",
+      "related": ["supplier-returns", "reports", "limitations"],
+      "sections": [
+        {
+          "id": "export",
+          "title": "Export evidence",
+          "paragraphs": [
+            "The supported export uses the current exact-outlet ledger mapping, period and original source evidence. Missing purchase facts, unmapped GST heads or inconsistent amounts must refuse rather than create an apparently complete partial file.",
+            "Check mapping/version, counts, digest and balanced amounts. The export does not create a payment or a second internal ledger."
+          ]
+        },
+        {
+          "id": "import",
+          "title": "Actual Tally books",
+          "paragraphs": [
+            "Use an authorised isolated Tally company and accountant-controlled settings. Compare actual import acknowledgements, voucher identities, ledger totals and original documents, then verify supported re-import behaviour without duplicates.",
+            "Do not change financial dates to bypass Educational Mode or delete books to obtain a pass. Successful XML download is not reconciled books, bidirectional sync or statutory filing. Full company reconciliation remained open at review."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "availability",
+      "title": "Why a feature may not be available",
+      "summary": "Documentation does not grant operating access or activate a feature.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": null,
+      "related": ["roles", "limitations", "manual-testing"],
+      "sections": [
+        {
+          "id": "layers",
+          "title": "Five checks",
+          "paragraphs": [
+            "Confirm the selected account and tenant, effective feature/dependencies, current action permission, exact employer/department/outlet source and the operation's own prerequisites. These checks remain with their owners."
+          ]
+        },
+        {
+          "id": "evidence",
+          "title": "Read labels correctly",
+          "paragraphs": [
+            "Implemented in source, present in a deployed image, enabled for this account and accepted by a manual run are different claims. A closed issue may describe a bounded slice. A historical pilot observation is not a live account check.",
+            "Generic instructions stay readable even when a described feature is off. Account availability can be unknown during an outage. Do not display stale availability as current or treat a release refusal as proof of a medicine safety rule."
+          ]
+        },
+        {
+          "id": "next",
+          "title": "What to do",
+          "paragraphs": [
+            "Use the supported account/tenant chooser and named outlet picker. Ask the responsible owner for a missing prerequisite; do not broaden permissions, fabricate employment/licence evidence or change production flags to make a test pass."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "limitations",
+      "title": "Delivery evidence and known limitations",
+      "summary": "Read the dated scope and distinguish implementation from current operating readiness.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": null,
+      "related": ["availability", "manual-testing", "overview"],
+      "sections": [
+        {
+          "id": "observed",
+          "title": "Dated release observation",
+          "paragraphs": [
+            "The 30 November review observed application revision 259cc6e6 in the running service. That is historical delivery evidence, not a live health check or a claim about the reader's current account.",
+            "Low-stock, reviewed-stocktake, desktop-barcode and GST delivery issues were closed at the review. Physical scanner hardware and real Tally company reconciliation were not established by source or hosted fixtures alone."
+          ]
+        },
+        {
+          "id": "unfinished",
+          "title": "Open completion gates",
+          "paragraphs": [
+            "The complete licensed Indian branded catalogue and initial source activation, opening-stock import, qualified clinical pharmacist verification, ward indents, full licence/prescription evidence acceptance, complete supplier-return integration and actual Tally reconciliation still had open scope or acceptance.",
+            "A recorded prescription, catalogue import, licence image or successful counter component must not stand in for the unfinished clinical chain. This guide does not authorise real dispensing or certify compliance."
+          ]
+        },
+        {
+          "id": "retest",
+          "title": "Retesting",
+          "paragraphs": [
+            "Recheck current version, account feature access, current staff/outlet authority and fixture readiness for each run. A procedure starts NOT RUN; only retained evidence of its actual assertions can produce a PASS."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "manual-testing",
+      "title": "Manual testing and safe fixtures",
+      "summary": "Use the complete 79-case library with distinct prerequisites and observable results.",
+      "reviewedOn": "2026-11-30",
+      "contentVersion": "2026-11-30.1",
+      "owner": "Pharmacy product and domain owners",
+      "jurisdiction": "India where tax or regulated workflows apply",
+      "models": ["Hospital-owned", "Independent or chain"],
+      "appHref": null,
+      "related": ["roles", "stock", "availability"],
+      "sections": [
+        {
+          "id": "start",
+          "title": "Start with readiness",
+          "paragraphs": [
+            "Run PH-READY, then Setup and Staff. Test narrow Low stock and My stocktakes only with effective capability, current duties and prepared stock. Retail cases need the actual approved retail release window and their own prerequisites.",
+            "Run Both cases separately for hospital-owned and independent models where supported. Cross-tenant collaboration and unfinished clinical/accounting tests remain blocked until their actual release and owner acceptance gates are satisfied."
+          ]
+        },
+        {
+          "id": "fixtures",
+          "title": "Isolate the arithmetic",
+          "paragraphs": [
+            "Use separate synthetic products for receipt/sale, stocktake and supplier examples. The connected receipt/release/sale/return journey must retain its original commands and balances. Do not reuse already-returned units in a second scenario.",
+            "Use approved non-medical dummy goods, controlled inboxes and private specimen documents. No real patient data, real payments, production fault injection or destructive cleanup is authorised by a test page."
+          ]
+        },
+        {
+          "id": "results",
+          "title": "Record what happened",
+          "paragraphs": [
+            "PASS means all expected outcomes were observed on the recorded release and scope. FAIL means an established prerequisite was met but an outcome differed. BLOCKED names the missing prerequisite and owner. NOT RUN means no execution yet.",
+            "Download the blank CSV to record run ID, model, named account/outlet, actual result, safe evidence, tester/time and independent sign-off. Reading documentation does not save or execute a run."
+          ]
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "PH-READY-01",
+      "title": "Confirm the actual running revision",
+      "model": "Both",
+      "area": "Readiness",
+      "actor": "O + V",
+      "execution": "Manual + operator evidence",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Operator supplies dated running image/revision evidence.",
+      "steps": [
+        "Record runtime revision and observation time.",
+        "Compare the handbook snapshot with the running deployment.",
+        "Select the intended named account and outlet."
+      ],
+      "expectedScreen": "Current account and business scope are understandable; a deployment mismatch is recorded before relying on old expectations.",
+      "expectedEffects": "Running revision is distinct from main/PR revision; no business state changes.",
+      "adverseCheck": "Do not infer availability or acceptance from ready replicas.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-READY-02",
+      "title": "Check names, roles and safe account context",
+      "model": "Both",
+      "area": "Readiness",
+      "actor": "O, then R",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Owner/reviewer have separate authorised accounts.",
+      "steps": [
+        "Sign in as O.",
+        "Inspect account/tenant controls.",
+        "Repeat as R and select their intended scope."
+      ],
+      "expectedScreen": "Names and role labels appear; ordinary labels do not fall back to database/account IDs.",
+      "expectedEffects": "Each page/request remains bound to the selected verified tenant/account.",
+      "adverseCheck": "A name lookup failure is unavailable, not another account name or an ID label.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-READY-03",
+      "title": "Distinguish unavailable features from empty data",
+      "model": "Both",
+      "area": "Readiness",
+      "actor": "O + V",
+      "execution": "Manual + hosted/API",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Operator provides effective policy/flag evidence without changing it.",
+      "steps": [
+        "Compare navigation and dashboard shortcuts with current effective capabilities.",
+        "Open a bookmarked gated page.",
+        "Have V check the corresponding Global API gate."
+      ],
+      "expectedScreen": "Unavailable work is hidden or clearly refused; it does not appear as a valid empty list or zero balance.",
+      "expectedEffects": "No gated write or data disclosure bypass; record expired pilot and locked collaboration separately.",
+      "adverseCheck": "A provider switch or a bookmarked URL cannot bypass a compiled release lock.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-READY-04",
+      "title": "Registration does not grant operation",
+      "model": "Both",
+      "area": "Readiness",
+      "actor": "O",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. New approved QA outlet with no explicit operational grants.",
+      "steps": [
+        "Register or inspect the new outlet.",
+        "Inspect access status.",
+        "Attempt only an authorised read of operational availability without adding a grant."
+      ],
+      "expectedScreen": "Setup remains manageable; nobody has outlet operating access just because O registered it.",
+      "expectedEffects": "No stock, sale, duty or clinical authority is created by registration.",
+      "adverseCheck": "An inaccessible stock scope is refused; do not assign an Owner role to force the test through.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-READY-05",
+      "title": "Switch separate tenant accounts safely",
+      "model": "Both",
+      "area": "Readiness",
+      "actor": "O, authorised multi-account user",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Two explicitly authorised test tenant accounts; no access is inferred from shared email.",
+      "steps": [
+        "Select one named account.",
+        "Open its allowed outlet.",
+        "Switch using the supported chooser/sign-in flow.",
+        "Observe old data during transition."
+      ],
+      "expectedScreen": "The next account/tenant is verified before new data appears; separate-account re-authentication/MFA may be required.",
+      "expectedEffects": "Old scope queries/forms/names are withdrawn; same email does not merge memberships or MFA factors.",
+      "adverseCheck": "A user without the second account must not discover or enter it; use operator/API evidence for foreign IDs.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-SET-01",
+      "title": "Fresh onboarding creates the correct customer model",
+      "model": "Run separately for hospital and independent",
+      "area": "Setup",
+      "actor": "O",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Separately approved fresh customer/inbox; preserve existing real tenant.",
+      "steps": [
+        "Open /signup.",
+        "Select the correct business context.",
+        "Enter organisation contact, HQ and main-branch details.",
+        "Complete authorised verification/password setup.",
+        "Sign in."
+      ],
+      "expectedScreen": "Correct readable organisation/account names and customer context; pharmacy signup needs no fake hospital.",
+      "expectedEffects": "Each fresh customer has the appropriate tenant-owned native identity organisation; initial pharmacy profile/outlet remains subject to review.",
+      "adverseCheck": "An existing email/conflict is handled explicitly; do not delete an existing user or tenant to make signup pass.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-SET-02",
+      "title": "Verification, setup links and organisation addresses remain distinct",
+      "model": "Both",
+      "area": "Setup",
+      "actor": "O",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Authorised setup link and controlled mailbox; expiry policy evidence from owning service.",
+      "steps": [
+        "Inspect contact/HQ/main-branch fields after onboarding.",
+        "Complete verification/password setup once.",
+        "Reopen the consumed link.",
+        "Test expiry/resend only with a disposable approved fixture."
+      ],
+      "expectedScreen": "Already-completed and expired links give a clear safe next step; verified users are not repeatedly sent verification email.",
+      "expectedEffects": "HQ/contact profile is not silently substituted for outlet registration or invoice seller details.",
+      "adverseCheck": "A consumed link cannot perform setup again; never record link tokens or passwords as test evidence.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-SET-03",
+      "title": "Register immutable pharmacy and outlet identities",
+      "model": "Both",
+      "area": "Setup",
+      "actor": "O",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Current pharmacy access-management permission; approved names/codes.",
+      "steps": [
+        "Open /pharmacy/setup.",
+        "Register the pharmacy with the intended ownership type.",
+        "Add a unique outlet.",
+        "Reload and inspect the retained selection."
+      ],
+      "expectedScreen": "Named pharmacy/outlet appear; organisation may be draft and outlet pending_review; not operationally approved.",
+      "expectedEffects": "Outlet belongs to exactly this tenant/pharmacy; repeated identical registration does not duplicate it.",
+      "adverseCheck": "Changed reuse conflicts; moving the same outlet identity to another pharmacy is not an edit.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-SET-04",
+      "title": "Declare ownership affiliation without receiving access",
+      "model": "Hospital-owned",
+      "area": "Setup",
+      "actor": "O",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Current authorised hospital choice and hospital_owned pharmacy.",
+      "steps": [
+        "Select Owning hospital.",
+        "Declare hospital affiliation.",
+        "Inspect the pending row.",
+        "Inspect new outlet access."
+      ],
+      "expectedScreen": "Pending relationship shows Not verified / No access granted; human hospital name is shown where authorised.",
+      "expectedEffects": "Affiliation is pending_validation; no patient, prescription or stock permission is implied.",
+      "adverseCheck": "A foreign hospital or mismatched expected tenant is refused by the actual route contract.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-SET-05",
+      "title": "Hospital affiliation acceptance remains a separate decision",
+      "model": "Hospital-owned",
+      "area": "Setup",
+      "actor": "O + hospital affiliation reviewer",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Supported same-tenant affiliation-review source and current reviewer authority.",
+      "steps": [
+        "Review the exact declared relationship through the hospital-side workflow.",
+        "Accept/decline with a reason.",
+        "Reopen the pharmacy relationship.",
+        "Check operating access separately."
+      ],
+      "expectedScreen": "Relationship decision/history is readable under current authority; it is not a stock or clinical approval.",
+      "expectedEffects": "Recorded affiliation and access grants remain separate facts.",
+      "adverseCheck": "Do not accept a cross-tenant affiliation through a same-tenant-only flow; absence of a reviewer/source is BLOCKED.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-SET-06",
+      "title": "Register pharmacy employer and separate branches",
+      "model": "Independent/chain",
+      "area": "Setup",
+      "actor": "O + M",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Eligible independent/chain organisation and approved I-1/I-2 branches.",
+      "steps": [
+        "Register/select the typed pharmacy employer through the supported Staff flow.",
+        "Open Pharmacy employer Staff.",
+        "Inspect branch choices and each outlet context."
+      ],
+      "expectedScreen": "The employer is the pharmacy business; branch choices use names; no hospital or hospital department is fabricated.",
+      "expectedEffects": "Workforce references the Pharma-owned employer/outlets rather than creating another stock/branch master.",
+      "adverseCheck": "I-1 data or grants do not become I-2 data or grants.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-SET-07",
+      "title": "Review the current department-to-outlet responsibility",
+      "model": "Hospital-owned",
+      "area": "Setup",
+      "actor": "M + exact binding reviewer",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Current department revision, hospital Staff sources, approved outlet access and independently authorised maker/reviewer.",
+      "steps": [
+        "Open the supported department/binding panels.",
+        "Prepare exact hospital/department-revision/outlet binding.",
+        "Have the independent reviewer inspect and decide.",
+        "Recheck current source state."
+      ],
+      "expectedScreen": "Recorded relationship is separate from source usability; current names and version are visible where authorised.",
+      "expectedEffects": "Only a current approved binding can support reviewed hospital stocktake admission; no automatic dispensing authority.",
+      "adverseCheck": "Same-Staff aliases, stale revision, changed intent and out-of-scope outlet must be refused; unavailable preparation path is BLOCKED.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-SET-08",
+      "title": "Reject the wrong employer kind",
+      "model": "Both",
+      "area": "Setup",
+      "actor": "O + V",
+      "execution": "Manual + hosted/API",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Authorised hospital_owned and independent pharmacy fixtures.",
+      "steps": [
+        "Inspect employer choices.",
+        "Confirm hospital-owned Staff remain hospital-employed.",
+        "Have V exercise wrong-kind lookup/registration in the authorised hosted fixture."
+      ],
+      "expectedScreen": "Wrong-kind choices are absent; unsupported scope is refused without creating a workaround employer.",
+      "expectedEffects": "hospital_owned cannot become an independent pharmacy employer; independent pharmacy ID is not a hospital ID.",
+      "adverseCheck": "404/nondisclosing wrong-scope refusal is expected on the applicable typed family; no copied Staff master.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-STAFF-01",
+      "title": "Create account and Staff source as separate records",
+      "model": "Both",
+      "area": "Staff",
+      "actor": "O + M",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Controlled synthetic account/inbox; correct employer manager.",
+      "steps": [
+        "Create the account through supported setup.",
+        "Create the Staff directory source in the correct employer.",
+        "Inspect active/login-link status.",
+        "Attempt no operational grants yet."
+      ],
+      "expectedScreen": "Account, Staff and reviewed-link states are distinct and named; hospital source in Pharmacy Staff is read-only.",
+      "expectedEffects": "An invitation or active Staff row alone grants no stock, branch or clinical authority.",
+      "adverseCheck": "A Staff row with no active reviewed login link must not be shown as ready for a reviewed operating duty.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-STAFF-02",
+      "title": "Independently approve the exact Staff/account link",
+      "model": "Both",
+      "area": "Staff",
+      "actor": "M + account-link reviewer",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Exact current Staff version; named eligible target account; current governance review authority.",
+      "steps": [
+        "Propose the account link and reason.",
+        "Have the distinct reviewer check employer/person/account/version.",
+        "Decide once.",
+        "Reopen the retained receipt."
+      ],
+      "expectedScreen": "Pending becomes active only after valid review; stale or unavailable source is explicit.",
+      "expectedEffects": "Link preserves maker, source basis, version and immutable decision; it does not grant an outlet duty.",
+      "adverseCheck": "Maker, target or known historical same-Staff alias cannot supply independent approval.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-STAFF-03",
+      "title": "Verify hospital employment and department source",
+      "model": "Hospital-owned",
+      "area": "Staff",
+      "actor": "M + source reviewer",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Current hospital Staff/person/employment evidence and supported assignments.",
+      "steps": [
+        "Inspect the hospital Staff source and reviewed account link.",
+        "Inspect the effective employment/generation.",
+        "Inspect the intended department assignment and current structural revision."
+      ],
+      "expectedScreen": "Each source is separately shown/current; a head or pharmacist job title is not presented as universal permission.",
+      "expectedEffects": "Hospital reviewed stocktake uses the hospital source, not a pharmacy employer or legacy editor row.",
+      "adverseCheck": "A changed Staff or employment basis must be revalidated by its actual consumer; do not assume universal legacy cutoff coverage.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-STAFF-04",
+      "title": "Review purpose-specific I-1 operating duties",
+      "model": "Independent/chain",
+      "area": "Staff",
+      "actor": "M + duty reviewer",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Current employer Staff/link and independently governed duty preparation/review authority.",
+      "steps": [
+        "Prepare the required named I-1 duty.",
+        "Review scope, activity and effective interval independently.",
+        "Inspect acknowledgement/current source.",
+        "Compare I-2 rights."
+      ],
+      "expectedScreen": "Duty names distinguish receiver, reader, counter and reviewer; recorded approval is not assumed effective without current checks.",
+      "expectedEffects": "Only the exact acknowledged duty/source can be consumed for its action at I-1.",
+      "adverseCheck": "A receiving duty cannot release, count/review stocktakes or edit catalogue; business execution remains separately release gated.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-STAFF-05",
+      "title": "Separate count authority from review authority",
+      "model": "Both",
+      "area": "Staff",
+      "actor": "C + R",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Both-model current Staff sources; separate genuine people and exact read/count/review assignments.",
+      "steps": [
+        "Sign in as C and inspect allowed count work.",
+        "Sign in as R and inspect review work.",
+        "Inspect a submitted fixture.",
+        "Verify each account lacks the other action unless separately authorised."
+      ],
+      "expectedScreen": "Actions follow exact current purpose; Owner title alone does not create a stocktake working location.",
+      "expectedEffects": "No count/review authority is borrowed from catalogue editor or another employer.",
+      "adverseCheck": "A self-participant cannot approve even if that account also holds a review assignment.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-STAFF-06",
+      "title": "Revoke a disposable source and stop current work",
+      "model": "Both",
+      "area": "Staff",
+      "actor": "M + C/R",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Explicitly authorised disposable worker/source and retained work; not the primary owner.",
+      "steps": [
+        "Record permitted work.",
+        "End/revoke the exact duty/link or change the disposable Staff source through its owner.",
+        "Refresh choices.",
+        "Retry the action using the original context."
+      ],
+      "expectedScreen": "Stale working context is withdrawn or refused; a clear next step is shown.",
+      "expectedEffects": "No new reviewed command commits after current authority/source cutoff; history is retained.",
+      "adverseCheck": "Reactivation/relinking does not automatically restore the old source version or grant.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-STAFF-07",
+      "title": "A second login does not create reviewer independence",
+      "model": "Both",
+      "area": "Staff",
+      "actor": "C + R + V",
+      "execution": "Hosted/API + authorised UI fixture",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Authorised hosted alias fixture with retained same-person/Staff participation; no production identity fabrication.",
+      "steps": [
+        "Start/count using one linked account.",
+        "Present the known historical alias as reviewer in the fixture.",
+        "Inspect the refusal and unchanged count."
+      ],
+      "expectedScreen": "Independent approval remains unavailable/refused for the alias; original participant history is retained.",
+      "expectedEffects": "No stock correction, decision success or restored authority is created.",
+      "adverseCheck": "A changed email or login alone cannot erase participation history.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-STAFF-08",
+      "title": "Verify MFA recovery and understandable failure diagnosis",
+      "model": "Both",
+      "area": "Staff",
+      "actor": "Disposable staff user + authorised recovery actor",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Controlled disposable account; supported recovery authorisation; never reset the primary owner as a test.",
+      "steps": [
+        "Exercise the authorised lost-factor workflow.",
+        "Enrol the replacement factor.",
+        "Check old-cookie refusal and fresh access.",
+        "Inspect code-refusal versus dependency-unavailable behaviour."
+      ],
+      "expectedScreen": "Fresh legitimate access succeeds; wrong/old-factor codes are refused; generic credential wording is not taken as proof the already-accepted password was wrong.",
+      "expectedEffects": "Recovery retains attributable evidence; old credential stays revoked. Temporary identity unavailability mints no cookie; bounded supported retry must still end in verified renewal.",
+      "adverseCheck": "Do not bypass MFA, retrieve its secret or paste codes into public evidence; check the exact tenant account and device time before requesting recovery.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-GOV-01",
+      "title": "Inspect exact private licence evidence and review",
+      "model": "Both",
+      "area": "Licence",
+      "actor": "O/M + licence reviewer",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Qualified approved licence/specimen and independent reviewer; worker/file readiness; full #1391 acceptance remains open.",
+      "steps": [
+        "Record the declaration for the exact outlet.",
+        "Upload the exact allowed evidence image.",
+        "Wait for released scan status.",
+        "Have the authorised non-author inspect and decide."
+      ],
+      "expectedScreen": "Pending/quarantined/error files are not approved or public; exact declaration evidence and one immutable decision are shown.",
+      "expectedEffects": "Review pins the released file/generation; ready pods alone are not accepted file evidence.",
+      "adverseCheck": "Do not self-review or use fabricated government evidence; pending/absent/rejected evidence must not pass.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-GOV-02",
+      "title": "Licence expiry and wrong-outlet evidence do not become operating approval",
+      "model": "Both",
+      "area": "Licence",
+      "actor": "R + P",
+      "execution": "Manual + hosted/API",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Approved date-bound licence fixture, safe clock-boundary hosted fixture and exact scope.",
+      "steps": [
+        "Inspect current outlet-local validity.",
+        "Inspect the authorised expiry fixture.",
+        "Attempt the guarded operation with missing/foreign evidence through the hosted fixture."
+      ],
+      "expectedScreen": "Current/ineligible status is explicit; renewal reminders are advice, not renewal or professional approval.",
+      "expectedEffects": "A licence for another outlet or expired scope does not authorise the operation.",
+      "adverseCheck": "Do not advance real system dates or reclassify an expired licence as current.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-GOV-03",
+      "title": "Keep product, pack and batch identities distinct",
+      "model": "Both",
+      "area": "Catalogue",
+      "actor": "O/P + R",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Approved synthetic product, source units and ten-unit pack fixture.",
+      "steps": [
+        "Inspect product strength/form/route and unit of issue.",
+        "Inspect pack conversion.",
+        "Inspect distinct lot/MRP/expiry evidence.",
+        "Test stale version/identity change in an authorised fixture."
+      ],
+      "expectedScreen": "Readable SKU/product/lot/unit context; one barcode pack is not confused with a base unit.",
+      "expectedEffects": "Existing stock is not silently reinterpreted after a product-unit or identity change.",
+      "adverseCheck": "Wrong pack conversion, stale source version or cross-outlet product must be refused.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-GOV-04",
+      "title": "Tenant cannot lower authoritative schedule restrictions",
+      "model": "Both",
+      "area": "Catalogue",
+      "actor": "O/P + independent schedule reviewer",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Approved restrictive classification fixture; no actual controlled-drug supply.",
+      "steps": [
+        "Inspect authoritative/current classification.",
+        "Prepare a less restrictive declaration in the authorised fixture.",
+        "Inspect available review/decision history.",
+        "Try no real sale."
+      ],
+      "expectedScreen": "Ordinary tenant review cannot approve a lowering of the authoritative restriction.",
+      "expectedEffects": "Restricted stock does not become OTC/releasable solely from tenant declaration; prior evidence remains.",
+      "adverseCheck": "X/NDPS and unsupported clinical processes remain refused; do not use a local edit to bypass platform stewardship.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-GOV-05",
+      "title": "Owner records seller registration and invoice identity",
+      "model": "Both",
+      "area": "Tax setup",
+      "actor": "O or authorised tax administrator",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Finance-approved test registration/jurisdiction and legal invoice profile; current tax-management and outlet access.",
+      "steps": [
+        "Open the permitted Setup tax/profile sections.",
+        "Record registration with the correct effective source dates.",
+        "Record invoice legal name/address/prefix.",
+        "Reload current in-force/profile views."
+      ],
+      "expectedScreen": "Seller jurisdiction and invoice identity are explicit; the owner does not edit four arbitrary GST component totals.",
+      "expectedEffects": "Registration/profile are separate from HQ/contact and product tax classification; originals are retained by later invoices.",
+      "adverseCheck": "Invalid GSTIN/state or unavailable source must not silently create a valid tax profile.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-GOV-06",
+      "title": "Effective product rates do not rewrite posted invoices",
+      "model": "Both",
+      "area": "Tax setup",
+      "actor": "O/authorised tax actor + F",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Finance-approved synthetic HSN/rate and effective dates; existing posted invoice fixture.",
+      "steps": [
+        "Record the product classification through the supported route.",
+        "Inspect a current quote.",
+        "Record a later permitted classification.",
+        "Reopen the original invoice and a supported original-sale credit."
+      ],
+      "expectedScreen": "Current quotes use the applicable classification; old invoices and credits keep original components.",
+      "expectedEffects": "No automatic rate download/address-based rate inference or retroactive ledger rewrite.",
+      "adverseCheck": "Do not use 18% as a medicine recommendation or change rates merely to enable a test.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-GOV-07",
+      "title": "Distinguish governed imports from seeded/manual products",
+      "model": "Both",
+      "area": "Imports",
+      "actor": "O + source steward + V",
+      "execution": "Owner review + future hosted/UI acceptance",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Approved branded source release and authorised opening-stock/formulary import path are not yet fully accepted.",
+      "steps": [
+        "Review #1683/#1684 and the formulary scope.",
+        "Locate the approved source/import procedure and acknowledgements.",
+        "Execute only after those gates are delivered.",
+        "Reconcile units, source versions and rejected rows."
+      ],
+      "expectedScreen": "Missing import/source is BLOCKED, not replaced with manually seeded products or fabricated success.",
+      "expectedEffects": "Future acceptance must preserve source identity/version and complete quantity/error reconciliation.",
+      "adverseCheck": "A hand-created product/receipt does not pass branded-source or opening-stock import acceptance.",
+      "gate": "Requires completion of the documented integration and approved access."
+    },
+    {
+      "id": "PH-STOCK-01",
+      "title": "Direct receipt lands in quarantine only",
+      "model": "Both",
+      "area": "Receiving",
+      "actor": "S under the actual supported route",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Q-RECEIVE fixture; exact outlet receipt authority, product, lot and quarantine location.",
+      "steps": [
+        "Select the correct outlet, product and lot.",
+        "Record actual 10 packs/100 base units through the supported form.",
+        "Inspect retained receipt and stock locations.",
+        "Inspect accounts separately."
+      ],
+      "expectedScreen": "Receipt is confirmed in quarantine with exact unit/lot context; it is not labelled sellable.",
+      "expectedEffects": "Physical +100; sellable contribution 0; no supplier bill/payment created merely from receipt.",
+      "adverseCheck": "Wrong outlet/location or unsupported conversion is refused; preserve original receipt on uncertain response.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-STOCK-02",
+      "title": "Recover an original receipt without duplicate stock",
+      "model": "Both",
+      "area": "Receiving",
+      "actor": "S + V",
+      "execution": "Hosted/API + UI",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Authorised hosted response-loss fixture; original command reference retained.",
+      "steps": [
+        "Submit the receipt with its original command.",
+        "Simulate response loss only in the isolated fixture.",
+        "Recover/replay the original intent.",
+        "Compare ledger totals."
+      ],
+      "expectedScreen": "Uncertain outcome is not reported as failure or success until checked; recovered result names the original command.",
+      "expectedEffects": "One receipt/stock effect only; changed reuse conflicts.",
+      "adverseCheck": "Never issue a fresh command to resolve an unknown result or double-receive goods.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-STOCK-03",
+      "title": "Only eligible quarantined stock can be released",
+      "model": "Both",
+      "area": "Release",
+      "actor": "P + R",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Q-RELEASE fixture and current supported release authority; source/licence/tax/safety prerequisites.",
+      "steps": [
+        "Inspect the quarantine receipt.",
+        "Review current eligibility.",
+        "Record the real dummy-unit transfer with a reason.",
+        "Inspect both location movements and current availability."
+      ],
+      "expectedScreen": "Release is a distinct action; unsafe/expired/unclassified stock is refused with a safe reason.",
+      "expectedEffects": "Physical remains 100; quarantine becomes 0 and sellable 100 for Q-RELEASE; linked movement pair only once.",
+      "adverseCheck": "A receiving duty or stocktake approval cannot substitute; full #169 professional verification is not inferred from legacy release success.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-STOCK-04",
+      "title": "Reviewed receiver is restricted to exact-outlet receiving",
+      "model": "Independent/chain",
+      "area": "Receiving",
+      "actor": "S + V",
+      "execution": "Manual + hosted/API",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Current Staff/link and exact acknowledged I-1 receiver duty, with no legacy editor substitute.",
+      "steps": [
+        "Open the supported operating-locations receiving deep link.",
+        "Inspect named products/locations/batches.",
+        "Record quarantine receipt.",
+        "Exercise forbidden catalogue/release/other-outlet operations in the hosted fixture."
+      ],
+      "expectedScreen": "Only the reviewed receiver surface is available; missing source is refused rather than broadened.",
+      "expectedEffects": "Reads/writes retain duty/source provenance; receiving adds no sellable stock or new administrative grant.",
+      "adverseCheck": "Hospital-owned pharmacy and I-2 must not be admitted through this independent duty; scope refusal is 404 on this family.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-STOCK-05",
+      "title": "Scan one pack and handle an unknown GTIN safely",
+      "model": "Both",
+      "area": "Barcode",
+      "actor": "S/P + catalogue-authorised actor",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Approved keyboard-wedge scanner and known ten-unit pack GTIN; separate unknown code fixture.",
+      "steps": [
+        "Focus the supported counter or Stock receipt scan input.",
+        "Scan once.",
+        "Check product/pack/base quantity.",
+        "Scan unknown and malformed codes.",
+        "Link only through authorised catalogue review."
+      ],
+      "expectedScreen": "Known full-pack quantity is correct; unknown code is not silently matched by a similar brand.",
+      "expectedEffects": "No sale or receipt is posted merely from scanning; no duplicate increment from one submission.",
+      "adverseCheck": "Check paste/leading zeros/focus/account switch; camera and every supplier/operating screen are not claimed.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-STOCK-06",
+      "title": "Same business ownership does not share outlet balances",
+      "model": "Both",
+      "area": "Isolation",
+      "actor": "O/S/P + V",
+      "execution": "Manual + hosted/API",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Two approved outlets with separately granted fixtures and distinguishable quantities.",
+      "steps": [
+        "Record/read fixture stock in H-1 or I-",
+        "Switch to the second outlet with authorised context.",
+        "Compare stock and catalogue.",
+        "Check foreign-scope denial in the hosted fixture."
+      ],
+      "expectedScreen": "Each outlet shows only its own allowed stock/data; old selections clear on scope change.",
+      "expectedEffects": "No cross-outlet reads, movements or cached balance reuse; country/timezone remain the outlet source.",
+      "adverseCheck": "A reader/owner of one outlet does not automatically operate another.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-STOCK-07",
+      "title": "Unsafe stock is withheld without losing physical history",
+      "model": "Both",
+      "area": "Quarantine",
+      "actor": "P + R",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Authorised unsafe/expired/blocked dummy-lot fixture; actual supported hold source.",
+      "steps": [
+        "Inspect physical and available quantities.",
+        "Record a supported hold/concern without declaring legal release.",
+        "Check sellable/quote results.",
+        "Inspect movement/history."
+      ],
+      "expectedScreen": "Physical stock is not confused with sellability; unsafe/quarantine/expired lots are withheld.",
+      "expectedEffects": "Original receipt and any hold movement remain; an unreviewed concern is not a completed recall/disposal decision.",
+      "adverseCheck": "Do not release or dispose real medicine as a test; availability failure is not zero stock.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-STOCK-08",
+      "title": "Balance projection is not the complete sale preflight",
+      "model": "Both",
+      "area": "Availability",
+      "actor": "P + F",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Approved fixture with physical sellable-location units but one missing outlet/product sale prerequisite.",
+      "steps": [
+        "Inspect balance.",
+        "Inspect sale availability/quote.",
+        "Compare missing prerequisite messages.",
+        "Restore only via the authorised owning process if the test permits."
+      ],
+      "expectedScreen": "A balance may contain physical units while sale remains refused; explanation points to the applicable gate.",
+      "expectedEffects": "No sale, tender or stock allocation is posted on refused quote/preflight.",
+      "adverseCheck": "Do not equate dispensable_units with current licence, tax, classification, NPPA and professional acceptance.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-SALE-01",
+      "title": "Quote then post one supported OTC sale",
+      "model": "Both",
+      "area": "Counter",
+      "actor": "P/counter-authorised actor + F",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Q-SALE pre-return fixture; current supported class, licence, tax, invoice and sale authority.",
+      "steps": [
+        "Select the exact outlet/product.",
+        "Quote six base units.",
+        "Confirm total/tender and post once.",
+        "Inspect invoice, lot allocation and stock."
+      ],
+      "expectedScreen": "Quote is clearly distinct from a posted invoice; final invoice has the retained outlet number/details.",
+      "expectedEffects": "Q-SALE sellable decreases 100 to 94, with one supported sale/tender/stock consequence.",
+      "adverseCheck": "Changed stock/price or changed command intent must not produce a stale or duplicate sale.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-SALE-02",
+      "title": "Do not bypass full prescription verification",
+      "model": "Both",
+      "area": "Clinical boundary",
+      "actor": "P + qualified clinical reviewer",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Actual full clinical policy/person/source/approval/dispensing acceptance is not complete.",
+      "steps": [
+        "Review the open scope and supported restricted-product rules.",
+        "Identify signed prescription/version and required released image evidence.",
+        "Execute only after the approved full workflow is delivered."
+      ],
+      "expectedScreen": "Missing clinical workflow is BLOCKED; the retired free-text dispense action is not offered as an alternative.",
+      "expectedEffects": "No fake clinical approval, X/NDPS supply or stock/billing consequence is created to stand in for missing verification.",
+      "adverseCheck": "A catalogue row, hospital affiliation, HR pharmacist title or legacy counter success cannot pass full clinical verification.",
+      "gate": "Requires completion of the documented integration and approved access."
+    },
+    {
+      "id": "PH-SALE-03",
+      "title": "Reconcile same-jurisdiction CGST and SGST",
+      "model": "Both",
+      "area": "GST",
+      "actor": "P + F",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Finance-approved tax fixture in the walkthrough; same configured SGST jurisdiction.",
+      "steps": [
+        "Inspect seller/recipient jurisdiction and effective product classification.",
+        "Quote gross 118/net 100.",
+        "Post the approved fixture.",
+        "Compare invoice and component totals."
+      ],
+      "expectedScreen": "CGST 9, SGST 9, IGST/UTGST 0 for this synthetic fixture; totals are computed, not manually typed.",
+      "expectedEffects": "Gross 118 reconciles to taxable 100 plus tax 18 in exact minor units.",
+      "adverseCheck": "Gross-price input 100 is not this fixture; no general medicine rate is implied.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-SALE-04",
+      "title": "Reconcile Maharashtra/Odisha interstate IGST",
+      "model": "Both",
+      "area": "GST",
+      "actor": "P + F",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Approved tax fixture; seller and supported recorded place of supply differ.",
+      "steps": [
+        "Record the supported destination override.",
+        "Quote the same net-100/gross-118 fixture.",
+        "Post once.",
+        "Inspect invoice, retained destination and tax."
+      ],
+      "expectedScreen": "IGST 18; CGST/SGST/UTGST 0 for the fixture; omission defaults by the supported contract.",
+      "expectedEffects": "Original place of supply participates in command identity and invoice snapshot.",
+      "adverseCheck": "Changed destination replay conflicts; B2B/SEZ/export/inpatient overrides are not inferred supported.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-SALE-05",
+      "title": "Reconcile a configured UTGST jurisdiction",
+      "model": "Both",
+      "area": "GST",
+      "actor": "P + F",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Approved all-India canonical UT fixture with same seller/recipient jurisdiction.",
+      "steps": [
+        "Inspect actual configured jurisdiction treatment.",
+        "Quote/post the approved net-100/gross-118 fixture.",
+        "Compare all four component fields."
+      ],
+      "expectedScreen": "CGST 9 and UTGST 9; SGST/IGST 0 for this fixture where the canonical profile uses UTGST.",
+      "expectedEffects": "No substitution of SGST for UTGST; current classification and exact rounding are retained.",
+      "adverseCheck": "Do not assume every union territory uses the same treatment; use the canonical profile and finance review.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-SALE-06",
+      "title": "Return goods to quarantine and reverse original tax",
+      "model": "Both",
+      "area": "Customer return",
+      "actor": "P/return-authorised actor + F",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Q-SALE and separate two-unit GST fixture; current original invoice, remaining return budget and quarantine destination.",
+      "steps": [
+        "Open the original sale.",
+        "Record the supported partial return/refund.",
+        "Inspect credit and retained original components.",
+        "Compare stock and cumulative returned units."
+      ],
+      "expectedScreen": "Credit references the original invoice; returned goods are quarantined; no automatic safe-resale claim.",
+      "expectedEffects": "Q-SALE: physical 96 = sellable 94 + quarantine 2. GST fixture: returning one of two gross-59 units reverses original net 50/IGST 9.",
+      "adverseCheck": "Over-return, wrong location, changed reuse or applying today's rate must be refused.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-SALE-07",
+      "title": "Typed UPI reference is not verified payment",
+      "model": "Both",
+      "area": "Payment",
+      "actor": "Counter-authorised actor + F",
+      "execution": "Hosted/API + permitted UI",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Approved non-monetary payment-provider fixture; no real charge/refund.",
+      "steps": [
+        "Compare supported cash/reference-only UPI with verified-UPI requirements.",
+        "Exercise paid exact-outlet payment evidence in the authorised fixture.",
+        "Attempt duplicate/wrong-amount/wrong-outlet evidence."
+      ],
+      "expectedScreen": "Reference-only and provider-verified tenders are distinguished; uncertain payment is not called paid.",
+      "expectedEffects": "Only supported acknowledged exact-amount payment can be consumed once by its sale; quote or reference does not create bank proof.",
+      "adverseCheck": "Do not perform real financial transactions or reuse a payment on another invoice.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-SALE-08",
+      "title": "Printed and exported totals match retained documents",
+      "model": "Both",
+      "area": "Reports",
+      "actor": "F + authorised report reviewer",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Posted authorised synthetic sale/credit fixtures and report/export authority for the same outlet/period.",
+      "steps": [
+        "Open sale/credit details.",
+        "Compare supported print view.",
+        "Run reports/CSV for the matching period.",
+        "Reconcile quantities and CGST/SGST/IGST/UTGST components."
+      ],
+      "expectedScreen": "Names, units, currency, dates and component labels are consistent; unavailable report is not zero.",
+      "expectedEffects": "Retained documents reconcile to report/export evidence without a second financial ledger.",
+      "adverseCheck": "Another outlet/patient or unavailable dependency cannot leak through downloads; preserve source/reference and period.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-COUNT-01",
+      "title": "Warn at minimum equality and at configured zero",
+      "model": "Both",
+      "area": "Low-stock",
+      "actor": "O/editor + R",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Q-LOW approved existing product/configuration and availability; no new Catalogue bypass.",
+      "steps": [
+        "Open /pharmacy/low-stock.",
+        "Enable minimum 10 and save.",
+        "Observe availability 10, then 9 in authorised fixtures.",
+        "Separately test enabled minimum 0 at availability 0."
+      ],
+      "expectedScreen": "At-or-below minimum appears as low stock; quantities use the actual unit of issue.",
+      "expectedEffects": "Equality and configured zero participate; no stock, order or payable is created.",
+      "adverseCheck": "Empty/null disabled minimum is not the same as zero.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-COUNT-02",
+      "title": "Disable or change a minimum with version checks",
+      "model": "Both",
+      "area": "Low-stock",
+      "actor": "O/editor, then reader",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Current product/level version and reader/editor fixtures.",
+      "steps": [
+        "Inspect current level.",
+        "Disable warning explicitly and save.",
+        "Reload.",
+        "Have reader attempt an edit and test stale input in hosted fixture."
+      ],
+      "expectedScreen": "Disabled product drops from warning participation; stale edit asks for refresh rather than overwriting.",
+      "expectedEffects": "An immutable new level receipt is retained; other outlet is unchanged.",
+      "adverseCheck": "Reader write, invalid quantities, unit/version mismatch and changed command reuse are refused.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-COUNT-03",
+      "title": "Use safe availability rather than physical totals",
+      "model": "Both",
+      "area": "Low-stock",
+      "actor": "O/stock reader + R",
+      "execution": "Manual + operator/API evidence",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Approved mixed physical/quarantine/expired/blocked/reserved fixture with operator reconciliation.",
+      "steps": [
+        "Inspect narrow availability and warning.",
+        "Reconcile excluded quantities to approved fixture evidence.",
+        "Compare exact overview count, not just first page."
+      ],
+      "expectedScreen": "Warning uses safe availability; quarantine and unavailable lots are not reported as usable.",
+      "expectedEffects": "No duplicated stock master; live supplier holds reduce availability and unavailable owner read does not become zero.",
+      "adverseCheck": "FEFO cannot make unsafe stock eligible; low-stock availability is still not full sale permission.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-COUNT-04",
+      "title": "Discover current named stocktake working locations",
+      "model": "Both",
+      "area": "Stocktake",
+      "actor": "C, then R",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Current both-model actor sources and at least one exact authorised outlet.",
+      "steps": [
+        "Open /pharmacy/working-stocktakes as C.",
+        "Select current named department or pharmacy duty.",
+        "Choose the approved outlet.",
+        "Repeat as R."
+      ],
+      "expectedScreen": "My stocktakes shows only current allowed work; Setup page availability is distinct from new stocktake capability.",
+      "expectedEffects": "Hospital and independent authority families remain separate; no new stock/financial effect.",
+      "adverseCheck": "A broad owner/editor role, stale department or I-2 duty cannot substitute.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-COUNT-05",
+      "title": "Freeze book and record explicit physical zero",
+      "model": "Both",
+      "area": "Stocktake",
+      "actor": "C",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Q-COUNT, including every actual frozen zero-balance bucket; approved quarantine destination.",
+      "steps": [
+        "Start with a genuine reason and freeze the book.",
+        "Inspect original book/time/unit.",
+        "Record all physical observations.",
+        "Leave one blank, then explicitly record zero where true."
+      ],
+      "expectedScreen": "Blank remains uncounted; zero is a recorded physical observation; progress matches every frozen bucket.",
+      "expectedEffects": "Book quantities remain original; counts do not move stock or create money entries.",
+      "adverseCheck": "Do not omit zero/quarantine buckets or edit physical observations to obtain a desired total.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-COUNT-06",
+      "title": "Reject stale counts without erasing subsequent movements",
+      "model": "Both",
+      "area": "Stocktake",
+      "actor": "C + V",
+      "execution": "Hosted/API + UI",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Authorised hosted stale-version/movement-count fixture and retained original command.",
+      "steps": [
+        "Freeze snapshot.",
+        "Add a permitted controlled movement in the hosted fixture.",
+        "Attempt stale observation or decision.",
+        "Inspect the original stock/history."
+      ],
+      "expectedScreen": "Conflict is explicit; snapshot is not silently refreshed into a different observation.",
+      "expectedEffects": "No partial command or lost movement; original snapshot and later physical events remain attributable.",
+      "adverseCheck": "An unchanged net balance with a changed movement count must not evade the stale-source guard.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-COUNT-07",
+      "title": "Submit only complete observations for independent review",
+      "model": "Both",
+      "area": "Stocktake",
+      "actor": "C",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Q-COUNT with actual complete observations and exact version.",
+      "steps": [
+        "Try submission with a genuinely missing bucket in the fixture.",
+        "Complete the observations truthfully.",
+        "Submit once.",
+        "Inspect status and stock."
+      ],
+      "expectedScreen": "Incomplete submission refuses; valid submission becomes Awaiting independent review.",
+      "expectedEffects": "No adjustment or financial posting at submission; original participant and version evidence retained.",
+      "adverseCheck": "New counts after submission and changed-command reuse must not overwrite the submitted evidence.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-COUNT-08",
+      "title": "Independent reviewer posts shortage and quarantines surplus",
+      "model": "Both",
+      "area": "Stocktake",
+      "actor": "R",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Submitted Q-COUNT; reviewer is neither starter nor historical counter; surplus was actually moved to quarantine.",
+      "steps": [
+        "Verify exact version and all participant history.",
+        "Inspect A=50/B=45 against books 60/40.",
+        "Attest only the actual surplus transfer and approve.",
+        "Reconcile correction movements."
+      ],
+      "expectedScreen": "Posted outcome and retained review are shown; self-participants cannot approve.",
+      "expectedEffects": "Physical 95 = sellable 90 + quarantine 5; shortage \u221210 and surplus +5 post atomically; no payable or automatic release.",
+      "adverseCheck": "Aliases, reservation/overdraft conflict, excess posting bounds or failed evidence must leave no partial corrections.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-COUNT-09",
+      "title": "Recover decision, reject or cancel without destructive restart",
+      "model": "Both",
+      "area": "Stocktake",
+      "actor": "C/R + V",
+      "execution": "Hosted/API + authorised UI",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Separate submitted/counting fixtures and authorised isolated response-loss simulation.",
+      "steps": [
+        "Recover an original count/decision after simulated lost response.",
+        "Verify exact replay.",
+        "Separately reject or cancel an eligible fixture with a reason.",
+        "Reopen history."
+      ],
+      "expectedScreen": "Original result can be checked; terminal work is retained rather than reopened or deleted.",
+      "expectedEffects": "Approval replay posts once; reject/cancel posts no adjustment; changed reuse conflicts.",
+      "adverseCheck": "A new command ID is not recovery; current authority remains necessary for retained disclosure.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-COUNT-10",
+      "title": "Verify register and narrow recovery when new work is off",
+      "model": "Both",
+      "area": "Stocktake",
+      "actor": "R + V",
+      "execution": "Manual + hosted/API",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Existing authorised stocktake and separately approved hosted feature-off/evidence-failure fixtures.",
+      "steps": [
+        "Download the allowed register and verify count/version/digest.",
+        "In the hosted feature-off fixture inspect retained recovery/cancellation.",
+        "Attempt new start/count/approval there."
+      ],
+      "expectedScreen": "Complete verified file only when allowed; retained outcome recovery is separate from new operational work.",
+      "expectedEffects": "No partial file on evidence/digest mismatch; withdrawal does not delete history or permit new movement.",
+      "adverseCheck": "Do not disable shared production flags or inject audit failures merely to run the test.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-COL-01",
+      "title": "Offer and accept bounded account/group disclosure",
+      "model": "Cross-tenant; both source stock owners",
+      "area": "Collaboration",
+      "actor": "Source administrator + hospital reviewer",
+      "execution": "Future real-owner hosted/UI acceptance",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Approved bilateral relationship; named recipient or hospital group; complete release/rollout acceptance not yet available.",
+      "steps": [
+        "Prepare exact source/location/purpose/terms grant.",
+        "Review source offer independently.",
+        "Hospital accepts exact current recipient basis.",
+        "Verify source acknowledgement and effective read."
+      ],
+      "expectedScreen": "Catalogue/shipment/invoice-view access stays purpose-bound; historical approval or a group label is not current authority.",
+      "expectedEffects": "No supplier-tenant membership or broad source stock/Staff/patient access is created for hospital viewers.",
+      "adverseCheck": "Revoked group member, same-person approval, expired terms or unacknowledged graph/source proof must not disclose.",
+      "gate": "Requires completion of the documented integration and approved access."
+    },
+    {
+      "id": "PH-COL-02",
+      "title": "Review order and dispatch partial quantities with one stock owner",
+      "model": "Cross-tenant; Pharma outlet and Supply warehouse origins",
+      "area": "Fulfilment",
+      "actor": "Hospital order maker/reviewer + source acceptor/fulfiller",
+      "execution": "Future real-owner hosted/UI acceptance",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Complete accepted integration and current actors, products/units/order budgets; currently blocked.",
+      "steps": [
+        "Prepare/review an exact hospital order.",
+        "Have source independently accept.",
+        "Reserve and dispatch a partial fixture quantity.",
+        "Repeat separately for Pharma and Supply source owners."
+      ],
+      "expectedScreen": "Ordered, accepted, reserved, dispatched and remaining quantities are distinct; source identity/unit remains visible.",
+      "expectedEffects": "Only the source owner posts its own stock effect, receipt/audit/outbox; no shared table or duplicate dispatch.",
+      "adverseCheck": "Stale order/terms, cancellation race, changed intent or source outage must not oversell or fabricate delivery.",
+      "gate": "Requires completion of the documented integration and approved access."
+    },
+    {
+      "id": "PH-COL-03",
+      "title": "Record actual delivery and discrepancies, not ordered quantity",
+      "model": "Cross-tenant; hospital recipient",
+      "area": "Receiving",
+      "actor": "Hospital receiver + source counterpart",
+      "execution": "Future real-owner hosted/UI acceptance",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Dispatched shipment with exact source lineage and authorised destination outlet; complete workflow not released.",
+      "steps": [
+        "Compare ordered/dispatched lines with actual dummy delivery.",
+        "Record actual received quantities and discrepancy.",
+        "Recover original receipt if response is uncertain.",
+        "Retain any correction/source reply."
+      ],
+      "expectedScreen": "Shortage/damage/overage and unresolved state are explicit; no automatic full-received or released label.",
+      "expectedEffects": "Destination Pharma owner records quarantine stock once; source dispatch is not rewritten by receipt/correction.",
+      "adverseCheck": "No second receipt after timeout, false physical handoff or cross-outlet supplier balance edit.",
+      "gate": "Requires completion of the documented integration and approved access."
+    },
+    {
+      "id": "PH-COL-04",
+      "title": "Keep receiving clearance and physical release independent",
+      "model": "Cross-tenant; hospital recipient",
+      "area": "Quality",
+      "actor": "Exact independent quality reviewer + authorised release actor",
+      "execution": "Future real-owner hosted/UI acceptance",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Real accepted receipt/discrepancy evidence, independent current reviewer and complete release acceptance; currently blocked.",
+      "steps": [
+        "Inspect actual receipt and unresolved issues.",
+        "Review the exact supported clearance.",
+        "Execute separate supported release only if every gate passes.",
+        "Inspect retained evidence and stock."
+      ],
+      "expectedScreen": "Clearance, discrepancy resolution and release are different outcomes; unresolved evidence is not success.",
+      "expectedEffects": "Quarantine persists until actual guarded release; reviewer/source proof is retained without changing source dispatch.",
+      "adverseCheck": "Receiver identity or stocktake review authority alone cannot provide this quality decision.",
+      "gate": "Requires completion of the documented integration and approved access."
+    },
+    {
+      "id": "PH-COL-05",
+      "title": "Separate return preparation, physical dispatch and credit",
+      "model": "Both; local supplier return",
+      "area": "Supplier return",
+      "actor": "O/purchasing-authorised actor + F",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Q-SUPPLIER, original receipt, current supported classification/licence and actual dummy handoff evidence; #1784 full acceptance open.",
+      "steps": [
+        "Prepare return against original acquisition.",
+        "Inspect reserved/remaining quantities.",
+        "Record actual supported dispatch.",
+        "Inspect original return, stock register and financial balance."
+      ],
+      "expectedScreen": "Draft does not mean dispatched; actual dispatch has retained outward/handoff evidence; original-command recovery remains available under authority.",
+      "expectedEffects": "Three units dispatch once from quarantine: physical 10 to 7; no automatic payable reduction, actual credit or stock restoration.",
+      "adverseCheck": "No duplicate/over-budget dispatch, cancellation after dispatch or fabricated recipient handoff.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-COL-06",
+      "title": "Link original bill evidence without receiving stock twice",
+      "model": "Both; acquisition ownership differs by source",
+      "area": "Accounts",
+      "actor": "F + acquisition reader",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Authorised original invoice/tax/cost evidence and uncosted acquisition receipt; cross-owner acceptance remains separate.",
+      "steps": [
+        "Select the financial acquisition projection, not a stock journal shortcut.",
+        "Record the supported original bill/evidence.",
+        "Inspect payable/valuation lineage.",
+        "Retry the original intent once if needed."
+      ],
+      "expectedScreen": "Receipt, commercial match, bill and outstanding balance are separate; missing supplier evidence is unavailable.",
+      "expectedEffects": "No new physical stock from bill entry; original bill and acquisition units remain immutable/linked.",
+      "adverseCheck": "Duplicate invoice/receipt costing, changed source intent or missing evidence cannot fabricate a valid payable.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-COL-07",
+      "title": "Recognise, allocate and reverse actual credit separately from dispatch",
+      "model": "Both; local supplier credit",
+      "area": "Supplier credit",
+      "actor": "F + exact accounts reviewer",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Finance-approved Q-SUPPLIER bill-40/credit-12 fixture and full supported source evidence; #1784 remains open.",
+      "steps": [
+        "Record retained original supplier credit.",
+        "Perform supported matching/allocation.",
+        "Verify outstanding 28 for the isolated fixture.",
+        "Perform the supported attributable reversal and reconcile."
+      ],
+      "expectedScreen": "Expected credit, actual document, matching/allocation and reversal are distinguished; no disappearing history.",
+      "expectedEffects": "Original bill-40 less allocated valid credit-12 yields 28 with no other payments/allocations; applicable reversal restores financial basis without restoring dispatched goods.",
+      "adverseCheck": "No duplicate credit, cross-supplier/outlet allocation, over-credit or invented tax evidence; full integration is not signed off from local components alone.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-COL-08",
+      "title": "Export mapped complete accounting evidence",
+      "model": "Both",
+      "area": "Tally export",
+      "actor": "F with export authority",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Approved same-outlet accounting period, complete source purchase-tax evidence and exact current ledger map.",
+      "steps": [
+        "Review mapping/preview counts.",
+        "Resolve all required heads through the authorised process.",
+        "Download the supported purchase-enabled XML.",
+        "Verify period/map/digest/count and balanced exact amounts."
+      ],
+      "expectedScreen": "Missing purchase evidence, unmapped GST/UTGST heads or changed map is a refusal, not a partial export.",
+      "expectedEffects": "No cash movement, Tally masters or duplicate internal ledger is created; original document import identities remain stable.",
+      "adverseCheck": "Do not sign off actual Tally import, supplier-credit tax coverage or statutory filing merely from XML download.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-COL-09",
+      "title": "Reconcile real authorised Tally company after import",
+      "model": "Both",
+      "area": "Tally import",
+      "actor": "Accountant/reviewer + approved remote test operator",
+      "execution": "Accountant + authorised remote manual acceptance",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Existing authorised isolated Tally test company and accountant-controlled ledger/voucher settings; acceptance still open.",
+      "steps": [
+        "Record exact company/date/map/XML digest and starting books.",
+        "Import only through the approved procedure.",
+        "Compare voucher numbers/counts/ledgers/totals and originals.",
+        "Verify supported re-import behaviour without duplicate postings."
+      ],
+      "expectedScreen": "Actual Tally acknowledgements and reconciled books are retained; export-only success is insufficient.",
+      "expectedEffects": "Sales, purchases and payments match authoritative Helivanta evidence; differences are explained, not erased.",
+      "adverseCheck": "Do not change dates to bypass Educational Mode, duplicate imports, delete books or pretend Linux Kubernetes hosts native Tally.",
+      "gate": "Requires completion of the documented integration and approved access."
+    },
+    {
+      "id": "PH-BOUND-01",
+      "title": "Ward issue and inpatient billing need their own completed workflow",
+      "model": "Hospital-owned",
+      "area": "Ward/clinical boundary",
+      "actor": "Ward actor + pharmacist + hospital finance",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Complete ward, clinical and hospital billing acceptance is not established.",
+      "steps": [
+        "Review ward indent, partial issue, ward return and admission-charge scope.",
+        "Identify the required owner contracts.",
+        "Execute only after each supported flow is accepted/released."
+      ],
+      "expectedScreen": "Missing ward/billing flow is BLOCKED; retail sale/customer-return controls are not offered as equivalents.",
+      "expectedEffects": "No fake encounter, duplicate counter collection or untraceable ward stock correction.",
+      "adverseCheck": "A ward return is not a retail customer credit or supplier return.",
+      "gate": "Requires completion of the documented integration and approved access."
+    },
+    {
+      "id": "PH-BOUND-02",
+      "title": "Unavailable identity or authority never grants access",
+      "model": "Both",
+      "area": "Security/failure",
+      "actor": "O/R + V",
+      "execution": "Hosted/API + UI",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Separately authorised isolated revoked/foreign/dependency-failure fixtures.",
+      "steps": [
+        "Exercise revoked/expired credential.",
+        "Exercise missing scope and foreign object.",
+        "Simulate owner/graph unavailability only in the hosted fixture.",
+        "Inspect safe response and unchanged effects."
+      ],
+      "expectedScreen": "401/403/404/409/503 follow the actual route family; operating-scope refusal may be nondisclosing 404 rather than generic 403.",
+      "expectedEffects": "No cookie mint, write, private disclosure or fabricated zero on unavailable identity/authority.",
+      "adverseCheck": "Do not inject faults into shared production services; current API failure is not permission to use cached authority.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-BOUND-03",
+      "title": "Evidence failure leaves no partial stock, money or file",
+      "model": "Both",
+      "area": "Audit/recovery",
+      "actor": "V + exact workflow reviewer",
+      "execution": "Hosted real-owner integration evidence",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Authorised audit/outbox/file-failure fixture and original command reference.",
+      "steps": [
+        "Exercise evidence persistence failure at the real owner boundary.",
+        "Inspect all stock/financial/audit effects.",
+        "Restore the isolated dependency.",
+        "Recover/retry exact original intent."
+      ],
+      "expectedScreen": "Failure is explicit; no false completed toast or partial download.",
+      "expectedEffects": "Stock/financial command remains atomic with attributable evidence; no duplicate after recovery; no partial file release.",
+      "adverseCheck": "Logs/evidence contain no passwords, OTPs, patient documents or raw upstream/private errors.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-BOUND-04",
+      "title": "Review disclosure, isolation and unresolved blockers before sign-off",
+      "model": "Both",
+      "area": "Final review",
+      "actor": "O + R + F + V",
+      "execution": "Manual",
+      "prerequisites": "Approved synthetic fixture; recorded build/account/tenant/outlet context. Completed/blocked results and safe evidence for this specific run.",
+      "steps": [
+        "Reconcile every relevant case and fixture.",
+        "Check exports/read permissions and account names.",
+        "Record open issues, missing evidence and blockers.",
+        "Sign owner and reviewer sections separately."
+      ],
+      "expectedScreen": "No ordinary account-ID labels, private cross-tenant data or hidden failures are passed as success.",
+      "expectedEffects": "PASS requires this run's observable UI/data/evidence; BLOCKED/NOT RUN remain explicit; no unsupported clinical/legal certification.",
+      "adverseCheck": "Healthy pods, merged PRs or isolated CI alone cannot close live worker, supplier or Tally acceptance.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-EXT-01",
+      "title": "FEFO uses only eligible batches",
+      "model": "Both",
+      "area": "Stock allocation",
+      "actor": "Counter-authorised pharmacist + stock reviewer",
+      "execution": "Manual",
+      "prerequisites": "Two approved synthetic lots of the same product and currency, A=5 units expiring earlier and B=10 later; both released and otherwise eligible.",
+      "steps": [
+        "Open Stock and record both lots.",
+        "Quote and post a supported sale for 7 units.",
+        "Open its invoice and stock history."
+      ],
+      "expectedScreen": "Invoice allocates 5 from A and 2 from B; remaining A=0 and B=8. If A is unsafe or expired, it contributes zero instead.",
+      "expectedEffects": "Exactly 7 units leave eligible sellable stock, once; invoice lines retain their actual lots.",
+      "adverseCheck": "Do not create expiry or safety facts on real stock; use isolated approved fixtures.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-EXT-02",
+      "title": "Outlet local expiry and historical quantities",
+      "model": "Both",
+      "area": "Expiry",
+      "actor": "Stock reader + operator",
+      "execution": "Hosted boundary fixture + UI",
+      "prerequisites": "Approved isolated fixture with a lot expiring on the outlet local date; outlet timezone recorded.",
+      "steps": [
+        "Inspect physical balance, expiry view and sale availability for that lot.",
+        "Separately inspect a historical stock register as of an earlier date."
+      ],
+      "expectedScreen": "The lot is not sale eligible on its expiry date; its physical history remains. A historical register does not claim reconstructed historical dispensability.",
+      "expectedEffects": "No automatic disposal or financial write-off; historical quantity and present sale eligibility stay separate.",
+      "adverseCheck": "Boundary clock manipulation belongs only in a hosted fixture, never the production clock.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-EXT-03",
+      "title": "Approved ceiling and changed quote",
+      "model": "Both",
+      "area": "Discounts",
+      "actor": "Counter actor with discount permission + owner",
+      "execution": "Manual + controlled stale-policy fixture",
+      "prerequisites": "Finance-approved synthetic gross INR 118.00 line, 10 percent ceiling and appropriate tax setup; valid pilot.",
+      "steps": [
+        "Record an approved 1000-basis-point ceiling.",
+        "Quote a 1000-basis-point line discount with a reason.",
+        "Verify the arithmetic.",
+        "In a separate controlled fixture lower the ceiling before posting."
+      ],
+      "expectedScreen": "Discount=INR 11.80 and charged gross=INR 106.20. A discount without permission, above the ceiling, without a required reason or invalidated by the new ceiling is refused.",
+      "expectedEffects": "No sale or stock movement from a quote or refused post. Successful invoice retains discount and reason.",
+      "adverseCheck": "Use current permission, not owner title alone. Fixed-amount and whole-sale discounts are not this feature.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-EXT-04",
+      "title": "Separate approved charge and whole charge credit",
+      "model": "Both",
+      "area": "Service charges",
+      "actor": "Charge declarer + independent reviewer + finance",
+      "execution": "Manual",
+      "prerequisites": "Approved isolated counter charge of INR 10.00 with accountant-approved treatment; supported same-state sale; valid pilot.",
+      "steps": [
+        "Declare the charge and attempt maker self-review.",
+        "Have a distinct authorised reviewer approve.",
+        "Quote and post a supported medicine sale with that charge.",
+        "Credit the charge once."
+      ],
+      "expectedScreen": "Self-review refuses. Charge appears as its own invoice line; total/tenders include it. A charge-only credit reverses the whole charge once.",
+      "expectedEffects": "Charge credit changes no medicine stock. Changed version or duplicate charge credit refuses.",
+      "adverseCheck": "Interstate independently taxed own-service charges are not supported; do not infer home delivery or approval of fee legality.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-EXT-05",
+      "title": "Verified payment cannot fund two invoices",
+      "model": "Both",
+      "area": "Payments",
+      "actor": "Counter actor + finance + controlled payment operator",
+      "execution": "Hosted sandbox/API + UI",
+      "prerequisites": "Authorised sandbox provider or pre-approved isolated paid counter-payment fixture; valid pilot; no real funds.",
+      "steps": [
+        "Check provider request amount, outlet and currency.",
+        "Post a sale using its verified paid request.",
+        "Try using the same request on another sale in the isolated fixture."
+      ],
+      "expectedScreen": "First supported use succeeds; second, wrong amount, unpaid, wrong outlet or wrong currency is refused. Typed UPI reference stays reference-only.",
+      "expectedEffects": "One payment is attached to one sale; no duplicate stock reduction or paid claim.",
+      "adverseCheck": "Never send a real payment or provider refund to test this case.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-EXT-06",
+      "title": "Unused verified UPI recovery is an external-action record",
+      "model": "Both",
+      "area": "Payment recovery",
+      "actor": "Authorised finance actor",
+      "execution": "Hosted sandbox + authorised UI",
+      "prerequisites": "Approved isolated unused paid request and separately evidenced external refund; relevant supported recovery flow.",
+      "steps": [
+        "Inspect the unused payment.",
+        "Record only an actually completed sandbox/external refund through the supported flow.",
+        "Recover its original receipt and retry the same intent."
+      ],
+      "expectedScreen": "Record is attributable and recoverable; a pending payment is not refundable as paid. The screen must not claim it instructed or confirmed a provider refund.",
+      "expectedEffects": "No second refund record and no fabricated provider money movement.",
+      "adverseCheck": "Unavailable provider or ownership evidence is BLOCKED; do not manufacture a bank reference.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-EXT-07",
+      "title": "Prescription and H1 registers protect patient details",
+      "model": "Both",
+      "area": "Registers",
+      "actor": "Pharmacist with exact register permission + unauthorised owner test account",
+      "execution": "Manual retained-history review",
+      "prerequisites": "Authorised synthetic retained prescription/H1 fixture; relevant pilot; no new clinical supply.",
+      "steps": [
+        "Open Prescriptions, Prescription register and H1 register within permitted scope.",
+        "Compare original patient/prescriber/date/product/quantity facts.",
+        "Try the private record from an owner-only account."
+      ],
+      "expectedScreen": "Authorised records match retained originals. Administrative ownership alone does not disclose prescription patient data.",
+      "expectedEffects": "Reads/exports follow scoped audit; no new prescription, supply or stock effect from viewing.",
+      "adverseCheck": "Do not use production patient names/screenshots or claim complete #169 verification from a register.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-EXT-08",
+      "title": "Stock movement equation and report filters",
+      "model": "Both",
+      "area": "Reporting",
+      "actor": "Authorised stock/report reader + finance",
+      "execution": "Manual",
+      "prerequisites": "Approved outlet/batch/location with known signed movements and a fixed reporting window.",
+      "steps": [
+        "Record opening units.",
+        "Sum each signed receipt, correction, release, sale, return, supplier dispatch and quarantine hold in the period.",
+        "Compare closing units and CSV.",
+        "Change outlet/date/category filters."
+      ],
+      "expectedScreen": "Opening plus all signed movements equals closing. Filters remain applied to pages and export; unavailable data is not zero.",
+      "expectedEffects": "Release and hold transfer between locations; do not double count them as new physical goods.",
+      "adverseCheck": "A mismatch or missing movement category is FAIL; a partial export must not masquerade as complete.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-EXT-09",
+      "title": "MRP and configured ceiling protect invoice amounts",
+      "model": "Both",
+      "area": "Pricing",
+      "actor": "Authorised pricing actor + pharmacist + finance",
+      "execution": "Manual + hosted policy fixture",
+      "prerequisites": "Approved synthetic batch MRP, exact pack conversion and supported effective price-control declaration; valid pilot.",
+      "steps": [
+        "Quote a supported quantity; compare unit conversion and effective list amount.",
+        "Separately inspect a missing/expired policy fixture."
+      ],
+      "expectedScreen": "Line is never above its own batch MRP basis; applicable configured ceiling is respected. Missing source is not presented as a completed authoritative NPPA check.",
+      "expectedEffects": "Quote posts nothing; invoice retains its original source and price basis.",
+      "adverseCheck": "This is not a real-time NPPA feed, legal price determination or licence to reuse proprietary data.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-EXT-10",
+      "title": "Partial credits never exceed original quantities or money",
+      "model": "Both",
+      "area": "Customer returns",
+      "actor": "Return-authorised actor + finance",
+      "execution": "Manual",
+      "prerequisites": "Approved original sale of 2 units at INR 59.00 each in the synthetic interstate 18 percent fixture.",
+      "steps": [
+        "Return 1 unit and inspect credit/refund.",
+        "Return the second unit separately.",
+        "Try another unit.",
+        "Compare cumulative original tax components."
+      ],
+      "expectedScreen": "Each one-unit credit is INR 59.00 including original IGST INR 9.00. Two together equal the original INR 118.00; excess return refuses.",
+      "expectedEffects": "Each physical return lands in quarantine; refunds balance the credit; no automatic resale.",
+      "adverseCheck": "Use a separate fixture when running the earlier shared return journey so units are not returned twice.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    },
+    {
+      "id": "PH-EXT-11",
+      "title": "Keyboard operation and safe abandoned edits",
+      "model": "Both",
+      "area": "Usability",
+      "actor": "Owner/worker in their exact permitted scope",
+      "execution": "Manual accessibility and context review",
+      "prerequisites": "Approved synthetic workspace and browser; relevant capability available.",
+      "steps": [
+        "Navigate key forms by keyboard.",
+        "Check field labels, errors, focus, zoom and small-screen wrapping.",
+        "Edit a basket, change outlet/account and return without posting."
+      ],
+      "expectedScreen": "Controls remain usable and errors identify the next action. Old account/outlet names, quotes, barcode results and drafts cannot be posted into the new scope.",
+      "expectedEffects": "No stock, payment or account change merely from abandoned edits or navigation.",
+      "adverseCheck": "Do not submit a real financial or clinical action to inspect the layout.",
+      "gate": "Check current feature access, actor authority and approved synthetic fixtures."
+    },
+    {
+      "id": "PH-EXT-12",
+      "title": "Retired free-text fulfilment cannot bypass stock",
+      "model": "Both",
+      "area": "Legacy boundary",
+      "actor": "Pharmacist + operator",
+      "execution": "Hosted/API + UI",
+      "prerequisites": "Approved isolated legacy dispense/task fixture with no new patient supply.",
+      "steps": [
+        "Inspect the legacy Dispense surface and supported replacement guidance.",
+        "In an authorised hosted fixture attempt the retired fulfilment action."
+      ],
+      "expectedScreen": "It cannot create a new free-text handover outside product/batch-backed controls. Historical evidence remains readable only under current authority.",
+      "expectedEffects": "No untracked stock issue, duplicate patient charge or clinical approval claim.",
+      "adverseCheck": "Do not confuse a legacy task, counter sale, ward indent and medication administration.",
+      "gate": "Requires an approved retail window, effective feature access and the stated evidence."
+    }
+  ]
+}

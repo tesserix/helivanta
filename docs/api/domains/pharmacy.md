@@ -82,9 +82,81 @@ How a patient pays differs, and the module does not own that difference:
   discharge. Hospital billing asks for that payment; the pharmacy reports what
   was dispensed against the encounter and does not collect it.
 
+## Retail licence revocation — development candidate (#2034)
+
+Migration `0081_pharmacy_retail_licence_revocation` aligns new retail quote/sale
+eligibility with retained licence revocations. The status read excludes revoked
+declarations and holds the same bounded per-licence source locks as the general
+licence predicate. The retail predicate shares those locks with revocation so a
+new sale cannot race a completed revocation. Effective dates use the outlet's
+timezone; an independently approved eligible licence may still qualify. Existing
+declaration/review/revocation history and completed sales remain unchanged.
+
+This is a source candidate, not a live migration, professional verification or
+policy approval. See [the retail delivery design](../../superpowers/specs/2026-12-05-retail-domain-01-delivery.md).
+
+Licence withdrawal receipt recovery (`GET` and an identical `PUT` replay) is an
+audited sensitive read. If its audit write fails, return the existing 503
+unavailable response and disclose no receipt. A failed original revocation audit
+rolls back the withdrawal; recovery reuses its original command ID and intent.
+Both revocation handlers reject a present mismatched, blank or ambiguous
+`X-Helivanta-Expected-Subject` with `409 session_changed` before processing input.
+The optional-header compatibility rule is unchanged for clients that omit it;
+verified principal, current source-administration and exact outlet authorization
+remain mandatory. This adds no schema, authority, route or migration.
+
 ## Scope and authority
 
+### Current outlet setup evidence — development candidate (#2035)
+
+`GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/operating-readiness`
+requires catalogue-read permission and the same verified tenant and explicit
+outlet grant as licence reads. Administrative pharmacy ownership does not create
+that working-outlet grant. It accepts no filters and records an audited read;
+missing scope is 404 and unavailable required source/audit is 503 without a
+partial checklist. Release classification is `pharmacy_setup`, including the
+`pharmacy.setup_readiness` nested panel. Availability never grants object access.
+
+The bounded canonical `OutletSetupReadiness` response contains tenant/outlet,
+evaluation time, current business-profile version, three typed setup checks and
+at most three next-step codes. It discloses no profile/contact/credential content.
+Business-profile presence and current non-revoked retail-licence eligibility are
+owner facts. `professional_authority` stays `unknown` until the reviewed source,
+policy and consuming integration in #418/#169 exist; this checklist cannot report
+professional clearance or authorize an operation. Manager/reviewer permissions
+filter actionable preparation steps; other readers are directed to a manager.
+
+The SDK binds each result to account, tenant and outlet, rejects duplicate or
+misbound checks and does not fetch during account transition. The UI gates the
+panel before fetching, discards prior-account content and withholds old facts while
+a refresh is pending or failed. Loading and refresh state are announced; keyboard
+refresh retains its control's focus and retry returns focus to the checklist when
+its removed retry button had focus, without moving a user who has already switched
+tasks. A supplied mismatched,
+blank or repeated expected-account header returns `409 session_changed` before
+filter validation; omitting that optional v1 precondition remains compatible.
+Each stock, financial or clinical command independently checks
+current sources at commit. This adds no source-version master, automatic policy,
+professional grant or background `OperatingReady` event.
+
 The hierarchy is tenant → pharmacy organization → outlet, with optional hospital affiliations. Independent pharmacies do not need a fake hospital. Route permission and a current explicit outlet grant are separate. An affiliation, even a verified one, is neither patient consent nor prescription/stock authority. See [ADR-0024](../../adr/0024-pharmacy-ownership-and-outlet-tenancy.md), [country/trading boundaries](../../adr/0026-pharmaconnect-country-and-trading-boundaries.md) and [existing API detail](../../architecture/pharmaconnect-api.md).
+
+The outlet's nested drug-licence setup panel requires both `pharmacy_setup`
+and its canonical `pharmacy.licence_setup` classification (`pharmacy_catalogue`,
+matching the licence and renewal GET routes). It displays an explicit unavailable
+state and makes no licence requests when either capability is off. Loading,
+lookup failure and account transition withhold the reader; lookup failure offers
+retry. This does not enable a capability, approve a licence or change permissions
+(#1973).
+
+Pharmacy and outlet registration PUTs keep their caller-supplied registration ID
+on retry. Duplicate codes or registration references return `409 conflict` with
+`pharmacy code or registration reference already exists` or
+`outlet code or registration reference already exists`. Reusing an existing ID
+with changed details returns `409 conflict` naming the pharmacy/outlet
+registration. These messages describe registration rather than inventory;
+normalization, uniqueness, tenant visibility and no implicit outlet grant remain
+unchanged (#1972).
 
 The [runtime reference](../reference/README.md#pharmacy) lists every implemented path. The outlet root is `/v1/pharmacy/pharmacies/{pharmacy}/outlets/{outlet}`. Organization/outlet administration and the legacy `/medications`/`dispenses` surfaces are separate route families; do not equate the legacy dispense task with the outlet stock ledger.
 
@@ -273,6 +345,38 @@ separately named approval.
 Canonical request fields and constraints live in [contracts/pharmacy.json](../../../contracts/pharmacy.json), generated `input_types.go` and `pharmacy-contract.ts`. Queries and response projections live in their owning handlers. Existing [API documentation](../../architecture/pharmaconnect-api.md), [stock-register delivery](../../delivery/2026-10-17-pharmacy-inventory.md), [batch-safety acceptance](../../delivery/2026-10-18-batch-safety-acceptance.md) and [stock export](../../delivery/2026-10-18-pharmacy-stock-export.md) provide detailed slice evidence.
 
 Use client resource IDs and exact `expected_version` semantics of each handler; supplying a valid-looking UUID does not make every PUT replaceable or every POST retry-safe. The optional expected-tenant header returns `409 session_changed` if session context drifted. Never retry an in-flight action under a newly selected tenant.
+
+### Desktop barcode input (#1688, unreleased)
+
+The counter sale and quarantine receiving screens accept a keyboard-wedge USB or
+Bluetooth scanner in the labelled Barcode field, with Enter as the terminator.
+The Find product button also supports manual entry. There is no global key
+capture or camera scanning (#569).
+
+`GET …/catalogue/barcodes/{gtin}` resolves one active outlet product through an explicit link or the drug master's exact GTIN search and its current pinned product/formulation import references;
+`PUT` on the same path accepts `{product_id}` to link an unknown GTIN. Existing
+catalogue read/write permissions and current outlet reader/editor grants apply,
+with tenant expectations on client requests. GTIN-8/12/13/14 check digits are
+validated and equivalent zero-padded forms share a GTIN-14 key. Links belong to
+one tenant/outlet, are immutable and audited, and identical retries replay.
+Reassignment is `409 barcode_conflict`; an inactive explicit match is `409 barcode_inactive`.
+Ambiguous current imports are `409 barcode_ambiguous`; a reference-source failure
+is `503 catalogue_unavailable`, rather than an unknown barcode.
+Only an authorized missing mapping returns `404 barcode_unknown`, offering the
+paged active-product linker to catalogue editors or instructions to ask an editor.
+A known identifier never creates a drug-master or catalogue product automatically. The routes retain the pharmacy_catalogue release gate; this change enables no capability.
+
+At the counter each scan adds one full pack using its catalogue pack size;
+repeat scans increase that product's quantity and invalidate the quote. Current
+availability and schedule are checked. Regulated medicines prefill the existing
+prescription workflow instead of inferring a prescription. Held or uncertain
+payments block scans; stale lookup and pricing results cannot alter a new context
+or restore an old quote. Receiving selects the product and clears the previous
+lot through the unsaved-work guard; the exact manufacturer lot, quarantine
+location, quantity and receipt evidence remain explicit. No scan posts a sale,
+stock movement or payment. Supplier-shipment and independent operating-duty
+receiving retain their separate contracts. See the
+[design](../../superpowers/specs/2026-11-28-pharmacy-barcode-input.md).
 
 ### Outlet drug licences (#1386 A1)
 
@@ -810,6 +914,7 @@ The source is Drugs Rules 1945, Rule 65 (CDSCO 2022 compilation): Schedule H and
 
   Each refusal is 409 `not_sellable` with its reason. A sale whose allocation spans several batches is one dispensing. A replay dispenses nothing more.
 
+- **Released image evidence (#1467).** New G/H/H1 quotes and sales require at least one terminal `available` image for the exact tenant/outlet/prescription. Missing, pending, rejected or failed scans refuse with `409 not_sellable`. The new insert guard enforces the same rule independently of the handler. Images are retained and available status cannot be revoked under the existing lifecycle. Migration `0079_pharmacy_prescription_sale_evidence` preserves historical invoices and replay. Merge only after the two-person production licence journey (#1391) passes; release also requires #1406 worker acceptance and explicit migration approval.
 - **Database guarantees.** The sale-line guard locks the cited prescription line and checks product, date, units, dispensings and addresses itself. A line carries a citation exactly when its class is not `none`. A bug in the handler cannot dispense more than the prescriber allowed.
 - **Walk-in buyer.** A sale takes an optional `buyer: {name?, phone?}` (phone `^\+?[0-9]{6,15}$`). It is shown with the invoice to `pharmacy.sale.read` holders and never published.
 - **Not covered.** Directions to dispense at intervals (the pharmacist records the number of dispensings), an age limit (the rules set none), Schedule X and NDPS (#165, #171), and the H1 register report (#1062).
@@ -1144,11 +1249,31 @@ Migration `0044_pharmacy_business_profile` adds the nullable bounded
 the initial outlet in `pending_review`, using the organisation UUIDv7 in its own
 outlet scope and the branch's supplied name.
 
+Since #1767 the organisation row's `onboarding_profile` is signup intake only:
+`pharmacy_organizations` refuses every update. Migration
+`0078_pharmacy_business_profiles` holds the current details in
+`pharmacy_business_profiles`, one versioned row per pharmacy, with existing intake
+backfilled as version 1. A signup without a profile creates no initial outlet;
+the owner registers it in Outlets setup.
+
 `GET /v1/pharmacy/pharmacies/:pharmacy/business-profile` requires
 `pharmacy.access.manage`, verified tenant membership and pharmacy visibility. It
-returns `{profile: object | null}`, enforces the optional expected-tenant
-precondition, disables caching and audits the read. Historical records can return
-null. The read schema is generated from the onboarding-service owner contract.
+returns `{profile: object | null, version}`, enforces the optional expected-tenant
+precondition, disables caching and audits the read.
+
+`PUT` on the same path takes `{profile, expectedVersion}` with the same scope. It
+applies the hospital rules: equal content at the expected or next version is a
+no-op, any other mismatch is 409, and the audit records changed field names only.
+It never creates or changes an outlet. `GET /v1/pharmacy/pharmacies` rows carry
+`business_profile_complete`. With `?business_profile=missing` a registry manager
+gets only organisations with no profile, and anyone else gets an empty page.
+Cursors are bound to the filter. The read schema is generated from the onboarding-service owner contract.
+`GET /v1/pharmacy/pharmacies/:pharmacy` (#1938) requires `pharmacy.catalogue.read`
+and returns that one organisation with the list's visibility rule (a registry
+manager sees every pharmacy of the tenant, anyone else only one holding an outlet
+grant), adding `business_profile_complete` and `access_level` (`manager` for a
+`pharmacy.access.manage` holder, otherwise `reader`); otherwise 404. It is not
+audited and discloses nothing the list does not.
 [Automated onboarding](../../design/automated-customer-onboarding.md)
 
 ## Add an outlet product from the medicine master (#1683)
@@ -1162,6 +1287,47 @@ schedule, tax, category, price-control or stock release reviews. Source transpor
 can fetch/stage licensed releases; live vendor activation remains dependent on
 procurement and independent stewardship. #1683 is not complete until an approved
 Indian branded release is evidenced in production.
+
+## Recorded sales and return evidence (candidate #1144 slice)
+
+`GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/reorder-products/:id/consumption?from=YYYY-MM-DD&through=YYYY-MM-DD`
+reads an exact product's recorded stock postings. Both dates occur once, unknown
+or malformed query keys are rejected, and the inclusive window covers 1–90 outlet
+calendar days from 1970 onward, ending no later than the outlet's current date.
+Calendar boundaries use the outlet timezone, including 23/25-hour DST days; the
+current day's exclusive upper bound is the owner observation instant.
+
+Canonical `ConsumptionWindow` / `ConsumptionEvidence` models in
+`contracts/pharmacy.json` generate Go and strict SDK Zod outputs. The response
+reuses the owner `ReorderProduct` as `product`, with its current version, issue
+unit and outlet. It returns exact integer-string `sale_units`,
+`customer_return_units`, `supplier_dispatch_units`, movement count, requested
+dates, local observation date/timezone and effective UTC interval. Only those
+three immutable stock movement kinds are counted. Sales are not clinical
+consumption; returned units are not subtracted because returns enter quarantine.
+Other/unrecorded integrations are not represented as measured zero consumption.
+
+Current stock-read permission and exact outlet access remain required. Protected
+read audit commits before returning the observation; unavailable source, timezone
+or audit yields 503 without partial totals. Missing/invisible product or scope
+returns 404; malformed/future/oversized windows return 400. There is no command,
+order or stock effect. The read has a ten-second request / eight-second SQL
+budget and uses existing product/batch/movement storage, with no migration or
+duplicate stock master. The measured small-fixture EXPLAIN is not capacity proof.
+
+The route and the low-stock page's optional `pharmacy.low_stock.consumption`
+panel are classified under `pharmacy_reports`, preserving its Stock/Low stock
+dependencies. No desired flag value or release eligibility changes. The SDK
+binds response to product/outlet/window and verifies timezone/date/bounds without
+rounding cumulative units. The UI shows named product and separate quantities,
+explicit observation/period, empty/error/retry and current-day states. Editing
+dates clears results; the query is bound to verified account subject and exact
+scope, and unavailable reporting hides/unmounts the panel.
+
+This candidate adds a real demand input. It does not complete #1144 forecasting,
+policy/freshness, on-order/quote/credit inputs, draft realization or automatic
+ordering. Hosted built-browser and native/runtime acceptance remain separately
+required before claiming those outcomes or a release.
 
 ## Outlet reorder levels and low-stock warnings (#1685)
 
@@ -1197,6 +1363,13 @@ minimum, expected/product/result versions, issue unit and UTC recorded instant.
 List rows identify the product by `id`, with outlet, SKU, brand, unit, minimum,
 exact integer-string available units, observed instant, outlet-local date and
 timezone. UI labels use names and SKUs. No patient or Staff profile is disclosed.
+
+The SDK verifies that each list row's `local_date` equals the calendar date of
+`observed_at` in its supplied `time_zone`, as it does for the overview. An
+inconsistent observation rejects the page; the UI withholds the evidence and
+offers its existing load recovery rather than showing a contradictory date or
+an empty/zero result. This consistency check does not establish input freshness
+for forecasting or authorize a replenishment order (#1144).
 
 Configuration history is append-only and audited in its write transaction.
 Migration 0052 also installs the standard restrictive operating-choice policies
@@ -2254,7 +2427,7 @@ record read evidence; IAM records the assignment disclosure. Tenant ownership
 alone produces no working scope. Expired, withdrawn, unacknowledged or ineligible
 assignments are omitted, with an empty page retaining its continuation cursor.
 
-The canonical `HospitalStocktakeScopeChoice` in `contracts/staff-access.json`
+The canonical `HospitalWorkScopeChoice` in `contracts/staff-access.json`
 contains reference IDs, hospital/department display names, the actual role name
 and permission snapshot, version, authority epoch and expiry. It exposes no
 Staff ID, login subject, email, generation or employment epoch. These assignment
@@ -2414,3 +2587,662 @@ rollout completed for revision `f6a36e9635a4e1226366e04d6693416c0afc763f`;
 remain distinct from tax-policy approval. Deployed-browser invoice, credit-note
 and report verification also passed; the linked evidence includes owner tax-setup
 instructions, effective-dated rate changes and the limits of rate automation.
+
+## Patient ward indents (#1886, candidate)
+
+Pharmacy owns an indent against one outlet, hospital, department and open occupancy.
+MediCore owns the stay; IAM and Workforce retain assignment and Staff authority.
+This adds no prescription, dose, substitution or clinical-administration authority
+(IN-PH-02–05). `pharmacy_ward_indents` remains compiled ineligible.
+
+Requester routes use `/v1/pharmacy/hospitals/:hospital/departments/:department`:
+`GET /ward-indent-outlet-choices`, `GET /outlets/:outlet/ward-indent-products`,
+`GET /outlets/:outlet/ward-indent-occupant`, list/detail/raise under
+`/outlets/:outlet/ward-indents`, and `PUT /outlets/:outlet/ward-indents/:indent/cancellation`.
+Read and raise require their separate department assignment plus
+`workforce.ward_indent_actor.use`, current Staff/link/employment, and held Organization
+ancestry. Broad ownership or stocktake permission cannot substitute. The requester
+frame discloses only its verified hospital/department; it never grants outlet access.
+Raise and cancellation accept bounded JSON bodies; cancellation accepts only `{}`.
+A raised ID replays its original intent; a different body conflicts.
+
+Pharmacist routes use `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents`:
+list, detail, `GET /:id/issues`, and `PUT /:id/closure`, under current outlet access
+and `pharmacy.indent.fulfil`. Issue invoices are keyset-paginated (default 50,
+maximum 200), uniquely by sale, with canonical `WardIndentIssueSummary` fields
+`sale_id`, `invoice_number`, and `sale_date`. Reads record disclosure evidence.
+An out-of-scope indent returns 404; unavailable authority or evidence fails closed.
+
+Issues use the existing replay-safe sale PUT and `ward_indent_id`; prescription,
+licence, price, batch, admission-account and stock rules remain the sale owner's.
+Fully issued indents close atomically with their final issue;
+closing outstanding units requires a short-supply reason. A return uses the existing
+credit-note command, refunds the admission account and receives stock into quarantine.
+Returned quantities are read from credit notes, preserving the original issued total.
+If final-issue audit or closure publication fails, `503 audit_unavailable` rolls back
+the sale, admission charge and stock issue together. The ward UI retries an
+uncertain raise with its original immutable ID and body before allowing edits.
+
+The ward board links occupied beds to `/pharmacy/ward-indent-requests` only when
+that canonical destination and permission are available. Bed hints prefill location
+fields; the requester must select a current department/outlet and re-resolve the bed.
+The ward screen shows requested, issued, returned and outstanding units. The
+pharmacist's paginated issue invoices link to the existing return form with the
+exact pharmacy, outlet and sale; that form retains its independent return authority.
+
+Migration `0080_pharmacy_ward_indents` follows main's prescription evidence migration
+`0079`; live migration and release remain separately approved operator actions.
+Ward-stock indents, in-charge approval, substitution and MIS remain outside slice 1.
+See the [design](../../superpowers/specs/2026-11-26-ward-indents-design.md).
+
+## Catalogue import source intents — development candidate (#619)
+
+PharmaConnect's durable batch branch registers `PUT` and `GET` at
+`/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch`.
+Canonical request/receipt types are `CatalogueImportSourceInput` and
+`CatalogueImportBatchSource` in `contracts/pharmacy.json`. The PUT captures an
+immutable source intent and original receipt under a UUIDv7 batch/file identity;
+identical actor/intent retries recover it, while changed or rebound intent conflicts.
+No source bytes or storage URLs are returned. Metadata reads/replays require the
+current account, permission and exact outlet and fail closed if audit fails.
+
+The candidate uses existing catalogue permission/object-scope checks for source
+metadata preparation; this does not establish accepted IAM import-duty bindings or
+professional classification/review authority. Those remain required before import
+activation. New source creation uses `pharmacy_catalogue_proposals`. Retained metadata GET is `baseline`
+availability with its independent authorization/audit checks. No feature eligibility,
+provider value, clinical decision, medicine master, stock or financial record changes.
+
+Candidate migration `0084_pharmacy_catalogue_import_batches` adds immutable private
+source metadata with forced RLS, audit and guarded purpose policies; it verifies the
+existing authority seals before extending their inventory. It was explicitly
+approved and applied with0085–0087 by production release47805700769 on7 December
+2026; see the [release record](../../deployment/releases/2026-12-07-catalogue-proposals.md).
+Matching,
+qualified review, sign-off, resumable row effects and UI workflow remain required
+by [MI-10–15 and the proposed batch contract](../../superpowers/specs/2026-12-05-medicine-identity-formulary.md).
+Hosted owner/Global API checks are evidence for the tested candidate only.
+
+The source-history collection is `GET .../catalogue/imports`, using the existing
+catalogue-read permission and baseline recovery classification. Only `limit`
+(default 50, maximum 100) and opaque `cursor` are supported; unsupported filters
+are rejected. It returns the standard cursor page of existing source/progress
+DTOs in descending server creation-time/ID order. Cursors bind the verified
+account and exact resource path. Current session/IAM and outlet/parent authority
+remain required, including after withdrawal. The owner reads bounded source and
+current-state batches and writes source-read audits in one transaction; missing
+progress or audit failure returns unavailable rather than partial or zero-valued
+results. It does not disclose private object paths, content or staged rows.
+
+The same candidate now implements unreleased `PUT .../catalogue/imports/:batch/source`
+with bounded binary CSV/XLSX content matching the immutable size/SHA-256/MIME intent.
+It inspects the complete passive source shape before storing private quarantine
+bytes, then reauthorizes before committing scan admission and its ID-only outbox
+request. A queue failure retains an attempted-upload watermark and can recover the
+same stored bytes; it does not assert confirmed upload or clean scan. Admission
+receipts and versioned progress history are immutable, and the original source
+intent receipt remains recoverable independently of current processing progress.
+The source version is bounded/monotonic; worksheet names remain unavailable until
+scan-clean progress. Actor conflicts, concurrent upload, queue rollback, withdrawal
+during storage and normal multi-sheet workbooks have hosted protocol/DB tests.
+
+After quarantine storage and before admitting a scan request, upload refreshes
+the session and current `pharmacy.catalogue.write` permission. Withdrawal returns
+403 and an unavailable authority returns 503; the existing locked transaction also
+rechecks outlet authority. Refusal leaves no scan admission and does not release
+private bytes. After authority is restored, retry the same intent/upload to recover
+the original object; do not create a replacement batch for an uncertain result.
+
+The SDK can prepare that published metadata from a bounded local File, validating
+its metadata before reading bytes and calculating SHA-256 over the complete exact
+content. Cancellation discards the result, including while reading or hashing;
+private local read/crypto errors are replaced with safe recovery messages. This
+preparation makes no API call and grants no source, scan or clinical authority.
+Callers bind cancellation to their captured account workflow. The server still
+independently validates uploaded bytes and current scoped authority.
+
+`helivanta.in.pharmacy.catalogue_source_scan_requested.v1` carries only outlet,
+batch/file references and scan attempt; its data-only canonical Go type is in the
+owning module's contract package. No filename, rows, checksum or storage path is
+published. The candidate subscribes through the existing evidence worker and starts
+an attempt/scoped Temporal workflow; broker acknowledgement requires an accepted,
+matching execution. The restricted worker re-inspects exact generation/size/hash
+and passive format, requires a clean antivirus verdict, and records immutable
+released-object/scanner provenance before publishing available progress. Malware
+and changed bytes are rejected; scanner/storage failures retain bounded codes.
+Identical completion/failure replay does not invent another source transition.
+
+Unreleased `POST .../catalogue/imports/:batch/source/retry/:attempt` accepts no body,
+reauthorizes current outlet write scope, and admits only the exact next attempt
+following scan error or an expired pending admission. Each admission lasts 45
+minutes by the database clock. Expired work cannot publish completion; an expired
+pending source remains recoverable through an explicit new attempt. The attempt's
+actor-bound original receipt, state/history and ID-only outbox request commit
+atomically. Repeated commands recover that receipt; other actors cannot adopt it,
+and skipped attempts or terminal clean/rejected sources conflict. A new retry does
+not replace the source file or assert a clean verdict.
+
+Hosted candidate `6cb52512` passed worker/retry, Global API, existing authority-seal,
+lint and SDK contract checks; generated docs were retrieved from that run and
+committed. The expiry regression first reproduced a late available result on
+`b0020258`; the database-clock fence, storage-crossing expiry and six-request duplicate retry race passed in hosted run `47691607672` on `aef7e37a`.
+Actual worker deployment and real scanner-service acceptance remain open. The source and retained-preview candidates described below are now on main;
+this does not enable import availability or establish live worker acceptance.
+
+## Retained catalogue previews — development candidate (#619, #2099)
+
+The preview stack builds on the admitted scan-clean source above. It registers
+`PUT` and `GET` at `.../catalogue/imports/:batch/previews/:preview`, plus the
+standard bounded cursor collection `GET .../previews/:preview/rows`. Business
+clients use Global API. PUT is `unreleased`; historical reads are `baseline`
+availability and still require current identity, catalogue-read permission,
+verified tenant and exact outlet access. Existing catalogue-write/editor checks
+prepare a staging preview; they do not establish accepted IAM import duties or
+independent qualified medicine-review authority.
+
+Canonical `CatalogueImportPreviewInput` in `contracts/pharmacy.json` requires
+`source_version`, `expected_preview_version`, `sheet_name` and `columns`.
+Bindings retain exact parser-normalized source header text and a unique mapped field, including
+one `local_code` binding. CSV uses the empty sheet name; XLSX requires an exact
+worksheet name recorded by the clean source scan. The body is bounded to 64 KiB
+and 64 bindings. Unknown/duplicate properties, null or missing versions, unsafe
+integers, duplicate bindings and control characters fail strict validation.
+The source remains bounded to 5 MiB, 64 columns and 10,000 data rows.
+
+Before staging, Pharmacy checks the available source version, inspector version,
+immutable generation, released generation, size and SHA-256. It reads the exact
+released bytes through the existing private storage boundary and uses the owner's
+CSV/XLSX parser and mapping rules. After that I/O it refreshes the original
+credential/current membership and current IAM catalogue-write permission. The
+final transaction holds current outlet-grant scope, serializes the tenant/outlet/
+preview command identity, recovers an existing original receipt first, locks
+source state and checks the unchanged provenance and latest preview version.
+It atomically inserts the original receipt, all rows and attributable audit.
+There are no medicine, formulary, stock or financial effects.
+
+A new command returns 201; identical actor/body/batch replay returns 200 with the
+same immutable `CatalogueImportPreview`. Recovery precedes checking today's
+latest preview version, so a later preview cannot invalidate an original receipt.
+Changed actor/body or batch under the same command ID, stale source/preview
+versions and competing new commands at one version conflict with 409
+`catalogue_import_conflict`. Missing narrower scope is hidden with 404; current
+IAM/identity denial or unavailability fails closed. Invalid mappings return 400
+`invalid_catalogue_mapping`. Storage, provenance or audit unavailability returns
+503 `catalogue_import_unavailable`, without private raw values or partial success.
+Read/audit failure must not disclose even an already-retained receipt or row page.
+
+The receipt retains source file/version/hash, parser/staging/mapping versions,
+original actor/time, preview version, selected sheet/bindings and row/blank/blocking
+counts. Its only status is `staged`. Paginated `CatalogueImportPreviewRow` payloads
+retain physical source-row numbers, local-code candidates, bounded raw mapped
+cell text/kinds, parser issues and mapping concerns. Text is not silently coerced
+into numeric units or clinical identity. Cells may retain the parser's `date`
+kind; there is no invented empty-cell kind. A malformed row may have no mapped
+fields while retaining its source issues. Preserve all older previews and the
+original source receipt/version.
+
+Newly staged mapped `gtin` cells validate the existing shared GS1 check-digit
+and GTIN-8/12/13/14 rules. Plain text or numeric cells are checked as digit strings
+with surrounding whitespace trimmed for validation only. Separators, signs,
+fractions, exponents, Unicode digits, unsupported lengths and wrong check digits
+retain `invalid_gtin`. Formula, date, error or boolean cells retain
+`gtin_cell_type_requires_review`; expressions are never evaluated. Empty/missing
+GTINs remain optional for structured matching and non-drug rows. Unmapped columns
+are not interpreted as identifiers. Original cell text/kind is unchanged; no
+inferred digit, numeric conversion, source lookup, canonical match or publication
+is created by this check. Concern order is local code, GTIN, mapped prices, then
+duplicate local code, independent of mapping order.
+
+Newly staged mapped `purchase_price_minor`, `mrp_minor` and `selling_price_minor`
+cells retain additive price-format concerns. Plain text or numeric cells must
+contain an unsigned whole minor-unit integer from0 through1,000,000,000,000,
+matching the current catalogue MRP/batch purchase-cost bounds. Trimming is used
+only for validation; original text and cell kind remain unchanged. Empty/missing
+mapped prices retain `missing_minor_units`; fractions, signs, exponents, currency
+symbols, separators and overflow retain `invalid_minor_units`. Formula, error,
+date or boolean cells retain `price_cell_type_requires_review`; expressions are
+never evaluated. Unmapped columns are not interpreted as prices. Concern order
+is deterministic and raw values are excluded from concern codes.
+
+This adds concerns to the extensible staged-row payload without changing its
+wire shape or coercing values. Older immutable previews are neither reinterpreted
+nor revalidated; their staging tag does not establish current GTIN/commercial validation.
+These checks do not establish currency, tax, price/discount policy, pack conversion,
+classification, professional approval, sign-off or import eligibility.
+
+Candidate migration `0085_pharmacy_catalogue_import_previews` adds two append-only
+forced-RLS tables. Rows must be admitted in their parent's original transaction,
+with matching actor/time; later row append, update/delete/truncate and incomplete
+parent commits are rejected. Deferred checks enforce exact row/blocking counts.
+The migration verifies and preserves existing operating/hospital authority seals
+before extending their purpose inventory. Production release47805700769 explicitly
+approved and applied0084–0087 together; the release record above retains the
+migrator and deployment evidence.
+
+Hosted run 47704304570 on 47c6a4eb verifies current IAM and outlet-grant withdrawal,
+original-command recovery and races, cross-scope read denial, audit rollback,
+direct SQL isolation/immutability/completeness and 10,000-row persistence. This
+is candidate fixture evidence, not production capacity or full importer acceptance.
+See [the retained evidence record](../../qa/2026-12-07-catalogue-import-preview.md).
+Source SDK functions provide intent/recovery, exact-media binary upload and
+explicit actor-bound retry commands through the account-scoped request boundary.
+They bind original metadata and response identities, preserve uncertain errors
+without automatic replay and discard late responses after account transitions.
+The owner still validates the actual uploaded hash/content; client metadata is
+not source authority. Explicit mapping, preview recovery and the reusable mapping
+owner/save-library and same-outlet selection candidates are described below.
+Cross-outlet reuse, matching/proposals, independent qualified review/sign-off and resumable
+row effects remain unfinished. No availability or professional-policy activation
+is implied.
+
+### Released-source column discovery — same development candidate
+
+`GET .../catalogue/imports/:batch/source/columns` is one bounded source projection,
+not a source-row collection. The query requires exactly one canonical positive
+safe-integer `source_version` and one `sheet_name`, including `sheet_name=` for
+CSV. Duplicate/unknown parameters, malformed encodings, controls or an unsafe
+version return 400 `invalid_catalogue_source_selection` before private storage
+access. A nonempty XLSX sheet must exactly match the clean scanned catalogue.
+The source must be available at that exact version; unknown sheets, pending or
+stale versions conflict rather than return invented empty columns.
+
+`CatalogueImportSourceColumns` binds batch/outlet/file, source version/hash,
+parser version and selected sheet. Its 1–64 `CatalogueImportSourceColumn` values
+contain only physical positions and normalized header names (bounded 256 bytes
+by the owner parser). It never includes sample cells, source rows, storage URLs
+or mapping guesses. This GET is classified `unreleased`, with the same
+current identity/read permission/outlet controls as historical source access.
+
+Pharmacy records an attributable source read before retrieving the exact released
+generation. After parsing it refreshes identity and current IAM read permission,
+locks current outlet scope, verifies the same source version/generations/hash
+and records `catalogue_import_source_columns_read` before disclosure. Audit,
+identity, storage and provenance failures disclose no headers. Source progress
+and all earlier previews remain unchanged. The read introduces no new database
+migration, copied source master or clinical/stock effect.
+
+The SDK requires an authorized available source descriptor and explicit scanned
+sheet selection, encodes the pinned selector, rejects mismatched source/file/hash
+and malformed/ambiguous columns, and uses the account-scoped no-store boundary.
+The first real HTTP assertion in run 47706807027 failed with expected 200/actual
+404 before route implementation. Hosted owner run 47710056211 on bf89313d passes the real read and existing
+preview/source/Global API/authority-seal regressions. Its generated registry
+artifact is retained and the new read is explicitly unreleased. Expanded private
+read denial, selector, audit and storage-failure cases remain pending.
+
+### Source-history inspection UI — unreleased candidate
+
+The Catalogue workspace now presents retained source preparation history through
+its bounded SDK reader. History is baseline recovery inside the gated Catalogue
+workspace and retains current account/read authority. Header inspection is a
+separate `unreleased` panel binding, matching the existing column-read route.
+Only an available source can be selected. CSV uses its empty worksheet selector;
+XLSX requires explicit selection from the exact scanned worksheet names, including
+when there is only one. Headers are displayed as text, without inferred mappings,
+sample cells, medicine acceptance or stock effects. Source version/worksheet/account
+changes isolate and abort earlier queries. Read failures hide cached headers;
+refusals offer no outage retry. This does not enable importer creation, professional
+review, reusable mappings or row commits, and has no production/browser acceptance.
+
+### Original-source upload UI — unreleased candidate
+
+The Catalogue workspace source-upload panel requires current matching-account
+catalogue read/write permission, the existing outlet writable state and the
+separate `unreleased` panel binding. The operator selects an original file and
+format explicitly. Bounded metadata/fingerprinting occurs before the immutable
+source-intent PUT; uploading those exact bytes is a separate explicit action.
+The existing private quarantine/scan owner remains authoritative. Current source
+progress is read back after confirmed commands; failures hide previous status.
+
+Before a command, account/outlet-scoped session storage retains only the original
+batch/file UUIDs and a SHA-256 fingerprint of canonical intent metadata. It keeps
+no file contents, filename, raw file hash or credential. The marker is a recovery
+reference, not authorization. An uncertain response retains it; explicit recovery
+only GETs the verified owner receipt, and original preparation replays the same
+identity and exact input. Reconstructed input must match before any replay/upload.
+Storage failure/malformed references prevent new writes. Confirmed admission
+removes only the unchanged original marker, while outlet source history retains
+server-owned progress. Account transitions and unmount abort current operations.
+The panel does not activate professional review, reusable mappings or row commits.
+Production/browser acceptance and capability activation remain unexecuted.
+
+### Latest retained preview recovery — released preparation
+
+`GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/latest`
+uses current catalogue-read authority and baseline recovery classification. It
+returns canonical `CatalogueImportLatestPreview`: bound `batch_id`, `outlet_id`
+and nullable `preview`. An existing authorized parent with no preview returns
+200/null; an absent or unauthorized parent remains404. All query selectors are
+rejected. One descending revision lookup uses the existing unique scoped index.
+The source read and any disclosed preview are audited in one transaction, with
+no-store responses and unavailable results on audit/dependency failure. No source
+file bytes or row cells are read. Earlier receipts remain immutable and readable.
+This snapshot supplies the next command's expected revision; concurrent staging
+still returns409 through the existing atomic owner checks. No migration or
+feature activation is introduced. Hosted owner and Global API acceptance passed in run47734287064 on550d3c2c.
+Actual-browser acceptance remains unexecuted.
+
+### Retained-preview workspace reader — released preparation
+
+Source inspection now includes the scope-bound latest-preview metadata reader.
+A verified null head is distinct from unavailable data. Opening retained rows is
+an explicit read action; it uses the existing bounded SDK cursor collection and
+preserves physical source-row numbers, original mapped text/kind, parser issues
+and mapping concerns. Text, including formula-like values, is inert. The outlet
+timezone labels the immutable receipt date. Counts are the retained owner's
+staged, ignored-blank and blocking-row counts, not stock or clinical approval.
+
+The selected immutable file/hash must match the receipt. A different source
+preparation revision is explicitly retained history. Duplicate physical rows,
+duplicate IDs/fields, unpublished fields or an incomplete/excess page total hide
+rows as unverified rather than silently deduplicating/truncating them. Failed
+latest/row reads hide cached values; refusal semantics use the shared controls.
+Source/account changes abort old reads and reset row disclosure. Private rows
+are not exported, logged or retained in browser storage. This panel remains
+`unreleased` inside the existing account/read-authorized Catalogue workspace.
+The reader issues no mapping, medicine review, profile or stock command.
+Hosted reader validation passed in run47736219469 on c36792ad; actual-browser
+acceptance remains unexecuted.
+
+### Canonical mapping targets
+
+The existing19 MapSource target fields and their selectable labels now originate
+in `contracts/catalogue-import-fields.json`. Its generator supplies the owner
+recognizer and typed SDK choices, including explicit minor currency units and
+GST basis points. All previously accepted/rejected target names retain the same
+server behavior. SDK staging rejects an unsupported target before any request,
+with safe correction prose and no automatic recovery/write. This does not change
+the wire model or reinterpret historical receipts, and it does not validate raw
+mapped monetary, tax, schedule or medicine values. Qualified review and eventual
+owner writes remain separate, unfinished acceptance.
+
+### Explicit mapping and preview staging — released preparation
+
+The inspected-source workspace has a separately classified `pharmacy_catalogue_proposals` mapping
+panel. It requires the existing parent writable state and current matching-account
+catalogue read/write permission. Every exact original header needs an explicit
+canonical target or Ignore column. Local code is mandatory, and each header and
+target occurs at most once. Positional form paths keep source header text out of
+JavaScript/form property paths. There is no inferred mapping or unit conversion.
+New commands use a verified latest owner version, including a verified empty
+head; an unavailable read cannot become version zero. The worksheet, header
+order and source version remain pinned to the inspected description.
+
+Before PUT, an account/outlet/batch-bound session marker retains only opaque
+command identifiers, versions and an intent fingerprint. It excludes worksheet,
+headers, bindings, source filename and raw file fingerprint. Lost responses
+retain that marker. Check original preview only GETs the original command;
+explicit replay must reconstruct its exact original source and mapping, including
+its original expected preview version even if another preview is now latest.
+A confirmed owner read clears only the unchanged marker and refreshes the shared
+retained-preview query. Starting another preview is explicit and checks the head
+again. Unknown/malformed/unavailable originals cannot be silently replaced.
+
+Draft navigation, source selection and worksheet changes use the existing leave
+guard; pending commands cannot be discarded. Account transitions/unmount cancel
+work and late results cannot confirm another account's command. Confirmation is
+an inert staged receipt with owner counts, not professional medicine acceptance,
+a stock movement or authorization to commit rows. Reusable profiles, matching,
+qualified review/signoff, row commits/reconciliation and actual browser acceptance
+remain unfinished. No feature is activated.
+
+### Correct an explicitly refused preview — released preparation
+
+Only a409 `catalogue_import_conflict` returned by the original preview PUT marks
+that exact retained command refused. Prior-receipt lookup precedes monotonic
+source/head admission in both owner transactions; an already committed identical
+command returns its original receipt. Hosted race characterization in
+run47742393982 on f4cc20f5 verifies a refusal cannot later admit an earlier held
+original after another preview advances the head. Permission, read, audit,
+dependency and unrecognized outcomes are not this refusal signal.
+
+The local marker retains an explicit refused disposition without adding source
+text or bindings. Legacy pending markers remain readable. Refused mappings are
+frozen; the operator can still read the original receipt. **Refresh and reset
+refused mapping** explicitly rereads the current head and source, requires the
+selected source to remain available/current and removes only the unchanged local
+refused marker. It clears the local draft and sends no PUT. A changed source
+requires refreshing import history first. New staging remains a separate explicit
+command under current authority and owner compare-and-swap checks. This marker
+is UI recovery state, not authorization or a medicine/stock decision. Unknown
+responses, unrecognized conflicts and unavailable originals retain their original
+reference and have no refusal-reset action. Actual browser acceptance is pending.
+
+### Reusable column-mapping library — released preparation
+
+The #619 owner candidate retains an immutable outlet-owned mapping-profile revision,
+with generated profile/command UUIDv7 identities, expected version, administrative
+name, active/retired state, exact CSV/XLSX content type, ordered canonical column
+bindings and a recorded reason. It contains no file values or medicine facts.
+PharmaConnect owns these records. Current catalogue read/editor outlet grants
+continue to govern disclosure/writes; no new assignment, management privilege,
+clinical authority or broad tenant access is introduced.
+
+The scoped prefix is `/catalogue/import-mappings/:profile` under the
+existing verified pharmacy/outlet. `PUT /revisions/:command` creates/replays an
+immutable revision; `GET /revisions/:command` audits exact recovery. `GET /latest`
+reads its current revision, while paginated `GET /revisions` retains history.
+The paginated parent collection returns current heads using each profile's
+original creation anchor, so later revisions do not reorder an issued cursor.
+Lists accept only `limit` and `cursor`; singleton reads accept no selectors.
+Every returned revision requires a successful read audit in its transaction.
+Identical same-actor command replay returns the original receipt even after a
+later revision or retirement; changed intent and stale versions return 409
+`catalogue_mapping_conflict`. Missing originals return 404; unavailable storage,
+inconsistent receipts and audit failure return 503 `catalogue_mapping_unavailable`.
+Competing writes use command/profile transaction locks and scoped unique versions.
+Migration `0086_pharmacy_catalogue_import_mapping_profiles` adds immutable
+receipts and monotonic heads with forced outlet RLS, actor binding and the
+existing pharmacy purpose seals. It was explicitly approved and applied by
+production release47805700769 with0084–0087.
+The account-bound SDK can record, recover an exact revision, read the latest
+revision and traverse bounded head/history pages. It verifies outlet/profile/
+command identity, ordered intent and actor on writes; read callers may inspect
+an authorized original actor's revision. It rejects invalid bindings before
+sending, verifies returned revisions, refuses malformed/non-progressing pages
+and does not replay uncertain writes.
+For response loss, the SDK creates a strict recovery reference containing only
+profile/revision IDs, expected version and a SHA-256 intent digest. Exact GET
+recovery verifies the original actor, version and canonical ordered input;
+explicit replay must reconstruct the same input. Unknown/unavailable originals
+produce no replacement command. Account transitions also abort digest verification.
+The source mapper's separately classified `pharmacy_catalogue_proposals` library panel can save a
+new named active profile from deliberately chosen bindings and the source's
+explicit CSV/XLSX content type. Every source header must first have a target or
+explicit ignore. It lists bounded current revisions, exposes exact retained
+bindings/reasons and labels retired profiles. Saving retains only the opaque
+account/outlet-scoped reference in session storage before sending. Unknown saves
+offer exact original GET recovery or explicit same-input replay; replaced or
+unreadable references block unsafe replacement, and late account results are
+withdrawn. Confirmed saves refresh the library without changing the source form.
+Its separately classified history view reads bounded immutable revisions under
+current account/outlet read authority, including original names/reasons after
+rename or retirement. Failures hide cached revisions; paging and refresh are
+explicit. Opening history focuses its heading, and closing returns focus to the
+profile's history control. Same-outlet selection and preview provenance are
+described below. The separately classified `pharmacy_catalogue_proposals` revision editor is offered
+for the current target outlet only, after a fresh current-head read. It edits the
+name, state, CSV/XLSX format and bounded ordered header/target bindings with a
+new reason; retirement and reactivation append history. Each revision uses the
+original expected version and a profile-specific opaque recovery reference.
+Unknown writes require original GET recovery or exact-input replay. Only an
+explicit 409 `catalogue_mapping_conflict` from the verified write can establish a
+refused command: after a fresh head read the operator may explicitly clear that
+reference and prepare new intent. Storage changes, read failures, unknown writes
+and account transitions cannot clear it. This uses the owner's existing command
+and profile locks; a refused command cannot later commit behind that response.
+Hosted editor validation passed in run 47762827688 on 0cf4fc96. It makes no
+clinical or stock decision, and browser/production acceptance remains pending.
+Same-pharmacy reuse at another outlet must read the original profile under its
+current origin scope and independently authorize the target, preserve the chosen
+revision and require explicit mapping against the target's inspected headers.
+There is no inference of equivalent headers, worksheet, medicine identity or
+unit conversion. A profile cannot authorize a stage, clinical review or stock
+command. All five routes follow `pharmacy_catalogue_proposals` availability.
+The dedicated page is deployed and enabled; complete native profile-editor/reuse
+acceptance remains pending. This does not activate general Catalogue availability.
+
+### Saved-profile provenance on a preview — released preparation
+
+Preview input and receipts can optionally retain `mapping_profile` with exactly
+`outlet_id`, `profile_id`, `revision_id` and positive bounded `version`. The first
+candidate accepts an origin in the same verified pharmacy only with an independent
+current origin read grant and target editor grant. A new stage requires the current
+active profile head, its exact immutable revision, the source's declared media
+type and identical ordered bindings. Missing/out-of-scope references return 404;
+stale, retired or changed bindings/format return 409 `catalogue_import_conflict`.
+The server refreshes catalogue-read authority in addition to write authority,
+checks and audits the profile before source IO, then verifies it again under a
+shared head lock in the final owner transaction. For another outlet, the existing
+outlet guard temporarily switches the single-outlet RLS context to the origin,
+verifies its parent pharmacy and read grant, then restores and rechecks target
+editor authority on every return path. It never exposes both outlets at once.
+The final transaction holds both grant locks and the profile head lock through
+the target preview commit. Source storage IO stays outside those locks. A final
+audit failure refuses the preview and its rows.
+
+Original accepted command recovery runs before current-profile admission, so a
+later retirement cannot erase or block replay of a confirmed original preview.
+Manual input retains its original four-field serialization and request hash;
+absent/null profile input normalizes to no provenance, and manual receipts omit
+the new field. The SDK checks receipt provenance, binds it into exact recovery
+hashes and retains only its opaque IDs/version beside the existing marker. The
+v1 manual fingerprint remains unchanged. No source values or profile labels enter
+the recovery marker. Go/runtime compatibility awaits hosted validation.
+
+The library can explicitly choose a current active profile for this outlet.
+Selection rereads the exact displayed revision; version/identity/state/format
+changes require refresh. Saved headers must occur once in the inspected source
+and preserve their order. Only their chosen targets populate the positional form;
+other headers remain unclassified until the operator chooses a target or ignore.
+The preview remains an explicit separate command. Its profile reference is
+retained in the staged receipt and exact recovery marker. Editing selected
+bindings blocks staging until the operator restores them or explicitly chooses
+manual mapping; detachment preserves the entered fields and sends no command.
+An unresolved original cannot acquire a different profile. After reload, its
+opaque retained profile reference accompanies only exact reconstructed replay.
+Cancelled, locked or account-changed selection reads cannot populate another form.
+
+The library outlet selector browses bounded registry pages in the current
+pharmacy with expected account headers. It retains only outlet IDs, names and
+codes validated from the canonical outlet input fields. Listing an outlet does
+not grant profile access: the chosen library rereads its mappings under origin
+scope. Switching origin remounts the browser and cancels late selection/history
+reads; failed outlet refresh withdraws cached origin mappings. The save form
+remains at the target outlet. The owner and SDK retain separate origin and target IDs. A revoked origin blocks new admission,
+while target-authorized recovery still returns the immutable accepted receipt
+without refreshing origin labels or bindings. Hosted cross-outlet owner/SDK validation passed in run 47759688789 on
+77328590; browser acceptance remains pending. These references do
+not authorize medicine matching, qualified review, sign-off or row effects.
+
+## Durable validation preparation — compiled-unreleased candidate
+
+Migration0088, `pharmacy_catalogue_import_validations`, prepares an immutable
+validation identity for one exact retained preview. It is a development candidate;
+the migration has not been applied in production. Preparation routes remain classified
+`unreleased`, independently of the enabled Catalogue proposals workspace:
+
+- `PUT .../catalogue/imports/:batch/previews/:preview/validations/:validation`
+  requires Catalogue Editor and the original preview actor with a current exact
+  outlet grant. Input is exactly `preview_version` and `expected_version` within
+  safe-integer bounds. The server binds preview/upload fingerprints and total rows.
+- `GET` on the same path requires current read/outlet scope and original actor.
+  The response is an immutable original receipt; it is not current progress.
+- `GET .../validations/latest` discovers the latest immutable preparation receipt
+  and its version for this exact preview. No receipt returns version zero and
+  `validation: null`. Both cases require current read/outlet authority and the
+  original preview actor, reject selectors and audit the preview-scoped read
+  before disclosure. It remains available for retained history after newer
+  previews; it neither verifies current source eligibility nor authorizes work.
+  Concurrent commands still compare their expected version at owner commit.
+
+Only the exact UUIDv7 command and canonical body recover the original receipt.
+Changed content/parent conflicts409. New commands require current source/mapping,
+latest preview and expected validation version; concurrent commands have one
+winner. Original recovery precedes source/latest-state checks after current
+scope/actor admission. Invalid/null/duplicate/unknown fields refuse400; unavailable
+audit/storage refuses503 without disclosure. Reads and inserts retain audit
+consequences, and forced RLS/append-only SQL preserve history.
+
+The canonical `CatalogueImportValidation` receipt says `prepared` and has zero
+initial processed/matched/review/rejected counts. The database binds its actual
+parent row count/fingerprints and canonical request hash. Creating a manifest
+schedules no job, makes no match/review/sign-off and writes no product or stock.
+Bounded identity processing now adds PUT/GET `.../validations/:validation/chunks/:command`,
+GET `.../validations/:validation/progress` and cursor-paginated GET
+`.../validations/:validation/rows` (max100, ascending retained source position).
+All remain compiled-unreleased. Chunk input is exactly `expected_offset`; server
+selects the next at most100 rows. A source-rich write/replay needs current read
+and write authority plus exact original actor/outlet. Reads remain audited and
+require current read/original actor scope.
+
+The first chunk binds the Drug Master publication/India-date snapshot and complete
+latest-proposal fingerprint. Later source/proposal/input changes prevent mixing
+generations and require revalidation. Identical keys recover original immutable
+receipts before current source checks; competing offsets have one winner. Forced
+SQL admission/deferred completion checks require the exact parent-row window,
+transaction ID, row hashes, immutable outcomes and matching counts. No partial
+chunk can manufacture progress. The row cursor's internal coordinate encodes source
+ordinal; it is not an event/creation timestamp.
+
+GTIN identity takes precedence. Supplied pack/strength/unit/form/generic/schedule
+conflicts, incomplete or ambiguous structured identity, truncation and fuzzy
+candidates stay held. Current row proposals are revalidated through the source
+owner. Strength comparison is exact rational arithmetic with unchanged units;
+there is no automatic scaling or unit-case conversion. Original input issues and
+concerns remain present. Non-drug/private rows retain an explicit owner-review
+requirement; their complete separate authoring paths are still unfinished.
+
+The canonical processing contract is `contracts/catalogue-import-validation.json`.
+A completed identity report says `review_required`; it does not authorize import.
+The account-bound SDK in `pharmacy-catalogue-validations.ts` retains preparation
+and chunk references tied to tenant, subject, pharmacy, outlet, batch, preview and
+validation. Recovery reads the original command and checks its exact intent; an
+explicit chunk retry reuses its original UUID and offset. No request retries
+automatically. Responses must match the requested resource and actor, preserve
+ordered unique rows and agree on offsets, per-status counts and progress state.
+Source/input invalidation stays explicit, independently of processing completion.
+Preparation receipts remain immutable zero-progress history. The canonical tenant
+reference accepts any nonzero UUID; command and resource IDs remain UUIDv7.
+The retained-preview panel `pharmacy.catalogue_identity_validation` connects the
+account-bound browser controller and bounded result reads. Its canonical panel
+classification and every validation route remain `unreleased`. It requires the
+current account, Catalogue Read, exact preview/outlet/batch and original actor;
+new work additionally requires Catalogue Write and the current source version.
+Permission/release/account loss hides results or stops writes as applicable.
+The display preserves original source rows, incomplete lookups and review-required
+results; it neither approves import nor copies a local/clinical master. Native
+browser/Global API, qualified-content and full importer acceptance remain pending.
+Full commercial/unit normalization, regulatory classification, qualified review,
+non-drug/private completion, consequential commit/reconciliation and UI acceptance
+remain unfinished; see the
+[complete validation design](../../superpowers/specs/2026-12-07-catalogue-validation.md).
+
+## Catalogue proposals availability
+
+The dedicated `/pharmacy/catalogue-proposals` workspace composes private source
+preparation, retained previews and proposed row selections under
+`pharmacy_catalogue_proposals`, dependent on `pharmacy_setup`. Existing catalogue
+read/write permissions and exact current outlet grants remain required; proposed
+rows additionally belong to their original preview actor. The general Catalogue,
+product adoption, classification approval and Stock bindings are unchanged.
+
+GET `…/catalogue/imports/:batch/previews/:preview/rows/:row/candidates` admits that
+exact private row and commits a read audit before using Drug Master's existing
+bounded published-pack search. The existing canonical q/form/strength/matching
+query contract and20-result/truncation behavior apply; unavailable data remains
+explicit. The proposal SDK uses this row-scoped route through Global API with
+expected-account headers. New search, uploads, mapping/preview commands and
+selection PUTs need the proposal feature. Original selection GET/head/history are
+baseline continuations retaining current tenant/outlet/actor authorization, audit
+and immutable evidence, including after source withdrawal or feature disablement.
+
+The page and all preparation panels follow the same canonical availability; off,
+loading, transition or unavailable release state withholds their controls/queries.
+Retained browser recovery references are not cleared when the page closes. A
+current reader has no upload/write controls. Stock and catalogue effect writers
+are not called by this workspace; a retained selection remains `proposed` only.
+See the [row contract](../../superpowers/specs/2026-12-07-catalogue-row-selections.md)
+and [operator enable procedure](../../runbooks/feature-flags.md#catalogue-proposals).
+Licensed source rights, qualified review and complete importer acceptance remain
+independent requirements.

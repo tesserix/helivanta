@@ -24,6 +24,29 @@ current implementation.
 
 ## Quick start
 
+Choose the environment explicitly:
+
+```sh
+pnpm dev:local                                      # local DB, identity, API and UI
+pnpm dev:remote                                     # production APIs; read-only
+pnpm dev:remote --write --tenant <qa-tenant-uuid>     # explicit QA-tenant writes
+pnpm dev:check                                      # verify local UI CSS and JavaScript
+```
+
+The local stack serves **http://helivanta.localhost:4301** and persists synthetic
+data in local Compose volumes. The remote UI serves **https://localhost:14301**
+and reaches real production data through a loopback port-forward to Global API.
+Remote mode requires the one-time TLS/configuration setup in
+[remote QA development](docs/development/remote-qa.md). Its default blocks business
+writes while permitting sign-in/session/audit effects. Production database access
+remains owned by the product APIs; the browser never receives SQL credentials.
+`make up`, `make qa` and `make qa-compose` remain available.
+
+For the fully containerized local app, use `make local-up`, `make local-test`,
+`make local-status` and `make local-down`. The [local Compose guide](docs/development/local-stack.md)
+describes its isolated database/identity, production app artifacts and full
+browser-test phases. `make up` below remains the host-process development mode.
+
 Requires Docker, Go 1.27.4, Node 24, the version in `.nvmrc` (`corepack enable`). No registry
 credentials: `@tesserix/web` is published to the public npm registry, so
 `pnpm install` on a fresh clone needs nothing but network access.
@@ -78,18 +101,19 @@ already carries both memberships, and `POST /v1/iam/me/tenant` re-mints the
 session for either without an IdP round trip (spec D3).
 
 Sign in at http://helivanta.localhost:4301/login (**not** `localhost:4301` —
-see "Hosts" below). The shell redirects to Zitadel's
-hosted login (authorization code + PKCE), and the callback exchanges the ID
-token for a Helivanta session via `POST /v1/auth/login` — the API mints and
-sets the cookie, so the browser never holds an IdP token as its session.
+see "Hosts" below). The API starts the sign-in (`GET /v1/auth/oidc/start`,
+authorization code + PKCE sealed in a server-set cookie), Helivanta's own
+login card checks the credential, and the API's callback
+(`GET /v1/auth/oidc/callback`) exchanges the code and mints the Helivanta
+session cookie — the browser never holds an IdP token (#915).
 
 The login page you land on is Zitadel's **stock** UI. Branding comes later
 from a design-system component consumed by the org's `zitadel-login` build
 (spec D5a); the redirect target does not change when it lands.
 
 To check auth without a browser: `make verify-local` drives the real
-API-level exchange (a Zitadel token through the hosted login UI →
-`POST /v1/auth/login` → an authenticated `/v1` call), or run
+API-level sign-in (the API's start → a Zitadel password sign-in → the
+API's callback → an authenticated `/v1` call), or run
 `node scripts/zitadel-verify-login.mjs` directly.
 
 Stop everything with `make down`.

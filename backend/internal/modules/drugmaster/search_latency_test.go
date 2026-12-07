@@ -29,20 +29,7 @@ func TestSearchStaysUnder120msAcross60000Products(t *testing.T) {
 	s := newStack(t)
 	// Through the real staging and decision path: a licensed catalogue is
 	// this size, so staging and verification must cope with it too.
-	f := drugmaster.ReleaseFile{Country: "IN", Source: drugmaster.ReleaseSource{Name: "synthetic-test-fixture", LicenceRef: "TEST-LICENCE", Version: "latency"}}
-	for i := range 2000 {
-		f.Molecules = append(f.Molecules, drugmaster.MoleculeIn{INNName: fmt.Sprintf("Molecule %x", md5.Sum([]byte(fmt.Sprint(i))))})
-	}
-	for i := range 6000 {
-		f.Formulations = append(f.Formulations, drugmaster.FormulationIn{Code: fmt.Sprintf("TEST-F-%d", i), ValidFrom: "2020-01-01",
-			Label: fmt.Sprintf("Formulation %d", i), DoseForm: "tablet", Route: "oral", RegulatoryClass: "H", NDPS: ptr(false), TeleconsultPrescribable: ptr(true),
-			Ingredients: []drugmaster.IngredientIn{{Molecule: f.Molecules[i%2000].INNName, StrengthValue: "500", StrengthUnit: "mg"}}})
-	}
-	for i := range 60000 {
-		f.Products = append(f.Products, drugmaster.ProductIn{Code: fmt.Sprintf("TEST-P-%d", i), Formulation: fmt.Sprintf("TEST-F-%d", i%6000),
-			ValidFrom: "2020-01-01", BrandName: fmt.Sprintf("%x", md5.Sum([]byte(fmt.Sprint("brand", i)))), Manufacturer: "TEST Pharma",
-			PackSize: 10, UnitOfIssue: "tablet", HSNCode: "30049099", Status: "active"})
-	}
+	f := largeSyntheticCatalogue("latency", 60000)
 	file := raw(t, f)
 	start := time.Now()
 	release, err := drugmaster.Stage(t.Context(), s.stager, file, "Asha Stager")
@@ -68,4 +55,22 @@ func TestSearchStaysUnder120msAcross60000Products(t *testing.T) {
 	p95 := took[len(took)*95/100]
 	t.Logf("search p95 over 200 queries, 60,000 products: %s (max %s)", p95, took[len(took)-1])
 	require.Less(t, p95, 120*time.Millisecond)
+}
+
+func largeSyntheticCatalogue(version string, products int) drugmaster.ReleaseFile {
+	f := drugmaster.ReleaseFile{Country: "IN", Source: drugmaster.ReleaseSource{Name: "synthetic-test-fixture", LicenceRef: "TEST-LICENCE", Version: version}}
+	for i := range 2000 {
+		f.Molecules = append(f.Molecules, drugmaster.MoleculeIn{INNName: fmt.Sprintf("Molecule %x", md5.Sum([]byte(fmt.Sprint(i))))})
+	}
+	for i := range 6000 {
+		f.Formulations = append(f.Formulations, drugmaster.FormulationIn{Code: fmt.Sprintf("TEST-F-%d", i), ValidFrom: "2020-01-01",
+			Label: fmt.Sprintf("Formulation %d", i), DoseForm: "tablet", Route: "oral", RegulatoryClass: "H", NDPS: ptr(false), TeleconsultPrescribable: ptr(true),
+			Ingredients: []drugmaster.IngredientIn{{Molecule: f.Molecules[i%2000].INNName, StrengthValue: "500", StrengthUnit: "mg"}}})
+	}
+	for i := range products {
+		f.Products = append(f.Products, drugmaster.ProductIn{Code: fmt.Sprintf("TEST-P-%d", i), Formulation: fmt.Sprintf("TEST-F-%d", i%6000),
+			ValidFrom: "2020-01-01", BrandName: fmt.Sprintf("%x", md5.Sum([]byte(fmt.Sprint("brand", i)))), Manufacturer: "TEST Pharma",
+			PackSize: 10, UnitOfIssue: "tablet", HSNCode: "30049099", Status: "active"})
+	}
+	return f
 }

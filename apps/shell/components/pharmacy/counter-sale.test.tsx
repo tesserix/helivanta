@@ -5,6 +5,42 @@ import { chooseOption } from "../../test/select";
 import type { PharmacySaleCharge, PharmacyServiceCharge } from "@helivanta/api";
 import { CounterSale } from "./counter-sale";
 
+const nav = vi.hoisted(() => ({ indent: null as string | null, indentFails: false }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => (nav.indent ? new URLSearchParams({ indent: nav.indent }) : null),
+}));
+const indentId = "0199e000-0000-7000-8000-0000000000d1";
+const openIndent = (status = "open") => ({
+  id: indentId,
+  outlet_id: "0199e000-0000-7000-8000-000000000002",
+  hospital_id: "22222222-2222-4222-8222-222222222222",
+  department_id: "0199e000-0000-7000-8000-0000000000d2",
+  kind: "patient",
+  ward_code: "W-A",
+  room_code: "R-1",
+  bed_code: "A-1",
+  hospital_name: "TEST General",
+  department_name: "TEST Ward",
+  line_count: 1,
+  status,
+  version: 1,
+  close_reason: null,
+  raised_at: "2026-11-26T04:00:00Z",
+  closed_at: null,
+  occupancy_id: "0199e000-0000-7000-8000-0000000000c1",
+  lines: [
+    {
+      line_number: 1,
+      product_id: "0199e000-0000-7000-8000-000000000003",
+      brand_name: "TEST Brand",
+      generic_name: "TEST generic",
+      requested_units: 10,
+      issued_units: 2,
+      returned_units: 0,
+    },
+  ],
+});
+
 const scope = {
   tenantId: "11111111-1111-1111-1111-111111111111",
   pharmacyId: "0199e000-0000-7000-8000-000000000010",
@@ -56,6 +92,8 @@ const totals = {
 };
 
 afterEach(() => {
+  nav.indent = null;
+  nav.indentFails = false;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -63,7 +101,7 @@ afterEach(() => {
 function fixture(
   options: {
     profile?: typeof profile | null;
-    quote?: () => Response;
+    quote?: () => Response | Promise<Response>;
     sale?: (init: RequestInit) => Response;
     saveProfile?: (init: RequestInit) => Response;
     rxClass?: string;
@@ -156,6 +194,17 @@ function fixture(
     if (url.endsWith("/invoice-profile"))
       return new Response(
         JSON.stringify({ profile: options.profile === undefined ? profile : options.profile }),
+      );
+    if (url.includes("/catalogue/barcodes/"))
+      return new Response(
+        JSON.stringify({
+          id: productId,
+          sku: "TEST-PCM-500",
+          pack_size: 10,
+          brand_name: "TEST Paracetamol",
+          status: "active",
+          currency: "INR",
+        }),
       );
     if (url.includes("/catalogue/products"))
       return new Response(
@@ -261,6 +310,10 @@ function fixture(
           { status: 201 },
         )
       );
+    if (url.endsWith(`/ward-indents/${indentId}`))
+      return nav.indentFails
+        ? new Response(JSON.stringify({ message: "down" }), { status: 500 })
+        : new Response(JSON.stringify(openIndent()));
     return new Response(JSON.stringify({ message: `unexpected ${url}` }), { status: 500 });
   });
   vi.stubGlobal("fetch", fetcher);
@@ -353,6 +406,9 @@ describe("CounterSale", () => {
     await user.keyboard("{Escape}");
 
     await basketOfEight(user);
+    expect(
+      screen.queryByRole("link", { name: "Manage prescription images (opens in a new tab)" }),
+    ).not.toBeInTheDocument();
     expect(
       within(screen.getByRole("list", { name: "Basket" })).getByText(
         "TEST-PCM-500 · TEST Paracetamol × 8",
@@ -511,6 +567,42 @@ describe("CounterSale", () => {
     });
   });
 
+  it("refuses a 5-character invoice prefix inline without saving", async () => {
+    const saves: string[] = [];
+    fixture({
+      profile: null,
+      saveProfile: (init) => {
+        saves.push(String(init.body));
+        return new Response(JSON.stringify(profile), { status: 201 });
+      },
+    });
+    const { user } = renderWithProviders(<CounterSale scope={scope} canSell canManageProfile />);
+    await user.type(await screen.findByLabelText("Legal name"), "TEST Main Pharmacy LLP");
+    await user.type(screen.getByLabelText("Address"), "TEST 1 Market Road");
+    await user.type(screen.getByLabelText("Invoice prefix"), "ABCDE");
+    await user.click(screen.getByRole("button", { name: "Record invoice details" }));
+    expect(await screen.findByText("1 to 4 capital letters or digits")).toBeVisible();
+    expect(saves).toHaveLength(0);
+  });
+
+  it("refuses an overlong payment reference and buyer name inline without posting", async () => {
+    const fetcher = fixture();
+    const { user } = renderWithProviders(
+      <CounterSale scope={scope} canSell canManageProfile={false} />,
+    );
+    await basketOfEight(user);
+    await user.click(screen.getByRole("button", { name: "Price basket" }));
+    await user.click(await screen.findByLabelText("Buyer name (optional)"));
+    await user.paste("n".repeat(201));
+    await chooseOption(user, await screen.findByLabelText("Paid by"), "UPI (reference only)");
+    await user.click(screen.getByLabelText("Payment reference"));
+    await user.paste("r".repeat(65));
+    await user.click(screen.getByRole("button", { name: "Post sale" }));
+    expect(await screen.findByText("At most 200 characters")).toBeVisible();
+    expect(screen.getByText("At most 64 characters")).toBeVisible();
+    expect(fetcher.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+  });
+
   it("tells a seller without invoice details whom to ask, and a non-seller that they cannot sell", async () => {
     fixture({ profile: null });
     const first = renderWithProviders(
@@ -651,6 +743,59 @@ describe("CounterSale", () => {
       ([url, init]) => /\/sales\/[0-9a-f-]{36}$/.test(url) && init?.method === "PUT",
     );
     expect(JSON.parse(String(put?.[1]?.body)).lines).toEqual([cited]);
+  });
+
+  it("retains a prescription basket and offers scoped evidence recovery before retrying its quote", async () => {
+    const rxLine = { ...line, regulatory_class: "H", prescription_id: rxId, prescription_line: 1 };
+    let released = false;
+    const fetcher = fixture({
+      rxClass: "H",
+      quote: () =>
+        released
+          ? new Response(JSON.stringify({ ...totals, lines: [rxLine] }))
+          : new Response(
+              JSON.stringify({
+                error: "not_sellable",
+                message: "Schedule H needs a released prescription image",
+              }),
+              { status: 409 },
+            ),
+    });
+    const { user } = renderWithProviders(
+      <CounterSale scope={scope} canSell canManageProfile={false} />,
+    );
+    await chooseOption(user, await screen.findByLabelText("Product"), /TEST-PCM-500/);
+    await chooseOption(
+      user,
+      await screen.findByLabelText("Prescription (Schedule H)"),
+      /TEST Ravi Kumar/,
+    );
+    await user.click(screen.getByRole("button", { name: "Add to basket" }));
+    await user.click(screen.getByRole("button", { name: "Price basket" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("released prescription image");
+    const recovery = screen.getByRole("link", {
+      name: "Manage prescription images (opens in a new tab)",
+    });
+    expect(recovery).toHaveAttribute(
+      "href",
+      `/pharmacy/prescriptions?pharmacy=${scope.pharmacyId}&outlet=${scope.outletId}`,
+    );
+    expect(recovery).toHaveAttribute("target", "_blank");
+    expect(recovery).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByRole("list", { name: "Basket" })).toHaveTextContent("on prescription");
+    expect(screen.queryByRole("button", { name: "Post sale" })).not.toBeInTheDocument();
+    released = true;
+    await user.click(screen.getByRole("button", { name: "Price basket" }));
+    expect(await screen.findByRole("button", { name: "Post sale" })).toBeEnabled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    const quotes = fetcher.mock.calls.filter(([url]) => String(url).endsWith("/sales/quote"));
+    expect(quotes).toHaveLength(2);
+    expect(quotes[1][1]?.body).toBe(quotes[0][1]?.body);
+    expect(
+      fetcher.mock.calls.some(
+        ([url, init]) => /\/sales\/[0-9a-f-]{36}$/.test(url) && init?.method === "PUT",
+      ),
+    ).toBe(false);
   });
 
   it("tells which register serial goes on which prescription (#1062)", async () => {
@@ -872,6 +1017,44 @@ describe("CounterSale", () => {
     ]);
     expect(body.patient).toBeUndefined();
     expect(body.buyer).toBeUndefined();
+  });
+
+  it("issues a ward indent: billed to its admission with the indent id, no customer choice", async () => {
+    nav.indent = indentId;
+    const fetcher = fixture();
+    const { user } = renderWithProviders(
+      <CounterSale scope={scope} canSell canManageProfile={false} />,
+    );
+    expect(await screen.findByText("TEST Brand: 2 of 10 issued")).toBeVisible();
+    await basketOfEight(user);
+    await user.click(screen.getByRole("button", { name: "Price basket" }));
+    expect(await screen.findByText(/Issuing a ward indent for room R-1, bed A-1/)).toBeVisible();
+    expect(screen.queryByRole("combobox", { name: "Customer" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Post sale" }));
+    await screen.findByRole("heading", { name: "Tax invoice TS/2627/1" });
+    const put = fetcher.mock.calls.find(
+      ([url, init]) => /\/sales\/[0-9a-f-]{36}$/.test(url) && init?.method === "PUT",
+    );
+    const body = JSON.parse(String(put?.[1]?.body));
+    expect(body.ward_indent_id).toBe(indentId);
+    expect(body.admission).toEqual({ occupancy_id: "0199e000-0000-7000-8000-0000000000c1" });
+    expect(body.tenders).toEqual([
+      { kind: "admission_account", amount_minor: body.tenders[0].amount_minor },
+    ]);
+  });
+
+  it("never sells as a walk-in when the ward indent cannot be loaded", async () => {
+    nav.indent = indentId;
+    nav.indentFails = true;
+    const fetcher = fixture();
+    const { user } = renderWithProviders(
+      <CounterSale scope={scope} canSell canManageProfile={false} />,
+    );
+    expect(await screen.findByText("Could not load the ward indent to issue.")).toBeVisible();
+    await basketOfEight(user);
+    await user.click(screen.getByRole("button", { name: "Price basket" }));
+    expect(screen.queryByRole("button", { name: "Post sale" })).toBeNull();
+    expect(fetcher.mock.calls.filter(([, init]) => init?.method === "PUT").length).toBe(0);
   });
 
   it("bills service charges of one channel as their own lines (#1388)", async () => {
@@ -1200,6 +1383,39 @@ describe("CounterSale", () => {
     expect(body.discount_reason).toBe("TEST senior citizen");
   });
 
+  it("refuses an overlong discount reason inline without posting", async () => {
+    const discounted = {
+      ...line,
+      list_amount_minor: 10000,
+      discount_bps: 1000,
+      discount_minor: 1000,
+      amount_minor: 9000,
+    };
+    const fetcher = fixture({
+      ceilingBps: 1000,
+      quote: () =>
+        new Response(JSON.stringify({ ...totals, total_minor: 9000, lines: [discounted] })),
+    });
+    const { user } = renderWithProviders(
+      <CounterSale scope={scope} canSell canManageProfile={false} canDiscount />,
+    );
+    await chooseOption(user, await screen.findByLabelText("Product"), /TEST-PCM-500/);
+    await screen.findByText("105 units sellable, nearest expiry 2027-03-31");
+    const units = screen.getByLabelText("Units");
+    await user.clear(units);
+    await user.type(units, "8");
+    await user.type(await screen.findByLabelText("Discount % (up to 10%)"), "10");
+    await user.click(screen.getByRole("button", { name: "Add to basket" }));
+    await user.click(await screen.findByRole("button", { name: "Price basket" }));
+    await chooseOption(user, await screen.findByLabelText("Paid by"), "UPI (reference only)");
+    await user.type(screen.getByLabelText("Payment reference"), "TEST-UPI");
+    await user.click(screen.getByLabelText("Reason for the discount"));
+    await user.paste("d".repeat(201));
+    await user.click(screen.getByRole("button", { name: "Post sale" }));
+    expect(await screen.findByText("At most 200 characters")).toBeVisible();
+    expect(fetcher.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+  });
+
   it("offers no discount without the permission", async () => {
     fixture({ ceilingBps: 1000 });
     const { user } = renderWithProviders(
@@ -1229,6 +1445,12 @@ describe("CounterSale", () => {
     await user.type(screen.getByLabelText("Ceiling %"), "7.5");
     await user.click(screen.getByRole("button", { name: "Record discount ceiling" }));
     expect(await screen.findByText("Give the reason, at least 5 characters")).toBeVisible();
+    await user.click(screen.getByLabelText("Reason"));
+    await user.paste("c".repeat(201));
+    await user.click(screen.getByRole("button", { name: "Record discount ceiling" }));
+    expect(await screen.findByText("At most 200 characters")).toBeVisible();
+    expect(fetcher.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+    await user.clear(screen.getByLabelText("Reason"));
     await user.type(screen.getByLabelText("Reason"), "TEST loyalty scheme");
     await user.click(screen.getByRole("button", { name: "Record discount ceiling" }));
     expect(await screen.findByText("Discount ceiling recorded")).toBeVisible();
@@ -1266,4 +1488,157 @@ describe("CounterSale", () => {
     );
     expect(JSON.parse(String(put?.[1]?.body)).tenders[0].kind).toBe("upi_verified");
   });
+});
+
+it("adds keyboard scans to the basket, increments repeats and invalidates the quote", async () => {
+  const fetcher = fixture();
+  const { user } = renderWithProviders(
+    <CounterSale scope={scope} canSell canManageProfile={false} />,
+  );
+  const input = await screen.findByLabelText("Barcode");
+  await user.type(input, "4006381333931{Enter}");
+  expect(await screen.findByRole("list", { name: "Basket" })).toHaveTextContent(
+    "TEST Paracetamol × 10",
+  );
+  await user.click(screen.getByRole("button", { name: "Price basket" }));
+  expect(await screen.findByText("INR 100.00", { selector: "dd" })).toBeVisible();
+  await user.type(input, "4006381333931{Enter}");
+  await waitFor(() =>
+    expect(screen.getByRole("list", { name: "Basket" })).toHaveTextContent("TEST Paracetamol × 20"),
+  );
+  expect(screen.queryByRole("button", { name: "Post sale" })).toBeNull();
+  expect(fetcher.mock.calls.filter(([, init]) => init?.method === "PUT")).toHaveLength(0);
+});
+
+it("requires the existing prescription choice for a scanned Schedule H product", async () => {
+  fixture({ rxClass: "H" });
+  const { user } = renderWithProviders(
+    <CounterSale scope={scope} canSell canManageProfile={false} />,
+  );
+  await user.type(await screen.findByLabelText("Barcode"), "4006381333931{Enter}");
+  expect(await screen.findByLabelText("Prescription (Schedule H)")).toBeVisible();
+  expect(screen.getByLabelText("Units")).toHaveValue(10);
+  expect(screen.queryByRole("list", { name: "Basket" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Add to basket" }));
+  expect(
+    await screen.findByText("Schedule H: choose the prescription this is dispensed against"),
+  ).toBeVisible();
+});
+
+it("does not restore an older quote when another pack is scanned during pricing", async () => {
+  let finish!: (response: Response) => void;
+  fixture({
+    quote: () =>
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      }),
+  });
+  const { user } = renderWithProviders(
+    <CounterSale scope={scope} canSell canManageProfile={false} />,
+  );
+  const input = await screen.findByLabelText("Barcode");
+  await user.type(input, "4006381333931{Enter}");
+  await screen.findByRole("list", { name: "Basket" });
+  await user.click(screen.getByRole("button", { name: "Price basket" }));
+  await user.type(input, "4006381333931{Enter}");
+  await waitFor(() =>
+    expect(screen.getByRole("list", { name: "Basket" })).toHaveTextContent("× 20"),
+  );
+  await act(async () => finish(new Response(JSON.stringify({ ...totals, lines: [line] }))));
+  expect(screen.queryByRole("button", { name: "Post sale" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Price basket" })).toBeEnabled();
+});
+
+it("adds repeat packs against the prescription already chosen for that basket line", async () => {
+  const fetcher = fixture({ rxClass: "H" });
+  const { user } = renderWithProviders(
+    <CounterSale scope={scope} canSell canManageProfile={false} />,
+  );
+  const input = await screen.findByLabelText("Barcode");
+  await user.type(input, "4006381333931{Enter}");
+  const prescription = await screen.findByLabelText("Prescription (Schedule H)");
+  await chooseOption(user, prescription, /TEST Ravi Kumar/);
+  await user.click(screen.getByRole("button", { name: "Add to basket" }));
+  expect(await screen.findByRole("list", { name: "Basket" })).toHaveTextContent(
+    "× 10 · on prescription",
+  );
+  await user.type(input, "4006381333931{Enter}");
+  await waitFor(() =>
+    expect(screen.getByRole("list", { name: "Basket" })).toHaveTextContent(
+      "× 20 · on prescription",
+    ),
+  );
+  await user.click(screen.getByRole("button", { name: "Price basket" }));
+  const quote = fetcher.mock.calls.filter(([url]) => url.endsWith("/sales/quote")).at(-1);
+  expect(JSON.parse(String(quote?.[1]?.body)).lines).toEqual([
+    {
+      product_id: productId,
+      quantity_units: 20,
+      prescription: { prescription_id: rxId, line_number: 1 },
+    },
+  ]);
+});
+
+it("adds an exact barcode match outside the currently loaded catalogue page", async () => {
+  const otherProduct = "0199e000-0000-7000-8000-000000000099";
+  const fetcher = fixture({
+    quote: () =>
+      new Response(
+        JSON.stringify({
+          ...totals,
+          lines: [{ ...line, product_id: otherProduct, quantity_units: 10 }],
+        }),
+      ),
+  });
+  const read = fetcher.getMockImplementation()!;
+  fetcher.mockImplementation(async (url, init) => {
+    if (url.includes("/catalogue/barcodes/"))
+      return new Response(
+        JSON.stringify({
+          id: otherProduct,
+          sku: "TEST-SPECIAL",
+          brand_name: "Test special pack",
+          pack_size: 10,
+          status: "active",
+          currency: "INR",
+        }),
+      );
+    if (url.includes("/sales/availability"))
+      return new Response(
+        JSON.stringify({ product_id: otherProduct, sellable_units: 100, regulatory_class: "none" }),
+      );
+    return read(url, init);
+  });
+  const { user } = renderWithProviders(
+    <CounterSale scope={scope} canSell canManageProfile={false} />,
+  );
+  await user.type(await screen.findByLabelText("Barcode"), "4006381333931{Enter}");
+  expect(await screen.findByRole("list", { name: "Basket" })).toHaveTextContent(
+    "Test special pack × 10",
+  );
+  await user.click(screen.getByRole("button", { name: "Price basket" }));
+  const quoted = fetcher.mock.calls.filter(([url]) => url.endsWith("/sales/quote")).at(-1);
+  expect(JSON.parse(String(quoted?.[1]?.body)).lines).toEqual([
+    { product_id: otherProduct, quantity_units: 10 },
+  ]);
+});
+
+it("preserves the barcode and adds nothing when current sale availability cannot be checked", async () => {
+  const fetcher = fixture();
+  const read = fetcher.getMockImplementation()!;
+  fetcher.mockImplementation(async (url, init) =>
+    url.includes("/sales/availability")
+      ? new Response(
+          JSON.stringify({ error: "unavailable", message: "Availability unavailable; retry" }),
+          { status: 503 },
+        )
+      : read(url, init),
+  );
+  const { user } = renderWithProviders(
+    <CounterSale scope={scope} canSell canManageProfile={false} />,
+  );
+  await user.type(await screen.findByLabelText("Barcode"), "4006381333931{Enter}");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Availability unavailable");
+  expect(screen.getByLabelText("Barcode")).toHaveValue("4006381333931");
+  expect(screen.queryByRole("list", { name: "Basket" })).toBeNull();
 });

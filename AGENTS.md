@@ -42,6 +42,12 @@ Before proposing a design, changing application code or reviewing healthcare beh
    [organization knowledge index](docs/domain/organization/README.md) and use the
    [organization access skill](.agents/skills/hms-organization-access/SKILL.md).
 
+For pharmacy or pharma-supply work, always read the
+[pharmacy domain atlas](docs/domain/pharmacy/README.md) and inspect its linked
+diagram before scoping the affected subdomain. Use its ownership boundaries and
+follow the linked contracts and India requirements; the atlas is a proposed domain
+map, not evidence of implementation or an approved operating policy.
+
 For release flags or pilot activation, also read the
 [release capability contract](docs/api/release-capabilities.md) and
 [operator runbook](docs/runbooks/feature-flags.md). A scoped acceptance pilot is
@@ -116,8 +122,35 @@ or container runtimes for validation. Commit and push changes, then use focused
 GitHub Actions builds and tests for the affected targets before broadening checks.
 Inspect the actual workflow logs and cache restoration evidence; do not infer a
 cache defect from a timeout or assertion failure. Preserve dependencies, shared
-caches and unrelated work. Required protected checks still apply before merge;
-focused validation does not authorize bypassing them.
+caches and unrelated work. Required protected checks apply except for the
+explicit prototype delivery exception below.
+
+### Owner-authorized prototype delivery
+
+The product owner authorizes `Sam123ben` (`samyak.rout@gmail.com`) and
+`mahesh-sangawar` (`mahesh.sangawar@gmail.com`) to push normally or merge to
+`main` without waiting for pull-request or status-check gates. GitHub enforces
+this through the two-member `helivanta-main-fast-track` team with an `always`
+bypass on the `main` ruleset. Other actors retain the existing gates. Use the
+actual authenticated actor; never impersonate an account or widen team membership.
+The separate `main-history-integrity` ruleset still blocks branch deletion and
+non-fast-forward pushes for everyone.
+
+For each module, implement its canonical feature gate across the API, pages,
+nested panels, navigation and dashboard before exposure. Develop the slice,
+commit/push or merge it, then release promptly through the existing signed-image
+and migration pipeline. CI still runs and its failures must be recorded and
+fixed; bypass permission is not passing-test evidence. Keep unfinished behavior
+behind its gate and follow the owner's default-production-availability requirement
+for completed features through the owning audited flag workflow.
+
+Merge and production deployment are separate states. This exception changes only
+`main`; it does not change `release/prod`, production environment approval,
+artifact verification or migration recovery. Validate the actual deployed revision
+through the production UI and Global API with labelled synthetic records, record
+screenshots/results privately or in reviewed safe evidence, and fix failures.
+Preserve tenant/outlet isolation, staff/professional authority and audit history.
+Do not describe a module, story or epic as complete from a merge or rollout alone.
 
 ## Feature flags and MVP acceptance
 

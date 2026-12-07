@@ -128,8 +128,15 @@ func sharedPostgres(t *testing.T) (host, port string) {
 				wait.ForLog("database system is ready to accept connections").
 					WithOccurrence(2).WithStartupTimeout(startupTimeout(t))),
 		}
+		var postgresArgs []string
 		if budget != "" {
-			options = append(options, testcontainers.WithCmdArgs("-c", "shared_buffers="+budget))
+			postgresArgs = append(postgresArgs, "-c", "shared_buffers="+budget)
+		}
+		if os.Getenv("HELIVANTA_STOCKTAKE_CAPACITY") == "1" {
+			postgresArgs = append(postgresArgs, "-c", "track_functions=all")
+		}
+		if len(postgresArgs) > 0 {
+			options = append(options, testcontainers.WithCmdArgs(postgresArgs...))
 		}
 		pgCont, pgErr = tcpostgres.Run(ctx, "postgres:16-alpine", options...)
 

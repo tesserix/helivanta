@@ -1,0 +1,108 @@
+# Synthetic external integrations and short-session app instances, local only.
+x-integrations: &integrations
+  HELIVANTA_E2E: "1"
+  MEDICORE_ALLERGY_RECORDING_ENABLED: "true"
+  OPENBAO_TOKEN_PATH: /provider-token
+services:
+  app-network:
+    ports: ["127.0.0.1:8099:8099", "127.0.0.1:8098:8098"]
+  api:
+    env_file:
+      - ${LOCAL_PAYMENT_ENV_FILE:-.e2e-web/payments.env}
+      - ${LOCAL_EVIDENCE_ENV_FILE:-.e2e-web/evidence.env}
+    environment: *integrations
+    volumes:
+      - ${LOCAL_OPENBAO_TOKEN_FILE:?Start the local payment fixture first}:/provider-token:ro
+  identity-owner:
+    environment:
+      HELIVANTA_E2E: "1"
+
+  api-idle:
+    extends:
+      file: compose.local.yml
+      service: api
+    network_mode: service:app-network
+    env_file:
+      - ${LOCAL_PAYMENT_ENV_FILE:-.e2e-web/payments.env}
+      - ${LOCAL_EVIDENCE_ENV_FILE:-.e2e-web/evidence.env}
+      - ${LOCAL_IDLE_ENV_FILE:-.local-qa/idle.env}
+    environment:
+      <<: *integrations
+      PORT: "8099"
+      IDLE_TIMEOUT: 20s
+      HELIVANTA_WEB_ORIGIN: http://helivanta.localhost:14399
+    volumes:
+      - ${LOCAL_OPENBAO_TOKEN_FILE:?Start the local payment fixture first}:/provider-token:ro
+    depends_on:
+      identity-owner:
+        condition: service_healthy
+
+  api-renewal:
+    extends:
+      file: compose.local.yml
+      service: api
+    network_mode: service:app-network
+    env_file:
+      - ${LOCAL_PAYMENT_ENV_FILE:-.e2e-web/payments.env}
+      - ${LOCAL_EVIDENCE_ENV_FILE:-.e2e-web/evidence.env}
+      - ${LOCAL_RENEWAL_ENV_FILE:-.local-qa/renewal.env}
+    environment:
+      <<: *integrations
+      PORT: "8098"
+      SESSION_TTL: 3m
+      HELIVANTA_WEB_ORIGIN: http://helivanta.localhost:14398
+    volumes:
+      - ${LOCAL_OPENBAO_TOKEN_FILE:?Start the local payment fixture first}:/provider-token:ro
+    depends_on:
+      identity-owner:
+        condition: service_healthy
+
+  global-idle:
+    extends:
+      file: compose.local.yml
+      service: global-api
+    environment:
+      GLOBAL_API_UPSTREAM_URL: http://127.0.0.1:8099
+      GLOBAL_API_PORT: "8199"
+    depends_on:
+      api-idle:
+        condition: service_started
+  global-renewal:
+    extends:
+      file: compose.local.yml
+      service: global-api
+    environment:
+      GLOBAL_API_UPSTREAM_URL: http://127.0.0.1:8098
+      GLOBAL_API_PORT: "8198"
+    depends_on:
+      api-renewal:
+        condition: service_started
+
+  shell-idle:
+    extends:
+      file: compose.local.yml
+      service: shell
+    environment:
+      API_URL: http://global-idle:8199
+    depends_on:
+      global-idle:
+        condition: service_started
+  shell-renewal:
+    extends:
+      file: compose.local.yml
+      service: shell
+    environment:
+      API_URL: http://global-renewal:8198
+    depends_on:
+      global-renewal:
+        condition: service_started
+
+  e2e-ingress:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    ports: !override ["127.0.0.1:14399:14399", "127.0.0.1:14398:14398"]
+    volumes: ["./dev/local/e2e.Caddyfile:/etc/caddy/Caddyfile:ro"]
+    depends_on:
+      shell-idle:
+        condition: service_healthy
+      shell-renewal:
+        condition: service_healthy

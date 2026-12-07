@@ -61,6 +61,7 @@ import {
   readMachinePAT,
   verifyPasswordLogin,
 } from "./lib/zitadel.mjs";
+import { verifyRecoveryFixturePassword } from "./lib/local-recovery-password.mjs";
 import { generateTOTP } from "./lib/totp.mjs";
 import {
   ensureLocalIdentityMachine,
@@ -71,6 +72,13 @@ import {
   ensureTenantIdentityFixtures,
   verifyLocalIdentityUser,
 } from "./lib/tenant-identity-fixture.mjs";
+
+import {
+  bootstrapFailureFacts,
+  bootstrapFailurePrefix,
+} from "./lib/zitadel-bootstrap-diagnostic.mjs";
+
+let operation = "seed_initialization";
 
 const ISSUER = process.env.ZITADEL_ISSUER_URL ?? "http://auth.tesserix.localhost:20080";
 const TENANT_ID = "11111111-1111-1111-1111-111111111111";
@@ -155,7 +163,7 @@ function specSlugs() {
 
 // Each user and the tenant memberships iam_members should hold for them.
 // Unlike the old GIP-based version, no membership is "home" anymore —
-// there is no tenant_id claim to seed; POST /v1/auth/login picks the
+// there is no tenant_id claim to seed; an unscoped sign-in takes the
 // first tenant ListRoles returns and the picker/switchTenant handle the
 // rest (spec D1/D3).
 const USERS = [
@@ -171,6 +179,12 @@ const USERS = [
     ? [
         {
           email: "e2e-staff-mfa-recovery-native-reviewer@helivanta.dev",
+          homeTenant: nativeStaffTenants.hospital,
+          memberships: [{ tenantId: nativeStaffTenants.hospital, role: "tenant_admin" }],
+        },
+        // Independent account-link reviewer for the lockout spec's unlock (#855).
+        {
+          email: "e2e-account-lockout-native-reviewer@helivanta.dev",
           homeTenant: nativeStaffTenants.hospital,
           memberships: [{ tenantId: nativeStaffTenants.hospital, role: "tenant_admin" }],
         },
@@ -435,22 +449,26 @@ async function clearSecondFactors(pat, userId, orgId, email) {
 }
 
 async function main() {
+  operation = "seed_read_tokens";
   const pat = readMachinePAT();
   const loginClientPAT = readLoginClientPAT();
   const mfaFixture = process.env.HELIVANTA_STAFF_MFA_RECOVERY_FIXTURE;
   if (mfaFixture && mfaFixture !== "true")
     throw new Error("Staff MFA fixture requires explicit true opt-in");
+  operation = "seed_tenant_identity";
   const identityManifest = await ensureTenantIdentityFixtures({
     issuer: ISSUER,
     pat,
     staffMFARecovery: mfaFixture === "true",
   });
   if (mfaFixture === "true") {
+    operation = "seed_secret_retention";
     retainPrivateFixtureSecret(
       new URL("../dev/zitadel/secrets/native-staff-setup.pat", import.meta.url),
       pat,
     );
     const file = new URL("../dev/zitadel/secrets/identity-product.secret", import.meta.url);
+    operation = "seed_identity_machine";
     const machine = await ensureLocalIdentityMachine({
       issuer: ISSUER,
       pat,
@@ -462,11 +480,13 @@ async function main() {
     identityManifest.machineClientId = machine.clientId;
   }
 
+  operation = "seed_manifest";
   writeFileSync(
     new URL("../dev/zitadel/secrets/identity-fixture.json", import.meta.url),
     JSON.stringify(identityManifest),
     { mode: 0o600 },
   );
+  operation = "seed_database_connection";
   const { Client } = await import("pg");
   const pg = new Client({
     connectionString:
@@ -477,7 +497,9 @@ async function main() {
 
   try {
     for (const { email, memberships, homeTenant = TENANT_ID } of USERS) {
+      operation = "seed_user";
       const userId = await ensureUser(pat, email, homeTenant);
+      operation = "seed_verify_identity";
       await verifyLocalIdentityUser({
         issuer: ISSUER,
         pat,
@@ -493,6 +515,7 @@ async function main() {
       // reconciler turns it into tuples on next boot; the iam-fga-sync
       // consumer does it immediately for later grants.
       for (const { tenantId, role } of memberships) {
+        operation = "seed_membership";
         await pg.query(
           `INSERT INTO iam_members (tenant_id, subject, role_key)
            VALUES ($1, $2, $3)
@@ -506,7 +529,18 @@ async function main() {
       // actually authenticate, not that the creation call returned 200.
       // Throws (and this script exits non-zero) on any failure — an
       // account that cannot log in is not seeded, whatever the API said.
-      await verifyPasswordLogin(ISSUER, loginClientPAT, email, PASSWORD);
+      operation = "seed_verify_password";
+      await verifyRecoveryFixturePassword({
+        enabled: process.env.HELIVANTA_PASSWORD_RECOVERY_FIXTURE === "true",
+        environment: process.env.HELIVANTA_ENV,
+        issuer: ISSUER,
+        email,
+        subject: userId,
+        tenantId: homeTenant,
+        pat,
+        password: PASSWORD,
+        verify: () => verifyPasswordLogin(ISSUER, loginClientPAT, email, PASSWORD),
+      });
       console.log(`Verified ${email} completes a real password check`);
 
       // #867 Task 6: only MFA_EMAIL gets a second factor — every other
@@ -515,6 +549,7 @@ async function main() {
       // loginClientPAT, for the reason ensureTOTPEnrolled's own doc
       // comment gives.
       if (email === MFA_EMAIL) {
+        operation = "seed_totp";
         await ensureTOTPEnrolled(pat, userId, email);
       }
       if (email === SECURITY_KEY_EMAIL) {
@@ -523,8 +558,39 @@ async function main() {
         // factor to sign in. The key user is homed there because no other
         // seeded account is (they only hold memberships), so nothing else
         // is affected today.
+        operation = "seed_force_mfa";
         await ensureForcedMFA(pat, `helivanta-${homeTenant}`);
+        operation = "seed_reset_second_factors";
         await clearSecondFactors(pat, userId, `helivanta-${homeTenant}`, email);
+      }
+    }
+    // The two shared dev tenants are explicitly hospital fixtures, not public signups.
+    // Retain their initial registration without adding any hospital or product access.
+    operation = "seed_workspace";
+    for (const tenant of [TENANT_ID, SECOND_TENANT_ID]) {
+      const resource = "0199e000-0000-7000-8000-00000000c067";
+      await pg.query("BEGIN");
+      try {
+        await pg.query(
+          "SELECT set_config('app.tenant_id',$1,true),set_config('app.workforce_subject','synthetic-workspace-fixture',true)",
+          [tenant],
+        );
+        await pg.query(
+          `INSERT INTO workforce_hospitals(tenant_id,id,name,establishment_kind)
+           VALUES($1,$2,'TEST Initial Hospital Workspace','hospital') ON CONFLICT (tenant_id,id) DO NOTHING`,
+          [tenant, resource],
+        );
+        await pg.query(
+          `INSERT INTO audit_events(tenant_id,actor_subject,action,resource_type,resource_id)
+           SELECT $1,'system:serviceaccount:onboarding:onboarding-api','workspace_initialized','workforce_workspace_onboarding',$2
+           WHERE NOT EXISTS(SELECT 1 FROM audit_events WHERE tenant_id=$1 AND resource_id=$2
+             AND resource_type='workforce_workspace_onboarding' AND action='workspace_initialized')`,
+          [tenant, resource],
+        );
+        await pg.query("COMMIT");
+      } catch (error) {
+        await pg.query("ROLLBACK");
+        throw error;
       }
     }
   } finally {
@@ -544,6 +610,7 @@ async function main() {
 }
 
 main().catch((e) => {
+  console.error(bootstrapFailurePrefix + JSON.stringify(bootstrapFailureFacts(operation, e)));
   console.error(e);
   process.exit(1);
 });

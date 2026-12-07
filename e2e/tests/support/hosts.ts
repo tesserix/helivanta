@@ -1,5 +1,6 @@
 // Side-effect import — MUST come first; see the note on WEB_HOST below.
 import "./load-env";
+import { localWebPort } from "../../../scripts/lib/local-web-port.mjs";
 
 // The hostnames this harness actually runs against — read from the SAME
 // environment variables the Makefile and docker-compose.dev.yml use, so
@@ -40,8 +41,8 @@ export const ZITADEL_ORIGIN = `http://${ZITADEL_HOST}:${ZITADEL_PORT}`;
 // are Next.js dev servers configured in package scripts and in the
 // Makefile's two fixture blocks); only the host is configurable.
 export const SHELL_PORT = 4301;
-export const IDLE_TIMEOUT_WEB_PORT = 4399; // Makefile's HELIVANTA_IDLE_WEB_PORT
-export const RENEWAL_WEB_PORT = 4398; // Makefile's HELIVANTA_RENEWAL_WEB_PORT
+export const IDLE_TIMEOUT_WEB_PORT = localWebPort(process.env.HELIVANTA_IDLE_WEB_PORT, 4399);
+export const RENEWAL_WEB_PORT = localWebPort(process.env.HELIVANTA_RENEWAL_WEB_PORT, 4398);
 
 export function webOrigin(port: number): string {
   return `http://${WEB_HOST}:${port}`;

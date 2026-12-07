@@ -444,9 +444,11 @@ func NewHarness(t *testing.T, opts HarnessOptions) (*gin.Engine, *tenantdb.DB, *
 		TradingEndpoints:            platform.TradingEndpoints(opts.Modules, db, platform.DepartmentReferences(opts.Modules, db)),
 		Membership:                  membership,
 		StaffActors:                 platform.StaffActors(opts.Modules, db),
+		StaffInvitationTargets:      platform.StaffInvitationTargetReader(opts.Modules, db),
 		AssignmentTargets:           platform.AssignmentTargets(opts.Modules, db),
 		PurchaseOrderActors:         platform.PurchaseOrderActors(opts.Modules, db),
 		StocktakeActors:             platform.StocktakeActors(opts.Modules, db),
+		WardIndentActors:            platform.WardIndentActors(opts.Modules, db),
 		StockProducts:               stockProducts,
 		OrderProducts:               platform.OrderProducts(opts.Modules, db, stockProducts),
 		StaffPostingSources:         platform.StaffPostingSources(opts.Modules, db),
@@ -489,6 +491,7 @@ func NewHarness(t *testing.T, opts HarnessOptions) (*gin.Engine, *tenantdb.DB, *
 	deps.HospitalSourceAuthority = platform.HospitalSourceAuthority(opts.Modules, deps)
 	deps.SupplierStockCancellation = platform.SupplierStockCancellation(opts.Modules, deps)
 	deps.StaffMFARecovery = platform.StaffMFARecovery(opts.Modules, deps)
+	deps.StaffLoginInvitations = platform.StaffLoginInvitations(opts.Modules, deps)
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	// Same middleware chain, same order, as cmd/api/main.go: requestid.Middleware()

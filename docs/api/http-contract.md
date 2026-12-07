@@ -19,7 +19,14 @@ nonzero UUID matching the verified session tenant; otherwise the request returns
 and comma-joined values before domain reads/writes. Omitting the header preserves
 existing behavior. It detects an unintended workspace switch; it never selects
 or authorizes a tenant, replaces membership checks or grants hospital access.
-Workload-only current-claim checks retain their separate contract. Check the
+Workload-only current-claim checks retain their separate contract.
+
+Pharmacy handlers using the shared verified principal, including local product and
+published catalogue lookups, template commands, exact-receipt recovery, discovery,
+retained-description reads and revision history, also enforce an optional `X-Helivanta-Expected-Subject` account precondition. Empty,
+repeated, comma-joined or nonmatching values return `409 session_changed` before
+owner reads/effects. Omitting it preserves existing callers. It asserts the
+verified account and never selects an identity or grants outlet authority. Check the
 owning handler for adoption elsewhere.
 
 ## Success, errors and pagination
@@ -65,7 +72,6 @@ Issue [#4](https://github.com/tesserix/helivanta/issues/4) requests OpenAPI-firs
 Likewise, older issues name GIP/Keycloak and Redis while later ADRs select Zitadel and the target uses Valkey. Follow current source and accepted ADRs; update backlog wording during implementation review. Proposed OpenAPI authority must reconcile the existing JSON→Go/Zod generators rather than create parallel handwritten model definitions.
 
 For an additive v1 change, assess requiredness, enum additions, nullability, validation tightening, permissions, ordering, event semantics and status codes—not just field removal. A stricter permission or a new required input can break consumers. A breaking contract requires a reviewed new version or explicit coordinated migration with consumer evidence and a sunset plan.
-
 
 Collection endpoints may declare a stricter bounded candidate scan. Workforce
 review-scope discovery defaults to twenty candidates and caps `limit` at twenty.

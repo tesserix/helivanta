@@ -95,7 +95,7 @@ func skipUnlessDevStackIsUp(t *testing.T) integrationEnv {
 		issuer:      issuer,
 		clientID:    clientID,
 		token:       token,
-		redirectURI: getenvOrDefault("HELIVANTA_DEV_REDIRECT_URI", "http://helivanta.localhost:4301/api/auth/callback"),
+		redirectURI: getenvOrDefault("HELIVANTA_DEV_REDIRECT_URI", "http://helivanta.localhost:4301/api/v1/auth/oidc/callback"),
 	}
 }
 
@@ -269,15 +269,12 @@ func newAuthRequest(t *testing.T, env integrationEnv) string {
 // exactly that failure — test the wiring, not a replica — and this is a
 // live integration test, the one place a replica costs the most.
 //
-// The `login` argument is POST /v1/auth/login (iam.LoginHandlers), which
-// this file never exercises; it is passed a handler that FAILS the test
-// if reached, rather than a silent no-op, so a future argument-order
-// mistake surfaces as a failure here instead of a mystery elsewhere.
-// This only detects a swap that involves the login slot — an
-// authRequest↔factor swap (the other positions) would still
-// compile and leave this file green, because only the password route
-// is driven here. MountUnauthenticated panics on a nil, by design, so
-// it cannot be omitted.
+// The branding and payments-webhook arguments are not exercised here; each
+// is passed a handler that FAILS the test if reached, rather than a silent
+// no-op, so an argument-order mistake involving those slots surfaces here.
+// A swap among the login-UI slots would still compile and leave this file
+// green, because only the password route is driven. MountUnauthenticated
+// panics on a nil, by design, so none can be omitted.
 // newLoginAttemptDB gives the integration router a REAL login_attempt table
 // (#948): since the password step stashes the Zitadel session for both the
 // factor and the enrolment flows, a nil store would nil-deref the moment a
@@ -318,11 +315,11 @@ func newIntegrationRouter(t *testing.T, env integrationEnv) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	notExercised := func(c *gin.Context) {
-		t.Errorf("POST /v1/auth/login was reached; this file only drives the login-UI routes — "+
+		t.Errorf("an unexercised route was reached; this file only drives the login-UI routes — "+
 			"check bootstrap.MountUnauthenticated's argument order (%s %s)", c.Request.Method, c.Request.URL.Path)
 		c.Status(http.StatusInternalServerError)
 	}
-	bootstrap.MountUnauthenticated(r, notExercised,
+	bootstrap.MountUnauthenticated(r,
 		handlers.AuthRequest, handlers.Password, handlers.Account, handlers.Factor, handlers.Enroll, handlers.PasswordChange, notExercised, notExercised)
 	return r
 }

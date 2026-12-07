@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { renderWithProviders } from "@helivanta/api/testing";
+import { renderWithProviders, releaseSnapshotForTest } from "@helivanta/api/testing";
 import { NavigationGuardProvider, useConfirmLeave, useLeaveGuard } from "@helivanta/ui";
 import { chooseOption } from "../../test/select";
 import { PharmacyWorkspace } from "./pharmacy-workspace";
@@ -93,10 +93,20 @@ function mockPharmacy(
   denied: 0 | 404 | 503 = 0,
   country = "IN",
   extra: string[] = [],
+  available: string[] = ["team_accounts", "pharmacy_setup", "pharmacy_catalogue"],
 ) {
   const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method && init.method !== "GET")
       return new Response(JSON.stringify({ message: "Unexpected test mutation" }), { status: 405 });
+    if (url.endsWith("/workspace/release-capabilities"))
+      return new Response(
+        JSON.stringify(
+          releaseSnapshotForTest(
+            { tenantId: "11111111-1111-1111-1111-111111111111", subject: "TEST-editor" },
+            available,
+          ),
+        ),
+      );
     if (url.endsWith("permissions"))
       return new Response(
         JSON.stringify({
@@ -109,6 +119,14 @@ function mockPharmacy(
             "pharmacy.stock.receive",
             ...extra,
           ],
+        }),
+      );
+    if (url.endsWith("/workforce/workspace-context"))
+      return new Response(
+        JSON.stringify({
+          tenant_id: "11111111-1111-1111-1111-111111111111",
+          subject: "TEST-editor",
+          kind: "pharmacy",
         }),
       );
     if (url.endsWith("/pharmacy/pharmacies"))
@@ -192,6 +210,42 @@ function mockPharmacy(
   return fetcher;
 }
 
+it("opens private catalogue proposals independently of the broad catalogue", async () => {
+  const fetcher = mockPharmacy(
+    "editor",
+    0,
+    "IN",
+    [],
+    ["team_accounts", "pharmacy_setup", "pharmacy_catalogue_proposals"],
+  );
+  renderWorkspace("catalogue-proposals");
+  expect(await screen.findByRole("heading", { name: "Catalogue import history" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Prepare catalogue source" })).toBeVisible();
+  expect(fetcher.mock.calls.some(([url]) => /\/catalogue\/products|\/stock\//.test(url))).toBe(
+    false,
+  );
+});
+
+it("keeps proposal work dark when its release flag is off", async () => {
+  const fetcher = mockPharmacy("editor", 0, "IN", [], ["team_accounts", "pharmacy_setup"]);
+  renderWorkspace("catalogue-proposals");
+  expect(await screen.findByText("Catalogue proposals are unavailable.")).toBeVisible();
+  expect(fetcher.mock.calls.some(([url]) => /\/catalogue\//.test(url))).toBe(false);
+});
+
+it("shows retained proposal sources to an outlet reader without upload controls", async () => {
+  mockPharmacy(
+    "reader",
+    0,
+    "IN",
+    [],
+    ["team_accounts", "pharmacy_setup", "pharmacy_catalogue_proposals"],
+  );
+  renderWorkspace("catalogue-proposals");
+  expect(await screen.findByRole("heading", { name: "Catalogue import history" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Prepare catalogue source" })).toBeNull();
+});
+
 it("shows a scoped low-stock overview and warnings to a reader without opening the general catalogue", async () => {
   const base = mockPharmacy("reader").getMockImplementation()!;
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
@@ -218,6 +272,65 @@ it("shows a scoped low-stock overview and warnings to a reader without opening t
   expect(fetch.mock.calls.some(([url]) => url.includes("/catalogue/products"))).toBe(false);
 });
 
+it.each([true, false])(
+  "keeps recorded consumption under the reporting capability: %s",
+  async (available) => {
+    const base = mockPharmacy("reader").getMockImplementation()!;
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/workspace/release-capabilities"))
+        return new Response(
+          JSON.stringify(
+            releaseSnapshotForTest(
+              { tenantId: "11111111-1111-1111-1111-111111111111", subject: "TEST-editor" },
+              [
+                "team_accounts",
+                "pharmacy_setup",
+                "pharmacy_catalogue",
+                "pharmacy_low_stock",
+                "pharmacy_stock",
+                ...(available ? ["pharmacy_reports"] : []),
+              ],
+            ),
+          ),
+        );
+      if (new URL(url, "http://test.localhost").pathname.endsWith("/stock/low-products"))
+        return new Response(
+          JSON.stringify(
+            page([
+              {
+                id: product.id,
+                outlet_id: outlet,
+                sku: product.sku,
+                brand_name: product.brand_name,
+                unit_of_issue: product.unit_of_issue,
+                minimum_units: 10,
+                available_units: "4",
+                observed_at: "2026-11-20T00:00:00Z",
+                local_date: "2026-11-20",
+                time_zone: "Asia/Kolkata",
+              },
+            ]),
+          ),
+        );
+      return base(url, init);
+    });
+    vi.stubGlobal("fetch", fetch);
+    renderWorkspace("low-stock");
+    expect(await screen.findByText(product.brand_name)).toBeVisible();
+    if (available)
+      expect(
+        await screen.findByRole("button", {
+          name: `Review sales and returns for ${product.brand_name}`,
+        }),
+      ).toBeVisible();
+    else
+      expect(
+        screen.queryByRole("button", { name: /Review sales and returns for/ }),
+      ).not.toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url]) => url.includes("/consumption?"))).toBe(false);
+  },
+);
+
 it("lets outlet readers recover stocktake outcomes without access-management permission", async () => {
   const scope = {
     tenantId: "11111111-1111-1111-1111-111111111111",
@@ -237,6 +350,17 @@ it("lets outlet readers recover stocktake outcomes without access-management per
   expect(
     screen.queryByRole("button", { name: "Cancel retained stocktake" }),
   ).not.toBeInTheDocument();
+  expect(
+    fetcher.mock.calls.some(([url]) => /\/lines|register\.csv|\/stock\/positions/.test(url)),
+  ).toBe(false);
+});
+
+it("keeps the dedicated recovery page visible when an outlet has no retained stocktakes", async () => {
+  const fetcher = mockPharmacy("reader");
+  renderWorkspace("stocktake-recovery");
+  expect(await screen.findByText("No retained stocktakes for this outlet.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Refresh stocktakes" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Start stocktake" })).not.toBeInTheDocument();
   expect(
     fetcher.mock.calls.some(([url]) => /\/lines|register\.csv|\/stock\/positions/.test(url)),
   ).toBe(false);
@@ -901,6 +1025,36 @@ describe("lists open filtered from the overview", () => {
 // Review: Patients waiting is hospital-wide, so it shows even when there is
 // no outlet to show (none registered, no grant) — exactly when the overview
 // has nothing else to say.
+it.each(["pharmacy", "unavailable", "wrong-account", "loading"])(
+  "does not query or show hospital waiting patients for %s workspace context",
+  async (kind) => {
+    const base = mockPharmacy("editor", 0, "IN", ["pharmacy.dispense.read"]);
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/workforce/workspace-context")) {
+        if (kind === "loading") return new Promise<Response>(() => {});
+        if (kind === "unavailable") return new Response("{}", { status: 503 });
+        return new Response(
+          JSON.stringify({
+            tenant_id: "11111111-1111-1111-1111-111111111111",
+            subject: kind === "wrong-account" ? "TEST-other" : "TEST-editor",
+            kind: kind === "wrong-account" ? "hospital" : kind,
+          }),
+        );
+      }
+      if (url.endsWith("/pharmacy/pharmacies")) return new Response(JSON.stringify(page([])));
+      return base(url, init);
+    });
+    vi.stubGlobal("fetch", fetcher);
+    renderWorkspace("overview");
+    await screen.findByText("No pharmacies available");
+
+    expect(screen.queryByRole("region", { name: "Patients waiting" })).toBeNull();
+    expect(fetcher.mock.calls.filter(([url]) => url.includes("/dispenses/waiting"))).toHaveLength(
+      0,
+    );
+  },
+);
+
 it("shows the hospital-wide waiting count with no pharmacy registered", async () => {
   vi.stubGlobal(
     "fetch",
@@ -911,6 +1065,14 @@ it("shows the hospital-wide waiting count with no pharmacy registered", async ()
             tenant_id: "11111111-1111-1111-1111-111111111111",
             subject: "TEST-pharmacist",
             data: ["pharmacy.catalogue.read", "pharmacy.dispense.read"],
+          }),
+        );
+      if (url.endsWith("/workforce/workspace-context"))
+        return new Response(
+          JSON.stringify({
+            tenant_id: "11111111-1111-1111-1111-111111111111",
+            subject: "TEST-pharmacist",
+            kind: "hospital",
           }),
         );
       if (url.includes("/dispenses/waiting"))
@@ -1351,4 +1513,28 @@ it("opens supplier fulfilment from the selected outlet without requiring its pri
     expect.objectContaining({ cache: "no-store" }),
   );
   expect(fetcher.mock.calls.some(([url]) => url.endsWith("/access"))).toBe(false);
+});
+
+// #1767: the dashboard's "See all" for pharmacies opens setup listing only the
+// pharmacies still missing organisation details, with those details open.
+it("lists only pharmacies missing details when setup opens from the dashboard prompt", async () => {
+  nav.search = "business_profile=missing";
+  const base = mockPharmacy("editor", 0, "IN", ["pharmacy.access.manage"]);
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/pharmacy/pharmacies?business_profile=missing"))
+      return base(url.replace("?business_profile=missing", ""), init);
+    if (url.endsWith(`/pharmacies/${pharmacy}/business-profile`))
+      return Response.json({ profile: null, version: 0 });
+    return base(url, init);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  renderWorkspace("setup");
+  expect(await screen.findByLabelText("Organisation phone")).toBeVisible();
+  const lists = fetcher.mock.calls
+    .map(([url]) => String(url))
+    .filter((url) => /\/pharmacy\/pharmacies(\?|$)/.test(url));
+  expect(lists.length).toBeGreaterThan(0);
+  expect(lists.every((url) => url.endsWith("/pharmacy/pharmacies?business_profile=missing"))).toBe(
+    true,
+  );
 });

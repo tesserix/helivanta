@@ -10,12 +10,14 @@ on:
       - "backend/internal/release/**"
       - "backend/internal/globalapi/low_stock*"
       - "apps/shell/components/pharmacy/low-stock*"
+      - "apps/shell/components/pharmacy/consumption-evidence*"
       - "apps/shell/components/pharmacy/pharmacy-workspace*"
       - "apps/shell/app/(workspace)/pharmacy/low-stock/**"
       - "packages/api/src/pharmacy-reorder*"
       - "packages/ui/src/zones*"
       - "packages/ui/src/hms-shell.test.tsx"
       - "scripts/verify-low-stock.mjs"
+      - "scripts/verify-consumption-evidence.mjs"
       - "contracts/pharmacy.json"
       - "contracts/release-capabilities.json"
       - ".github/workflows/low-stock.yml"
@@ -42,7 +44,7 @@ jobs:
       - name: Affected pharmacy regressions and canonical bucket consumers
         run: go test -race -v -count=1 -timeout 75m ./internal/modules/pharmacy
       - name: Narrow admission and object authority through Global API
-        run: go test -race -v -count=1 -timeout 8m ./internal/globalapi -run '^TestLowStockThroughGlobalAPI$'
+        run: go test -race -v -count=1 -timeout 8m ./internal/globalapi -run '^Test(LowStock|ConsumptionEvidence)ThroughGlobalAPI$'
       - name: Single-result and paginated contract boundaries
         run: go test -count=1 ./internal/archtest -run '^TestEveryCollectionGETIsPaginated$'
   capacity:
@@ -126,7 +128,7 @@ jobs:
             sleep 1
           done
           curl --fail --silent --max-time 2 "$HELIVANTA_LOW_STOCK_BROWSER_URL/login" > /dev/null
-          go -C backend test -tags lowstockbrowser -race -v -count=1 -timeout=8m ./internal/globalapi -run '^TestLowStockBuiltBrowser$'
+          go -C backend test -tags lowstockbrowser -race -v -count=1 -timeout=8m ./internal/globalapi -run '^Test(LowStock|ConsumptionEvidence)BuiltBrowser$'
       - name: Retain browser acceptance evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -134,5 +136,6 @@ jobs:
           name: low-stock-browser
           path: |
             /tmp/helivanta-low-stock-*.png
+            /tmp/helivanta-consumption-*.png
             ${{ runner.temp }}/low-stock-web.log
           retention-days: 7

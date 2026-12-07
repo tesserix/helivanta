@@ -5,6 +5,7 @@ import {
   readLowStockOverview,
   readReorderProduct,
   saveReorderLevel,
+  readConsumptionEvidence,
 } from "./pharmacy-reorder";
 
 const scope = {
@@ -126,4 +127,103 @@ it("rejects unsafe quantities before displaying a low-stock page", async () => {
     ),
   );
   await expect(fetchLowStockPage(scope, null)).rejects.toThrow();
+});
+
+it("rejects a low-stock observation whose date disagrees with its outlet timezone", async () => {
+  const row = {
+    id: product,
+    outlet_id: scope.outletId,
+    sku: "TEST",
+    brand_name: "TEST Product",
+    unit_of_issue: "tablet",
+    minimum_units: 10,
+    available_units: "4",
+    observed_at: "2026-11-20T20:00:00Z",
+    local_date: "2026-11-20",
+    time_zone: "Asia/Kolkata",
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(json({ data: [row], page: { has_more: false, next_cursor: null } })),
+  );
+  await expect(fetchLowStockPage(scope, null)).rejects.toThrow(/observation date/i);
+});
+
+it.each([
+  ["2026-11-20T20:00:00Z", "2026-11-21", "Asia/Kolkata"],
+  ["2026-11-20T02:00:00Z", "2026-11-19", "America/New_York"],
+])("accepts the actual outlet date at %s", async (observed_at, local_date, time_zone) => {
+  const row = {
+    id: product,
+    outlet_id: scope.outletId,
+    sku: "TEST",
+    brand_name: "TEST Product",
+    unit_of_issue: "tablet",
+    minimum_units: 10,
+    available_units: "0",
+    observed_at,
+    local_date,
+    time_zone,
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(json({ data: [row], page: { has_more: false, next_cursor: null } })),
+  );
+  expect((await fetchLowStockPage(scope, null)).data).toEqual([row]);
+});
+
+const consumption = {
+  product: {
+    id: product,
+    outlet_id: scope.outletId,
+    sku: "TEST",
+    brand_name: "TEST Product",
+    unit_of_issue: "capsule",
+    version: 1,
+    status: "active",
+  },
+  from_date: "2026-11-19",
+  through_date: "2026-11-20",
+  local_date: "2026-11-21",
+  time_zone: "Asia/Kolkata",
+  observed_at: "2026-11-21T00:00:00Z",
+  window_start_at: "2026-11-18T18:30:00Z",
+  window_end_at: "2026-11-20T18:30:00Z",
+  sale_units: "9007199254740993",
+  customer_return_units: "1",
+  supplier_dispatch_units: "0",
+  movement_count: 2,
+};
+const consumptionWindow = { from: consumption.from_date, through: consumption.through_date };
+it("reads exact recorded consumption evidence without rounding cumulative units", async () => {
+  const fetch = vi.fn().mockResolvedValue(json(consumption));
+  vi.stubGlobal("fetch", fetch);
+  expect(await readConsumptionEvidence(scope, product, consumptionWindow)).toEqual(consumption);
+  expect(fetch.mock.calls[0]?.[0]).toContain(
+    `/catalogue/reorder-products/${product}/consumption?from=2026-11-19&through=2026-11-20`,
+  );
+});
+it("refuses recorded consumption for another outlet before display", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(
+        json({ ...consumption, product: { ...consumption.product, outlet_id: command } }),
+      ),
+  );
+  await expect(readConsumptionEvidence(scope, product, consumptionWindow)).rejects.toThrow(
+    /scope/i,
+  );
+});
+it.each([
+  { from_date: "2026-11-18" },
+  { through_date: "2026-11-21" },
+  { local_date: "2026-11-20" },
+  { window_start_at: "2026-11-17T18:30:00Z" },
+  { window_end_at: "2026-11-19T18:30:00Z" },
+  { window_end_at: "2026-11-22T00:00:00Z" },
+])("rejects a consumption response with inconsistent period evidence %j", async (change) => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ ...consumption, ...change })));
+  await expect(readConsumptionEvidence(scope, product, consumptionWindow)).rejects.toThrow();
 });

@@ -1,12 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { Button, Input } from "@tesserix/web";
 import {
   ApiError,
   apiFetch,
   countryProfile,
+  fetchFulfilmentIndent,
   newPharmacyId,
   pharmacyKey,
   pharmacyRoot,
@@ -24,12 +27,14 @@ import {
   type PharmacySaleQuote,
   type PharmacyScope,
   type PharmacyServiceCharge,
+  type WardIndent,
 } from "@helivanta/api";
 import { Field, FormSelectField, LoadMore, Panel, RequestFailure, useZodForm } from "@helivanta/ui";
 import { CounterPatientLookup, CounterVisit, type CounterPatient } from "./counter-patient";
 import { CounterAdmissionLookup, type CounterAdmission } from "./counter-admission";
 import { CurrencyAmountField, formatPharmacyMoney } from "./currency-amount-field";
 import { VerifiedUpi } from "./verified-upi";
+import { BarcodeInput } from "./barcode-input";
 
 /**
  * The counter sale (#1386 B-1, B-2b): a basket priced by the server exactly
@@ -45,6 +50,7 @@ export function CounterSale({
   canDiscount = false,
   canManageDiscount = false,
   canRefund = false,
+  canLinkBarcode = false,
 }: {
   scope: PharmacyScope;
   /** The outlet's time zone, for when a visit opened. */
@@ -56,6 +62,7 @@ export function CounterSale({
   /** Records the outlet's discount ceiling. */
   canManageDiscount?: boolean;
   canRefund?: boolean;
+  canLinkBarcode?: boolean;
 }) {
   const profile = useApiQuery<{ profile: PharmacyInvoiceProfile | null }>(
     pharmacyKey(scope, "invoice-profile"),
@@ -92,6 +99,8 @@ export function CounterSale({
       {canSell ? (
         current && (
           <Counter
+            key={`${scope.tenantId}:${scope.pharmacyId}:${scope.outletId}`}
+            canLinkBarcode={canLinkBarcode}
             scope={scope}
             timeZone={timeZone}
             canDiscount={canDiscount}
@@ -155,7 +164,7 @@ function InvoiceProfileForm({ scope }: { scope: PharmacyScope }) {
             label="Invoice prefix"
             error={form.formState.errors.invoice_prefix?.message}
           >
-            <Input id="profile-prefix" maxLength={4} {...form.register("invoice_prefix")} />
+            <Input id="profile-prefix" {...form.register("invoice_prefix")} />
           </Field>
         </div>
         <Button type="submit" disabled={save.isPending}>
@@ -206,12 +215,23 @@ function Counter({
   timeZone,
   canDiscount,
   canRefund,
+  canLinkBarcode,
 }: {
   scope: PharmacyScope;
   timeZone?: string;
   canDiscount: boolean;
   canRefund: boolean;
+  canLinkBarcode: boolean;
 }) {
+  const indentParam = useSearchParams()?.get("indent") ?? null;
+  const indentId = z.string().guid().safeParse(indentParam).data ?? null;
+  const indentQuery = useQuery({
+    queryKey: pharmacyKey(scope, "counter", "ward-indent", indentId),
+    queryFn: ({ signal }) => fetchFulfilmentIndent(scope, indentId!, signal),
+    enabled: indentId !== null,
+    staleTime: 0,
+  });
+  const indent = indentQuery.data?.status === "open" ? indentQuery.data : undefined;
   const ceiling = useApiQuery<{ ceiling: PharmacyDiscountCeiling | null }>(
     pharmacyKey(scope, "counter", "discount-ceiling"),
     `${pharmacyRoot(scope)}/discount-ceiling`,
@@ -222,7 +242,16 @@ function Counter({
     pharmacyKey(scope, "counter", "products"),
     `${pharmacyRoot(scope)}/catalogue/products?limit=100`,
   );
+  const [scannedProducts, setScannedProducts] = useState<PharmacyProduct[]>([]);
+  const allProducts = [
+    ...products.items.filter((p) => !scannedProducts.some((s) => s.id === p.id)),
+    ...scannedProducts,
+  ];
   const [basket, setBasket] = useState<BasketLine[]>([]);
+  const currentBasket = useRef(basket);
+  useLayoutEffect(() => {
+    currentBasket.current = basket;
+  }, [basket]);
   const [quote, setQuote] = useState<PharmacySaleQuote | null>(null);
   const destinationForm = useZodForm(z.object({ place_of_supply: z.string() }), {
     place_of_supply: "",
@@ -270,9 +299,11 @@ function Counter({
   }, [chosen, form]);
   // The class decides whether a prescription is needed, so a line waits for it.
   const classKnown = chosen === "" || availability.data !== undefined;
+  const priceRevision = useRef(0);
   const price = useApiMutation(
-    (lines: BasketLine[]) =>
-      apiFetch<PharmacySaleQuote>(`${pharmacyRoot(scope)}/sales/quote`, {
+    async (lines: BasketLine[]) => {
+      const revision = priceRevision.current;
+      const quote = await apiFetch<PharmacySaleQuote>(`${pharmacyRoot(scope)}/sales/quote`, {
         method: "POST",
         body: JSON.stringify({
           lines: lines.map(lineBody),
@@ -281,19 +312,28 @@ function Counter({
             ? { charges: chargeIds.map((id) => ({ charge_id: id })), channel: chargeChannel }
             : {}),
         }),
-      }),
-    { onSuccess: setQuote, suppressErrorToast: true },
+      });
+      return { quote, revision };
+    },
+    {
+      onSuccess: ({ quote, revision }) => {
+        if (revision === priceRevision.current) setQuote(quote);
+      },
+      suppressErrorToast: true,
+    },
   );
   // A changed basket is a new price: the old quote no longer applies.
-  function changeBasket(next: BasketLine[]) {
+  function changeBasket(next: BasketLine[] | ((current: BasketLine[]) => BasketLine[])) {
     if (held) return;
     setBasket(next);
+    priceRevision.current++;
     setQuote(null);
     price.reset();
   }
   function toggleCharge(id: string) {
     if (held) return;
     setPicked(chargeIds.includes(id) ? chargeIds.filter((c) => c !== id) : [...chargeIds, id]);
+    priceRevision.current++;
     setQuote(null);
     price.reset();
   }
@@ -301,7 +341,7 @@ function Counter({
     return (
       <Invoice
         sale={posted}
-        products={products.items}
+        products={allProducts}
         onNext={() => {
           setPosted(null);
           destinationForm.setValue("place_of_supply", "");
@@ -319,12 +359,32 @@ function Counter({
       />
     );
   if (products.isPending) return <p role="status">Loading products…</p>;
-  const active = products.items.filter(
+  const active = allProducts.filter(
     (p) => p.status === "active" && !basket.some((b) => b.product.id === p.id),
   );
   return (
     <Panel>
       <h3 className="font-semibold">Counter sale</h3>
+      {indentId !== null &&
+        (indentQuery.isError ? (
+          <RequestFailure
+            message="Could not load the ward indent to issue."
+            retry={indentQuery.refetch}
+            error={indentQuery.error}
+          />
+        ) : !indentQuery.data ? (
+          <p role="status">Loading ward indent…</p>
+        ) : !indent ? (
+          <p role="alert">This ward indent is no longer open, so it cannot be issued.</p>
+        ) : (
+          <ul className="text-sm text-muted-foreground">
+            {(indent.lines ?? []).map((line) => (
+              <li key={line.line_number}>
+                {line.brand_name}: {line.issued_units} of {line.requested_units} issued
+              </li>
+            ))}
+          </ul>
+        ))}
       <FormSelectField
         control={destinationForm.control}
         name="place_of_supply"
@@ -353,48 +413,112 @@ function Counter({
         an NPPA ceiling in force is priced within it; one with no price control declared sells at
         its MRP.
       </p>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Each scan adds one full pack, converted to units of issue using its catalogue pack size.
+        Prescription medicines require a prescription choice before adding.
+      </p>
+      <BarcodeInput
+        scope={scope}
+        canLink={canLinkBarcode}
+        disabled={held}
+        onProduct={async (product, signal) => {
+          const stock = await apiFetch<PharmacySaleAvailability>(
+            `${pharmacyRoot(scope)}/sales/availability?product_id=${encodeURIComponent(product.id)}`,
+            { signal, headers: { "X-Helivanta-Expected-Tenant": scope.tenantId } },
+          );
+          signal.throwIfAborted();
+          if (held)
+            throw new Error("This sale is held for payment. Finish payment before scanning.");
+          if (
+            stock.product_id !== product.id ||
+            !["none", "G", "H", "H1"].includes(stock.regulatory_class ?? "")
+          )
+            throw new Error("This product cannot be added. Review its schedule and availability.");
+          const units = product.pack_size;
+          if (!Number.isInteger(units) || units < 1 || units > 1000000)
+            throw new Error(
+              "This product has no valid pack size. Ask a catalogue editor to review it.",
+            );
+          const existingLine = currentBasket.current.find((line) => line.product.id === product.id);
+          const existingUnits = existingLine?.quantity_units ?? 0;
+          if (existingUnits + units > 1000000)
+            throw new Error("At most 1,000,000 units can be added for one product.");
+          if (stock.sellable_units < existingUnits + units)
+            throw new Error(
+              "Not enough sellable units for another pack. Review stock or enter a smaller quantity manually.",
+            );
+          setScannedProducts((current) => [...current.filter((p) => p.id !== product.id), product]);
+          if (stock.regulatory_class !== "none" && existingLine && !existingLine.prescription) {
+            throw new Error(
+              "This medicine now requires a prescription. Remove its basket line and scan it again to choose the prescription.",
+            );
+          }
+          if (stock.regulatory_class !== "none" && !existingLine) {
+            form.reset({
+              product_id: product.id,
+              quantity_units: units,
+              prescription: "",
+              discount: "",
+            });
+            return `Selected ${product.brand_name}. Choose its Schedule ${stock.regulatory_class} prescription and add to basket.`;
+          }
+          changeBasket((current) => {
+            const existing = current.find((line) => line.product.id === product.id);
+            return existing
+              ? current.map((line) =>
+                  line === existing
+                    ? { ...line, quantity_units: line.quantity_units + units }
+                    : line,
+                )
+              : [...current, { product, quantity_units: units }];
+          });
+          return `Added one pack of ${product.brand_name} (${units} units).`;
+        }}
+      />
       <form
         noValidate
         className="mt-4 grid gap-4 sm:grid-cols-3"
-        onSubmit={form.handleSubmit((values) => {
-          const product = products.items.find((p) => p.id === values.product_id);
-          if (!product) return;
-          const offered = (openLines.data?.lines ?? []).some(
-            (l) => `${l.prescription_id}:${l.line_number}` === values.prescription,
-          );
-          if (needsPrescription && !offered) {
-            form.setError("prescription", {
-              message: `Schedule ${rxClass}: choose the prescription this is dispensed against`,
-            });
-            return;
-          }
-          const discountBps =
-            values.discount === "" ? 0 : Math.round(Number(values.discount) * 100);
-          if (discountBps > maxBps) {
-            form.setError("discount", {
-              message: `This outlet's ceiling is ${maxBps / 100}%`,
-            });
-            return;
-          }
-          const [prescriptionID, lineNumber] = values.prescription.split(":");
-          changeBasket([
-            ...basket,
-            {
-              product,
-              quantity_units: values.quantity_units,
-              ...(discountBps > 0 ? { discount_bps: discountBps } : {}),
-              ...(needsPrescription
-                ? {
-                    prescription: {
-                      prescription_id: prescriptionID,
-                      line_number: Number(lineNumber),
-                    },
-                  }
-                : {}),
-            },
-          ]);
-          form.reset({ product_id: "", quantity_units: 1, prescription: "", discount: "" });
-        })}
+        onSubmit={(event) => {
+          void form.handleSubmit((values) => {
+            const product = allProducts.find((p) => p.id === values.product_id);
+            if (!product) return;
+            const offered = (openLines.data?.lines ?? []).some(
+              (l) => `${l.prescription_id}:${l.line_number}` === values.prescription,
+            );
+            if (needsPrescription && !offered) {
+              form.setError("prescription", {
+                message: `Schedule ${rxClass}: choose the prescription this is dispensed against`,
+              });
+              return;
+            }
+            const discountBps =
+              values.discount === "" ? 0 : Math.round(Number(values.discount) * 100);
+            if (discountBps > maxBps) {
+              form.setError("discount", {
+                message: `This outlet's ceiling is ${maxBps / 100}%`,
+              });
+              return;
+            }
+            const [prescriptionID, lineNumber] = values.prescription.split(":");
+            changeBasket([
+              ...basket,
+              {
+                product,
+                quantity_units: values.quantity_units,
+                ...(discountBps > 0 ? { discount_bps: discountBps } : {}),
+                ...(needsPrescription
+                  ? {
+                      prescription: {
+                        prescription_id: prescriptionID,
+                        line_number: Number(lineNumber),
+                      },
+                    }
+                  : {}),
+              },
+            ]);
+            form.reset({ product_id: "", quantity_units: 1, prescription: "", discount: "" });
+          })(event);
+        }}
       >
         <FormSelectField
           control={form.control}
@@ -485,6 +609,20 @@ function Counter({
           ))}
         </ul>
       )}
+      {basket.some((line) => line.prescription) && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          Each cited prescription needs an image that has passed its scan.{" "}
+          <a
+            className="underline underline-offset-4"
+            href={`/pharmacy/prescriptions?pharmacy=${encodeURIComponent(scope.pharmacyId)}&outlet=${encodeURIComponent(scope.outletId)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Manage prescription images (opens in a new tab)
+          </a>
+          . Return here and price the basket again after the image is ready.
+        </p>
+      )}
       {basket.length > 0 && services.isError && (
         <div className="mt-4">
           <RequestFailure
@@ -527,9 +665,9 @@ function Counter({
           {price.error.message}
         </p>
       )}
-      {quote && (
+      {quote && (indentId === null || indent) && (
         <>
-          <SaleLines lines={quote.lines} currency={quote.currency} products={products.items} />
+          <SaleLines lines={quote.lines} currency={quote.currency} products={allProducts} />
           <SaleCharges charges={quote.charges} currency={quote.currency} />
           <Totals sale={quote} />
           <TenderForm
@@ -539,6 +677,7 @@ function Counter({
             placeOfSupply={destination}
             basket={basket}
             chargeChannel={chargeChannel}
+            indent={indent}
             onPosted={(sale) => {
               setPaymentHeld(false);
               setUncertain(false);
@@ -772,6 +911,7 @@ function TenderForm({
   quote,
   basket,
   chargeChannel,
+  indent,
   onPosted,
   onStale,
   canRefund,
@@ -786,6 +926,8 @@ function TenderForm({
   basket: BasketLine[];
   /** Ward-delivery charges bill an admission; counter charges never do. */
   chargeChannel: "counter" | "ward_delivery" | null;
+  /** The open ward indent this sale issues; the sale is billed to its admission. */
+  indent?: WardIndent;
   onPosted: (sale: PharmacySale) => void;
   onStale: () => void;
   canRefund: boolean;
@@ -801,10 +943,10 @@ function TenderForm({
     reference: "",
     payment_request_id: "",
     total: quote.total_minor,
-    customer: chargeChannel === "ward_delivery" ? "admission" : "walk_in",
+    customer: indent || chargeChannel === "ward_delivery" ? "admission" : "walk_in",
     patient_id: "",
     encounter_id: "",
-    occupancy_id: "",
+    occupancy_id: indent?.occupancy_id ?? "",
     buyer_name: "",
     buyer_phone: "",
     discounted: basket.some((l) => l.discount_bps),
@@ -881,9 +1023,10 @@ function TenderForm({
                   : {}),
               }
             : {}),
-          ...(values.customer === "admission" && admission
-            ? { admission: { occupancy_id: admission.occupancy_id } }
+          ...(values.customer === "admission" && (indent?.occupancy_id ?? admission?.occupancy_id)
+            ? { admission: { occupancy_id: indent?.occupancy_id ?? admission?.occupancy_id } }
             : {}),
+          ...(indent ? { ward_indent_id: indent.id } : {}),
           ...(values.customer === "walk_in" && (values.buyer_name || values.buyer_phone)
             ? {
                 buyer: {
@@ -1000,7 +1143,7 @@ function TenderForm({
                 label="Payment reference"
                 error={form.formState.errors.reference?.message}
               >
-                <Input id="tender-reference" maxLength={64} {...form.register("reference")} />
+                <Input id="tender-reference" {...form.register("reference")} />
               </Field>
             )}
           </div>
@@ -1011,34 +1154,42 @@ function TenderForm({
             label="Reason for the discount"
             error={form.formState.errors.discount_reason?.message}
           >
-            <Input id="discount-reason" maxLength={200} {...form.register("discount_reason")} />
+            <Input id="discount-reason" {...form.register("discount_reason")} />
           </Field>
         )}
-        <FormSelectField
-          control={form.control}
-          name="customer"
-          id="sale-customer"
-          label="Customer"
-          disabled={paymentHeld || post.isPending}
-          options={[
-            { value: "walk_in", label: "Walk-in buyer" },
-            { value: "patient", label: "Registered patient" },
-            { value: "admission", label: "Bill to admission" },
-          ].filter((o) =>
-            chargeChannel === "ward_delivery"
-              ? o.value === "admission"
-              : chargeChannel === "counter"
-                ? o.value !== "admission"
-                : true,
-          )}
-        />
+        {indent && (
+          <p role="status" className="text-sm">
+            Issuing a ward indent for room {indent.room_code}, bed {indent.bed_code}. Billed to the
+            patient&apos;s admission; nothing is collected at the counter.
+          </p>
+        )}
+        {!indent && (
+          <FormSelectField
+            control={form.control}
+            name="customer"
+            id="sale-customer"
+            label="Customer"
+            disabled={paymentHeld || post.isPending}
+            options={[
+              { value: "walk_in", label: "Walk-in buyer" },
+              { value: "patient", label: "Registered patient" },
+              { value: "admission", label: "Bill to admission" },
+            ].filter((o) =>
+              chargeChannel === "ward_delivery"
+                ? o.value === "admission"
+                : chargeChannel === "counter"
+                  ? o.value !== "admission"
+                  : true,
+            )}
+          />
+        )}
         {paymentHeld && (
           <p role="status" className="text-sm">
             Finish the sale or record the completed refund before changing the customer or tender.
             Cancel an unpaid QR and wait for confirmation before changing them.
           </p>
         )}
-        {customer === "admission" ? (
+        {indent ? null : customer === "admission" ? (
           <div>
             <CounterAdmissionLookup scope={scope} value={admission} onChange={chooseAdmission} />
             {form.formState.errors.occupancy_id && (
@@ -1073,7 +1224,7 @@ function TenderForm({
               label="Buyer name (optional)"
               error={form.formState.errors.buyer_name?.message}
             >
-              <Input id="buyer-name" maxLength={200} {...form.register("buyer_name")} />
+              <Input id="buyer-name" {...form.register("buyer_name")} />
             </Field>
             <Field
               id="buyer-phone"
@@ -1284,7 +1435,7 @@ function DiscountCeilingForm({ scope }: { scope: PharmacyScope }) {
             <Input id="ceiling-percent" inputMode="decimal" {...form.register("percent")} />
           </Field>
           <Field id="ceiling-reason" label="Reason" error={form.formState.errors.reason?.message}>
-            <Input id="ceiling-reason" maxLength={200} {...form.register("reason")} />
+            <Input id="ceiling-reason" {...form.register("reason")} />
           </Field>
         </div>
         <Button type="submit" disabled={save.isPending}>

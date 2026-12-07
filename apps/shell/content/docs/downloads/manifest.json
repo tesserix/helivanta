@@ -1,0 +1,16 @@
+{
+  "version": "2026-11-30.1",
+  "sourceSha256": "6bb3c2d87bbaf26c360925b23152f312ef2fb6372433448350269a0020fd6f97",
+  "files": {
+    "pharmacy-guide.pdf": {
+      "sha256": "abd69ec7eddabb1a86d955db8b4a582035b8311929fdacc295e6b5596a5a6d1d",
+      "bytes": 221952,
+      "mediaType": "application/pdf"
+    },
+    "pharmacy-results.csv": {
+      "sha256": "bb0d494ae239a9e85f5c1b747a54c280e317df28fbd8170d3ce6b6f156f928ea",
+      "bytes": 10526,
+      "mediaType": "text/csv; charset=utf-8"
+    }
+  }
+}

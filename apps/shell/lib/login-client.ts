@@ -2,7 +2,7 @@ import { ApiError, apiFetch } from "@helivanta/api";
 
 // The wire shape GET /v1/auth/login/request/:id answers with —
 // authRequestResponse in loginui.go. Fetched directly via useApiQuery in
-// apps/shell/app/login/page.tsx's ValidatedCredentialForm (no wrapper
+// apps/shell/app/login/login-card.tsx's ValidatedCredentialForm (no wrapper
 // function here, unlike checkPassword below — a plain GET with no body
 // to build and no discriminated outcome to narrow needs nothing this
 // file would add over calling useApiQuery with this type directly, the
@@ -51,9 +51,8 @@ export interface AuthRequestInfo {
 // (backend/internal/modules/iam/loginui.go), the credential check that
 // drives Zitadel's login-client API on Helivanta's behalf (spec D2, #854). This
 // is NOT the raw-fetch exception documented in
-// docs/standards/frontend.md §3 (that one is exchangeIdToken in
-// lib/auth-exchange.ts, which posts to POST /v1/auth/login and installs
-// the session cookie): this endpoint never touches a cookie, it only
+// docs/standards/frontend.md §3 (that one is renewSession in lib/renew.ts):
+// this endpoint never touches a cookie, it only
 // answers with a URL to go to next, so it is an ordinary `/api/v1` call
 // through `apiFetch` like any other mutation in this codebase.
 //
@@ -279,6 +278,25 @@ export async function chooseAccount(params: {
       auth_request_id: params.authRequestId,
       tenant_id: params.tenantId,
     }),
+  );
+  if (result.outcome === "accountChoice") {
+    throw new Error("Sign-in could not be completed: the server sent an unexpected response.");
+  }
+  return result;
+}
+
+// resumeSetupSignin continues a sign-in with the session a password-setup
+// page parked server-side (#1778): POST /v1/auth/login/resume, bound to an
+// HttpOnly cookie this page cannot read. It answers like checkPassword
+// except an account choice, which a parked session for one account cannot
+// produce. Any refusal (nothing parked, expired, used) is an ApiError, and
+// the caller shows the ordinary credential card.
+export async function resumeSetupSignin(
+  authRequestId: string,
+): Promise<Exclude<PasswordCheckResult, { outcome: "accountChoice" }>> {
+  const result = await toPasswordCheckResult(
+    authRequestId,
+    postLoginStep("/auth/login/resume", { auth_request_id: authRequestId }),
   );
   if (result.outcome === "accountChoice") {
     throw new Error("Sign-in could not be completed: the server sent an unexpected response.");

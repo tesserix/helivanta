@@ -2,6 +2,11 @@
 
 [India knowledge index](README.md) · proposed domain requirements; [PharmaConnect](../../api/domains/pharmacy.md) and [SupplyConnect](../../api/domains/supply.md) remain current API references
 
+Start with the [pharmacy domain atlas](../pharmacy/README.md) and its diagram for
+the overall subdomains, trading ecosystem and owner handovers. The atlas is a
+proposed learning map; the requirements and owner contracts below retain their
+existing authority.
+
 ## Medicines and fulfillment
 
 | Requirement                          | Contract invariant                                                                                                                                                                     | Review/acceptance                                                                                                                       |

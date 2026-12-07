@@ -1,6 +1,7 @@
 "use client";
 
 import { z } from "zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { Badge, Button, Input } from "@tesserix/web";
 import { CalendarPlus } from "lucide-react";
 import { Can, apiFetch, useApiMutation, useApiPagedQuery } from "@helivanta/api";
@@ -19,15 +20,20 @@ const visitSchema = z.object({
 });
 
 export function VisitPanel({ department }: { department: "OPD" | "IPD" }) {
+  const queryClient = useQueryClient();
   const visits = useApiPagedQuery<Visit>(["visits"], "/medicore/visits");
   const form = useZodForm(visitSchema, { patient_name: "" });
 
   const createVisit = useApiMutation(
-    (values: z.infer<typeof visitSchema>) =>
-      apiFetch<{ id: string }>("/medicore/visits", {
+    async (values: z.infer<typeof visitSchema>) => {
+      const receipt = await apiFetch<{ id: string }>("/medicore/visits", {
         method: "POST",
         body: JSON.stringify({ ...values, department }),
-      }),
+      });
+      // A pre-creation snapshot must not win over the subsequent invalidation.
+      await queryClient.cancelQueries({ queryKey: ["visits"] });
+      return receipt;
+    },
     {
       successToast: "Visit created",
       invalidate: [["visits"]],

@@ -83,6 +83,19 @@ type GovernanceNoticeAcknowledgementInput struct {
 }
 
 var governanceNoticeAcknowledgementInputFields = []string{"expected_version"}
+
+type LoginLinkReviewNotice struct {
+	ID              uuid.UUID `json:"id" binding:"required"`
+	TenantID        uuid.UUID `json:"tenant_id" binding:"required"`
+	EmployerKind    *string   `json:"employer_kind,omitempty" binding:"oneof=hospital pharmacy supplier"`
+	EmployerID      uuid.UUID `json:"employer_id" binding:"required"`
+	StaffID         uuid.UUID `json:"staff_id" binding:"required"`
+	LinkID          uuid.UUID `json:"link_id" binding:"required"`
+	ProposerSubject string    `json:"proposer_subject"`
+	AccountSubject  string    `json:"account_subject"`
+	CreatedAt       time.Time `json:"created_at" binding:"required"`
+}
+
 var governanceTemplates = []GovernanceTemplateDefinition{
 	{Key: "workforce.account_link_reviewer.v1", Name: "Staff account-link reviewer", ScopeKinds: []string{"hospital", "pharmacy", "supplier"}, Permissions: []string{"workforce.login_links.review", "workforce.independent_login.review"}},
 	{Key: "workforce.person_preparer.v1", Name: "Nonclinical person-review preparer", ScopeKinds: []string{"hospital"}, Permissions: []string{"workforce.identity_checks.manage"}},

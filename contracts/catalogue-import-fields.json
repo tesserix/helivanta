@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "field": "local_code",
+      "label": "Local code"
+    },
+    {
+      "field": "item_class",
+      "label": "Item class"
+    },
+    {
+      "field": "brand_name",
+      "label": "Brand name"
+    },
+    {
+      "field": "generic_name",
+      "label": "Generic name"
+    },
+    {
+      "field": "dosage_form",
+      "label": "Dosage form"
+    },
+    {
+      "field": "strength",
+      "label": "Strength"
+    },
+    {
+      "field": "pack_size",
+      "label": "Pack size"
+    },
+    {
+      "field": "unit_of_issue",
+      "label": "Unit of issue"
+    },
+    {
+      "field": "gtin",
+      "label": "GTIN"
+    },
+    {
+      "field": "declared_schedule",
+      "label": "Declared schedule"
+    },
+    {
+      "field": "hsn_code",
+      "label": "HSN code"
+    },
+    {
+      "field": "gst_rate_bp",
+      "label": "GST rate (basis points)"
+    },
+    {
+      "field": "purchase_price_minor",
+      "label": "Purchase price (minor currency units)"
+    },
+    {
+      "field": "mrp_minor",
+      "label": "MRP (minor currency units)"
+    },
+    {
+      "field": "selling_price_minor",
+      "label": "Selling price (minor currency units)"
+    },
+    {
+      "field": "reorder_level",
+      "label": "Reorder level"
+    },
+    {
+      "field": "is_preferred",
+      "label": "Preferred choice"
+    },
+    {
+      "field": "is_stocked",
+      "label": "Stocked item"
+    },
+    {
+      "field": "discount_rule",
+      "label": "Discount rule"
+    }
+  ]
+}

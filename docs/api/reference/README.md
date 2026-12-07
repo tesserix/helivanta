@@ -52,8 +52,11 @@ Source: [backend/internal/modules/iam/module.go](../../../backend/internal/modul
 | GET | `/v1/iam/hospitals/:hospital/supplier-shipment-grants` | `public` | true | false |
 | GET | `/v1/iam/identity-assignment-proposals` | `public` | true | false |
 | GET | `/v1/iam/intake-assignment-proposals` | `public` | true | false |
+| GET | `/v1/iam/login-link-reviews` | `iam.governance.read` | true | false |
 | GET | `/v1/iam/me/hospital-pharmacy-stocktake-scopes` | `public` | true | false |
+| GET | `/v1/iam/me/hospital-ward-indent-scopes` | `public` | true | false |
 | GET | `/v1/iam/me/permissions` | `no_tenant_membership` | false | false |
+| GET | `/v1/iam/me/pharmacy-receiving-locations` | `public` | true | false |
 | GET | `/v1/iam/me/pharmacy-stocktake-locations` | `public` | true | false |
 | GET | `/v1/iam/me/profile` | `no_tenant_membership` | false | false |
 | GET | `/v1/iam/me/security` | `iam.member.manage` | false | false |
@@ -96,6 +99,7 @@ Source: [backend/internal/modules/iam/module.go](../../../backend/internal/modul
 | GET | `/v1/iam/partner-membership-assignment-proposals` | `public` | true | false |
 | GET | `/v1/iam/pharmacy-binding-assignment-proposals` | `public` | true | false |
 | GET | `/v1/iam/pharmacy-stocktake-assignment-proposals` | `public` | true | false |
+| GET | `/v1/iam/pharmacy-ward-indent-assignment-proposals` | `public` | true | false |
 | GET | `/v1/iam/posting-assignment-proposals` | `public` | true | false |
 | GET | `/v1/iam/purchase-order-assignment-proposals` | `public` | true | false |
 | GET | `/v1/iam/roles` | `iam.member.manage` | false | false |
@@ -172,6 +176,11 @@ Migration table declarations:
 - `0053_iam_login_account_choice`: `login_account_choice`.
 - `0054_iam_staff_mfa_fences`: `iam_staff_mfa_commands`, `iam_staff_mfa_cancellations`, `iam_staff_mfa_fences`.
 - `0057_iam_security_keys`: `iam_security_keys`.
+- `0058_iam_manual_person_source_import`: `iam_manual_identity_profiles`, `iam_manual_identity_people`, `iam_manual_identity_bindings`, `iam_manual_identity_source_heads`, `iam_manual_identity_imports`.
+- `0060_iam_oidc_handshakes`: `iam_oidc_handshakes`.
+- `0061_iam_staff_account_unlocks`: `iam_staff_account_unlocks`, `iam_staff_account_unlock_outcomes`, `iam_staff_account_unlock_attempts`.
+- `0062_iam_staff_login_invitations`: `iam_staff_login_invitations`, `iam_staff_login_invitation_history`.
+- `0064_iam_login_link_reviews`: `iam_login_link_reviews`.
 
 ## reference
 
@@ -314,6 +323,9 @@ None.
 Migration table declarations:
 
 - `0001_drugmaster`: `drugmaster_releases`, `drugmaster_molecules`, `drugmaster_formulations`, `drugmaster_formulation_versions`, `drugmaster_formulation_ingredients`, `drugmaster_products`, `drugmaster_product_versions`.
+- `0005_drugmaster`: `drugmaster_published_product_search`, `drugmaster_published_molecule_search`.
+- `0006_drugmaster`: concurrent index `drugmaster_published_product_trigram` on `drugmaster_published_product_search (search_key)`.
+- `0006_drugmaster`: concurrent index `drugmaster_published_molecule_trigram` on `drugmaster_published_molecule_search (search_key)`.
 
 ## practitioner
 
@@ -594,6 +606,12 @@ Source: [backend/internal/modules/pharmacy/module.go](../../../backend/internal/
 | GET | `/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/supplier-shipments/:shipment/receiving/quarantine-locations` | `public` | true | false |
 | GET | `/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/supplier-shipments/:shipment/receiving/sellable-locations` | `public` | true | false |
 | GET | `/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/supplier-shipments/:shipment/receiving` | `public` | false | false |
+| GET | `/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indent-occupant` | `public` | false | false |
+| GET | `/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indent-products` | `public` | true | false |
+| PUT | `/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indents/:indent/cancellation` | `public` | false | false |
+| GET | `/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indents/:indent` | `public` | false | false |
+| PUT | `/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indents/:indent` | `public` | false | false |
+| GET | `/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indents` | `public` | true | false |
 | PUT | `/v1/pharmacy/hospitals/:hospital/departments/:department/pharmacies/:pharmacy/outlets/:outlet/stocktakes/:stocktake/cancellations/:command` | `public` | false | false |
 | GET | `/v1/pharmacy/hospitals/:hospital/departments/:department/pharmacies/:pharmacy/outlets/:outlet/stocktakes/:stocktake/counts/:command` | `public` | false | false |
 | PUT | `/v1/pharmacy/hospitals/:hospital/departments/:department/pharmacies/:pharmacy/outlets/:outlet/stocktakes/:stocktake/counts/:command` | `public` | false | false |
@@ -616,11 +634,13 @@ Source: [backend/internal/modules/pharmacy/module.go](../../../backend/internal/
 | GET | `/v1/pharmacy/hospitals/:hospital/departments/:department/pharmacies/:pharmacy/outlets/:outlet/supplier-orders/:order/lines/:line/stock-choices` | `public` | true | false |
 | GET | `/v1/pharmacy/hospitals/:hospital/departments/:department/stocktake-department-choices` | `public` | true | false |
 | GET | `/v1/pharmacy/hospitals/:hospital/departments/:department/stocktake-outlet-choices` | `public` | true | false |
+| GET | `/v1/pharmacy/hospitals/:hospital/departments/:department/ward-indent-outlet-choices` | `public` | true | false |
 | GET | `/v1/pharmacy/hospitals/:hospital/staff-binding-outlet-choices` | `pharmacy.staff_binding.read` | true | false |
 | GET | `/v1/pharmacy/insights` | `pharmacy.dispense.read` | false | false |
 | GET | `/v1/pharmacy/medications` | `pharmacy.medication.read` | true | false |
 | POST | `/v1/pharmacy/medications` | `pharmacy.medication.write` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/business-profile` | `pharmacy.access.manage` | false | false |
+| PUT | `/v1/pharmacy/pharmacies/:pharmacy/business-profile` | `pharmacy.access.manage` | false | false |
 | POST | `/v1/pharmacy/pharmacies/:pharmacy/hospital-affiliations/:id/verification-requests/:request/withdraw` | `pharmacy.access.manage` | false | false |
 | PUT | `/v1/pharmacy/pharmacies/:pharmacy/hospital-affiliations/:id/verification-requests/:request` | `pharmacy.access.manage` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/hospital-affiliations/:id/verifications` | `pharmacy.catalogue.read` | true | false |
@@ -706,10 +726,39 @@ Source: [backend/internal/modules/pharmacy/module.go](../../../backend/internal/
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/tally/preview` | `pharmacy.accounts.export` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/accounts/tally/vouchers.xml` | `pharmacy.accounts.export` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/admission-occupant` | `pharmacy.sale.create` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/barcodes/:gtin` | `pharmacy.catalogue.read` | false | false |
+| PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/barcodes/:gtin` | `pharmacy.catalogue.write` | false | false |
 | POST | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/categories/:id/retire` | `pharmacy.category.declare` | false | false |
 | PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/categories/:id` | `pharmacy.category.declare` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/categories` | `pharmacy.catalogue.read` | true | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/drugmaster` | `pharmacy.catalogue.read` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/latest` | `pharmacy.catalogue.read` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/revisions/:command` | `pharmacy.catalogue.read` | false | false |
+| PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/revisions/:command` | `pharmacy.catalogue.write` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/revisions` | `pharmacy.catalogue.read` | true | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings` | `pharmacy.catalogue.read` | true | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/candidates` | `pharmacy.catalogue.read` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/:command` | `pharmacy.catalogue.read` | false | false |
+| PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/:command` | `pharmacy.catalogue.write` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/latest` | `pharmacy.catalogue.read` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections` | `pharmacy.catalogue.read` | true | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows` | `pharmacy.catalogue.read` | true | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/chunks/:command` | `pharmacy.catalogue.read` | false | false |
+| PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/chunks/:command` | `pharmacy.catalogue.write` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/progress` | `pharmacy.catalogue.read` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/rows` | `pharmacy.catalogue.read` | true | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation` | `pharmacy.catalogue.read` | false | false |
+| PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation` | `pharmacy.catalogue.write` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/latest` | `pharmacy.catalogue.read` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview` | `pharmacy.catalogue.read` | false | false |
+| PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview` | `pharmacy.catalogue.write` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/latest` | `pharmacy.catalogue.read` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source/columns` | `pharmacy.catalogue.read` | false | false |
+| POST | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source/retry/:attempt` | `pharmacy.catalogue.write` | false | false |
+| PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source` | `pharmacy.catalogue.write` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch` | `pharmacy.catalogue.read` | false | false |
+| PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch` | `pharmacy.catalogue.write` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports` | `pharmacy.catalogue.read` | true | false |
 | POST | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/products/:id/category/:declaration/review` | `pharmacy.category.review` | false | false |
 | PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/products/:id/category/:declaration` | `pharmacy.category.declare` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/products/:id/category` | `pharmacy.catalogue.read` | false | false |
@@ -731,8 +780,14 @@ Source: [backend/internal/modules/pharmacy/module.go](../../../backend/internal/
 | PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/products/:id` | `pharmacy.catalogue.write` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/products/counted` | `pharmacy.catalogue.read` | true | true |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/products` | `pharmacy.catalogue.read` | true | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/reorder-products/:id/consumption` | `pharmacy.stock.read` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/reorder-products/:id` | `pharmacy.stock.read` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/reorder-products` | `pharmacy.stock.read` | true | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command/sources` | `pharmacy.catalogue.read` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command` | `pharmacy.catalogue.read` | false | false |
+| PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command` | `pharmacy.catalogue.write` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions` | `pharmacy.catalogue.read` | true | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates` | `pharmacy.catalogue.read` | true | false |
 | POST | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/counter-payments/:id/cancel` | `pharmacy.sale.create` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/counter-payments/:id/refund` | `pharmacy.sale.return` | false | false |
 | PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/counter-payments/:id/refund` | `pharmacy.sale.return` | false | false |
@@ -765,6 +820,7 @@ Source: [backend/internal/modules/pharmacy/module.go](../../../backend/internal/
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/licences/renewals` | `pharmacy.catalogue.read` | true | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/licences` | `pharmacy.catalogue.read` | true | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/opd-encounters` | `pharmacy.sale.create` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/operating-readiness` | `pharmacy.catalogue.read` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/overview` | `pharmacy.catalogue.read` | false | false |
 | POST | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/prescriptions/:id/fulfilment-review-context` | `pharmacy.prescription.read` | false | false |
 | PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/prescriptions/:id/images/:file/content` | `pharmacy.prescription.record` | false | false |
@@ -855,16 +911,25 @@ Source: [backend/internal/modules/pharmacy/module.go](../../../backend/internal/
 | PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/verification-policy-drafts/:policy/revisions/:revision` | `pharmacy.access.manage` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/verification-policy-drafts/:policy/revisions` | `pharmacy.access.manage` | true | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/verification-policy-drafts` | `pharmacy.access.manage` | true | false |
+| PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents/:id/closure` | `pharmacy.indent.fulfil` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents/:id/issues` | `pharmacy.indent.fulfil` | true | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents/:id` | `pharmacy.indent.fulfil` | false | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents` | `pharmacy.indent.fulfil` | true | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet` | `pharmacy.catalogue.read` | false | false |
 | PUT | `/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet` | `pharmacy.access.manage` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/outlets` | `pharmacy.catalogue.read` | true | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/stock/positions.csv` | `pharmacy.stock.read` | false | false |
 | GET | `/v1/pharmacy/pharmacies/:pharmacy/stock/positions` | `pharmacy.stock.read` | true | false |
+| GET | `/v1/pharmacy/pharmacies/:pharmacy` | `pharmacy.catalogue.read` | false | false |
 | PUT | `/v1/pharmacy/pharmacies/:pharmacy` | `pharmacy.access.manage` | false | false |
 | GET | `/v1/pharmacy/pharmacies` | `pharmacy.catalogue.read` | true | false |
 
 Published subjects:
 
+- `helivanta.in.pharmacy.catalogue_source_scan_requested.v1`
+- `helivanta.in.pharmacy.catalogue_source_changed.v1`
+- `helivanta.in.pharmacy.ward_indent_raised.v1`
+- `helivanta.in.pharmacy.ward_indent_closed.v1`
 - `helivanta.in.pharmacy.supplier_credit_changed.v1`
 - `helivanta.in.pharmacy.supplier_receiving_recorded.v1`
 - `helivanta.in.pharmacy.supplier_dispatch_recorded.v1`
@@ -894,6 +959,7 @@ Subscriptions:
 
 - `pharmacy-prescription-image-scan` ← `helivanta.in.pharmacy.prescription_image_scan_requested.v1`; after-commit hook: true.
 - `pharmacy-licence-evidence-scan` ← `helivanta.in.pharmacy.licence_evidence_scan_requested.v1`; after-commit hook: true.
+- `pharmacy-catalogue-source-scan` ← `helivanta.in.pharmacy.catalogue_source_scan_requested.v1`; after-commit hook: true.
 - `pharmacy-payment-opened` ← `helivanta.in.payments.intent_opened.v1`; after-commit hook: false.
 - `pharmacy-payment-failed` ← `helivanta.in.payments.intent_failed.v1`; after-commit hook: false.
 - `pharmacy-payment-paid` ← `helivanta.in.payments.intent_paid.v1`; after-commit hook: false.
@@ -962,6 +1028,16 @@ Migration table declarations:
 - `0074_pharmacy_purchase_tax_evidence`: `pharmacy_purchase_tax_evidence`, `pharmacy_purchase_tax_lines`, `pharmacy_tally_export_receipts`.
 - `0075_pharmacy_purchase_export_day`: concurrent index `pharmacy_purchase_export_day` on `pharmacy_payables (tenant_id, outlet_id, issued_on, created_at, id)`.
 - `0076_pharmacy_verification_policy_preparation`: `pharmacy_verification_policy_drafts`.
+- `0077_pharmacy_barcodes`: `pharmacy_product_barcodes`.
+- `0078_pharmacy_business_profiles`: `pharmacy_business_profiles`.
+- `0080_pharmacy_ward_indents`: `pharmacy_ward_indents`, `pharmacy_ward_indent_lines`, `pharmacy_ward_indent_issues`.
+- `0082_pharmacy_catalogue_templates`: `pharmacy_catalogue_template_revisions`.
+- `0083_pharmacy_catalogue_template_heads`: `pharmacy_catalogue_template_heads`.
+- `0084_pharmacy_catalogue_import_batches`: `pharmacy_catalogue_import_batches`, `pharmacy_catalogue_import_source_state`, `pharmacy_catalogue_import_source_history`, `pharmacy_catalogue_import_scan_admissions`.
+- `0085_pharmacy_catalogue_import_previews`: `pharmacy_catalogue_import_previews`, `pharmacy_catalogue_import_preview_rows`.
+- `0086_pharmacy_catalogue_import_mapping_profiles`: `pharmacy_catalogue_import_mapping_revisions`, `pharmacy_catalogue_import_mapping_heads`.
+- `0087_pharmacy_catalogue_import_selections`: `pharmacy_catalogue_import_selections`.
+- `0088_pharmacy_catalogue_import_validations`: `pharmacy_catalogue_import_validations`, `pharmacy_catalogue_import_validation_chunks`, `pharmacy_catalogue_import_validation_rows`.
 
 ## payments
 
@@ -1426,6 +1502,7 @@ Source: [backend/internal/modules/workforce/module.go](../../../backend/internal
 | DELETE | `/v1/workforce/hospitals/:hospital/access/:subject` | `workforce.hospital.manage` | false | false |
 | PUT | `/v1/workforce/hospitals/:hospital/access/:subject` | `workforce.hospital.manage` | false | false |
 | GET | `/v1/workforce/hospitals/:hospital/business-profile` | `workforce.hospital.manage` | false | false |
+| PUT | `/v1/workforce/hospitals/:hospital/business-profile` | `workforce.hospital.manage` | false | false |
 | GET | `/v1/workforce/hospitals/:hospital/department-leave-review-requests` | `workforce.leave.approve` | true | false |
 | GET | `/v1/workforce/hospitals/:hospital/department-team` | `workforce.posting.proposal.read` | true | false |
 | POST | `/v1/workforce/hospitals/:hospital/employment-preparation-targets/search` | `public` | true | false |
@@ -1601,6 +1678,9 @@ Source: [backend/internal/modules/workforce/module.go](../../../backend/internal
 | GET | `/v1/workforce/hospitals/:hospital/posting-staff/:id/posting-review-source` | `workforce.posting.proposal.read` | false | false |
 | GET | `/v1/workforce/hospitals/:hospital/posting-supervisor-choices` | `workforce.posting.read` | true | false |
 | GET | `/v1/workforce/hospitals/:hospital/posting-targets` | `workforce.posting.read` | true | false |
+| GET | `/v1/workforce/hospitals/:hospital/staff/:id/account-lock-state` | `workforce.login_links.manage` | false | false |
+| GET | `/v1/workforce/hospitals/:hospital/staff/:id/account-unlocks/:command` | `workforce.login_links.manage` | false | false |
+| PUT | `/v1/workforce/hospitals/:hospital/staff/:id/account-unlocks/:command` | `workforce.login_links.manage` | false | false |
 | GET | `/v1/workforce/hospitals/:hospital/staff/:id/attendance` | `public` | false | false |
 | GET | `/v1/workforce/hospitals/:hospital/staff/:id/benefit-enrollments/:enrollment/history` | `workforce.benefits.view` | true | false |
 | POST | `/v1/workforce/hospitals/:hospital/staff/:id/benefit-enrollments/:enrollment/proposals/:proposal/decision` | `workforce.benefits.approve` | false | false |
@@ -1687,6 +1767,11 @@ Source: [backend/internal/modules/workforce/module.go](../../../backend/internal
 | GET | `/v1/workforce/hospitals/:hospital/staff/:id/leave-requests/:request` | `public` | false | false |
 | PUT | `/v1/workforce/hospitals/:hospital/staff/:id/leave-requests/:request` | `workforce.leave.request` | false | false |
 | GET | `/v1/workforce/hospitals/:hospital/staff/:id/leave-review-requests/:request` | `workforce.leave.approve` | false | false |
+| POST | `/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/admission` | `workforce.login_links.manage` | false | false |
+| POST | `/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/cancellation` | `workforce.login_links.manage` | false | false |
+| PUT | `/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/deliveries/:delivery` | `workforce.login_links.manage` | false | false |
+| PUT | `/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation` | `workforce.login_links.manage` | false | false |
+| GET | `/v1/workforce/hospitals/:hospital/staff/:id/login-invitations` | `workforce.login_links.manage` | true | false |
 | POST | `/v1/workforce/hospitals/:hospital/staff/:id/login-links/:link/decision` | `public` | false | false |
 | GET | `/v1/workforce/hospitals/:hospital/staff/:id/login-links/:link/history` | `public` | true | false |
 | PUT | `/v1/workforce/hospitals/:hospital/staff/:id/login-links/:link` | `workforce.login_links.manage` | false | false |
@@ -1712,6 +1797,7 @@ Source: [backend/internal/modules/workforce/module.go](../../../backend/internal
 | GET | `/v1/workforce/hospitals/:hospital/staff/:id` | `public` | false | false |
 | PUT | `/v1/workforce/hospitals/:hospital/staff/:id` | `public` | false | false |
 | GET | `/v1/workforce/hospitals/:hospital/staff` | `public` | true | false |
+| GET | `/v1/workforce/hospitals/:hospital` | `workforce.hospital.manage` | false | false |
 | PUT | `/v1/workforce/hospitals/:hospital` | `workforce.hospital.manage` | false | false |
 | GET | `/v1/workforce/hospitals` | `public` | true | false |
 | GET | `/v1/workforce/hr-intake-scopes` | `public` | true | false |
@@ -1735,6 +1821,9 @@ Source: [backend/internal/modules/workforce/module.go](../../../backend/internal
 | GET | `/v1/workforce/pharmacies/:pharmacy/staff/:id/account-links/:link` | `public` | false | false |
 | PUT | `/v1/workforce/pharmacies/:pharmacy/staff/:id/account-links/:link` | `workforce.independent_login.manage` | false | false |
 | GET | `/v1/workforce/pharmacies/:pharmacy/staff/:id/account-links` | `public` | true | false |
+| GET | `/v1/workforce/pharmacies/:pharmacy/staff/:id/account-lock-state` | `workforce.independent_login.manage` | false | false |
+| GET | `/v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command` | `workforce.independent_login.manage` | false | false |
+| PUT | `/v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command` | `workforce.independent_login.manage` | false | false |
 | POST | `/v1/workforce/pharmacies/:pharmacy/staff/:id/credentials/:credential/reviews/:review/decision` | `workforce.credentials.review` | false | false |
 | POST | `/v1/workforce/pharmacies/:pharmacy/staff/:id/credentials/:credential/reviews/:review/withdraw` | `workforce.enrollment.manage` | false | false |
 | PUT | `/v1/workforce/pharmacies/:pharmacy/staff/:id/credentials/:credential/reviews/:review` | `workforce.enrollment.manage` | false | false |
@@ -1761,6 +1850,11 @@ Source: [backend/internal/modules/workforce/module.go](../../../backend/internal
 | GET | `/v1/workforce/pharmacies/:pharmacy/staff/:id/employment-source` | `workforce.enrollment.manage` | false | false |
 | GET | `/v1/workforce/pharmacies/:pharmacy/staff/:id/enrollment` | `workforce.enrollment.manage` | false | false |
 | PUT | `/v1/workforce/pharmacies/:pharmacy/staff/:id/enrollment` | `workforce.enrollment.manage` | false | false |
+| POST | `/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/admission` | `workforce.independent_login.manage` | false | false |
+| POST | `/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/cancellation` | `workforce.independent_login.manage` | false | false |
+| PUT | `/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/deliveries/:delivery` | `workforce.independent_login.manage` | false | false |
+| PUT | `/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation` | `workforce.independent_login.manage` | false | false |
+| GET | `/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations` | `workforce.independent_login.manage` | true | false |
 | POST | `/v1/workforce/pharmacies/:pharmacy/staff/:id/mfa-recoveries/:command/cancel` | `workforce.independent_login.manage` | false | false |
 | GET | `/v1/workforce/pharmacies/:pharmacy/staff/:id/mfa-recoveries/:command` | `workforce.independent_login.manage` | false | false |
 | PUT | `/v1/workforce/pharmacies/:pharmacy/staff/:id/mfa-recoveries/:command` | `workforce.independent_login.manage` | false | false |
@@ -1782,6 +1876,14 @@ Source: [backend/internal/modules/workforce/module.go](../../../backend/internal
 | GET | `/v1/workforce/suppliers/:supplier/staff/:id/account-links/:link` | `public` | false | false |
 | PUT | `/v1/workforce/suppliers/:supplier/staff/:id/account-links/:link` | `workforce.independent_login.manage` | false | false |
 | GET | `/v1/workforce/suppliers/:supplier/staff/:id/account-links` | `public` | true | false |
+| GET | `/v1/workforce/suppliers/:supplier/staff/:id/account-lock-state` | `workforce.independent_login.manage` | false | false |
+| GET | `/v1/workforce/suppliers/:supplier/staff/:id/account-unlocks/:command` | `workforce.independent_login.manage` | false | false |
+| PUT | `/v1/workforce/suppliers/:supplier/staff/:id/account-unlocks/:command` | `workforce.independent_login.manage` | false | false |
+| POST | `/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/admission` | `workforce.independent_login.manage` | false | false |
+| POST | `/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/cancellation` | `workforce.independent_login.manage` | false | false |
+| PUT | `/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/deliveries/:delivery` | `workforce.independent_login.manage` | false | false |
+| PUT | `/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation` | `workforce.independent_login.manage` | false | false |
+| GET | `/v1/workforce/suppliers/:supplier/staff/:id/login-invitations` | `workforce.independent_login.manage` | true | false |
 | POST | `/v1/workforce/suppliers/:supplier/staff/:id/mfa-recoveries/:command/cancel` | `workforce.independent_login.manage` | false | false |
 | GET | `/v1/workforce/suppliers/:supplier/staff/:id/mfa-recoveries/:command` | `workforce.independent_login.manage` | false | false |
 | PUT | `/v1/workforce/suppliers/:supplier/staff/:id/mfa-recoveries/:command` | `workforce.independent_login.manage` | false | false |
@@ -1791,6 +1893,7 @@ Source: [backend/internal/modules/workforce/module.go](../../../backend/internal
 | GET | `/v1/workforce/suppliers/:supplier` | `workforce.supplier.manage` | false | false |
 | PUT | `/v1/workforce/suppliers/:supplier` | `workforce.supplier.manage` | false | false |
 | GET | `/v1/workforce/suppliers` | `public` | true | false |
+| GET | `/v1/workforce/workspace-context` | `public` | false | false |
 
 Published subjects:
 
@@ -2002,18 +2105,21 @@ Migration table declarations:
 | `GET /v1/auth/accounts` | bounded display-only choices after mailbox proof, no session required |
 | `GET /v1/auth/branding/:tenant` | published display-only branding must render before login; no identity or data access |
 | `GET /v1/auth/login/request/:id` | renders the login form before any Helivanta session exists |
+| `GET /v1/auth/oidc/callback` | completes the sign-in that creates the Helivanta session, so it cannot require one |
+| `GET /v1/auth/oidc/start` | starts a sign-in before any session exists; seals its own state and redirects to the identity provider |
 | `GET /v1/auth/password-recovery` | browser-bound retained recovery status; no session or native write |
 | `GET /v1/auth/release-capabilities` | bounded global onboarding availability; no tenant, account or targeting rules |
 | `GET /v1/auth/signup` | receipt-bound setup progress before a tenant session exists |
 | `POST /v1/auth/accounts` | same-origin mailbox proof before private separate-account discovery |
 | `POST /v1/auth/accounts/verify` | browser-bound one-use mailbox proof; no application access |
-| `POST /v1/auth/login` | creates the Helivanta session and therefore cannot require one |
 | `POST /v1/auth/login/account` | continues a password already verified for several accounts with the one the person picked |
 | `POST /v1/auth/login/enroll` | confirms the newly enrolled second factor that creates the session, so it cannot require one |
 | `POST /v1/auth/login/factor` | checks the second factor that creates the session, so it cannot require one |
 | `POST /v1/auth/login/password` | checks the credential that creates the session, so it cannot require one |
 | `POST /v1/auth/login/password-change` | completes a sign-in whose password must change first, so it cannot require a session |
+| `POST /v1/auth/login/resume` | continues a sign-in right after password setup, so it cannot require a session |
 | `POST /v1/auth/password-recovery` | same-origin rate-limited mailbox delivery bound to a validated native tenant request; no account lookup |
+| `POST /v1/auth/password-recovery/adopt` | browser-bound one-use adoption of a verified recovery-purpose mailbox proof for one owner-proven account; no session |
 | `POST /v1/auth/password-recovery/cancel` | verified browser-bound cancellation of prepared intent only; processing commands remain fenced |
 | `POST /v1/auth/password-recovery/password` | verified browser-bound retained native reset command; ordinary password/MFA sign-in remains required |
 | `POST /v1/auth/password-recovery/prepare` | verified browser-bound no-password preparation and retained receipt; no session or credential change |

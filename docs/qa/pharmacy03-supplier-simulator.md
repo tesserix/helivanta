@@ -1,0 +1,103 @@
+# Pharmacy 03 synthetic supplier test profile
+
+Refs #490, #1991 and #2013. On 6 December 2026 the user authorized mock supplier
+testing now, with a real distributor connected later. This test-owned counterparty
+lets integration development proceed without a vendor contract. It is not a
+production supplier, tenant, product API, financial rule or credential provider.
+
+## Running the test counterparty
+
+From the repository root with Node 24:
+
+```sh
+node --test --test-timeout=10000 scripts/lib/supplier-simulator.test.mjs
+```
+
+The tests mount `createSupplierSimulator` from
+`scripts/lib/supplier-simulator.mjs` on an ephemeral loopback HTTP server. Each
+test creates its own connection, credential and synthetic order identities and
+closes its server. Importing the module opens no listener. Nothing is registered
+in the product API, deployed, added to feature flags or sent to a distributor.
+There are no external dependencies or real contacts. Do not mount this handler
+in an application server or put real orders, identities or credentials into it.
+
+## Reference protocol
+
+`PUT /synthetic/v1/orders/{order_id}` submits one immutable test document.
+`GET` on the same path recovers its retained acknowledgement. Both require the
+per-instance test bearer credential. The configured connection is authoritative
+for this simulator; a document cannot select a different connection. Unknown
+scope returns 404, missing/wrong credentials 401, invalid input 400, unsupported
+media 415, changed intent 409 and an unavailable counterparty 503. Responses
+carry `synthetic: true`, the reference profile and `Cache-Control: no-store`.
+
+The JSON profile is `helivanta-synthetic-supplier.v1`, with exactly these fields:
+
+| Field                       | Reference rule                                                                            |
+| --------------------------- | ----------------------------------------------------------------------------------------- |
+| `profile`                   | Exact profile name above                                                                  |
+| `connection_id`, `order_id` | Canonical lowercase UUIDv4/v7; path order must match                                      |
+| `revision`                  | Positive safe integer; a changed revision under the same order conflicts                  |
+| `lines`                     | 1–100 unique lines                                                                        |
+| Line `id`                   | Canonical lowercase UUIDv4/v7                                                             |
+| Line `supplier_sku`         | 1–100 uppercase ASCII letters/digits, dot, underscore or hyphen; starts with letter/digit |
+| Line `units`                | Exact integer string, 1–1,000,000,000; no decimals or numeric coercion                    |
+| Line `unit_code`            | 1–32 lowercase ASCII letters/digits, underscore or hyphen; starts with letter             |
+
+JSON uses `Content-Type: application/json`. The file profile uses `text/csv`
+with UTF-8, LF or CRLF, an optional final newline and this exact header:
+
+```csv
+profile,connection_id,order_id,revision,line_id,supplier_sku,units,unit_code
+```
+
+Each following row is one line, repeating the same profile, connection, order
+and revision. The restricted ASCII field grammars require no CSV quoting;
+quoted, embedded-comma, blank-row and mixed-scope documents are invalid. Both
+profiles share the same document identity and canonical field values. Line order
+is significant; object-key order and insignificant JSON whitespace are not.
+Inputs are bounded to 64 KiB. Each simulator instance retains at most 1,000
+distinct orders; existing exact replays still recover after that cap.
+
+The acknowledgement returns the original connection/order/revision and, per
+line, `line_id`, `accepted_units`, `backordered_units` and `rejected_units` as
+exact nonnegative integer strings. Their sum must equal the requested units.
+`decideLine` supplies the test scenario; its default accepts the whole line.
+An invalid scenario fails without accepting a document. The first accepted
+document returns 201; identical retries through either transport return the
+original receipt with 200. Conflicting retries preserve the original receipt.
+
+## Failure scenarios and actual evidence
+
+The host test can call `setUnavailable(true)` to refuse before acceptance or
+`dropNextResponse()` to close the next new acknowledgement response after the
+remote effect. A GET or identical retry then recovers that original effect.
+Controls are in-process test handles, not public administration endpoints.
+
+The 19 loopback tests cover exact replay; overlapping, incomplete concurrent
+uploads; partial allocation; JSON/CSV shared identity; outage and recovery;
+response loss; conflicting content; credentials/scope; malformed/oversized input;
+duplicate lines, unsupported fields and invalid unit/count/allocation bounds.
+The concurrency test first returned two 201 responses; moving the retained-state
+check after body completion produces one 201 and one 200 with identical receipts.
+The REST, partial, CSV, outage and response-loss scenarios were also observed red
+before implementation. CI runs the same focused suite with a ten-second bound.
+
+## Boundary and remaining integration work
+
+This mock retains its receipts in process memory and loses them when its test
+instance ends. It proves remote-protocol behavior within one test lifetime;
+it does not prove restart durability. Real owner/outbox/inbox/Temporal persistence
+must remain real in integration/restart tests. An acknowledgement is not evidence
+of approval, source dispatch, physical delivery, GRN, stock release or payment.
+
+Next, connect the test counterparty to the actual approved-order transmission
+boundary, preserving owner authorization and retained command/version references.
+Extend the reference scenarios for reviewed catalogue mappings, ASN and invoice/
+return documents as those end-to-end vertical flows are implemented. Product
+wire models remain owned by canonical `contracts/` inputs, not this fixture.
+Never copy supplier SKU/units into a medicine or stock master or bypass mapping,
+licence, price/tax, receiving or approval checks to make a synthetic test pass.
+Provider-specific mapping and contract tests will adapt a real vendor protocol
+to the owner contract; replacing this simulator's URL alone cannot establish
+production compatibility. #490 and the full Domain 03 matrix remain open.

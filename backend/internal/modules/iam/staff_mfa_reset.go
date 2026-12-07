@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -80,6 +81,16 @@ func mfaAuthorityError(err error) error {
 }
 
 func (h *staffMFAResetService) authorize(ctx context.Context, p authn.Principal, target string, id uuid.UUID) error {
+	return h.authorizeStaffRecovery(ctx, p, target, id, "staff_mfa_reset_authorized", "iam_staff_mfa_fences", nil)
+}
+
+// authorizeStaffRecovery is the shared administrator authority for authenticator
+// reset and account unlock (#855): recent authentication, a current credential
+// and membership, tenant administration, and an ordinary target that is not
+// the actor. Every refusal fails closed before any owner call. retain, when
+// set, runs in the same transaction after the target check, so a command's
+// durable intent commits only with its authorization.
+func (h *staffMFAResetService) authorizeStaffRecovery(ctx context.Context, p authn.Principal, target string, id uuid.UUID, action, resource string, retain func(*gorm.DB) error) error {
 	if err := h.validate(p); err != nil {
 		return err
 	}
@@ -110,17 +121,32 @@ func (h *staffMFAResetService) authorize(ctx context.Context, p authn.Principal,
 				return err
 			}
 		}
-		return tx.Exec(`INSERT INTO audit_events(tenant_id,actor_subject,action,resource_type,resource_id) VALUES(?,?,'staff_mfa_reset_authorized','iam_staff_mfa_fences',?)`, p.TenantID, p.Subject, id).Error
+		if retain != nil {
+			if err := retain(tx); err != nil {
+				return err
+			}
+		}
+		return tx.Exec(`INSERT INTO audit_events(tenant_id,actor_subject,action,resource_type,resource_id) VALUES(?,?,?,?,?)`, p.TenantID, p.Subject, action, resource, id).Error
 	}))
 }
 
 func ordinaryMFATarget(tx *gorm.DB, p authn.Principal, target string) error {
+	return ordinaryTarget(tx, p, target, true)
+}
+
+// ordinaryTarget is the ordinary-member rule. lock=false is a plain read for
+// a disclosure that never acts (#855 I4); commands keep the locking form.
+func ordinaryTarget(tx *gorm.DB, p authn.Principal, target string, lock bool) error {
 	if target == p.Subject {
 		return authz.ErrScopedCommandDenied
 	}
 	// Lock the subject epoch that every membership transition must update.
+	epoch := `SELECT member_count FROM iam_subject_membership_epochs WHERE tenant_id=? AND subject=?`
+	if lock {
+		epoch += ` FOR UPDATE`
+	}
 	var count int64
-	if err := tx.Raw(`SELECT member_count FROM iam_subject_membership_epochs WHERE tenant_id=? AND subject=? FOR UPDATE`, p.TenantID, target).Scan(&count).Error; err != nil {
+	if err := tx.Raw(epoch, p.TenantID, target).Scan(&count).Error; err != nil {
 		return err
 	}
 	if count < 1 {
@@ -242,7 +268,33 @@ func (h *staffMFAResetService) Reset(ctx context.Context, p authn.Principal, int
 	if err = h.recheck(ctx, p, in, source); err != nil {
 		return empty, err
 	}
+	stage = "forget_removed_keys"
+	if err = h.forgetRemovedKeys(ctx, p, intent.CommandID, receipt.State); err != nil {
+		return empty, err
+	}
 	return receipt, nil
+}
+
+// forgetRemovedKeys deletes the target's iam_security_keys rows once the owner
+// has confirmed the native removal of every key (#1905). Only rows registered
+// before the fence cutoff go: a later row is the replacement the person
+// enrolled, so this is safe on every confirmed reset or status read. A
+// prepared, cancelled or unconfirmed reset keeps them, because those keys may
+// still be READY in Zitadel and deleting them would lock the person out. A
+// row this misses can never count for another key: Contains matches only the
+// ids Zitadel reports READY, and Zitadel never reuses one.
+func (h *staffMFAResetService) forgetRemovedKeys(ctx context.Context, p authn.Principal, command, state string) error {
+	if state != "awaiting_enrollment" && state != "completed" {
+		return nil
+	}
+	err := h.db.WithTenant(ctx, p.TenantID, func(tx *gorm.DB) error {
+		return tx.Exec(`DELETE FROM iam_security_keys k USING iam_staff_mfa_fences f
+WHERE f.tenant_id=? AND f.command_id=? AND k.subject=f.target_subject AND k.registered_at<=f.revoked_at`, p.TenantID, command).Error
+	})
+	if err != nil {
+		return fmt.Errorf("forget removed security keys: %w: %w", staffclient.ErrUnavailable, err)
+	}
+	return nil
 }
 
 func (h *staffMFAResetService) Read(ctx context.Context, p authn.Principal, command string, scope platform.StaffMFARecoveryScope, source platform.StaffMFATargetReader) (customercontract.StaffMFARecoveryReceipt, error) {
@@ -289,6 +341,9 @@ func (h *staffMFAResetService) Read(ctx context.Context, p authn.Principal, comm
 		err = h.recheck(ctx, p, original, source)
 	}
 	if err != nil {
+		return empty, err
+	}
+	if err = h.forgetRemovedKeys(ctx, p, command, snapshot.Receipt.State); err != nil {
 		return empty, err
 	}
 	return snapshot.Receipt, nil

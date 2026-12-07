@@ -34,6 +34,7 @@ import (
 type catalogueHandlers struct {
 	stocktakeAuthority   authz.ScopedAuthorizer
 	stocktakeActors      authz.HospitalStocktakeActorGuard
+	wardIndentActors     authz.CurrentWardIndentActorGuard
 	stocktakeDepartments authz.DepartmentScopeGuard
 	stocktakeReferences  authz.DepartmentReferenceGuard
 	db                   *tenantdb.DB
@@ -77,7 +78,7 @@ func (r catalogueRevision) PageKey() (time.Time, uuid.UUID) { return r.CreatedAt
 
 const productColumns = "id,tenant_id,outlet_id,sku,brand_name,generic_name,dosage_form,route,manufacturer,marketing_company,ingredients,pack_size,unit_of_issue,currency,mrp_minor,status,regulatory_status,version,created_at,updated_at,drug_master"
 
-var skuPattern = regexp.MustCompile(`^[A-Z0-9][A-Z0-9._-]{0,39}$`)
+var skuPattern = regexp.MustCompile(stockproduct.CatalogueSKUPattern)
 var strengthPattern = regexp.MustCompile(`^(0|[1-9][0-9]{0,11})(\.[0-9]{1,6})?$`)
 var errPharmacyAccessUnavailable = errors.New("pharmacy access unavailable")
 var errCatalogueVersion = errors.New("catalogue version conflict")
@@ -88,11 +89,18 @@ func catalogueRoutes(g *platform.Router, deps platform.Deps) {
 	h.drugCatalogue, _ = deps.StockProducts.(stockproduct.CatalogueSource)
 	s := g.Group("/pharmacies/:pharmacy/outlets/:outlet")
 	s.GET("/catalogue/drugmaster", PermCatalogueRead, h.searchDrugCatalogue)
+	s.PUT("/catalogue/templates/:template/revisions/:command", PermCatalogueWrite, h.putCatalogueTemplateRevision)
+	s.GET("/catalogue/templates/:template/revisions/:command", PermCatalogueRead, h.getCatalogueTemplateRevision)
+	s.GET("/catalogue/templates/:template/revisions/:command/sources", PermCatalogueRead, h.getCatalogueTemplateSnapshot)
+	platform.ResourceListRoute(s, "/catalogue/templates/:template/revisions", PermCatalogueRead, 10, h.listCatalogueTemplateRevisions)
+	platform.ResourceListRoute(s, "/catalogue/templates", PermCatalogueRead, 10, h.listCatalogueTemplates)
 	s.PUT("/catalogue/products/:id/from-drugmaster", PermCatalogueWrite, h.importDrugProduct)
 	s.GET("/access", PermCatalogueRead, h.getAccess)
 	s.GET("/overview", PermCatalogueRead, h.getOverview)
 	s.PUT("/access/:subject", PermAccessManage, h.putAccess)
 	s.DELETE("/access/:subject", PermAccessManage, h.deleteAccess)
+	s.GET("/catalogue/barcodes/:gtin", PermCatalogueRead, h.getBarcode)
+	s.PUT("/catalogue/barcodes/:gtin", PermCatalogueWrite, h.linkBarcode)
 	s.PUT("/catalogue/products/:id", PermCatalogueWrite, h.putProduct)
 	s.GET("/catalogue/products/:id", PermCatalogueRead, h.getProduct)
 	platform.ListRoute(s, "/catalogue/products", PermCatalogueRead, h.listProducts)
@@ -121,6 +129,7 @@ func catalogueRoutes(g *platform.Router, deps platform.Deps) {
 	}
 	prescriptionImageRoutes(s, h, evidence)
 	licenceEvidenceRoutes(s, h, evidence)
+	catalogueImportRoutes(s, h, evidence)
 }
 
 func decodeCatalogue(c *gin.Context, in any) bool { return decodeCatalogueWithin(c, in, 32768) }

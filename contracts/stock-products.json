@@ -94,6 +94,56 @@
         "nullable": true
       }
     ],
+    "CatalogueFormulation": [
+      {
+        "name": "formulation_id",
+        "type": "uuid"
+      },
+      {
+        "name": "version_id",
+        "type": "uuid"
+      },
+      {
+        "name": "valid_from",
+        "type": "string",
+        "format": "date"
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "min": 1,
+        "max": 500
+      },
+      {
+        "name": "dose_form",
+        "type": "string",
+        "min": 1,
+        "max": 500
+      },
+      {
+        "name": "route",
+        "type": "string",
+        "min": 1,
+        "max": 500
+      },
+      {
+        "name": "regulatory_class",
+        "type": "string",
+        "min": 1,
+        "max": 100
+      },
+      {
+        "name": "ndps",
+        "type": "bool"
+      },
+      {
+        "name": "ingredients",
+        "type": "[]CatalogueIngredient",
+        "min": 1,
+        "max": 20,
+        "orm_ignore": true
+      }
+    ],
     "CatalogueProduct": [
       {
         "name": "product_id",
@@ -234,6 +284,123 @@
         "max": 1000000000000,
         "pointer": true,
         "binding": "required,min=0,max=1000000000000"
+      },
+      {
+        "name": "sku",
+        "type": "string",
+        "min": 1,
+        "max": 40,
+        "pattern": "^[A-Z0-9][A-Z0-9._-]{0,39}$",
+        "nullable": true,
+        "optional": true
+      }
+    ],
+    "CatalogueSearch": [
+      {
+        "name": "q",
+        "type": "string",
+        "min": 2,
+        "max": 200
+      },
+      {
+        "name": "matching",
+        "type": "string",
+        "enum": ["prefix", "similar"],
+        "optional": true
+      },
+      {
+        "name": "form",
+        "type": "string",
+        "enum": [
+          "tablet",
+          "capsule",
+          "syrup",
+          "suspension",
+          "solution",
+          "drops",
+          "injection",
+          "infusion",
+          "ointment",
+          "cream",
+          "gel",
+          "lotion",
+          "inhaler",
+          "powder",
+          "granules",
+          "suppository",
+          "patch",
+          "spray",
+          "lozenge"
+        ],
+        "optional": true
+      },
+      {
+        "name": "strength_value",
+        "type": "string",
+        "min": 1,
+        "max": 15,
+        "pattern": "^[0-9]{1,8}(\\.[0-9]{1,6})?$",
+        "optional": true
+      },
+      {
+        "name": "strength_unit",
+        "type": "string",
+        "enum": ["mg", "g", "mcg", "IU", "mL", "%"],
+        "optional": true
+      },
+      {
+        "name": "per_value",
+        "type": "string",
+        "min": 1,
+        "max": 15,
+        "pattern": "^[0-9]{1,8}(\\.[0-9]{1,6})?$",
+        "optional": true
+      },
+      {
+        "name": "per_unit",
+        "type": "string",
+        "enum": ["mg", "g", "mL", "dose", "unit"],
+        "optional": true
+      }
+    ],
+    "CatalogueSearchResult": [
+      {
+        "name": "data",
+        "type": "[]CatalogueProduct",
+        "max": 20
+      },
+      {
+        "name": "matching",
+        "type": "string",
+        "enum": ["prefix", "similar", "gtin"]
+      },
+      {
+        "name": "truncated",
+        "type": "bool"
+      }
+    ],
+    "CatalogueSnapshot": [
+      {
+        "name": "published_releases",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "last_sequence",
+        "type": "int64",
+        "min": 1,
+        "max": 9007199254740991
+      },
+      {
+        "name": "effective_date",
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      },
+      {
+        "name": "sha256",
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
       }
     ]
   }

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "policy_version": "2026-11-25.pharmacy-retail-pilot.v1",
+  "policy_version": "2026-12-07.pharmacy-catalogue-proposals.v1",
   "capabilities": [
     {
       "key": "onboarding",
@@ -19,42 +19,67 @@
     {
       "key": "staff_core",
       "owner": "workforce",
-      "dependencies": ["team_accounts"],
+      "dependencies": [
+        "team_accounts"
+      ],
       "eligible": true,
       "review_after": "2027-02-16"
     },
     {
       "key": "staff_mfa_recovery",
       "owner": "workforce",
-      "dependencies": ["staff_core", "team_accounts"],
+      "dependencies": [
+        "staff_core",
+        "team_accounts"
+      ],
       "eligible": true,
       "review_after": "2027-02-16"
     },
     {
+      "key": "staff_login_invitations",
+      "owner": "workforce",
+      "dependencies": [
+        "staff_core",
+        "team_accounts"
+      ],
+      "eligible": false,
+      "review_after": "2027-02-16",
+      "pilot_eligible": true
+    },
+    {
       "key": "department_teams",
       "owner": "workforce",
-      "dependencies": ["staff_core"],
+      "dependencies": [
+        "staff_core"
+      ],
       "eligible": true,
       "review_after": "2027-02-16"
     },
     {
       "key": "pharmacy_setup",
       "owner": "pharmacy",
-      "dependencies": ["team_accounts"],
+      "dependencies": [
+        "team_accounts"
+      ],
       "eligible": true,
       "review_after": "2027-02-16"
     },
     {
       "key": "pharmacy_staff",
       "owner": "pharmacy",
-      "dependencies": ["staff_core", "pharmacy_setup"],
+      "dependencies": [
+        "staff_core",
+        "pharmacy_setup"
+      ],
       "eligible": true,
       "review_after": "2027-02-16"
     },
     {
       "key": "pharmacy_catalogue",
       "owner": "pharmacy",
-      "dependencies": ["pharmacy_setup"],
+      "dependencies": [
+        "pharmacy_setup"
+      ],
       "eligible": false,
       "review_after": "2027-02-16",
       "pilot_eligible": true
@@ -62,7 +87,10 @@
     {
       "key": "pharmacy_stock",
       "owner": "pharmacy",
-      "dependencies": ["pharmacy_catalogue", "pharmacy_low_stock"],
+      "dependencies": [
+        "pharmacy_catalogue",
+        "pharmacy_low_stock"
+      ],
       "eligible": false,
       "review_after": "2027-02-16",
       "pilot_eligible": true
@@ -70,7 +98,9 @@
     {
       "key": "pharmacy_prescriptions",
       "owner": "pharmacy",
-      "dependencies": ["pharmacy_staff"],
+      "dependencies": [
+        "pharmacy_staff"
+      ],
       "eligible": false,
       "review_after": "2027-02-16",
       "pilot_eligible": true
@@ -78,7 +108,9 @@
     {
       "key": "pharmacy_returns",
       "owner": "pharmacy",
-      "dependencies": ["pharmacy_stock"],
+      "dependencies": [
+        "pharmacy_stock"
+      ],
       "eligible": false,
       "review_after": "2027-02-16",
       "pilot_eligible": true
@@ -86,7 +118,9 @@
     {
       "key": "pharmacy_reports",
       "owner": "pharmacy",
-      "dependencies": ["pharmacy_stock"],
+      "dependencies": [
+        "pharmacy_stock"
+      ],
       "eligible": false,
       "review_after": "2027-02-16",
       "pilot_eligible": true
@@ -108,7 +142,9 @@
     {
       "key": "pharmacy_payables",
       "owner": "pharmacy",
-      "dependencies": ["pharmacy_setup"],
+      "dependencies": [
+        "pharmacy_setup"
+      ],
       "eligible": false,
       "review_after": "2027-02-16",
       "pilot_eligible": true
@@ -116,28 +152,37 @@
     {
       "key": "workforce_scheduling",
       "owner": "workforce",
-      "dependencies": ["staff_core"],
+      "dependencies": [
+        "staff_core"
+      ],
       "eligible": false,
       "review_after": "2027-02-16"
     },
     {
       "key": "workforce_payroll",
       "owner": "workforce",
-      "dependencies": ["staff_core"],
+      "dependencies": [
+        "staff_core"
+      ],
       "eligible": false,
       "review_after": "2027-02-16"
     },
     {
       "key": "workforce_advanced",
       "owner": "workforce",
-      "dependencies": ["staff_core"],
+      "dependencies": [
+        "staff_core"
+      ],
       "eligible": false,
       "review_after": "2027-02-16"
     },
     {
       "key": "supplier_collaboration",
       "owner": "platform",
-      "dependencies": ["pharmacy_setup", "staff_core"],
+      "dependencies": [
+        "pharmacy_setup",
+        "staff_core"
+      ],
       "eligible": false,
       "review_after": "2027-02-16"
     },
@@ -179,14 +224,36 @@
     {
       "key": "pharmacy_stocktake",
       "owner": "pharmacy",
-      "dependencies": ["pharmacy_setup"],
+      "dependencies": [
+        "pharmacy_setup"
+      ],
       "eligible": true,
       "review_after": "2027-02-16"
     },
     {
       "key": "pharmacy_low_stock",
       "owner": "pharmacy",
-      "dependencies": ["pharmacy_setup"],
+      "dependencies": [
+        "pharmacy_setup"
+      ],
+      "eligible": true,
+      "review_after": "2027-02-16"
+    },
+    {
+      "key": "pharmacy_ward_indents",
+      "owner": "pharmacy",
+      "dependencies": [
+        "pharmacy_counter"
+      ],
+      "eligible": false,
+      "review_after": "2027-02-16"
+    },
+    {
+      "key": "pharmacy_catalogue_proposals",
+      "owner": "pharmacy",
+      "dependencies": [
+        "pharmacy_setup"
+      ],
       "eligible": true,
       "review_after": "2027-02-16"
     }
@@ -239,6 +306,51 @@
     },
     {
       "method": "GET",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/account-lock-state",
+      "capability": "staff_mfa_recovery"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/account-unlocks/:command",
+      "capability": "baseline"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/account-unlocks/:command",
+      "capability": "staff_mfa_recovery"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/account-lock-state",
+      "capability": "staff_mfa_recovery"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command",
+      "capability": "baseline"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/account-unlocks/:command",
+      "capability": "staff_mfa_recovery"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/account-lock-state",
+      "capability": "staff_mfa_recovery"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/account-unlocks/:command",
+      "capability": "baseline"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/account-unlocks/:command",
+      "capability": "staff_mfa_recovery"
+    },
+    {
+      "method": "GET",
       "path": "/healthz",
       "capability": "baseline"
     },
@@ -269,11 +381,6 @@
     },
     {
       "method": "POST",
-      "path": "/v1/auth/login",
-      "capability": "baseline"
-    },
-    {
-      "method": "POST",
       "path": "/v1/auth/login/enroll",
       "capability": "baseline"
     },
@@ -298,8 +405,23 @@
       "capability": "baseline"
     },
     {
+      "method": "POST",
+      "path": "/v1/auth/login/resume",
+      "capability": "baseline"
+    },
+    {
       "method": "GET",
       "path": "/v1/auth/login/request/:id",
+      "capability": "baseline"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/auth/oidc/start",
+      "capability": "baseline"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/auth/oidc/callback",
       "capability": "baseline"
     },
     {
@@ -1066,6 +1188,11 @@
       "method": "GET",
       "path": "/v1/iam/governance-notices",
       "capability": "department_teams"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/iam/login-link-reviews",
+      "capability": "staff_core"
     },
     {
       "method": "GET",
@@ -2254,6 +2381,16 @@
     },
     {
       "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy",
+      "capability": "pharmacy_setup"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/business-profile",
+      "capability": "pharmacy_setup"
+    },
+    {
+      "method": "PUT",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/business-profile",
       "capability": "pharmacy_setup"
     },
@@ -2446,6 +2583,41 @@
       "method": "POST",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/categories/:id/retire",
       "capability": "pharmacy_catalogue"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/barcodes/:gtin",
+      "capability": "pharmacy_catalogue"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/barcodes/:gtin",
+      "capability": "pharmacy_catalogue"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command/sources",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/templates/:template/revisions/:command",
+      "capability": "unreleased"
     },
     {
       "method": "GET",
@@ -3764,11 +3936,21 @@
     },
     {
       "method": "GET",
+      "path": "/v1/workforce/workspace-context",
+      "capability": "baseline"
+    },
+    {
+      "method": "GET",
       "path": "/v1/workforce/hospitals",
       "capability": "staff_core"
     },
     {
       "method": "PUT",
+      "path": "/v1/workforce/hospitals/:hospital",
+      "capability": "staff_core"
+    },
+    {
+      "method": "GET",
       "path": "/v1/workforce/hospitals/:hospital",
       "capability": "staff_core"
     },
@@ -3784,6 +3966,11 @@
     },
     {
       "method": "GET",
+      "path": "/v1/workforce/hospitals/:hospital/business-profile",
+      "capability": "staff_core"
+    },
+    {
+      "method": "PUT",
       "path": "/v1/workforce/hospitals/:hospital/business-profile",
       "capability": "staff_core"
     },
@@ -5643,6 +5830,11 @@
       "capability": "baseline"
     },
     {
+      "method": "POST",
+      "path": "/v1/auth/password-recovery/adopt",
+      "capability": "baseline"
+    },
+    {
       "method": "GET",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/drugmaster",
       "capability": "pharmacy_catalogue"
@@ -5994,6 +6186,11 @@
     },
     {
       "method": "GET",
+      "path": "/v1/iam/me/pharmacy-receiving-locations",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
       "path": "/v1/iam/me/pharmacy-stocktake-locations",
       "capability": "baseline"
     },
@@ -6076,6 +6273,71 @@
       "method": "GET",
       "path": "/v1/iam/me/hospital-pharmacy-stocktake-scopes",
       "capability": "baseline"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/iam/me/hospital-ward-indent-scopes",
+      "capability": "pharmacy_ward_indents"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/iam/pharmacy-ward-indent-assignment-proposals",
+      "capability": "pharmacy_ward_indents"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/hospitals/:hospital/departments/:department/ward-indent-outlet-choices",
+      "capability": "pharmacy_ward_indents"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indent-products",
+      "capability": "pharmacy_ward_indents"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indent-occupant",
+      "capability": "pharmacy_ward_indents"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indents",
+      "capability": "pharmacy_ward_indents"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indents/:indent",
+      "capability": "pharmacy_ward_indents"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indents/:indent",
+      "capability": "pharmacy_ward_indents"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/pharmacy/hospitals/:hospital/departments/:department/outlets/:outlet/ward-indents/:indent/cancellation",
+      "capability": "pharmacy_ward_indents"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents",
+      "capability": "pharmacy_ward_indents"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents/:id",
+      "capability": "pharmacy_ward_indents"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents/:id/issues",
+      "capability": "pharmacy_ward_indents"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/ward-indents/:id/closure",
+      "capability": "pharmacy_ward_indents"
     },
     {
       "method": "GET",
@@ -6476,6 +6738,226 @@
       "method": "POST",
       "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/prescriptions/:id/fulfilment-review-context",
       "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/deliveries/:delivery",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/admission",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workforce/hospitals/:hospital/staff/:id/login-invitations/:invitation/cancellation",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/deliveries/:delivery",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/admission",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workforce/pharmacies/:pharmacy/staff/:id/login-invitations/:invitation/cancellation",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/deliveries/:delivery",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/admission",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workforce/suppliers/:supplier/staff/:id/login-invitations/:invitation/cancellation",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/operating-readiness",
+      "capability": "pharmacy_setup"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/reorder-products/:id/consumption",
+      "capability": "pharmacy_reports"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports",
+      "capability": "baseline"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch",
+      "capability": "baseline"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source/retry/:attempt",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview",
+      "capability": "baseline"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows",
+      "capability": "baseline"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/latest",
+      "capability": "baseline"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/:command",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections",
+      "capability": "baseline"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/selections/:command",
+      "capability": "baseline"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/source/columns",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/latest",
+      "capability": "baseline"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/revisions/:command",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/latest",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/revisions",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/revisions/:command",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/candidates",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation",
+      "capability": "unreleased"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/chunks/:command",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/chunks/:command",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/progress",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/rows",
+      "capability": "unreleased"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/latest",
+      "capability": "unreleased"
     }
   ],
   "pages": [
@@ -6592,6 +7074,10 @@
       "capability": "pharmacy_setup"
     },
     {
+      "path": "/pharmacy/setup/:pharmacy/details",
+      "capability": "pharmacy_setup"
+    },
+    {
       "path": "/pharmacy/staff",
       "capability": "pharmacy_staff"
     },
@@ -6673,6 +7159,10 @@
     },
     {
       "path": "/workforce/employment-reviews",
+      "capability": "staff_core"
+    },
+    {
+      "path": "/workforce/hospitals/:hospital/details",
       "capability": "staff_core"
     },
     {
@@ -6772,12 +7262,60 @@
       "capability": "supplier_collaboration"
     },
     {
+      "path": "/pharmacy/working-receiving",
+      "capability": "unreleased"
+    },
+    {
       "path": "/pharmacy/working-stocktakes",
       "capability": "pharmacy_setup"
     },
     {
       "path": "/pharmacy/low-stock",
       "capability": "pharmacy_low_stock"
+    },
+    {
+      "path": "/pharmacy/ward-indents",
+      "capability": "pharmacy_ward_indents"
+    },
+    {
+      "path": "/pharmacy/ward-indent-requests",
+      "capability": "pharmacy_ward_indents"
+    },
+    {
+      "path": "/docs",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/:module",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/:module/:article",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/:module/tests",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/:module/tests/:caseId",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/:module/downloads",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/search",
+      "capability": "baseline"
+    },
+    {
+      "path": "/docs/glossary",
+      "capability": "baseline"
+    },
+    {
+      "path": "/pharmacy/catalogue-proposals",
+      "capability": "pharmacy_catalogue_proposals"
     }
   ],
   "panels": [
@@ -6890,8 +7428,16 @@
       "capability": "staff_mfa_recovery"
     },
     {
+      "key": "staff.accounts.unlock",
+      "capability": "staff_mfa_recovery"
+    },
+    {
       "key": "pharmacy.supplier_return_history",
       "capability": "pharmacy_payables"
+    },
+    {
+      "key": "pharmacy.licence_setup",
+      "capability": "pharmacy_catalogue"
     },
     {
       "key": "pharmacy.tally_export",
@@ -6942,8 +7488,76 @@
       "capability": "pharmacy_stocktake"
     },
     {
+      "key": "staff.assignments.pharmacy_ward_indent",
+      "capability": "pharmacy_ward_indents"
+    },
+    {
       "key": "pharmacy.low_stock.overview",
       "capability": "pharmacy_low_stock"
+    },
+    {
+      "key": "staff.sign_in.invitations",
+      "capability": "staff_login_invitations"
+    },
+    {
+      "key": "pharmacy.setup_readiness",
+      "capability": "pharmacy_setup"
+    },
+    {
+      "key": "pharmacy.low_stock.consumption",
+      "capability": "pharmacy_reports"
+    },
+    {
+      "key": "pharmacy.catalogue_import_history",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "key": "pharmacy.templates",
+      "capability": "unreleased"
+    },
+    {
+      "key": "pharmacy.template_editor",
+      "capability": "unreleased"
+    },
+    {
+      "key": "pharmacy.catalogue_source_columns",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "key": "pharmacy.catalogue_source_upload",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "key": "pharmacy.catalogue_retained_preview",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "key": "pharmacy.catalogue_row_selection",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "key": "pharmacy.catalogue_preview_mapper",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "key": "pharmacy.catalogue_mapping_library",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "key": "pharmacy.catalogue_mapping_history",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "key": "pharmacy.catalogue_mapping_revision",
+      "capability": "pharmacy_catalogue_proposals"
+    },
+    {
+      "key": "pharmacy.receiving_locations",
+      "capability": "unreleased"
+    },
+    {
+      "key": "pharmacy.catalogue_identity_validation",
+      "capability": "unreleased"
     }
   ],
   "models": {

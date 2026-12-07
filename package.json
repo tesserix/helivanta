@@ -8,6 +8,11 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
+    "dev:local": "make local-up",
+    "test:local": "make local-test",
+    "dev:remote": "node scripts/dev-remote.mjs",
+    "dev:check": "node scripts/check-ui.mjs",
+    "test:local-retail": "pnpm --filter @helivanta/e2e exec playwright test --config playwright.local-qa.config.ts",
     "lint": "turbo run lint",
     "format:check": "turbo run format:check",
     "type-check": "turbo run type-check",
@@ -15,6 +20,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
+    "@types/react": "19.3.0",
     "pg": "^8.23.1",
     "prettier": "^3.10.1",
     "turbo": "^2.11.11"
@@ -32,7 +38,9 @@
       "node-forge": "1.4.3",
       "minimatch@>=7 <11.0.1": "^11.0.1",
       "glob@>=9 <14.0.2": "^14.0.2",
-      "postcss-selector-parser@<6.1.5": "^6.1.5"
+      "postcss-selector-parser@<6.1.5": "^6.1.5",
+      "cross-spawn@>=7.0.0 <7.1.0": "^7.1.2",
+      "ws@>=7.0.0 <7.5.14": "^7.5.14"
     },
     "auditConfig": {
       "ignoreGhsas": [

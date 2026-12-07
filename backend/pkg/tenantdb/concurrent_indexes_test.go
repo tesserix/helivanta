@@ -81,69 +81,81 @@ func holdWidgetWriter(t *testing.T, db *tenantdb.DB) func() {
 }
 
 func TestConcurrentIndexMigrationRecoversCanceledBuildWithoutBlockingWriters(t *testing.T) {
-	db := openMigrated(t)
-	release := holdWidgetWriter(t, db)
-	m := tenantdb.Migration{ID: "test_widgets_canceled_concurrent", ConcurrentIndexes: []tenantdb.ConcurrentIndex{{Name: "widgets_canceled_keyset", Table: "widgets", Columns: []tenantdb.IndexColumn{{Name: "tenant_id"}, {Name: "name"}, {Name: "id", Descending: true}}}}}
-	ctx, cancel := context.WithCancel(t.Context())
-	done := make(chan error, 1)
-	finished := false
-	go func() { done <- db.Migrate(ctx, []tenantdb.Migration{m}) }()
-	t.Cleanup(func() {
-		cancel()
-		if !finished {
+	for _, method := range []string{"btree", "gin"} {
+		t.Run(method, func(t *testing.T) {
+			db := openMigrated(t)
+			if method == "gin" {
+				require.NoError(t, db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_gin_cancel_setup", SQL: `CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public`}}))
+			}
+			release := holdWidgetWriter(t, db)
+			m := tenantdb.Migration{ID: "test_widgets_canceled_concurrent", ConcurrentIndexes: []tenantdb.ConcurrentIndex{{Name: "widgets_canceled_keyset", Table: "widgets", Columns: []tenantdb.IndexColumn{{Name: "tenant_id"}, {Name: "name"}, {Name: "id", Descending: true}}}}}
+			if method == "gin" {
+				m.ConcurrentIndexes[0].Method = "gin"
+				m.ConcurrentIndexes[0].Columns = []tenantdb.IndexColumn{{Name: "name", OperatorClass: "gin_trgm_ops"}}
+			}
+			ctx, cancel := context.WithCancel(t.Context())
+			done := make(chan error, 1)
+			finished := false
+			go func() { done <- db.Migrate(ctx, []tenantdb.Migration{m}) }()
+			t.Cleanup(func() {
+				cancel()
+				if !finished {
+					select {
+					case <-done:
+					case <-time.After(6 * time.Second):
+						t.Error("canceled migration did not exit")
+					}
+				}
+			})
+			observation, stop := context.WithTimeout(t.Context(), 3*time.Second)
+			defer stop()
+			ticker := time.NewTicker(10 * time.Millisecond)
+			defer ticker.Stop()
+			waiting := false
+			for !waiting && observation.Err() == nil {
+				require.NoError(t, db.WithAdmin(observation, func(tx *gorm.DB) error {
+					return tx.Raw(`SELECT EXISTS(SELECT 1 FROM pg_stat_progress_create_index WHERE index_relid=to_regclass('public.widgets_canceled_keyset') AND phase LIKE 'waiting for writers%')`).Scan(&waiting).Error
+				}))
+				if !waiting {
+					select {
+					case <-ticker.C:
+					case <-observation.Done():
+					}
+				}
+			}
+			require.True(t, waiting, "observe an actual committed index waiting for the existing writer before interrupting it")
+			writeCtx, writeCancel := context.WithTimeout(t.Context(), time.Second)
+			defer writeCancel()
+			require.NoError(t, db.WithTenant(writeCtx, testutil.TenantA, func(tx *gorm.DB) error {
+				return tx.Exec(`INSERT INTO widgets(tenant_id,name) VALUES(?,'synthetic-unblocked-writer')`, testutil.TenantA).Error
+			}))
+			cancel()
 			select {
-			case <-done:
+			case err := <-done:
+				finished = true
+				require.ErrorIs(t, err, context.Canceled)
 			case <-time.After(6 * time.Second):
-				t.Error("canceled migration did not exit")
+				t.Fatal("migration cancellation did not complete")
 			}
-		}
-	})
-	observation, stop := context.WithTimeout(t.Context(), 3*time.Second)
-	defer stop()
-	ticker := time.NewTicker(10 * time.Millisecond)
-	defer ticker.Stop()
-	waiting := false
-	for !waiting && observation.Err() == nil {
-		require.NoError(t, db.WithAdmin(observation, func(tx *gorm.DB) error {
-			return tx.Raw(`SELECT EXISTS(SELECT 1 FROM pg_stat_progress_create_index WHERE index_relid=to_regclass('public.widgets_canceled_keyset') AND phase LIKE 'waiting for writers%')`).Scan(&waiting).Error
-		}))
-		if !waiting {
-			select {
-			case <-ticker.C:
-			case <-observation.Done():
-			}
-		}
+			var invalid, applied bool
+			require.NoError(t, db.WithAdmin(t.Context(), func(tx *gorm.DB) error {
+				if err := tx.Raw(`SELECT EXISTS(SELECT 1 FROM pg_index i WHERE i.indexrelid=to_regclass('public.widgets_canceled_keyset') AND NOT i.indisvalid)`).Scan(&invalid).Error; err != nil {
+					return err
+				}
+				return tx.Raw(`SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE id=?)`, m.ID).Scan(&applied).Error
+			}))
+			require.True(t, invalid)
+			require.False(t, applied)
+			release()
+			require.NoError(t, db.Migrate(t.Context(), []tenantdb.Migration{m}))
+			var valid bool
+			require.NoError(t, db.WithAdmin(t.Context(), func(tx *gorm.DB) error {
+				return tx.Raw(`SELECT EXISTS(SELECT 1 FROM pg_index i WHERE i.indexrelid=to_regclass('public.widgets_canceled_keyset') AND i.indisvalid AND i.indisready)`).Scan(&valid).Error
+			}))
+			require.True(t, valid)
+
+		})
 	}
-	require.True(t, waiting, "observe an actual committed index waiting for the existing writer before interrupting it")
-	writeCtx, writeCancel := context.WithTimeout(t.Context(), time.Second)
-	defer writeCancel()
-	require.NoError(t, db.WithTenant(writeCtx, testutil.TenantA, func(tx *gorm.DB) error {
-		return tx.Exec(`INSERT INTO widgets(tenant_id,name) VALUES(?,'synthetic-unblocked-writer')`, testutil.TenantA).Error
-	}))
-	cancel()
-	select {
-	case err := <-done:
-		finished = true
-		require.ErrorIs(t, err, context.Canceled)
-	case <-time.After(6 * time.Second):
-		t.Fatal("migration cancellation did not complete")
-	}
-	var invalid, applied bool
-	require.NoError(t, db.WithAdmin(t.Context(), func(tx *gorm.DB) error {
-		if err := tx.Raw(`SELECT EXISTS(SELECT 1 FROM pg_index i WHERE i.indexrelid=to_regclass('public.widgets_canceled_keyset') AND NOT i.indisvalid)`).Scan(&invalid).Error; err != nil {
-			return err
-		}
-		return tx.Raw(`SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE id=?)`, m.ID).Scan(&applied).Error
-	}))
-	require.True(t, invalid)
-	require.False(t, applied)
-	release()
-	require.NoError(t, db.Migrate(t.Context(), []tenantdb.Migration{m}))
-	var valid bool
-	require.NoError(t, db.WithAdmin(t.Context(), func(tx *gorm.DB) error {
-		return tx.Raw(`SELECT EXISTS(SELECT 1 FROM pg_index i WHERE i.indexrelid=to_regclass('public.widgets_canceled_keyset') AND i.indisvalid AND i.indisready)`).Scan(&valid).Error
-	}))
-	require.True(t, valid)
 }
 
 func TestConcurrentIndexMigrationRejectsConflictingDefinitionsWithoutChangingThem(t *testing.T) {

@@ -8,6 +8,9 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/tesserix/helivanta/pkg/gtin"
+	"github.com/tesserix/helivanta/pkg/stockproduct"
 )
 
 // ReleaseFile is one dataset from a named source (spec D3). It is a delta:
@@ -176,13 +179,12 @@ func (f ReleaseFile) validate() error {
 var (
 	asciiRe   = regexp.MustCompile(`^[ -~]+$`)
 	hsnRe     = regexp.MustCompile(`^[0-9]{4}([0-9]{2}){0,2}$`)
-	doseForms = set("tablet", "capsule", "syrup", "suspension", "solution", "drops", "injection", "infusion",
-		"ointment", "cream", "gel", "lotion", "inhaler", "powder", "granules", "suppository", "patch", "spray", "lozenge")
-	routes = set("oral", "sublingual", "buccal", "intravenous", "intramuscular", "subcutaneous", "topical",
+	doseForms = set(stockproduct.CatalogueDoseForms()...)
+	routes    = set("oral", "sublingual", "buccal", "intravenous", "intramuscular", "subcutaneous", "topical",
 		"transdermal", "inhalation", "nasal", "ophthalmic", "otic", "rectal", "vaginal")
 	classes         = set("none", "G", "H", "H1", "X")
-	strengthUnits   = set("mg", "g", "mcg", "IU", "mL", "%")
-	perUnits        = set("mg", "g", "mL", "dose", "unit")
+	strengthUnits   = set(stockproduct.CatalogueStrengthUnits()...)
+	perUnits        = set(stockproduct.CataloguePerUnits()...)
 	productStatuses = set("active", "discontinued", "recalled")
 )
 
@@ -195,7 +197,7 @@ func set(v ...string) map[string]bool {
 }
 
 // decimalRe fits numeric(14,6): up to eight integer and six fraction digits.
-var decimalRe = regexp.MustCompile(`^[0-9]{1,8}(\.[0-9]{1,6})?$`)
+var decimalRe = regexp.MustCompile(stockproduct.CatalogueDecimalPattern)
 
 func positiveDecimal(s string) bool {
 	return decimalRe.MatchString(s) && strings.Trim(s, "0.") != ""
@@ -247,21 +249,4 @@ func searchKey(s string) string {
 }
 
 // validGTIN checks the GS1 mod-10 check digit of a GTIN-8/12/13/14.
-func validGTIN(g string) bool {
-	if l := len(g); l != 8 && (l < 12 || l > 14) {
-		return false
-	}
-	sum := 0
-	for i := len(g) - 2; i >= 0; i-- {
-		d := int(g[i] - '0')
-		if d < 0 || d > 9 {
-			return false
-		}
-		if (len(g)-2-i)%2 == 0 {
-			d *= 3
-		}
-		sum += d
-	}
-	last := int(g[len(g)-1] - '0')
-	return last >= 0 && last <= 9 && (10-sum%10)%10 == last
-}
+func validGTIN(g string) bool { return gtin.Valid(g) }

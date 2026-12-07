@@ -297,6 +297,13 @@ services:
       CUSTOM_REQUEST_HEADERS: "Host:${HELIVANTA_ZITADEL_HOST:-auth.tesserix.localhost}:${HELIVANTA_ZITADEL_PORT:-20080},X-Forwarded-Proto:http"
     volumes:
       - ./dev/zitadel/secrets:/secrets:ro
+      - ./scripts/zitadel-login-health.mjs:/healthcheck.mjs:ro
+    healthcheck:
+      test: ["CMD", "node", "/healthcheck.mjs"]
+      interval: 10s
+      timeout: 6s
+      retries: 6
+      start_period: 30s
     depends_on:
       zitadel:
         condition: service_started

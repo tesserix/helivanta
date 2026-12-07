@@ -7,52 +7,33 @@
 // headless Playwright browser (hostedUILogin/hostedUILoginOnce/
 // fillAndSubmit, now removed). #854 Task 1 repointed helivanta-web's login
 // redirect at Helivanta's own /login, which broke that approach for every
-// caller — see verifyPasswordLogin's and passwordLoginIDToken's doc
+// caller — see verifyPasswordLogin's and passwordLoginCallback's doc
 // comments for the two different ways it broke and what replaced it.
 // Neither replacement needs a browser at all, so this file no longer
 // depends on Playwright.
-import crypto from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const SECRETS_DIR = fileURLToPath(new URL("../../dev/zitadel/secrets/", import.meta.url));
 
-// The redirect_uri registered on the helivanta-web app (scripts/zitadel-
-// bootstrap.mjs). apps/shell/app/api/auth/callback/page.tsx (#838 Task 7)
-// is the real handler; passwordLoginIDToken below never actually
-// navigates a browser there — it reads the authorization code out of the
-// finalize call's callbackUrl instead — so this redirect_uri does not need
-// the shell app to be reachable at all. There used to be a second
-// exported constant here, DEV_SILENT_RENEW_REDIRECT_URI, for the
-// hidden-iframe renewal flow's silent-renew page — deleted along with
-// that page and its Zitadel-app registration by #916 (design spec D1):
-// renewal no longer touches Zitadel through the browser at all.
-// helivanta.localhost, not localhost (#916 Task 4, design spec D6): dev
-// serves the app and the IdP on different registrable domains so the
-// cross-site condition production runs under is actually exercised.
+// The post-logout redirect registered on the helivanta-web app
+// (scripts/zitadel-bootstrap.mjs). helivanta.localhost, not localhost
+// (#916 Task 4, design spec D6): dev serves the app and the IdP on
+// different registrable domains so the cross-site condition production
+// runs under is actually exercised.
 //
-// DERIVED from HELIVANTA_WEB_HOST, not written out. Zitadel rejects an
-// authorization request whose redirect_uri is not registered
-// byte-for-byte, so these two strings must equal the ones
-// scripts/zitadel-bootstrap.mjs registers — and that script builds its
-// own from HELIVANTA_WEB_HOST. These used to be literals under a comment
-// asking the reader to "keep them in step", which is a documented
-// convention, the weakest rung of this repo's enforcement ladder: an
-// override of HELIVANTA_WEB_HOST moved the registration and left THESE
-// behind, so scripts/zitadel-verify-login.mjs (their only consumer) would
-// fail its token exchange on a host mismatch. It also made README.md's
-// and .env.example's claim that "every consumer reads these variables
-// rather than a literal ... so an override is honoured end to end"
-// untrue of exactly one consumer. Deriving it makes the claim true and
-// removes the thing to remember.
+// DERIVED from HELIVANTA_WEB_HOST, not written out: Zitadel compares
+// registered URIs byte-for-byte, and scripts/zitadel-bootstrap.mjs builds
+// its own from HELIVANTA_WEB_HOST, so a literal here would drift on an
+// override. The port stays literal: 4301 is apps/shell's fixed dev port.
 //
-// The port stays literal: 4301 is apps/shell's fixed dev port (package
-// scripts, the Makefile, e2e/tests/support/hosts.ts's SHELL_PORT), not a
-// configurable.
+// There used to be a DEV_REDIRECT_URI for the browser-era
+// /api/auth/callback, removed with it by #915 slice 4: the only redirect
+// URI is now the API's own callback, which passwordLoginCallback below
+// reaches through the URL the API's start redirects to.
 const WEB_HOST = process.env.HELIVANTA_WEB_HOST ?? "helivanta.localhost";
 const DEV_WEB_ORIGIN = `http://${WEB_HOST}:4301`;
 
-export const DEV_REDIRECT_URI = `${DEV_WEB_ORIGIN}/api/auth/callback`;
 export const DEV_POST_LOGOUT_REDIRECT_URI = `${DEV_WEB_ORIGIN}/login`;
 
 // readClientID prefers an explicit ZITADEL_CLIENT_ID from the environment
@@ -203,10 +184,6 @@ export async function managementAPI(issuer, pat, path, body) {
 // PUT as every other oidc_config field, so there is no second call left to
 // omit anything from.
 
-function b64url(buf) {
-  return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
 // verifyPasswordLogin proves a seeded account can actually authenticate by
 // checking loginName+password against Zitadel's v2 Session API (POST
 // /v2/sessions) — the SAME call and the SAME class of credential (the
@@ -294,56 +271,38 @@ export async function verifyPasswordLogin(issuer, pat, email, password) {
   throw lastErr;
 }
 
-// passwordLoginIDToken completes a REAL, unmocked authorization-code-plus-
-// PKCE exchange and returns the resulting ID token — the same property
-// hostedUILogin used to guarantee (see verifyPasswordLogin's doc comment on
-// why a completed login, not a 200 status, is what proves an account
-// works), but driven end to end through Zitadel's own v2 APIs instead of a
-// browser:
+// passwordLoginCallback completes a REAL, unmocked sign-in against the
+// authorize URL Helivanta's own GET /v1/auth/oidc/start redirected to, and
+// returns the callback URL Zitadel computed — carrying a real authorization
+// code for the API's callback to exchange — driven through Zitadel's own v2
+// APIs instead of a browser:
 //
-//  1. GET /oauth/v2/authorize with a PKCE challenge, followed manually
-//     (redirect: "manual") to read the auth request id off the Location
-//     header — this is EXACTLY the request a browser's first hop makes;
-//     the difference starts only at step 2.
+//  1. GET authorizeUrl, followed manually (redirect: "manual") to read the
+//     auth request id off the Location header — EXACTLY the request a
+//     browser's first hop makes; the difference starts only at step 2.
 //  2. POST /v2/sessions with loginName+password (verifyPasswordLoginOnce)
-//     — the SAME password check Helivanta's own backend performs, and the SAME
-//     one a human typing into Helivanta's /login form triggers.
+//     — the SAME password check Helivanta's own backend performs, and the
+//     SAME one a human typing into Helivanta's /login form triggers.
 //  3. POST /v2/oidc/auth_requests/{id} with that session — the SAME
 //     "finalize" call backend/internal/modules/iam/loginclient/client.go's
 //     (unexported) finalize makes — which returns a callbackUrl carrying a
 //     real authorization code, exactly as Helivanta's own POST
 //     /v1/auth/login/password does for a real browser.
-//  4. POST /oauth/v2/token with that code and the PKCE verifier — the same
-//     token exchange step 1's PKCE challenge exists to make possible.
 //
-// clientId must belong to a PUBLIC client (authMethodType NONE) — the one
-// scripts/zitadel-bootstrap.mjs provisions — since step 4 performs PKCE
-// with no client secret, exactly as a browser would. loginClientPAT
-// authenticates steps 2 and 3 (readLoginClientPAT) — this is a machine
-// credential, not the end user's, exactly as it is for Helivanta's real login
-// flow.
-export async function passwordLoginIDToken({
+// The token exchange is not here: the API's callback performs it with the
+// PKCE verifier it sealed into the handshake cookie at start (#915), which
+// is the point — the caller proves the API's exchange, not its own.
+// loginClientPAT authenticates steps 2 and 3 (readLoginClientPAT) — a
+// machine credential, not the end user's, exactly as it is for Helivanta's
+// real login flow.
+export async function passwordLoginCallback({
   issuer,
-  clientId,
+  authorizeUrl,
   loginClientPAT,
-  redirectUri,
   email,
   password,
 }) {
-  const verifier = b64url(crypto.randomBytes(32));
-  const challenge = b64url(crypto.createHash("sha256").update(verifier).digest());
-  const state = b64url(crypto.randomBytes(16));
-
-  const authUrl = new URL(`${issuer}/oauth/v2/authorize`);
-  authUrl.searchParams.set("client_id", clientId);
-  authUrl.searchParams.set("redirect_uri", redirectUri);
-  authUrl.searchParams.set("response_type", "code");
-  authUrl.searchParams.set("scope", "openid profile email");
-  authUrl.searchParams.set("code_challenge", challenge);
-  authUrl.searchParams.set("code_challenge_method", "S256");
-  authUrl.searchParams.set("state", state);
-
-  const authorizeRes = await fetch(authUrl.toString(), { redirect: "manual" });
+  const authorizeRes = await fetch(authorizeUrl, { redirect: "manual" });
   const location = authorizeRes.headers.get("location");
   const authRequestID = location && new URL(location, issuer).searchParams.get("authRequest");
   if (!authRequestID) {
@@ -375,36 +334,11 @@ export async function passwordLoginIDToken({
         `HTTP ${finalizeRes.status} ${JSON.stringify(finalizeJson)}`,
     );
   }
-
   const callbackUrl = new URL(finalizeJson.callbackUrl);
-  const code = callbackUrl.searchParams.get("code");
-  if (!code) {
+  if (!callbackUrl.searchParams.get("code")) {
     throw new Error(
       `callbackUrl for ${email} carried no authorization code: ${finalizeJson.callbackUrl}`,
     );
   }
-
-  const tokenRes = await fetch(`${issuer}/oauth/v2/token`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "authorization_code",
-      code,
-      redirect_uri: redirectUri,
-      client_id: clientId,
-      code_verifier: verifier,
-    }),
-  });
-  const tokenJson = await tokenRes.json();
-  if (!tokenRes.ok) {
-    throw new Error(
-      `token exchange for ${email} failed: HTTP ${tokenRes.status} ${JSON.stringify(tokenJson)}`,
-    );
-  }
-  if (!tokenJson.id_token) {
-    throw new Error(
-      `token exchange for ${email} returned no id_token: ${JSON.stringify(tokenJson)}`,
-    );
-  }
-  return tokenJson.id_token;
+  return callbackUrl;
 }

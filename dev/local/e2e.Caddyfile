@@ -1,0 +1,24 @@
+{
+	auto_https off
+	admin off
+}
+(local-app) {
+	@auth path /api/auth/*
+	handle @auth {
+		reverse_proxy {args[0]}:4301
+	}
+	@api path /api/v1/*
+	handle @api {
+		uri strip_prefix /api
+		reverse_proxy {args[1]}
+	}
+	handle {
+		reverse_proxy {args[0]}:4301
+	}
+}
+:14399 {
+	import local-app shell-idle global-idle:8199
+}
+:14398 {
+	import local-app shell-renewal global-renewal:8198
+}

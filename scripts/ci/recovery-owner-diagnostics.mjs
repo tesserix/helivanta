@@ -9,6 +9,27 @@ const accountPhases = new Set([
   "scope_enrolments",
   "scope_current_identity",
 ]);
+// #1891: the owner's identity read after its scope check.
+const projectionPhases = new Set([
+  "native_identity",
+  "native_projection",
+  "native_credentials",
+  "mfa_recovery",
+  "scope_recheck",
+  "tenant_name",
+  "audit",
+]);
+const perComponentLimit = 100;
+const databaseCauses = new Set([
+  "postgres",
+  "cancelled",
+  "deadline",
+  "retry_safe",
+  "network",
+  "other",
+]);
+const databaseStages = new Set(["query", "acquire"]);
+const diagnosticTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
 const stages = new Map([
   [
     "Staff MFA recovery admission unavailable",
@@ -27,6 +48,15 @@ const stages = new Map([
         "store",
         "commit_recheck",
       ]),
+    },
+  ],
+  [
+    // #1948: why an owner reset dispatch recorded "unconfirmed" (no line means
+    // the removal proof failed the dispatch time window instead).
+    "Staff MFA factor removal unconfirmed",
+    {
+      component: "native_removal",
+      allowed: new Set(["configuration", "list", "remove", "presence", "events"]),
     },
   ],
   [
@@ -79,6 +109,31 @@ export function recoveryDiagnostics(log) {
       continue;
     }
     if (!record || typeof record !== "object" || Array.isArray(record)) continue;
+    if (record.msg === "fixture database operation unavailable") {
+      const stateValid =
+        record.cause === "postgres"
+          ? typeof record.sqlstate === "string" &&
+            (/^[0-9A-Z]{5}$/.test(record.sqlstate) || record.sqlstate === "other")
+          : record.sqlstate === "";
+      if (
+        databaseStages.has(record.stage) &&
+        databaseCauses.has(record.cause) &&
+        stateValid &&
+        typeof record.time === "string" &&
+        record.time.length <= 35 &&
+        diagnosticTime.test(record.time) &&
+        Number.isFinite(Date.parse(record.time))
+      ) {
+        results.push({
+          component: "fixture_database",
+          time: record.time,
+          stage: record.stage,
+          cause: record.cause,
+          sqlstate: record.sqlstate,
+        });
+      }
+      continue;
+    }
     const rule = stages.get(record.msg);
     if (rule?.allowed.has(record.stage)) {
       results.push({ component: rule.component, stage: record.stage });
@@ -99,6 +154,22 @@ export function recoveryDiagnostics(log) {
         parent_cancelled: record.parent_cancelled,
       });
     } else if (
+      record.msg === "identity projection unavailable" &&
+      projectionPhases.has(record.phase) &&
+      Number.isInteger(record.elapsed_ms) &&
+      record.elapsed_ms >= 0 &&
+      record.elapsed_ms <= 60_000 &&
+      typeof record.parent_deadline === "boolean" &&
+      typeof record.parent_cancelled === "boolean"
+    ) {
+      results.push({
+        component: "identity_projection",
+        phase: record.phase,
+        elapsed_ms: record.elapsed_ms,
+        parent_deadline: record.parent_deadline,
+        parent_cancelled: record.parent_cancelled,
+      });
+    } else if (
       record.msg === "request" &&
       record.method === "PUT" &&
       record.path === "/v1/orgs/:id/staff-mfa-recoveries/:commandId" &&
@@ -108,9 +179,13 @@ export function recoveryDiagnostics(log) {
     ) {
       results.push({ component: "owner_http", method: "PUT", status: record.status });
     }
-    if (results.length === 100) break;
   }
-  return results;
+  // A flood from one component must not hide another's evidence.
+  const counts = new Map();
+  return results.filter(({ component }) => {
+    counts.set(component, (counts.get(component) ?? 0) + 1);
+    return counts.get(component) <= perComponentLimit;
+  });
 }
 
 async function main(path) {

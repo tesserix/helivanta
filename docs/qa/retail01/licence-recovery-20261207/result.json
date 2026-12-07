@@ -1,0 +1,69 @@
+{
+  "result": "passed",
+  "candidateRevision": "744974c689437d25ea5f2426f4bda23f2f04d3f1",
+  "reviewerRegression": "passed",
+  "signupRecovery": "passed",
+  "reviewStatuses": [
+    200,
+    409
+  ],
+  "decision": {
+    "decision": "approved",
+    "reviewedAt": "2026-12-06T20:50:36.456009Z",
+    "evidenceFileId": "01a24d1f-47c1-7764-b851-76c508649dd8"
+  },
+  "cleanup": "verified",
+  "screenshotCount": 3,
+  "runtime": {
+    "candidateRevision": "744974c689437d25ea5f2426f4bda23f2f04d3f1",
+    "services": [
+      {
+        "service": "shell",
+        "id": "4c50ee34dc4e",
+        "image": "sha256:6b72bf8a7d538cc1eccf0800fd66d6f2ddd71679d0db018a5ea4057b2869d96c",
+        "startedAt": "2026-12-06T20:44:37.279885917Z",
+        "revision": "744974c689437d25ea5f2426f4bda23f2f04d3f1"
+      },
+      {
+        "service": "identity-owner",
+        "id": "1798eb31a27b",
+        "image": "sha256:79a8a55b6b8a7854e2e96604a4a3aefd1a6ce57696e84ee518cd30f02f8d16c7",
+        "startedAt": "2026-12-06T20:48:00.064583566Z",
+        "revision": "744974c689437d25ea5f2426f4bda23f2f04d3f1"
+      },
+      {
+        "service": "api",
+        "id": "2389f934ce68",
+        "image": "sha256:38d1da549412951de30740c19bcc8ca503920aaabd12357e1d182660c168b40f",
+        "startedAt": "2026-12-06T20:48:07.190158625Z",
+        "revision": "744974c689437d25ea5f2426f4bda23f2f04d3f1"
+      },
+      {
+        "service": "global-api",
+        "id": "05cc4efc995e",
+        "image": "sha256:38d1da549412951de30740c19bcc8ca503920aaabd12357e1d182660c168b40f",
+        "startedAt": "2026-12-06T20:48:07.747587941Z",
+        "revision": "744974c689437d25ea5f2426f4bda23f2f04d3f1"
+      }
+    ]
+  },
+  "restart": [
+    {
+      "service": "api",
+      "id": "2389f934ce68",
+      "image": "sha256:38d1da549412951de30740c19bcc8ca503920aaabd12357e1d182660c168b40f",
+      "startedAt": "2026-12-06T20:48:07.190158625Z",
+      "revision": "744974c689437d25ea5f2426f4bda23f2f04d3f1",
+      "after": "2026-12-06T20:50:37.240626245Z"
+    },
+    {
+      "service": "global-api",
+      "id": "05cc4efc995e",
+      "image": "sha256:38d1da549412951de30740c19bcc8ca503920aaabd12357e1d182660c168b40f",
+      "startedAt": "2026-12-06T20:48:07.747587941Z",
+      "revision": "744974c689437d25ea5f2426f4bda23f2f04d3f1",
+      "after": "2026-12-06T20:50:37.32003589Z"
+    }
+  ],
+  "attempts": 1
+}

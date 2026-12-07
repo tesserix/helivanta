@@ -2,6 +2,7 @@ import { z } from "zod";
 import { apiFetch, apiFetchResponse } from "./client";
 import { readAttachmentFile, sha256Hex } from "./attachment-file";
 import { pharmacyRoot, type PharmacyScope } from "./pharmacy";
+import { pharmacyActorHeaders, type PharmacyActorScope } from "./pharmacy-actor";
 import {
   pharmacyLicenceFieldsSchema,
   pharmacyLicenceReviewFieldsSchema,
@@ -99,7 +100,7 @@ export async function recordPharmacyLicence(
 }
 
 export async function reviewPharmacyLicence(
-  scope: PharmacyScope,
+  scope: PharmacyActorScope,
   licence: string,
   input: z.infer<typeof pharmacyLicenceReviewInputSchema>,
 ) {
@@ -108,6 +109,7 @@ export async function reviewPharmacyLicence(
     licence,
     await apiFetch(`${pharmacyLicencesRoot(scope)}/${id.parse(licence)}/review`, {
       method: "POST",
+      headers: pharmacyActorHeaders(scope),
       body: JSON.stringify(pharmacyLicenceReviewInputSchema.parse(input)),
     }),
   );

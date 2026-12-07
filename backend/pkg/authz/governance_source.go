@@ -55,3 +55,24 @@ type GovernanceSourceEvidence struct {
 type CurrentGovernanceSourceGuard interface {
 	WithGovernanceSource(context.Context, GovernanceSourceRequest, func(context.Context, GovernanceSourceEvidence) error) error
 }
+
+// ProvisionalAccountLink names the one hospital account link a sole owner admits
+// under ADR-0044 ORG-D7. It is a review-queue reference, never authority.
+type ProvisionalAccountLink struct {
+	EmployerID, StaffID, LinkID uuid.UUID
+	AccountSubject              string
+}
+
+// ProvisionalLinkRecorder records the owners' notice and review-queue entry.
+// It is usable only inside its guarded callback, in the link's transaction.
+type ProvisionalLinkRecorder interface {
+	RecordProvisionalLink(context.Context, ProvisionalAccountLink) error
+}
+
+// GovernanceProvisionalLinkGuard calls action only for the sole current owner of
+// a tenant that passes the governance-bootstrap topology test. Any other
+// answer, including an unavailable one, is ErrScopedCommandDenied or
+// ErrScopedAuthorizationUnavailable and the caller keeps strict review.
+type GovernanceProvisionalLinkGuard interface {
+	WithGovernanceProvisionalLink(context.Context, GovernanceSourceRequest, func(context.Context, GovernanceSourceEvidence, ProvisionalLinkRecorder) error) error
+}

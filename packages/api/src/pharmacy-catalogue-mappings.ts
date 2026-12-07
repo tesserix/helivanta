@@ -4,6 +4,7 @@ import { pharmacyRoot, type PharmacyScope } from "./pharmacy";
 import {
   pharmacyCatalogueImportMappingInputSchema,
   pharmacyCatalogueImportMappingRevisionSchema,
+  pharmacyOutletInputSchema,
 } from "./pharmacy-contract";
 import { validateCatalogueImportBindings } from "./pharmacy-catalogue-bindings";
 import type { Page } from "./paged";
@@ -22,6 +23,46 @@ const mappingPage = z
     page: z.object({ has_more: z.boolean(), next_cursor: cursorSchema.nullable() }).strict(),
   })
   .strict();
+const originPage = z
+  .object({
+    data: z
+      .array(
+        pharmacyOutletInputSchema
+          .pick({ code: true, name: true })
+          .extend({
+            id: identifier,
+            pharmacy_id: identifier,
+          })
+          .strip(),
+      )
+      .max(50),
+    page: z.object({ has_more: z.boolean(), next_cursor: cursorSchema.nullable() }).strict(),
+  })
+  .strict();
+export async function readPharmacyCatalogueMappingOrigins(
+  scope: PharmacyCatalogueMappingScope,
+  cursor: string | null = null,
+  signal?: AbortSignal,
+) {
+  const params = new URLSearchParams({ limit: "50" });
+  if (cursor !== null) params.set("cursor", cursorSchema.parse(cursor));
+  const page = originPage.parse(
+    await accountScopedRequest(
+      scope,
+      `/pharmacy/pharmacies/${id(scope.pharmacyId)}/outlets?${params}`,
+      requestSignal(signal),
+    ),
+  );
+  if (
+    page.data.some((origin) => id(origin.pharmacy_id) !== id(scope.pharmacyId)) ||
+    new Set(page.data.map((origin) => id(origin.id))).size !== page.data.length ||
+    page.page.has_more !== Boolean(page.page.next_cursor) ||
+    (page.page.has_more && page.data.length === 0) ||
+    (cursor !== null && cursor === page.page.next_cursor)
+  )
+    return mismatch();
+  return page;
+}
 function id(value: string) {
   return identifier.parse(value).toLowerCase();
 }

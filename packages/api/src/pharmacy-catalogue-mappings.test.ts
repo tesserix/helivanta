@@ -7,6 +7,7 @@ import {
   readPharmacyCatalogueMappingHead,
   readPharmacyCatalogueMappingHeads,
   readPharmacyCatalogueMappingHistory,
+  readPharmacyCatalogueMappingOrigins,
 } from "./pharmacy-catalogue-mappings";
 
 vi.mock("./client", async (original) => ({
@@ -46,6 +47,48 @@ afterEach(() => {
   vi.resetAllMocks();
   vi.unstubAllGlobals();
   cancelTenantTransition();
+});
+it("reads bounded visible origin outlets under the current account and pharmacy", async () => {
+  const origin = {
+    id: profile,
+    pharmacy_id: scope.pharmacyId,
+    code: "TEST-ORIGIN",
+    name: "TEST origin",
+  };
+  vi.mocked(apiFetch).mockResolvedValue({
+    data: [
+      {
+        ...origin,
+        country_code: "IN",
+        timezone: "Asia/Kolkata",
+        regulatory_status: "pending_review",
+        created_at: "2026-12-07T00:00:00Z",
+      },
+    ],
+    page: { has_more: false, next_cursor: null },
+  });
+  expect(await readPharmacyCatalogueMappingOrigins(scope)).toEqual({
+    data: [origin],
+    page: { has_more: false, next_cursor: null },
+  });
+  const [path, options] = vi.mocked(apiFetch).mock.calls[0]!;
+  expect(path).toBe(`/pharmacy/pharmacies/${scope.pharmacyId}/outlets?limit=50`);
+  expect(new Headers(options?.headers).get("X-Helivanta-Expected-Subject")).toBe(scope.subject);
+  vi.mocked(apiFetch).mockResolvedValue({
+    data: [{ ...origin, pharmacy_id: profile }],
+    page: { has_more: false, next_cursor: null },
+  });
+  await expect(readPharmacyCatalogueMappingOrigins(scope)).rejects.toThrow();
+  vi.mocked(apiFetch).mockResolvedValue({
+    data: [origin, origin],
+    page: { has_more: false, next_cursor: null },
+  });
+  await expect(readPharmacyCatalogueMappingOrigins(scope)).rejects.toThrow();
+  vi.mocked(apiFetch).mockResolvedValue({
+    data: [origin],
+    page: { has_more: true, next_cursor: "TEST-cursor" },
+  });
+  await expect(readPharmacyCatalogueMappingOrigins(scope, "TEST-cursor")).rejects.toThrow();
 });
 it("retains an opaque mapping reference and recovers only its original revision", async () => {
   const { webcrypto } = await import("node:crypto");

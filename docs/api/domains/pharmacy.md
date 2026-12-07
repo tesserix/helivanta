@@ -3027,7 +3027,7 @@ current account/outlet read authority, including original names/reasons after
 rename or retirement. Failures hide cached revisions; paging and refresh are
 explicit. Opening history focuses its heading, and closing returns focus to the
 profile's history control. Same-outlet selection and preview provenance are
-described below. Edit/retirement controls and the cross-outlet selector remain unfinished. It makes no clinical
+described below. Edit/retirement controls remain unfinished. It makes no clinical
 or stock decision, and browser/production acceptance remains pending.
 Same-pharmacy reuse at another outlet must read the original profile under its
 current origin scope and independently authorize the target, preserve the chosen
@@ -3078,8 +3078,13 @@ An unresolved original cannot acquire a different profile. After reload, its
 opaque retained profile reference accompanies only exact reconstructed replay.
 Cancelled, locked or account-changed selection reads cannot populate another form.
 
-The cross-outlet origin selector remains unfinished; the owner and SDK candidate
-retain separate origin and target IDs. A revoked origin blocks new admission,
+The library outlet selector browses bounded registry pages in the current
+pharmacy with expected account headers. It retains only outlet IDs, names and
+codes validated from the canonical outlet input fields. Listing an outlet does
+not grant profile access: the chosen library rereads its mappings under origin
+scope. Switching origin remounts the browser and cancels late selection/history
+reads; failed outlet refresh withdraws cached origin mappings. The save form
+remains at the target outlet. The owner and SDK retain separate origin and target IDs. A revoked origin blocks new admission,
 while target-authorized recovery still returns the immutable accepted receipt
 without refreshing origin labels or bindings. Hosted cross-outlet owner/SDK validation passed in run 47759688789 on
 77328590; browser acceptance remains pending. These references do

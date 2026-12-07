@@ -952,3 +952,28 @@ along with the real Global API, architecture and authority-seal regressions,
 scoped lint, generated contract docs and 173 SDK tests. Go/pnpm caches restored.
 Local scoped SDK lint, no-emit typecheck, formatting, gofmt and diff checks also
 passed. The origin selector and live/browser acceptance remain unfinished.
+
+## Cross-outlet library selector candidate
+
+The SDK origin test first failed because the read function was absent, and the
+component test failed because no mapping-library outlet selector existed. The
+SDK now reads the existing pharmacy registry collection with expected account
+headers and limit 50, validates the canonical name/code fields and parent/ID
+scope, rejects duplicate outlets and non-progressing cursors, and projects away
+unused registry fields. A realistic complete registry row first exposed strict
+schema rejection; the projection now explicitly strips unused fields.
+
+The selector defaults to the current outlet and shows bounded registry names and
+codes. Choosing another outlet remounts the read-only library browser and uses
+that outlet for head/history reads and fresh revision verification. New-profile
+saves stay at the target outlet; choosing a library never saves, stages or grants
+access. Failed origin-list refresh hides cached remote mappings and offers an
+explicit return to the current outlet. The SDK retains independent target and
+origin provenance already proven by the owner tests.
+
+Focused local tests pass (32 UI/controller tests and 92 SDK tests), along with
+Shell/API no-emit typechecks, scoped ESLint, formatting, release parity and diff
+checks. All 163 affected UI/controller tests across 12 files and 174 SDK tests across
+eight files pass locally. Hosted validation remains pending. No route,
+migration or availability value changes; editing/retirement and actual browser
+and production acceptance remain unfinished.

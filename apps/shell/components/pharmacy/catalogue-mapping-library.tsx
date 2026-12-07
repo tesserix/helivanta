@@ -9,13 +9,21 @@ import {
   pharmacyKey,
   preparePharmacyCatalogueMappingInput,
   readPharmacyCatalogueMappingHeads,
+  readPharmacyCatalogueMappingOrigins,
   usePermissions,
   useReleaseCapabilities,
   type PharmacyCatalogueMappingInput,
   type PharmacyCatalogueMappingScope,
   type PharmacyCatalogueMapping,
 } from "@helivanta/api";
-import { Field, RefreshButton, RequestFailure, useLeaveGuard, useZodForm } from "@helivanta/ui";
+import {
+  Field,
+  RefreshButton,
+  RequestFailure,
+  SelectControl,
+  useLeaveGuard,
+  useZodForm,
+} from "@helivanta/ui";
 import { Button, Input } from "@tesserix/web";
 import { useCatalogueMappingSave } from "./use-catalogue-mapping-save";
 import { CatalogueMappingDetails } from "./catalogue-mapping-details";
@@ -60,8 +68,90 @@ export function CatalogueMappingLibrary(props: Props) {
   return <Library key={JSON.stringify(props.scope)} {...props} />;
 }
 function Library(props: Props) {
-  const selection = useCatalogueMappingSelection(props);
   const [attempt, setAttempt] = useState(0);
+  const [origin, setOrigin] = useState(props.scope.outletId);
+  const prefix = useId();
+  const outlets = useInfiniteQuery({
+    queryKey: pharmacyKey(props.scope, "catalogue-mapping-origins", props.scope.subject),
+    queryFn: ({ pageParam, signal }) =>
+      readPharmacyCatalogueMappingOrigins(props.scope, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.page.next_cursor ?? undefined,
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+  });
+  const origins = outlets.data?.pages.flatMap((page) => page.data) ?? [];
+  const resolved =
+    origin === props.scope.outletId ||
+    (!outlets.isError && origins.some((row) => row.id === origin));
+  return (
+    <section aria-label="Reusable catalogue mappings" className="space-y-4 border-t pt-4">
+      <h5 className="font-semibold">Reusable catalogue mappings</h5>
+      <p className="text-sm text-muted-foreground">
+        Save the current column bindings at the current outlet. Saved mappings contain headers and
+        targets; saving does not stage a preview or approve medicines.
+      </p>
+      <NewMapping key={attempt} {...props} onAnother={() => setAttempt((value) => value + 1)} />
+      <Field label="Mapping library outlet" id={`${prefix}-origin`}>
+        <SelectControl
+          id={`${prefix}-origin`}
+          value={origin}
+          disabled={!props.canApply || outlets.isFetching || outlets.isError}
+          onValueChange={setOrigin}
+          options={[
+            { value: props.scope.outletId, label: "Current outlet" },
+            ...(!outlets.isError
+              ? origins
+                  .filter((row) => row.id !== props.scope.outletId)
+                  .map((row) => ({ value: row.id, label: `${row.name} (${row.code})` }))
+              : []),
+          ]}
+        />
+      </Field>
+      {outlets.isPending && <p role="status">Reading available mapping outlets…</p>}
+      {outlets.isError && (
+        <RequestFailure
+          message="Mapping outlets could not be read. Refresh before browsing another outlet."
+          error={outlets.error}
+          retry={() => void outlets.refetch()}
+        />
+      )}
+      {outlets.hasNextPage && !outlets.isError && (
+        <Button
+          type="button"
+          disabled={outlets.isFetching}
+          onClick={() => void outlets.fetchNextPage()}
+        >
+          Load more mapping outlets
+        </Button>
+      )}
+      {!outlets.isPending && !outlets.isError && (
+        <RefreshButton
+          refresh={() => void outlets.refetch()}
+          busy={outlets.isFetching}
+          error={outlets.error}
+        >
+          Refresh mapping outlets
+        </RefreshButton>
+      )}
+      {origin !== props.scope.outletId && (
+        <Button
+          type="button"
+          disabled={!props.canApply}
+          onClick={() => setOrigin(props.scope.outletId)}
+        >
+          Browse current outlet mappings
+        </Button>
+      )}
+      {resolved && (
+        <MappingBrowser key={origin} {...props} scope={{ ...props.scope, outletId: origin }} />
+      )}
+    </section>
+  );
+}
+function MappingBrowser(props: Props) {
+  const selection = useCatalogueMappingSelection(props);
   const [selected, setSelected] = useState<PharmacyCatalogueMapping | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const release = useReleaseCapabilities();
@@ -80,13 +170,7 @@ function Library(props: Props) {
   });
   const mappings = list.data?.pages.flatMap((page) => page.data) ?? [];
   return (
-    <section aria-label="Reusable catalogue mappings" className="space-y-4 border-t pt-4">
-      <h5 className="font-semibold">Reusable catalogue mappings</h5>
-      <p className="text-sm text-muted-foreground">
-        Save the current column bindings with a name and reason. Saved mappings contain headers and
-        targets; saving does not stage a preview or approve medicines.
-      </p>
-      <NewMapping key={attempt} {...props} onAnother={() => setAttempt((value) => value + 1)} />
+    <div className="space-y-4">
       {selection.notice && <p role="alert">{selection.notice}</p>}
       {selection.busy && <p role="status">Checking the selected mapping revision…</p>}
       {!props.canApply && (
@@ -171,7 +255,7 @@ function Library(props: Props) {
         Using a saved mapping fills matching header choices. Review every column before staging a
         preview.
       </p>
-    </section>
+    </div>
   );
 }
 function NewMapping({

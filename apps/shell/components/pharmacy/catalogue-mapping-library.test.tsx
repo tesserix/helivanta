@@ -2,16 +2,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NavigationGuardProvider } from "@helivanta/ui";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CatalogueMappingLibrary } from "./catalogue-mapping-library";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 const controls = vi.hoisted(() => ({
   list: vi.fn(),
+  origins: vi.fn(),
   history: vi.fn(),
   head: vi.fn(),
   apply: vi.fn(),
   save: vi.fn(),
+  saveScope: vi.fn(),
   enabled: true,
   allowed: true,
 }));
@@ -36,19 +38,26 @@ vi.mock("@helivanta/api", async (original) => ({
     available: () => controls.enabled,
   }),
   readPharmacyCatalogueMappingHeads: controls.list,
+  readPharmacyCatalogueMappingOrigins: controls.origins,
   readPharmacyCatalogueMappingHistory: controls.history,
   readPharmacyCatalogueMappingHead: controls.head,
 }));
+beforeEach(() => {
+  controls.origins.mockResolvedValue({ data: [], page: { has_more: false, next_cursor: null } });
+});
 vi.mock("./use-catalogue-mapping-save", () => ({
-  useCatalogueMappingSave: () => ({
-    saveNew: controls.save,
-    recover: vi.fn(),
-    reference: null,
-    receipt: null,
-    notice: null,
-    blocked: false,
-    busy: false,
-  }),
+  useCatalogueMappingSave: (current: typeof scope) => {
+    controls.saveScope(current);
+    return {
+      saveNew: controls.save,
+      recover: vi.fn(),
+      reference: null,
+      receipt: null,
+      notice: null,
+      blocked: false,
+      busy: false,
+    };
+  },
 }));
 afterEach(() => {
   cleanup();
@@ -74,6 +83,62 @@ function mount() {
     </QueryClientProvider>,
   );
 }
+it("browses and freshly verifies another outlet's mapping without moving the target save form", async () => {
+  const origin = "0199e000-0000-7000-8000-000000000099";
+  const mapping = {
+    id: "0199e000-0000-7000-8000-000000000004",
+    profile_id: "0199e000-0000-7000-8000-000000000005",
+    outlet_id: origin,
+    version: 1,
+    name: "TEST origin layout",
+    state: "active" as const,
+    content_type: "text/csv" as const,
+    columns: [{ header: "Code", field: "local_code" }],
+    reason: "TEST origin headers",
+    actor_subject: scope.subject,
+    created_at: "2026-12-07T00:00:00Z",
+  };
+  controls.origins.mockResolvedValue({
+    data: [{ id: origin, pharmacy_id: scope.pharmacyId, code: "TEST-B", name: "TEST branch" }],
+    page: { has_more: false, next_cursor: null },
+  });
+  controls.list.mockImplementation((current) =>
+    Promise.resolve({
+      data: current.outletId === origin ? [mapping] : [],
+      page: { has_more: false, next_cursor: null },
+    }),
+  );
+  controls.head.mockResolvedValue(mapping);
+  mount();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("combobox", { name: "Mapping library outlet" }));
+  await user.click(await screen.findByRole("option", { name: "TEST branch (TEST-B)" }));
+  await user.click(await screen.findByRole("button", { name: "Use mapping TEST origin layout" }));
+  await waitFor(() => expect(controls.apply).toHaveBeenCalledWith(mapping));
+  expect(controls.head).toHaveBeenCalledWith(
+    { ...scope, outletId: origin },
+    mapping.profile_id,
+    expect.any(AbortSignal),
+  );
+  expect(screen.getByLabelText("Mapping name", { exact: true })).toBeVisible();
+  expect(controls.save).not.toHaveBeenCalled();
+  expect(controls.saveScope).toHaveBeenLastCalledWith(scope);
+  controls.origins.mockRejectedValue(new Error("TEST private origin failure"));
+  await user.click(screen.getByRole("button", { name: "Refresh mapping outlets" }));
+  expect(
+    await screen.findByText(
+      "Mapping outlets could not be read. Refresh before browsing another outlet.",
+    ),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Use mapping TEST origin layout" }),
+  ).not.toBeInTheDocument();
+  expect(document.body.textContent).not.toContain("TEST private origin failure");
+  await user.click(screen.getByRole("button", { name: "Browse current outlet mappings" }));
+  expect(
+    await screen.findByText("No reusable mappings have been saved for this outlet."),
+  ).toBeVisible();
+});
 it("saves deliberately named current bindings without staging or applying a profile", async () => {
   controls.list.mockResolvedValue({ data: [], page: { has_more: false, next_cursor: null } });
   mount();

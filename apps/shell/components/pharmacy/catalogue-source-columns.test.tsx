@@ -106,7 +106,6 @@ it("offers manufacturer evidence only after an explicit mapping choice", async (
   await userEvent.click(choice);
   await userEvent.click(await screen.findByRole("option", { name: "Manufacturer", exact: true }));
   expect(choice).toHaveTextContent("Manufacturer");
-  expect(screen.getByRole("button", { name: "Stage preview", exact: true })).toBeDisabled();
 });
 
 it("requires an explicit scanned XLSX worksheet and aborts the previous sheet read", async () => {

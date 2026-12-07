@@ -63,3 +63,19 @@ same generalized helpers, preserving their behavior. Focused validation now also
 includes the hospital scope-picker Global API test and the two IAM hospital
 purpose/dependency-error tests. This failed candidate supplies no owner/runtime
 acceptance. Logs: `/private/tmp/receiving-directory-owner-aae33718.log`.
+
+## Corrected candidate and hosted generated references
+
+[47771305576](https://github.com/tesserix/helivanta/actions/runs/47771305576)
+on 7919b3a8 successfully regenerated and checked the actual registered contracts.
+The exported `receiving-worker-contract-references` artifact was retrieved while
+owner tests continued, into `/private/tmp/receiving-worker-contracts-7919b3a8`.
+Only the intended new receiving route changes the generated README/inventory;
+event payload references are unchanged. The artifact, not a hand edit, supplies
+the committed references. Both canonical operating-assignment and release
+generator `--check` commands now pass with that inventory.
+
+The owner current-duty/receiving-effects/hospital regression tests and the web
+job are still running at this checkpoint. The main push is authorized while
+checks remain pending; it is not passing evidence or a production rollout.
+Final shell no-emit typecheck and scoped ESLint also passed after panel gating.

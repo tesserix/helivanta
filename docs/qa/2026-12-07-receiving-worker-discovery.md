@@ -143,3 +143,38 @@ acceptance is asserted. All 15 ledger regression tests pass. The focused web job
 now includes that existing regression suite and drift check, so future pin or
 source changes cannot hide behind narrower SDK/UI checks. No inventory checker,
 authorization rule or classification gate is relaxed.
+
+## Functional hosted GREEN
+
+[47772621362](https://github.com/tesserix/helivanta/actions/runs/47772621362)
+on 236c106c passed both focused jobs. Actual completed logs and restored cache
+evidence were inspected:
+
+- Real Global API/current-duty/race discovery, including all four receiving
+  directory tests, hospital scope separation and existing stocktake discovery,
+  query-plan, cutoff, reservation and replay regressions: 251.940s.
+- Hospital current-purpose/private dependency-error IAM regressions: 1.116s.
+- Existing receiving effects, exact-scope denials, duplicate command recovery,
+  basis withdrawal, expiry and audit-failure rollback: 65.662s.
+- Bounded-collection and declared-permission architecture checks: 0.045s.
+- Registered contract generation/check; 60 SDK tests, 49 UI tests, API/shell
+  no-emit checks, scoped lint, canonical generators and 14 release tests passed.
+- Go and Node caches restored successfully. No local runtime or Go compilation
+  supplied these results.
+
+Logs: `/private/tmp/receiving-directory-owner-236c106c-green.log` and
+`/private/tmp/receiving-directory-web-236c106c-green.log`.
+
+Subsequent main commit 8c7833b9 changes the source-review documents/generated
+ledger and adds the existing Staff-inventory check to the focused workflow; the
+functional owner/SDK/UI code is unchanged from the tested revision. Its image
+pipeline [47773503667](https://github.com/tesserix/helivanta/actions/runs/47773503667)
+passed and advanced deploy. The source-review drift check and its 15 regression
+tests pass locally; broad CI remains queued behind the earlier active run.
+
+These results complete the narrower unreleased directory implementation, not
+RET01-21 native acceptance or Domains 01/02. Personal-worker native MFA/re-login,
+two-outlet UI/Global API work, qualified domain and supported-model acceptance,
+licensed medicine source/reviewer decisions and production release remain open.
+Production release 47750025073 on 782d7e3 still waits at its named approval gate;
+no production rollout or availability activation is claimed.

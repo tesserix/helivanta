@@ -27,7 +27,10 @@ write. Source/authority/audit failure cannot save a proposal.
 ## Wire contract and recovery
 
 Add a canonical generated selection input: `preview_version`, `expected_version`,
-`version_id`, `formulation_version_id` and a bounded deliberate reason. IDs and
+`version_id`, `formulation_version_id` and a deliberate reason: trimmed,
+at least five Unicode code points, at most 300 UTF-8 bytes and no control
+characters. Both the canonical SDK schema and owner decoder enforce these bounds
+before retention or source resolution. IDs and
 versions name exact published identities; a client-supplied source object is not
 authority. A selection receipt binds tenant, outlet, batch, preview, source row,
 actor, command ID, version, canonical row/upload fingerprints, original input,

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 )
@@ -24,7 +25,7 @@ func (in *CatalogueImportSelectionInput) UnmarshalJSON(data []byte) error {
 	if decoded.PreviewVersion < 1 || decoded.PreviewVersion > 9007199254740991 ||
 		decoded.ExpectedVersion < 0 || decoded.ExpectedVersion > 9007199254740990 ||
 		decoded.VersionID == uuid.Nil || decoded.FormulationVersionID == uuid.Nil ||
-		len(decoded.Reason) < 5 || len(decoded.Reason) > 300 ||
+		utf8.RuneCountInString(decoded.Reason) < 5 || len(decoded.Reason) > 300 ||
 		strings.ContainsFunc(decoded.Reason, unicode.IsControl) {
 		return errCatalogueImportSelectionInput
 	}

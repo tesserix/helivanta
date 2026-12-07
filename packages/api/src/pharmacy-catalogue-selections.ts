@@ -74,7 +74,6 @@ function signalForRequest(signal?: AbortSignal) {
 }
 export function preparePharmacyCatalogueSelectionInput(input: PharmacyCatalogueSelectionInput) {
   const value = CatalogueImportSelectionInputContract.parse(input);
-  if (new TextEncoder().encode(value.reason).length > 300) return mismatch();
   return {
     ...value,
     version_id: value.version_id.toLowerCase(),

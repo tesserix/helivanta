@@ -31,6 +31,7 @@
         "format": "text",
         "min": 5,
         "max": 300,
+        "max_utf8_bytes": 300,
         "pattern": "^[^\\p{Cc}]+$",
         "binding": "required,min=5,max=300"
       }

@@ -17,6 +17,10 @@ export const CatalogueImportSelectionInputContract = z
       .min(5)
       .max(300, "Use at most 300 characters.")
       .regex(new RegExp("^[^\\p{Cc}]+$", "u"), "Use a valid identifier.")
+      .refine(
+        (value) => new TextEncoder().encode(value).length <= 300,
+        "Use at most 300 UTF-8 bytes.",
+      )
       .refine((value) => !value.includes("\0"), "Remove invalid characters."),
   })
   .strict();

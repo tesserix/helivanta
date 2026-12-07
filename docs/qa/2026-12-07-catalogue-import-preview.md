@@ -331,3 +331,30 @@ source/preview/account tests and SDK no-emit TypeScript/scoped ESLint pass.
 Pharmacy canonical generator parity and diff checks passed. UI history/selection
 and Global API collection proof remain incomplete. Original dirty SDK worktree
 files are untouched. Production migration approval is still pending.
+
+## Hosted history acceptance and workspace reader
+
+Run47728422079 on61514de2 passed the real owner source-history, Global API,
+privacy/route, existing authority-seal, SDK, lint and committed contractdocs gates.
+This includes current source-version, pagination, cursor binding, permission/scope
+withdrawal and unavailable audit/IAM assertions. Signed image run47728421143 also
+passed. Production remains354f74ea pending the separately requested migration
+approval for0084/0085; these checks do not constitute production acceptance.
+
+Added the read-only Catalogue import history panel inside the existing catalogue
+workspace, using the published SDK collection, actor-inclusive query keys and
+current permission/release gates. The panel is baseline recovery within the
+existing gated Catalogue workspace; no importer mutation is enabled. It renders
+bounded source filename/status/size/timezone information, distinguishes loading,
+empty and unavailable states, hides stale rows on read failure and aborts a prior
+account query. Repeated source/file identities across pages fail explicitly.
+Shared RequestFailure/RefreshButton preserve refusal semantics and safe errors.
+
+The initial UI static checks caught an unsupported permissions error property,
+a refetch/event signature mismatch and hand-rolled retry controls. Corrected
+these to the existing permission API and shared controls. The three focused UI
+suites pass75 tests; shell no-emit TypeScript, scoped ESLint, Prettier, canonical
+release generation check and diff checks pass. Added a focused hosted
+catalogue-import-ui target and PR path coverage. No local app/build/browser,
+Go compilation, database or container runtime was started. Hosted UI validation
+and actual browser acceptance remain unexecuted at this commit.

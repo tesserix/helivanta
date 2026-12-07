@@ -7353,6 +7353,10 @@
       "capability": "pharmacy_reports"
     },
     {
+      "key": "pharmacy.catalogue_import_history",
+      "capability": "baseline"
+    },
+    {
       "key": "pharmacy.templates",
       "capability": "unreleased"
     },

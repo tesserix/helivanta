@@ -352,6 +352,7 @@ export const releasePanels = [
   { key: "staff.sign_in.invitations", capability: "staff_login_invitations" },
   { key: "pharmacy.setup_readiness", capability: "pharmacy_setup" },
   { key: "pharmacy.low_stock.consumption", capability: "pharmacy_reports" },
+  { key: "pharmacy.catalogue_import_history", capability: "baseline" },
   { key: "pharmacy.templates", capability: "unreleased" },
   { key: "pharmacy.template_editor", capability: "unreleased" },
 ] as const;

@@ -13,12 +13,14 @@ on:
             catalogue-import-input,
             catalogue-import-owner,
             catalogue-import-contract,
+            catalogue-import-ui,
           ]
         default: all
   pull_request:
     paths:
       - "apps/shell/components/pharmacy/drug-catalogue-picker*"
       - "apps/shell/components/pharmacy/catalogue-panel*"
+      - "apps/shell/components/pharmacy/catalogue-source-history*"
       - "apps/shell/components/pharmacy/pharmacy-workspace.test.tsx"
       - "apps/shell/components/pharmacy/template-catalogue-panel*"
       - "apps/shell/components/pharmacy/template-editor*"
@@ -63,6 +65,25 @@ concurrency:
   group: medicine-identity-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  catalogue-import-ui:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-ui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Account-bound catalogue history and workspace integration
+        run: pnpm --filter @helivanta/shell exec vitest run components/pharmacy/catalogue-source-history.test.tsx components/pharmacy/catalogue-panel.test.tsx components/pharmacy/pharmacy-workspace.test.tsx
+      - name: Catalogue history static and release checks
+        run: |
+          pnpm --filter @helivanta/shell type-check
+          pnpm --filter @helivanta/shell exec eslint components/pharmacy/catalogue-source-history.tsx components/pharmacy/catalogue-source-history.test.tsx components/pharmacy/catalogue-panel.tsx
+          node scripts/generate-release-capabilities.mjs --check
   catalogue-import-input:
     if: github.event_name != 'workflow_dispatch' || (inputs.target == 'all' || inputs.target == 'catalogue-import-input')
     runs-on: ubuntu-latest

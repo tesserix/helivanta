@@ -1,5 +1,6 @@
 "use client";
 
+import { CatalogueSourceHistoryPanel } from "./catalogue-source-history";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
@@ -370,6 +371,7 @@ export function CataloguePanel({
         }
       />
       <TemplateCataloguePanel scope={scope} timeZone={timeZone} writable={writable} />
+      <CatalogueSourceHistoryPanel scope={scope} timeZone={timeZone} />
       <ItemCategories scope={scope} canEdit={canDeclareCategory} />
     </div>
   );

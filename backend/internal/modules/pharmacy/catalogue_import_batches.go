@@ -46,6 +46,7 @@ var errCatalogueImportUnavailable = errors.New("catalogue import unavailable")
 
 func catalogueImportRoutes(s *platform.Router, h *catalogueHandlers, files *attachments.GCS) {
 	owner := &catalogueImportHandlers{catalogueHandlers: h, files: files}
+	platform.ResourceListRoute(s, "/catalogue/imports", PermCatalogueRead, 100, owner.listSources)
 	s.PUT("/catalogue/imports/:batch", PermCatalogueWrite, owner.putSourceIntent)
 	s.GET("/catalogue/imports/:batch", PermCatalogueRead, owner.getSourceIntent)
 	s.GET("/catalogue/imports/:batch/source/columns", PermCatalogueRead, owner.getSourceColumns)

@@ -256,7 +256,6 @@ workflow-dispatch choice. Push/PR behavior, permissions, job contents and all
 existing targets are unchanged. The corrected hosted target validates the new
 SDK helper without restarting unchanged owner/database acceptance.
 
-
 ## Source-history discovery, test-first candidate
 
 Modern CataloguePanel has no durable import-history UI; current source routes
@@ -276,3 +275,20 @@ invalid limits/filters, current scope/permission/withdrawal and audit outage. Th
 endpoint is not implemented or registered yet; red execution is expected. No local
 Go compilation/test/runtime, app, database or container was started; only gofmt
 and diff checks ran. Full upload/mapping/review/commit UI remains incomplete.
+
+Source-history red run47724299855/job146318886112 reached every new HTTP test
+and returned404 instead of the expected collection/denial/audit states. No other
+owner regression failed. Implemented the existing ResourceListRoute contract,
+max100/actor/resource-bound cursors, explicit cursor/limit query support and the
+locked current outlet read. Keyset-selected origins and their current states are
+batched; source-read audits for the bounded selection (including cursor lookahead)
+are inserted in the same transaction. Missing/mismatched source state or failed
+audit aborts before the response. The existing source-progress DTO/composer and
+created_at/id index are reused. No SQL migration, permission or write authority
+was introduced. Read classification matches the existing baseline source receipt.
+
+Regenerated canonical release bindings with the Node generator; hosted Go
+contractdocs generation/check and its retained artifact are required next. Only
+gofmt, Node generation and diff checks ran locally; no local Go build/test or
+runtime was started. Owner, Global API and SDK collection consumption must be
+verified before calling source-history discovery complete.

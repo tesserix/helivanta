@@ -2661,6 +2661,17 @@ qualified review, sign-off, resumable row effects and UI workflow remain require
 by [MI-10–15 and the proposed batch contract](../../superpowers/specs/2026-12-05-medicine-identity-formulary.md).
 Hosted owner/Global API checks are evidence for the tested candidate only.
 
+The source-history collection is `GET .../catalogue/imports`, using the existing
+catalogue-read permission and baseline recovery classification. Only `limit`
+(default 50, maximum 100) and opaque `cursor` are supported; unsupported filters
+are rejected. It returns the standard cursor page of existing source/progress
+DTOs in descending server creation-time/ID order. Cursors bind the verified
+account and exact resource path. Current session/IAM and outlet/parent authority
+remain required, including after withdrawal. The owner reads bounded source and
+current-state batches and writes source-read audits in one transaction; missing
+progress or audit failure returns unavailable rather than partial or zero-valued
+results. It does not disclose private object paths, content or staged rows.
+
 The same candidate now implements unreleased `PUT .../catalogue/imports/:batch/source`
 with bounded binary CSV/XLSX content matching the immutable size/SHA-256/MIME intent.
 It inspects the complete passive source shape before storing private quarantine

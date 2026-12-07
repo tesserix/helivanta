@@ -37,7 +37,7 @@ const current = {
   actor_subject: scope.subject,
   source_status: "upload_pending" as const,
   source_version: 1,
-  scan_attempt: 0,
+  scan_attempt: 1,
   created_at: "2026-12-07T10:00:00Z",
   updated_at: "2026-12-07T10:00:00Z",
   sheet_names: null,

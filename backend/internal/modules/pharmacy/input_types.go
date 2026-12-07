@@ -1022,6 +1022,12 @@ type CatalogueImportPreview struct {
 	CreatedAt        string                         `json:"created_at"`
 }
 
+type CatalogueImportLatestPreview struct {
+	BatchID  uuid.UUID               `json:"batch_id" binding:"required"`
+	OutletID uuid.UUID               `json:"outlet_id" binding:"required"`
+	Preview  *CatalogueImportPreview `json:"preview" binding:"omitempty"`
+}
+
 type CatalogueImportMappedCell struct {
 	Field string `json:"field" binding:"required,min=1,max=64"`
 	Kind  string `json:"kind" binding:"required,oneof=text number boolean date error formula"`

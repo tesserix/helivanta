@@ -2872,3 +2872,19 @@ removes only the unchanged original marker, while outlet source history retains
 server-owned progress. Account transitions and unmount abort current operations.
 The panel does not activate professional review, reusable mappings or row commits.
 Production/browser acceptance and capability activation remain unexecuted.
+
+### Latest retained preview recovery — candidate
+
+`GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/latest`
+uses current catalogue-read authority and baseline recovery classification. It
+returns canonical `CatalogueImportLatestPreview`: bound `batch_id`, `outlet_id`
+and nullable `preview`. An existing authorized parent with no preview returns
+200/null; an absent or unauthorized parent remains404. All query selectors are
+rejected. One descending revision lookup uses the existing unique scoped index.
+The source read and any disclosed preview are audited in one transaction, with
+no-store responses and unavailable results on audit/dependency failure. No source
+file bytes or row cells are read. Earlier receipts remain immutable and readable.
+This snapshot supplies the next command's expected revision; concurrent staging
+still returns409 through the existing atomic owner checks. No migration or
+feature activation is introduced. Hosted owner and Global API acceptance of this
+new read remain pending.

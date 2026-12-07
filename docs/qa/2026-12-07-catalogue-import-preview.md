@@ -468,3 +468,23 @@ Added a real owner test for an empty parent, two successively staged versions,
 latest recovery without row data, preserved first receipt, scope denials and
 rejected selectors. Only gofmt/diff validation ran locally; the missing-route
 behavioral red is pending hosted execution before handler implementation.
+
+Hosted run47732498997/job146344888549 on58593f4d proves the missing latest route:
+`TestCatalogueImportPreviewLatestRecoversCurrentRevision` expected200, actual404.
+The first SDK assertion likewise failed on the missing exported reader. Added
+canonical scope-bound nullable head model/generated outputs, the account-bound
+SDK reader and the owner handler only after these behavioral reds. SDK rejects
+wrong empty-head scope, wrong nested lineage, unknown private fields, unavailable
+or absent requests and late switched-account replies. All107 selected SDK tests
+across seven files pass; API no-emit typecheck/generator parity, scoped lint,
+gofmt, release parity and diff checks pass.
+
+Expanded owner assertions require immutable first receipts after later staging,
+source-file independence, no-store, missing-parent404, valid ungranted/foreign
+scope denial and rejected selectors. The initial test token named outsider was
+not in the harness; corrected it to the existing authenticated sibling token,
+preserving the intended404 object-scope assertion. Added final-audit fault and
+recovery for empty/populated heads, including rollback of the earlier source
+audit when the preview audit fails. These Go additions await hosted execution;
+no Go compilation/tests/database ran locally. Also corrected a synthetic UI
+pending-source fixture to the canonical initial scan attempt1.

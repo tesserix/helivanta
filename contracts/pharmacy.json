@@ -4457,6 +4457,25 @@
       ]
     },
     {
+      "name": "CatalogueImportLatestPreview",
+      "schema": "pharmacyCatalogueImportLatestPreviewSchema",
+      "fields": [
+        {
+          "name": "batch_id",
+          "type": "uuid"
+        },
+        {
+          "name": "outlet_id",
+          "type": "uuid"
+        },
+        {
+          "name": "preview",
+          "type": "CatalogueImportPreview",
+          "nullable": true
+        }
+      ]
+    },
+    {
       "name": "CatalogueImportMappedCell",
       "schema": "pharmacyCatalogueImportMappedCellSchema",
       "fields": [

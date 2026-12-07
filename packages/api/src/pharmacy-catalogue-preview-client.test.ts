@@ -130,3 +130,54 @@ it.each([
   vi.mocked(apiFetch).mockResolvedValue(page);
   await expect(readPharmacyCataloguePreviewRows(scope, batch, preview, "same")).rejects.toThrow();
 });
+
+it("reads the bound latest preview or an explicit verified empty head without issuing writes", async () => {
+  const previews = await import("./pharmacy-catalogue-previews");
+  const empty = { batch_id: batch, outlet_id: scope.outletId, preview: null };
+  vi.mocked(apiFetch)
+    .mockResolvedValueOnce(empty)
+    .mockResolvedValueOnce({ ...empty, preview: receipt });
+  expect(await previews.readPharmacyCatalogueLatestPreview(scope, batch)).toEqual(empty);
+  expect((await previews.readPharmacyCatalogueLatestPreview(scope, batch)).preview).toEqual(
+    receipt,
+  );
+  expect(vi.mocked(apiFetch).mock.calls[0]![0]).toMatch(/\/previews\/latest$/);
+  expect(vi.mocked(apiFetch).mock.calls[0]![1]?.method).toBeUndefined();
+  expect(vi.mocked(apiFetch).mock.calls[0]![1]?.cache).toBe("no-store");
+});
+it.each([
+  { batch_id: preview, outlet_id: scope.outletId, preview: null },
+  { batch_id: batch, outlet_id: batch, preview: null },
+  { batch_id: batch, outlet_id: scope.outletId, preview: { ...receipt, batch_id: preview } },
+  { batch_id: batch, outlet_id: scope.outletId, preview: { ...receipt, outlet_id: batch } },
+  { batch_id: batch, outlet_id: scope.outletId, preview: null, raw_trace: "PRIVATE" },
+])("refuses an unbound or unpublished latest-preview reply", async (value) => {
+  const previews = await import("./pharmacy-catalogue-previews");
+  vi.mocked(apiFetch).mockResolvedValue(value);
+  await expect(previews.readPharmacyCatalogueLatestPreview(scope, batch)).rejects.toThrow(
+    /could not be verified/,
+  );
+});
+it("preserves unavailable and absent latest-preview reads instead of fabricating a null head", async () => {
+  const previews = await import("./pharmacy-catalogue-previews");
+  for (const status of [404, 503]) {
+    const failure = new ApiError("test_failure", "TEST unavailable", status);
+    vi.mocked(apiFetch).mockRejectedValueOnce(failure);
+    await expect(previews.readPharmacyCatalogueLatestPreview(scope, batch)).rejects.toBe(failure);
+  }
+});
+it("aborts late latest-preview data across an account switch", async () => {
+  const previews = await import("./pharmacy-catalogue-previews");
+  let finish!: (value: unknown) => void;
+  vi.mocked(apiFetch).mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        finish = done;
+      }),
+  );
+  const pending = previews.readPharmacyCatalogueLatestPreview(scope, batch);
+  beginTenantTransition();
+  cancelTenantTransition();
+  finish({ batch_id: batch, outlet_id: scope.outletId, preview: receipt });
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+});

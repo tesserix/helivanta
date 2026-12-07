@@ -2,6 +2,7 @@ import { z } from "zod";
 import { accountScopedRequest, type AccountRequestScope } from "./account-scoped-request";
 import { pharmacyRoot, type PharmacyScope } from "./pharmacy";
 import {
+  pharmacyCatalogueImportLatestPreviewSchema,
   pharmacyCatalogueImportPreviewInputSchema,
   pharmacyCatalogueImportPreviewSchema,
   pharmacyCatalogueImportPreviewRowSchema,
@@ -112,4 +113,21 @@ export async function readPharmacyCataloguePreviewRows(
   )
     return mismatch();
   return page;
+}
+
+export async function readPharmacyCatalogueLatestPreview(
+  scope: PharmacyCataloguePreviewScope,
+  batch: string,
+  signal?: AbortSignal,
+): Promise<z.infer<typeof pharmacyCatalogueImportLatestPreviewSchema>> {
+  const batchId = id(batch);
+  const path = `${pharmacyRoot({ ...scope, pharmacyId: id(scope.pharmacyId), outletId: id(scope.outletId) })}/catalogue/imports/${batchId}/previews/latest`;
+  const parsed = pharmacyCatalogueImportLatestPreviewSchema.safeParse(
+    await accountScopedRequest(scope, path, requestSignal(signal)),
+  );
+  if (!parsed.success) return mismatch();
+  const head = parsed.data;
+  if (id(head.batch_id) !== batchId || id(head.outlet_id) !== id(scope.outletId)) return mismatch();
+  if (head.preview) checked(scope, batchId, head.preview.id, head.preview);
+  return head;
 }

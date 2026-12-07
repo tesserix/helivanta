@@ -1636,6 +1636,14 @@ export const pharmacyCatalogueImportPreviewSchema = z
   })
   .strict();
 
+export const pharmacyCatalogueImportLatestPreviewSchema = z
+  .object({
+    batch_id: identifier,
+    outlet_id: identifier,
+    preview: pharmacyCatalogueImportPreviewSchema.nullable(),
+  })
+  .strict();
+
 export const pharmacyCatalogueImportMappedCellSchema = z
   .object({
     field: z.string().min(1).max(64, "Use at most 64 characters."),

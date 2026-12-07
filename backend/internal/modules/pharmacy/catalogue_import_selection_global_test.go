@@ -43,6 +43,16 @@ func TestCatalogueImportSelectionThroughGlobalAPIRecoversOriginalAndPaginatesPri
 		return response.Body.String()
 	}
 	path := sc.root + "/" + uuid.Must(uuid.NewV7()).String()
+	candidates := strings.TrimSuffix(sc.root, "/selections") + "/candidates?q=Test"
+	var search struct {
+		Data []json.RawMessage `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(call("GET", candidates, "editor", "", 200)), &search))
+	require.Len(t, search.Data, 1)
+	require.Contains(t, string(search.Data[0]), sc.product.VersionID.String())
+	for _, actor := range []string{"reader", "sibling", "foreign"} {
+		call("GET", candidates, actor, "", 404)
+	}
 	for _, headers := range []http.Header{
 		{"X-Helivanta-Expected-Tenant": {testutil.TenantB}},
 		{"X-Helivanta-Expected-Subject": {"user-other"}},

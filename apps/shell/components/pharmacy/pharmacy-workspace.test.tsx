@@ -93,6 +93,7 @@ function mockPharmacy(
   denied: 0 | 404 | 503 = 0,
   country = "IN",
   extra: string[] = [],
+  available: string[] = ["team_accounts", "pharmacy_setup", "pharmacy_catalogue"],
 ) {
   const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method && init.method !== "GET")
@@ -102,7 +103,7 @@ function mockPharmacy(
         JSON.stringify(
           releaseSnapshotForTest(
             { tenantId: "11111111-1111-1111-1111-111111111111", subject: "TEST-editor" },
-            ["team_accounts", "pharmacy_setup", "pharmacy_catalogue"],
+            available,
           ),
         ),
       );
@@ -208,6 +209,28 @@ function mockPharmacy(
   vi.stubGlobal("fetch", fetcher);
   return fetcher;
 }
+
+it("opens private catalogue proposals independently of the broad catalogue", async () => {
+  const fetcher = mockPharmacy("editor", 0, "IN", [], ["team_accounts", "pharmacy_setup", "pharmacy_catalogue_proposals"]);
+  renderWorkspace("catalogue-proposals");
+  expect(await screen.findByRole("heading", { name: "Catalogue import history" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Prepare catalogue source" })).toBeVisible();
+  expect(fetcher.mock.calls.some(([url]) => /\/catalogue\/products|\/stock\//.test(url))).toBe(false);
+});
+
+it("keeps proposal work dark when its release flag is off", async () => {
+  const fetcher = mockPharmacy("editor", 0, "IN", [], ["team_accounts", "pharmacy_setup"]);
+  renderWorkspace("catalogue-proposals");
+  expect(await screen.findByText("Catalogue proposals are unavailable.")).toBeVisible();
+  expect(fetcher.mock.calls.some(([url]) => /\/catalogue\//.test(url))).toBe(false);
+});
+
+it("shows retained proposal sources to an outlet reader without upload controls", async () => {
+  mockPharmacy("reader", 0, "IN", [], ["team_accounts", "pharmacy_setup", "pharmacy_catalogue_proposals"]);
+  renderWorkspace("catalogue-proposals");
+  expect(await screen.findByRole("heading", { name: "Catalogue import history" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Prepare catalogue source" })).toBeNull();
+});
 
 it("shows a scoped low-stock overview and warnings to a reader without opening the general catalogue", async () => {
   const base = mockPharmacy("reader").getMockImplementation()!;

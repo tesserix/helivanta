@@ -130,7 +130,7 @@ it("searches bounded canonical published packs under the expected account withou
   expect(await searchPharmacyCatalogueSelectionCandidates(scope, " TEST item ")).toEqual(result);
   const [path, options] = vi.mocked(apiFetch).mock.calls[0]!;
   expect(path).toBe(
-    `/pharmacy/pharmacies/${scope.pharmacyId}/outlets/${scope.outletId}/catalogue/drugmaster?q=TEST+item`,
+    `${root.replace(/\/selections$/, "")}/candidates?q=TEST+item`,
   );
   expect(options?.method).toBeUndefined();
   expect(options?.cache).toBe("no-store");

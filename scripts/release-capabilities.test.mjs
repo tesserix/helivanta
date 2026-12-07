@@ -15,6 +15,23 @@ const manifest = () => ({
   panels: [{ key: "staff.postings", capability: "staff_core" }],
 });
 
+test("catalogue proposals release only private preparation and row choices", () => {
+  const release = JSON.parse(readFileSync(new URL("../contracts/release-capabilities.json", import.meta.url), "utf8"));
+  const capability = release.capabilities.find((row) => row.key === "pharmacy_catalogue_proposals");
+  assert.equal(capability?.eligible, true);
+  assert.deepEqual(capability.dependencies, ["pharmacy_setup"]);
+  assert.equal(release.pages.find((page) => page.path === "/pharmacy/catalogue-proposals")?.capability, capability.key);
+  const candidate = release.routes.find((route) => route.path.endsWith("/rows/:row/candidates"));
+  assert.equal(candidate?.method, "GET");
+  assert.equal(candidate?.capability, capability.key);
+  for (const route of release.routes.filter((route) => route.capability === capability.key))
+    assert.match(route.path, /\/catalogue\/import(?:s|\-mappings)(?:\/|$)/);
+  for (const route of release.routes.filter((route) => route.path.includes("/rows/:row/selections")))
+    assert.equal(route.capability, route.method === "GET" ? "baseline" : capability.key);
+  assert.equal(release.capabilities.find((row) => row.key === "pharmacy_catalogue").eligible, false);
+  assert.equal(release.capabilities.find((row) => row.key === "pharmacy_stock").eligible, false);
+});
+
 test("every operating duty has a release binding and reviewed stocktakes are eligible", () => {
   const release = JSON.parse(
     readFileSync(new URL("../contracts/release-capabilities.json", import.meta.url), "utf8"),

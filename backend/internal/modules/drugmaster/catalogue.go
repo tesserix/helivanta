@@ -54,7 +54,12 @@ func catalogueProductsWithLimit(tx *gorm.DB, limit int, predicate string, args .
 	return rows, nil
 }
 
-func (g stockProductGuard) SearchCatalogue(ctx context.Context, in stockproduct.CatalogueSearch) (stockproduct.CatalogueSearchResult, error) {
+type catalogueSearchPlan struct {
+	key, mode string
+	barcode   bool
+}
+
+func prepareCatalogueSearch(in stockproduct.CatalogueSearch) (catalogueSearchPlan, error) {
 	key := searchKey(in.Q)
 	mode := "prefix"
 	if in.Matching != nil {
@@ -68,92 +73,105 @@ func (g stockProductGuard) SearchCatalogue(ctx context.Context, in stockproduct.
 		}
 	}
 	if len(in.Q) > 200 || len(key) < 2 || !validCatalogueFilters(in) || (mode != "prefix" && mode != "similar") || (mode == "similar" && !barcode && letters < 3) {
-		return stockproduct.CatalogueSearchResult{}, stockproduct.ErrInvalidSearch
+		return catalogueSearchPlan{}, stockproduct.ErrInvalidSearch
+	}
+	return catalogueSearchPlan{key: key, mode: mode, barcode: barcode}, nil
+}
+
+func (g stockProductGuard) SearchCatalogue(ctx context.Context, in stockproduct.CatalogueSearch) (stockproduct.CatalogueSearchResult, error) {
+	plan, err := prepareCatalogueSearch(in)
+	if err != nil {
+		return stockproduct.CatalogueSearchResult{}, err
 	}
 	if g.db == nil {
 		return stockproduct.CatalogueSearchResult{}, stockproduct.ErrUnavailable
 	}
+	var result stockproduct.CatalogueSearchResult
+	err = g.db.WithSystem(ctx, func(tx *gorm.DB) error { var err error; result, err = searchCatalogue(tx, in, plan); return err })
+	if err != nil {
+		return stockproduct.CatalogueSearchResult{}, stockproduct.ErrUnavailable
+	}
+	return result, nil
+}
+
+func searchCatalogue(tx *gorm.DB, in stockproduct.CatalogueSearch, plan catalogueSearchPlan) (stockproduct.CatalogueSearchResult, error) {
+	key, mode, barcode := plan.key, plan.mode, plan.barcode
 	result := stockproduct.CatalogueSearchResult{Matching: mode, Data: []stockproduct.CatalogueProduct{}}
 	if barcode {
 		result.Matching = "gtin"
 	}
-	err := g.db.WithSystem(ctx, func(tx *gorm.DB) error {
-		similar := mode == "similar" && !barcode
-		if similar {
-			if err := tx.Exec(`SELECT set_config('pg_trgm.similarity_threshold','0.4',true)`).Error; err != nil {
-				return err
-			}
+
+	similar := mode == "similar" && !barcode
+	if similar {
+		if err := tx.Exec(`SELECT set_config('pg_trgm.similarity_threshold','0.4',true)`).Error; err != nil {
+			return stockproduct.CatalogueSearchResult{}, err
 		}
-		brandCandidate, brandArgs := catalogueNameMatch("search_key", key, similar)
-		moleculeCandidate, moleculeArgs := catalogueNameMatch("m.search_key", key, similar)
-		brandTable, moleculeTable, moleculeID := "drugmaster_product_versions", "drugmaster_molecules", "m.id"
-		if similar {
-			brandTable, moleculeTable, moleculeID = "drugmaster_published_product_search", "drugmaster_published_molecule_search", "m.molecule_id"
-		}
-		predicate := `WHERE p.status='active' AND p.product_id IN (
+	}
+	brandCandidate, brandArgs := catalogueNameMatch("search_key", key, similar)
+	moleculeCandidate, moleculeArgs := catalogueNameMatch("m.search_key", key, similar)
+	brandTable, moleculeTable, moleculeID := "drugmaster_product_versions", "drugmaster_molecules", "m.id"
+	if similar {
+		brandTable, moleculeTable, moleculeID = "drugmaster_published_product_search", "drugmaster_published_molecule_search", "m.molecule_id"
+	}
+	predicate := `WHERE p.status='active' AND p.product_id IN (
  SELECT product_id FROM ` + brandTable + ` WHERE ` + brandCandidate + `
  UNION SELECT dp.id FROM drugmaster_products dp WHERE dp.formulation_id IN (
  SELECT v.formulation_id FROM ` + moleculeTable + ` m JOIN drugmaster_formulation_ingredients i ON i.molecule_id=` + moleculeID + `
  JOIN drugmaster_formulation_versions v ON v.id=i.version_id WHERE ` + moleculeCandidate + `))`
-		args := append(brandArgs, moleculeArgs...)
-		if barcode {
-			predicate = `WHERE p.status='active' AND p.product_id IN (SELECT product_id FROM drugmaster_product_versions WHERE gtin=?) AND p.gtin=?`
-			args = []any{gtin14(strings.TrimSpace(in.Q)), gtin14(strings.TrimSpace(in.Q))}
-		}
-		if in.Form != nil {
-			predicate += ` AND f.dose_form=?`
-			args = append(args, *in.Form)
-		}
-		if !barcode || in.StrengthValue != nil {
-			brand, ba := catalogueNameMatch("p.search_key", key, similar)
-			molecule, ma := catalogueNameMatch("m.search_key", key, similar)
-			ingredient := `SELECT 1 FROM drugmaster_formulation_ingredients i JOIN drugmaster_molecules m ON m.id=i.molecule_id WHERE i.version_id=f.id`
-			if in.StrengthValue == nil {
-				predicate += ` AND (` + brand + ` OR EXISTS (` + ingredient + ` AND ` + molecule + `))`
-				args = append(args, ba...)
-				args = append(args, ma...)
-			} else {
-				predicate += ` AND EXISTS (` + ingredient + ` AND i.strength_value=?::numeric AND i.strength_unit=?`
-				args = append(args, canonicalDecimal(*in.StrengthValue), *in.StrengthUnit)
-				if !barcode {
-					predicate += ` AND (` + brand + ` OR ` + molecule + `)`
-					args = append(args, ba...)
-					args = append(args, ma...)
-				}
-				if in.PerValue == nil {
-					predicate += ` AND i.per_value IS NULL AND i.per_unit IS NULL`
-				} else {
-					predicate += ` AND i.per_value=?::numeric AND i.per_unit=?`
-					args = append(args, canonicalDecimal(*in.PerValue), *in.PerUnit)
-				}
-				predicate += `)`
-			}
-		}
-		if similar {
-			brandPrefix, ba := catalogueNameMatch("p.search_key", key, false)
-			moleculePrefix, ma := catalogueNameMatch("m.search_key", key, false)
-			predicate += ` ORDER BY CASE WHEN ` + brandPrefix + ` OR EXISTS (SELECT 1 FROM drugmaster_formulation_ingredients i JOIN drugmaster_molecules m ON m.id=i.molecule_id WHERE i.version_id=f.id AND ` + moleculePrefix + `) THEN 0 ELSE 1 END,
- GREATEST(public.similarity(p.search_key,?),COALESCE((SELECT max(public.similarity(m.search_key,?)) FROM drugmaster_formulation_ingredients i JOIN drugmaster_molecules m ON m.id=i.molecule_id WHERE i.version_id=f.id),0)) DESC,p.brand_name,p.manufacturer,p.version_id`
+	args := append(brandArgs, moleculeArgs...)
+	if barcode {
+		predicate = `WHERE p.status='active' AND p.product_id IN (SELECT product_id FROM drugmaster_product_versions WHERE gtin=?) AND p.gtin=?`
+		args = []any{gtin14(strings.TrimSpace(in.Q)), gtin14(strings.TrimSpace(in.Q))}
+	}
+	if in.Form != nil {
+		predicate += ` AND f.dose_form=?`
+		args = append(args, *in.Form)
+	}
+	if !barcode || in.StrengthValue != nil {
+		brand, ba := catalogueNameMatch("p.search_key", key, similar)
+		molecule, ma := catalogueNameMatch("m.search_key", key, similar)
+		ingredient := `SELECT 1 FROM drugmaster_formulation_ingredients i JOIN drugmaster_molecules m ON m.id=i.molecule_id WHERE i.version_id=f.id`
+		if in.StrengthValue == nil {
+			predicate += ` AND (` + brand + ` OR EXISTS (` + ingredient + ` AND ` + molecule + `))`
 			args = append(args, ba...)
 			args = append(args, ma...)
-			args = append(args, key, key)
 		} else {
-			predicate += ` ORDER BY p.brand_name,p.manufacturer,p.version_id`
+			predicate += ` AND EXISTS (` + ingredient + ` AND i.strength_value=?::numeric AND i.strength_unit=?`
+			args = append(args, canonicalDecimal(*in.StrengthValue), *in.StrengthUnit)
+			if !barcode {
+				predicate += ` AND (` + brand + ` OR ` + molecule + `)`
+				args = append(args, ba...)
+				args = append(args, ma...)
+			}
+			if in.PerValue == nil {
+				predicate += ` AND i.per_value IS NULL AND i.per_unit IS NULL`
+			} else {
+				predicate += ` AND i.per_value=?::numeric AND i.per_unit=?`
+				args = append(args, canonicalDecimal(*in.PerValue), *in.PerUnit)
+			}
+			predicate += `)`
 		}
-		rows, err := catalogueProducts(tx, predicate, args...)
-		if err != nil {
-			return err
-		}
-		result.Truncated = len(rows) > 20
-		if result.Truncated {
-			rows = rows[:20]
-		}
-		result.Data = rows
-		return nil
-	})
-	if err != nil {
-		return stockproduct.CatalogueSearchResult{}, stockproduct.ErrUnavailable
 	}
+	if similar {
+		brandPrefix, ba := catalogueNameMatch("p.search_key", key, false)
+		moleculePrefix, ma := catalogueNameMatch("m.search_key", key, false)
+		predicate += ` ORDER BY CASE WHEN ` + brandPrefix + ` OR EXISTS (SELECT 1 FROM drugmaster_formulation_ingredients i JOIN drugmaster_molecules m ON m.id=i.molecule_id WHERE i.version_id=f.id AND ` + moleculePrefix + `) THEN 0 ELSE 1 END,
+ GREATEST(public.similarity(p.search_key,?),COALESCE((SELECT max(public.similarity(m.search_key,?)) FROM drugmaster_formulation_ingredients i JOIN drugmaster_molecules m ON m.id=i.molecule_id WHERE i.version_id=f.id),0)) DESC,p.brand_name,p.manufacturer,p.version_id`
+		args = append(args, ba...)
+		args = append(args, ma...)
+		args = append(args, key, key)
+	} else {
+		predicate += ` ORDER BY p.brand_name,p.manufacturer,p.version_id`
+	}
+	rows, err := catalogueProducts(tx, predicate, args...)
+	if err != nil {
+		return stockproduct.CatalogueSearchResult{}, err
+	}
+	result.Truncated = len(rows) > 20
+	if result.Truncated {
+		rows = rows[:20]
+	}
+	result.Data = rows
 	return result, nil
 }
 

@@ -96,7 +96,9 @@ func TestOutletCatalogueSnapshotBlocksPublicationAndDetectsNewRelease(t *testing
 	s := newStack(t)
 	s.publish(t, amoxicillin("snapshot-held", "2020-01-01", "H", "active"))
 	source := catalogueSnapshot(t, s)
-	file := raw(t, amoxicillin("snapshot-next", "2020-01-01", "H", "active"))
+	loc, err := time.LoadLocation("Asia/Kolkata")
+	require.NoError(t, err)
+	file := raw(t, amoxicillin("snapshot-next", time.Now().In(loc).Format(time.DateOnly), "H", "active"))
 	id, err := drugmaster.Stage(t.Context(), s.stager, file, "TEST source author")
 	require.NoError(t, err)
 	done := make(chan error, 1)
@@ -107,10 +109,18 @@ func TestOutletCatalogueSnapshotBlocksPublicationAndDetectsNewRelease(t *testing
 		go func() {
 			done <- drugmaster.Decide(t.Context(), s.approver, id, file, "TEST independent reviewer", true, "TEST snapshot publication boundary")
 		}()
+		require.Eventually(t, func() bool {
+			var waiting int64
+			err := s.db.WithSystem(t.Context(), func(tx *gorm.DB) error {
+				return tx.Raw("SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND objid=476001 AND NOT granted").Scan(&waiting).Error
+			})
+			require.NoError(t, err)
+			return waiting > 0
+		}, 3*time.Second, 10*time.Millisecond, "Observe the actual publisher waiting on the retained source lock")
 		select {
 		case err := <-done:
 			t.Fatalf("Publication escaped the source hold: %v", err)
-		case <-time.After(100 * time.Millisecond):
+		default:
 		}
 		return nil
 	}))

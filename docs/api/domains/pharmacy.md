@@ -3161,8 +3161,36 @@ The canonical `CatalogueImportValidation` receipt says `prepared` and has zero
 initial processed/matched/review/rejected counts. The database binds its actual
 parent row count/fingerprints and canonical request hash. Creating a manifest
 schedules no job, makes no match/review/sign-off and writes no product or stock.
-All-row progress, resumable chunks, matching, qualified review and consequential
-commit/reconciliation remain unfinished; see the
+Bounded identity processing now adds PUT/GET `.../validations/:validation/chunks/:command`,
+GET `.../validations/:validation/progress` and cursor-paginated GET
+`.../validations/:validation/rows` (max100, ascending retained source position).
+All remain compiled-unreleased. Chunk input is exactly `expected_offset`; server
+selects the next at most100 rows. A source-rich write/replay needs current read
+and write authority plus exact original actor/outlet. Reads remain audited and
+require current read/original actor scope.
+
+The first chunk binds the Drug Master publication/India-date snapshot and complete
+latest-proposal fingerprint. Later source/proposal/input changes prevent mixing
+generations and require revalidation. Identical keys recover original immutable
+receipts before current source checks; competing offsets have one winner. Forced
+SQL admission/deferred completion checks require the exact parent-row window,
+transaction ID, row hashes, immutable outcomes and matching counts. No partial
+chunk can manufacture progress. The row cursor's internal coordinate encodes source
+ordinal; it is not an event/creation timestamp.
+
+GTIN identity takes precedence. Supplied pack/strength/unit/form/generic/schedule
+conflicts, incomplete or ambiguous structured identity, truncation and fuzzy
+candidates stay held. Current row proposals are revalidated through the source
+owner. Strength comparison is exact rational arithmetic with unchanged units;
+there is no automatic scaling or unit-case conversion. Original input issues and
+concerns remain present. Non-drug/private rows retain an explicit owner-review
+requirement; their complete separate authoring paths are still unfinished.
+
+The canonical processing contract is `contracts/catalogue-import-validation.json`.
+A completed identity report says `review_required`; it does not authorize import.
+Full commercial/unit normalization, regulatory classification, qualified review,
+non-drug/private completion, consequential commit/reconciliation and UI acceptance
+remain unfinished; see the
 [complete validation design](../../superpowers/specs/2026-12-07-catalogue-validation.md).
 
 ## Catalogue proposals availability

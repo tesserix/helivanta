@@ -1,8 +1,10 @@
 # Resumable all-row processing
 
 Continuation of the [validation design](../specs/2026-12-07-catalogue-validation.md)
-and the complete Domain02 #619/#2012 workflow. Prepared manifests are implemented;
-processing below is not implemented yet. Do not substitute identity results for
+and the complete Domain02 #619/#2012 workflow. Prepared manifests and bounded identity processing are implemented on the
+development candidate. Hosted owner run47861627962 passed the101-row flow and
+adverse/SQL controls. SDK/UI orchestration, full normalization/classification,
+qualified review and consequences remain unfinished. Do not substitute identity results for
 commercial/unit validation, classification, qualified review, sign-off or commit.
 
 ## Verified prerequisite
@@ -23,7 +25,7 @@ cannot be removed or rewritten. The date comes from the same transaction's
 midnight effective-date changes invalidate a processing generation. This proves
 published-source consistency, not current legal licence/professional acceptance.
 
-## Next owner endpoints and artifacts
+## Implemented identity endpoints and remaining artifacts
 
 Keep the following compiled-unreleased with the existing manifest routes until
 the complete workflow is accepted. All requests enter through Global API.
@@ -111,3 +113,18 @@ of duplicate business identities. Add source/proposal/authority changes, audit
 rollback, direct SQL tamper, races, structured/fuzzy/pack conflicts and restart
 cases. Then measure real5000-row budgets and build the UI/SDK/Global API journey.
 Licensed provider, qualified reviewer and customer automatch acceptance remain open.
+
+
+## Current evidence and next work
+
+- Actual source/owner pipeline, original chunk recovery, source/proposal invalidation,
+  races, audit rollback and forced SQL window/count completeness passed561f316c.
+- Actual matched-row, invalid last-chunk and completed-progress responses are retained
+  in API fixtures and pass the generated shared wire schemas. Local API no-emit,
+  scoped lint and formatting passed; hosted Node24 checks remain separate.
+- Hosted identity-only5000-row budget run47866802064 is in progress. It does not
+  establish full MI-11 or customer/clinical acceptance even if it passes.
+- Next: inspect that budget; complete the account-bound SDK command/recovery and
+  browser workflow, then commercial/unit/classification/non-drug/private paths,
+  qualified decisions, batch sign-off and atomic effects/reconciliation. Preserve
+  all original acceptance criteria and source/reviewer questions.

@@ -703,3 +703,16 @@ pending; profiles, matching, professional review and row effects are unfinished.
 Native run47741857343 on1b2d2343 remains live in its existing runtime startup;
 its complete hosted runtime-policy job is green. Do not restart that run merely
 because an observation or job-log request cannot retrieve in-progress output.
+
+Hosted UI run47743247401 on b788a985 passed136 UI tests,123 SDK tests and all
+static/canonical generation checks. Both pnpm caches restored successfully.
+
+## Reusable mapping owner continuation — initial red
+
+Added the first #619 owner-profile contract test: an exact ordered CSV mapping
+gets one immutable scoped revision, same-actor replay returns that original,
+reader GET is auditable, and one owner row persists. The planned artifact has no
+file contents or medicine/classification facts and uses current outlet access.
+The new route is intentionally absent before implementation. No local Go test or
+build was run; gofmt/diff checks pass. Focused hosted red evidence and the owner
+implementation follow; no reusable-profile availability is claimed.

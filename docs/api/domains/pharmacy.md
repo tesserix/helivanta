@@ -3139,8 +3139,8 @@ not authorize medicine matching, qualified review, sign-off or row effects.
 
 Migration0088, `pharmacy_catalogue_import_validations`, prepares an immutable
 validation identity for one exact retained preview. It is a development candidate;
-the migration has not been applied in production. Preparation routes remain classified
-`unreleased`, independently of the enabled Catalogue proposals workspace:
+the migration has not been applied in production. Preparation routes remain bound to compiled-ineligible
+`pharmacy_catalogue_identity`, independently of the enabled Catalogue proposals workspace:
 
 - `PUT .../catalogue/imports/:batch/previews/:preview/validations/:validation`
   requires Catalogue Editor and the original preview actor with a current exact
@@ -3206,7 +3206,9 @@ Preparation receipts remain immutable zero-progress history. The canonical tenan
 reference accepts any nonzero UUID; command and resource IDs remain UUIDv7.
 The retained-preview panel `pharmacy.catalogue_identity_validation` connects the
 account-bound browser controller and bounded result reads. Its canonical panel
-classification and every validation route remain `unreleased`. It requires the
+classification and every validation route use `pharmacy_catalogue_identity`,
+which is production- and pilot-ineligible. Only the guarded synthetic development
+fixture can exercise this named capability; provider desired values cannot release it. It requires the
 current account, Catalogue Read, exact preview/outlet/batch and original actor;
 new work additionally requires Catalogue Write and the current source version.
 Permission/release/account loss hides results or stops writes as applicable.

@@ -32,6 +32,16 @@ func TestCatalogueValidationIdentityDefinitionRemainsCompiledOnly(t *testing.T) 
 	require.NoError(t, err)
 	require.True(t, available(t, snapshot, "pharmacy_catalogue_proposals"))
 	require.False(t, available(t, snapshot, key), "Provider values must not release incomplete identity/import work")
+	delete(features, flagPrefix+key)
+	encoded, err = json.Marshal(map[string]any{"features": features})
+	require.NoError(t, err)
+	body = string(encoded)
+	require.NoError(t, service.Refresh(t.Context()))
+	snapshot, err = service.Snapshot(t.Context(), tenant, "TEST-owner")
+	require.NoError(t, err)
+	require.True(t, available(t, snapshot, "pharmacy_catalogue_proposals"), "An absent new disabled flag must not interrupt the existing MVP")
+	require.False(t, available(t, snapshot, key))
+
 	for _, definition := range definitions {
 		if definition.Key == key {
 			require.False(t, definition.Eligible)

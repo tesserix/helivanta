@@ -9,7 +9,7 @@ import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { CatalogueValidationPanel } from "./catalogue-validation-panel";
 const controls = vi.hoisted(() => ({
   enabled: true,
-  allowUnreleased: true,
+  identityFixture: true,
   read: true,
   write: true,
   loading: false,
@@ -37,7 +37,7 @@ vi.mock("@helivanta/api", async (original) => ({
     isTransitioning: controls.transition,
     error: null,
     available: (key: string) =>
-      controls.enabled && (key !== "unreleased" || controls.allowUnreleased),
+      controls.enabled && (key !== "pharmacy_catalogue_identity" || controls.identityFixture),
     refresh: vi.fn(),
   }),
   readPharmacyCatalogueValidationHead: controls.head,
@@ -134,7 +134,7 @@ afterEach(() => {
   sessionStorage.clear();
   Object.assign(controls, {
     enabled: true,
-    allowUnreleased: true,
+    identityFixture: true,
     read: true,
     write: true,
     loading: false,
@@ -143,11 +143,11 @@ afterEach(() => {
     tenant: scope.tenantId,
   });
 });
-it.each(["release", "unreleased", "read", "account", "actor", "loading", "transition"])(
+it.each(["release", "identity", "read", "account", "actor", "loading", "transition"])(
   "hides the panel and requests when %s is unavailable",
   async (reason) => {
     if (reason === "release") controls.enabled = false;
-    if (reason === "unreleased") controls.allowUnreleased = false;
+    if (reason === "identity") controls.identityFixture = false;
     if (reason === "read") controls.read = false;
     if (reason === "account") controls.tenant = scope.pharmacyId;
     if (reason === "actor") controls.subject = "TEST-other";

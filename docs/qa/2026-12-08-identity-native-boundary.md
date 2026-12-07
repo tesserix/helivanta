@@ -1,0 +1,40 @@
+# Guarded native identity coverage
+
+The existing `DevelopmentFixture` already supports explicitly selected named
+capabilities that remain compiled-ineligible in normal services. The source now
+names this bounded preparation/report capability `pharmacy_catalogue_identity`,
+dependent on proposal MVP. Its production/pilot eligibility is false. Seven owner
+routes and the identity panel use that key; no global unreleased override, provider
+edit, database flag fixture or broader grant is introduced. Existing signed owner,
+reader and foreign fixtures retain exactly the original three/read permissions.
+
+Failure-first47893962640 on2ff7d3e5 failed the new boundary assertion because routes
+still used the generic unreleased marker. The stronger test requires the exact
+named routing, both eligibility locks, normal-provider all-true and missing-flag
+safety, a rejected production fixture config and only the explicitly selected
+synthetic fixture availability. Existing preparation/discovery checks now use this
+named boundary; the normal source remains compiled-unreleased.
+
+The strict snapshot set changes28 to29, so policy epoch advances explicitly to
+2026-12-08.pharmacy-catalogue-identity.v1. API/shell must be deployed together with
+old client reloads; no live rollout/provider/eligibility change is made here. The
+existing MVP is required to stay available when the new disabled flag is absent.
+
+The built browser fixture still uses actual signed sessions, owner/Global API,
+source worker, independently published TEST catalogue and SQL. It now declares
+Kind/GTIN columns. The original row keeps missing local code/type and concerns;
+a second declares drug and the GTIN from the canonical independently staged and
+approved `PublishCatalogueSource` fixture. No classification or source fact is
+inferred to obtain success. The script drops preparation and chunk responses only
+after real201, reloads, recovers the original IDs by GET, checks one matched/one
+held result, original row immutability, scoped denial, review-only display and
+viewport bounds. Final SQL requires one preparation/chunk, two outcomes, one
+original source proposal and zero product/stock effects in both ownership modes.
+These assertions are not yet executed; hosted boundary/browser checks are pending.
+
+Local38 panel/parent cases,17 release SDK/provider cases,15 release-generator cases,
+shell/API no-emit, scoped lint and JS syntax/parity/diff checks passed. No local
+app, Go build/test, database or container ran. Normal production eligibility,
+professional assignment, actual qualified/licensed content, live onboarding/login,
+full importer semantics/timing and migration0088 remain outside this fixture proof.
+Domains01/02 remain incomplete.

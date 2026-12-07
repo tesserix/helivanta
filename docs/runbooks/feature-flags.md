@@ -472,3 +472,16 @@ work controls; it does not erase browser recovery references or accepted evidenc
 Original selection receipt/head/history GETs retain current account/outlet/actor
 authorization independently of provider availability. Re-enable and explicitly
 recover an original command rather than generating a replacement.
+
+
+### Pending identity policy revision
+
+The source policy `2026-12-08.pharmacy-catalogue-identity.v1` adds the disabled,
+production/pilot-ineligible `pharmacy_catalogue_identity` definition. Its strict
+snapshot set has29 keys. Before any release containing it, use a paired API/shell
+revision and account for old client reloads; do not mix policy epochs or infer
+availability from a desired flag. Keep every existing desired value and audit
+history. The normal missing-definition/catalogue path creates the new definition
+disabled; absence cannot enable it or interrupt the existing proposal MVP. No
+provider edit, pilot activation or production eligibility is authorized by its
+synthetic browser fixture.

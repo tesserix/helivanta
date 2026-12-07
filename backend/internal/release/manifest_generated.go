@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-const PolicyVersion = "2026-12-07.pharmacy-catalogue-proposals.v1"
+const PolicyVersion = "2026-12-08.pharmacy-catalogue-identity.v1"
 
 var definitions = []Definition{{Key: "onboarding", Eligible: true, PilotEligible: false, Dependencies: []string{}},
 	{Key: "team_accounts", Eligible: true, PilotEligible: false, Dependencies: []string{}},
@@ -35,7 +35,8 @@ var definitions = []Definition{{Key: "onboarding", Eligible: true, PilotEligible
 	{Key: "pharmacy_stocktake", Eligible: true, PilotEligible: false, Dependencies: []string{"pharmacy_setup"}},
 	{Key: "pharmacy_low_stock", Eligible: true, PilotEligible: false, Dependencies: []string{"pharmacy_setup"}},
 	{Key: "pharmacy_ward_indents", Eligible: false, PilotEligible: false, Dependencies: []string{"pharmacy_counter"}},
-	{Key: "pharmacy_catalogue_proposals", Eligible: true, PilotEligible: false, Dependencies: []string{"pharmacy_setup"}}}
+	{Key: "pharmacy_catalogue_proposals", Eligible: true, PilotEligible: false, Dependencies: []string{"pharmacy_setup"}},
+	{Key: "pharmacy_catalogue_identity", Eligible: false, PilotEligible: false, Dependencies: []string{"pharmacy_catalogue_proposals"}}}
 var routeCapabilities = map[string]string{"POST /v1/workforce/hospitals/:hospital/staff/:id/mfa-recoveries/:command/cancel": "baseline",
 	"POST /v1/workforce/pharmacies/:pharmacy/staff/:id/mfa-recoveries/:command/cancel": "baseline",
 	"POST /v1/workforce/suppliers/:supplier/staff/:id/mfa-recoveries/:command/cancel":  "baseline",
@@ -1369,13 +1370,13 @@ var routeCapabilities = map[string]string{"POST /v1/workforce/hospitals/:hospita
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/revisions":                                             "pharmacy_catalogue_proposals",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/import-mappings/:profile/revisions/:command":                                    "pharmacy_catalogue_proposals",
 	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/rows/:row/candidates":                          "pharmacy_catalogue_proposals",
-	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation":                       "unreleased",
-	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation":                       "unreleased",
-	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/chunks/:command":       "unreleased",
-	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/chunks/:command":       "unreleased",
-	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/progress":              "unreleased",
-	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/rows":                  "unreleased",
-	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/latest":                            "unreleased"}
+	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation":                       "pharmacy_catalogue_identity",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation":                       "pharmacy_catalogue_identity",
+	"PUT /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/chunks/:command":       "pharmacy_catalogue_identity",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/chunks/:command":       "pharmacy_catalogue_identity",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/progress":              "pharmacy_catalogue_identity",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/:validation/rows":                  "pharmacy_catalogue_identity",
+	"GET /v1/pharmacy/pharmacies/:pharmacy/outlets/:outlet/catalogue/imports/:batch/previews/:preview/validations/latest":                            "pharmacy_catalogue_identity"}
 var internalRouteCapabilities = map[string]string{"POST /v1/supply/internal/trading-source/check": "baseline",
 	"POST /v1/supply/internal/relationship/check": "baseline",
 	"POST /internal/v1/mediconnect/current-claim": "baseline",

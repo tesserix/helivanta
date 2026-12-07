@@ -42,7 +42,7 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 			cloud := testinfra.NewGCSProtocol(t)
 			files, err := attachments.NewGCS(cloud.Client, cloud.Quarantine, cloud.Released)
 			require.NoError(t, err)
-			policy, err := release.DevelopmentFixture("dev", "http://auth.tesserix.localhost:20080", "true", "team_accounts", "pharmacy_setup", "pharmacy_catalogue_proposals")
+			policy, err := release.DevelopmentFixture("dev", "http://auth.tesserix.localhost:20080", "true", "team_accounts", "pharmacy_setup", "pharmacy_catalogue_proposals", "pharmacy_catalogue_identity")
 			require.NoError(t, err)
 			require.NoError(t, policy.Refresh(t.Context()))
 			go policy.Run(t.Context())
@@ -104,7 +104,7 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 			require.NoError(t, db.WithGuardedTenantCommand(fixtureContext, testutil.TenantA, time.Now().Add(time.Minute), func(*gorm.DB) error { return nil }, func(ctx context.Context) error {
 				return workforce.NewCustomerWorkspaceInitializer(platform.Deps{DB: db, PharmacyEmployers: pharmacy.New().PharmacyEmployers(db)})(ctx, workspace)
 			}))
-			source := []byte("Code,Label\n,TEST private medicine row\n")
+			source := []byte("Code,Label,Kind,GTIN\n,TEST private medicine row,,\nTEST-PACK,TEST Stock,drug,8901234567890\n")
 			batchRoot := root + "/catalogue/imports/" + batchID
 			call("PUT", batchRoot, "application/json", fmt.Appendf(nil, `{"file_id":%q,"filename":"TEST proposal.csv","content_type":"text/csv","size":%d,"sha256":"%x"}`, fileID, len(source), sha256.Sum256(source)), 201)
 			call("PUT", batchRoot+"/source", "text/csv", source, 202)
@@ -127,12 +127,12 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 			require.NoError(t, json.Unmarshal(call("GET", batchRoot, "application/json", nil, 200), &progress))
 			require.Positive(t, progress.SourceVersion)
 			previewRoot := batchRoot + "/previews/" + previewID
-			call("PUT", previewRoot, "application/json", fmt.Appendf(nil, `{"source_version":%d,"expected_preview_version":0,"sheet_name":"","columns":[{"header":"Code","field":"local_code"},{"header":"Label","field":"brand_name"}]}`, progress.SourceVersion), 201)
+			call("PUT", previewRoot, "application/json", fmt.Appendf(nil, `{"source_version":%d,"expected_preview_version":0,"sheet_name":"","columns":[{"header":"Code","field":"local_code"},{"header":"Label","field":"brand_name"},{"header":"Kind","field":"product_type"},{"header":"GTIN","field":"gtin"}]}`, progress.SourceVersion), 201)
 			var rows struct {
 				Data []pharmacy.CatalogueImportPreviewRow `json:"data"`
 			}
 			require.NoError(t, json.Unmarshal(call("GET", previewRoot+"/rows", "application/json", nil, 200), &rows))
-			require.Len(t, rows.Data, 1)
+			require.Len(t, rows.Data, 2)
 			require.NotEmpty(t, rows.Data[0].Concerns)
 			enforce.Store(true)
 			material, err := json.Marshal(map[string]any{"app_url": appURL, "gateway_url": server.URL, "tenant_id": testutil.TenantA, "pharmacy": pharmacyID, "outlet": outletID, "batch": batchID, "preview": previewID, "row": rows.Data[0].ID, "tokens": tokens, "ownership": ownership})
@@ -150,7 +150,7 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 				if err := tx.Exec("SELECT set_config('app.pharmacy_subject','user-owner',true),set_config('app.pharmacy_outlet',?,true),set_config('app.pharmacy_id',?,true)", outletID, pharmacyID).Error; err != nil {
 					return err
 				}
-				for table, expected := range map[string]int64{"pharmacy_catalogue_import_selections": 1, "pharmacy_catalogue_products": 0, "pharmacy_stock_movements": 0} {
+				for table, expected := range map[string]int64{"pharmacy_catalogue_import_selections": 1, "pharmacy_catalogue_import_validations": 1, "pharmacy_catalogue_import_validation_chunks": 1, "pharmacy_catalogue_import_validation_rows": 2, "pharmacy_catalogue_products": 0, "pharmacy_stock_movements": 0} {
 					var count int64
 					if err := tx.Table(table).Where("tenant_id=? AND outlet_id=?", testutil.TenantA, outletID).Count(&count).Error; err != nil {
 						return err

@@ -99,6 +99,29 @@ func TestCatalogueImportSelectionRetainsProposalAndOriginalAfterSourceWithdrawal
 	var current pharmacy.CatalogueImportSelectionHead
 	require.NoError(t, json.Unmarshal(head.Body.Bytes(), &current))
 	require.Equal(t, &receipt, current.Selection)
+	history := do(s.r, "GET", root+"?limit=1", "editor", "")
+	require.Equal(t, 200, history.Code, history.Body.String())
+	var retained struct {
+		Data []json.RawMessage `json:"data"`
+		Page struct {
+			HasMore    bool    `json:"has_more"`
+			NextCursor *string `json:"next_cursor"`
+		} `json:"page"`
+	}
+	require.NoError(t, json.Unmarshal(history.Body.Bytes(), &retained))
+	require.Len(t, retained.Data, 1)
+	require.JSONEq(t, proposed.Body.String(), string(retained.Data[0]))
+	require.False(t, retained.Page.HasMore)
+	require.Nil(t, retained.Page.NextCursor)
+	for _, token := range []string{"reader", "foreign"} {
+		denied := do(s.r, "GET", root+"?limit=1", token, "")
+		require.Equal(t, 404, denied.Code, denied.Body.String())
+		require.NotContains(t, denied.Body.String(), source.BrandName)
+	}
+	for _, query := range []string{"?limit=21", "?state=proposed"} {
+		invalid := do(s.r, "GET", root+query, "editor", "")
+		require.Equal(t, 400, invalid.Code, invalid.Body.String())
+	}
 	require.Equal(t, before, selectionPharmacyEvents(t, s.db), "A proposal publishes no product or stock event")
 	require.NoError(t, catalogueTx(t, s.db, func(tx *gorm.DB) error {
 		var proposals, products int64

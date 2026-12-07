@@ -77,9 +77,12 @@ all moves and before removing the continuation.
 The accepted owner path requires a Tesserix operator to remove each legacy owner
 key through Zitadel and record that removal in **Helivanta's audit trail**. The
 owner then enrolls a Helivanta RP key. Obtain approval naming the credential move
-and hand physical enrollment to its owner. The ordinary Staff reset deliberately
-refuses owner and administrator targets and requires current reviewed Staff
-authority. Never change roles or employment to bypass those restrictions.
+and hand physical enrollment to its owner. The current ordinary Staff reset removes
+TOTP and security keys, forgets pre-fence registry entries only after confirmed
+native removal, and admits a newly enrolled factor. It deliberately refuses owner
+and administrator targets and requires current reviewed Staff authority. Never
+change roles or employment to bypass those restrictions. See the existing
+[Staff recovery procedure](account-recovery.md#staff-authenticator-recovery-controls--candidate).
 
 An operator audit-write entrypoint for the owner move has not been verified.
 The design's proposed “My account” key-management page is not an implemented

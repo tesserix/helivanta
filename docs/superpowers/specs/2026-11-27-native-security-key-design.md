@@ -272,13 +272,15 @@ tesserix-k8s change if it goes ahead.
   password-only between the reset and re-enrolment.
 - **Who resets a tenant owner's key? Decided** by the product owner on
   2026-11-27. #1703's reset refuses owner and administrator targets
-  (`ordinaryMFATarget`) and removes TOTP only, so it can't move an owner's key.
+  (`ordinaryMFATarget`), so it cannot move an owner's key. The current ordinary
+  Staff reset removes TOTP and security keys under #1905; that does not widen its
+  target authority.
   A Tesserix operator removes each legacy owner key once through Zitadel's API,
   following a runbook that records the removal in Helivanta's audit trail. The
   owner then registers a new key on Helivanta's page at the next sign-in (D3).
-  This replaces D4(2) for owners. Extending #1703's reset to security keys is
-  [#1905](https://github.com/tesserix/helivanta/issues/1905), needed for lost
-  keys regardless of the move.
+  This replaces D4(2) for owners. The ordinary reset implementation and its
+  remaining acceptance are tracked by
+  [#1905](https://github.com/tesserix/helivanta/issues/1905).
 - **The count.** `scripts/security-key-inventory.mjs` takes it read-only: every
   `iam_members` subject's READY u2f factors, less the `iam_security_keys`
   registry, by the rule sign-in uses. It exits 0 only at zero legacy keys, and

@@ -63,8 +63,6 @@ function checked(
     id(receipt.id) !== id(preview)
   )
     return mismatch();
-  if (receipt.mapping_profile && id(receipt.mapping_profile.outlet_id) !== id(scope.outletId))
-    return mismatch();
   return receipt;
 }
 function normalizedPreviewInput(input: PharmacyCataloguePreviewInput) {
@@ -87,8 +85,6 @@ export async function recordPharmacyCataloguePreview(
 ): Promise<PharmacyCataloguePreview> {
   const path = root(scope, batch, preview);
   const body = preparePharmacyCataloguePreviewInput(input);
-  if (body.mapping_profile && body.mapping_profile.outlet_id !== id(scope.outletId))
-    return mismatch();
   const receipt = checked(
     scope,
     batch,

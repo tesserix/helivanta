@@ -76,6 +76,38 @@ it("records exact preview intent through the account-bound Global API and recove
     "TEST-original",
   );
 });
+it("retains a separately authorized origin while binding writes and recovery to the target outlet", async () => {
+  const { webcrypto } = await import("node:crypto");
+  vi.stubGlobal("crypto", webcrypto);
+  const client = await import("./pharmacy-catalogue-previews");
+  const mapping_profile = {
+    outlet_id: "0199e000-0000-7000-8000-000000000099",
+    profile_id: batch,
+    revision_id: preview,
+    version: 1,
+  };
+  const original = { ...input, mapping_profile };
+  const accepted = { ...receipt, mapping_profile };
+  vi.mocked(apiFetch).mockResolvedValue(accepted);
+  expect(await recordPharmacyCataloguePreview(scope, batch, preview, original)).toEqual(accepted);
+  expect(vi.mocked(apiFetch).mock.calls[0]![0]).toContain(`/outlets/${scope.outletId}/`);
+  expect(JSON.parse(vi.mocked(apiFetch).mock.calls[0]![1]!.body as string)).toEqual(original);
+  expect(await readPharmacyCataloguePreview(scope, batch, preview)).toEqual(accepted);
+  const source = {
+    id: batch,
+    file_id: receipt.file_id,
+    sha256: receipt.source_sha256,
+    source_version: receipt.source_version,
+  };
+  const reference = await client.createPharmacyCataloguePreviewRecovery(source, preview, original);
+  expect(await client.recoverPharmacyCataloguePreview(scope, reference)).toEqual(accepted);
+  vi.mocked(apiFetch).mockResolvedValue({
+    ...accepted,
+    mapping_profile: { ...mapping_profile, outlet_id: scope.outletId },
+  });
+  await expect(recordPharmacyCataloguePreview(scope, batch, preview, original)).rejects.toThrow();
+  await expect(client.recoverPharmacyCataloguePreview(scope, reference)).rejects.toThrow();
+});
 it("refuses an acknowledgment bound to a different saved mapping revision", async () => {
   const mapping_profile = {
     outlet_id: scope.outletId,

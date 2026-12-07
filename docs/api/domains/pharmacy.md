@@ -2924,7 +2924,6 @@ the wire model or reinterpret historical receipts, and it does not validate raw
 mapped monetary, tax, schedule or medicine values. Qualified review and eventual
 owner writes remain separate, unfinished acceptance.
 
-
 ### Explicit mapping and preview staging — unreleased candidate
 
 The inspected-source workspace has a separately classified `unreleased` mapping
@@ -2954,7 +2953,6 @@ an inert staged receipt with owner counts, not professional medicine acceptance,
 a stock movement or authorization to commit rows. Reusable profiles, matching,
 qualified review/signoff, row commits/reconciliation and actual browser acceptance
 remain unfinished. No feature is activated.
-
 
 ### Correct an explicitly refused preview — unreleased candidate
 
@@ -3029,7 +3027,7 @@ current account/outlet read authority, including original names/reasons after
 rename or retirement. Failures hide cached revisions; paging and refresh are
 explicit. Opening history focuses its heading, and closing returns focus to the
 profile's history control. Same-outlet selection and preview provenance are
-described below. Edit/retirement controls and cross-outlet reuse remain unfinished. It makes no clinical
+described below. Edit/retirement controls and the cross-outlet selector remain unfinished. It makes no clinical
 or stock decision, and browser/production acceptance remains pending.
 Same-pharmacy reuse at another outlet must read the original profile under its
 current origin scope and independently authorize the target, preserve the chosen
@@ -3043,14 +3041,20 @@ production or browser acceptance and does not activate general availability.
 
 Preview input and receipts can optionally retain `mapping_profile` with exactly
 `outlet_id`, `profile_id`, `revision_id` and positive bounded `version`. The first
-candidate accepts the current outlet only. A new stage requires the current
+candidate accepts an origin in the same verified pharmacy only with an independent
+current origin read grant and target editor grant. A new stage requires the current
 active profile head, its exact immutable revision, the source's declared media
 type and identical ordered bindings. Missing/out-of-scope references return 404;
 stale, retired or changed bindings/format return 409 `catalogue_import_conflict`.
 The server refreshes catalogue-read authority in addition to write authority,
 checks and audits the profile before source IO, then verifies it again under a
-shared head lock in the final owner transaction. Source storage IO stays outside
-those locks. A final audit failure refuses the preview and its rows.
+shared head lock in the final owner transaction. For another outlet, the existing
+outlet guard temporarily switches the single-outlet RLS context to the origin,
+verifies its parent pharmacy and read grant, then restores and rechecks target
+editor authority on every return path. It never exposes both outlets at once.
+The final transaction holds both grant locks and the profile head lock through
+the target preview commit. Source storage IO stays outside those locks. A final
+audit failure refuses the preview and its rows.
 
 Original accepted command recovery runs before current-profile admission, so a
 later retirement cannot erase or block replay of a confirmed original preview.
@@ -3074,6 +3078,9 @@ An unresolved original cannot acquire a different profile. After reload, its
 opaque retained profile reference accompanies only exact reconstructed replay.
 Cancelled, locked or account-changed selection reads cannot populate another form.
 
-Reuse from another outlet remains unfinished. An origin-profile read and target-outlet command need independent current scope
-and authority before cross-outlet reuse can be introduced. These references do
+The cross-outlet origin selector remains unfinished; the owner and SDK candidate
+retain separate origin and target IDs. A revoked origin blocks new admission,
+while target-authorized recovery still returns the immutable accepted receipt
+without refreshing origin labels or bindings. Hosted cross-outlet validation and
+browser acceptance remain pending. These references do
 not authorize medicine matching, qualified review, sign-off or row effects.

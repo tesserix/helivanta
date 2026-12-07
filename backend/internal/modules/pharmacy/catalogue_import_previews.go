@@ -95,7 +95,7 @@ func cataloguePreviewLatest(tx *gorm.DB, p authn.Principal, outlet, batch uuid.U
 	return latest, err
 }
 
-func cataloguePreviewSource(tx *gorm.DB, p authn.Principal, outlet, batch uuid.UUID, input CatalogueImportPreviewInput, lock bool) (catalogueImportBatch, catalogueImportSourceState, error) {
+func cataloguePreviewSource(tx *gorm.DB, p authn.Principal, outlet, pharmacy, batch uuid.UUID, input CatalogueImportPreviewInput, lock bool) (catalogueImportBatch, catalogueImportSourceState, error) {
 	origin, state, err := catalogueAvailableSource(tx, p, outlet, batch, input.SourceVersion, input.SheetName, lock)
 	if err != nil {
 		return origin, state, err
@@ -107,7 +107,7 @@ func cataloguePreviewSource(tx *gorm.DB, p authn.Principal, outlet, batch uuid.U
 	if latest != input.ExpectedPreviewVersion {
 		return origin, state, errCatalogueImportConflict
 	}
-	if err := cataloguePreviewMapping(tx, p, outlet, origin, input, lock); err != nil {
+	if err := cataloguePreviewMapping(tx, p, outlet, pharmacy, origin, input, lock); err != nil {
 		return origin, state, err
 	}
 	return origin, state, nil
@@ -153,7 +153,7 @@ func (h *catalogueImportHandlers) putPreview(c *gin.Context) {
 		if err != nil || receipt != nil {
 			return err
 		}
-		origin, saved, err = cataloguePreviewSource(tx, p, outlet, batch, input, false)
+		origin, saved, err = cataloguePreviewSource(tx, p, outlet, currentPharmacy(c.Request.Context()), batch, input, false)
 		return err
 	})
 	if err != nil {
@@ -197,7 +197,7 @@ func (h *catalogueImportHandlers) putPreview(c *gin.Context) {
 		if err != nil || receipt != nil {
 			return err
 		}
-		currentOrigin, current, err := cataloguePreviewSource(tx, p, outlet, batch, input, true)
+		currentOrigin, current, err := cataloguePreviewSource(tx, p, outlet, currentPharmacy(c.Request.Context()), batch, input, true)
 		if err != nil {
 			return err
 		}

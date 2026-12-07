@@ -617,7 +617,7 @@ verification or a completed mapping UI. No local runtime or build was started.
 Added the release-locked mapper within inspected source columns. Current parent
 writable state and account/read/write availability are checked before the command
 workspace mounts. Operators explicitly map or ignore every header; positional
-form fields safely preserve names such as __proto__.private as text. Canonical
+form fields safely preserve names such as **proto**.private as text. Canonical
 field choices and the shared SDK admission helper enforce local-code/uniqueness
 before retaining or sending a command. No unit conversion or inferred mapping.
 
@@ -922,3 +922,26 @@ scoped ESLint, formatting, release parity and diff checks pass. Focused hosted C
 now includes the selection controller. No endpoint, schema, release value or live
 runtime changed in this UI slice. Hosted validation and actual browser acceptance
 remain pending; cross-outlet reuse and editing/retiring profiles are unfinished.
+
+Hosted selection run 47757574481 on 872331fd succeeded. Inspected logs confirm
+162 UI/controller tests across 12 files and 172 SDK tests across eight files,
+static/release checks and restored pnpm caches in both jobs. This is hosted
+component/contract evidence; actual browser acceptance remains pending.
+
+## Independently scoped origin profile admission candidate
+
+The SDK regression first failed at the same-outlet pre-send guard (one failure,
+47 passing tests). It now retains the origin reference while keeping the command
+path and receipt outlet bound to the target. Exact recovery and write
+acknowledgments reject a substituted origin. All 48 preview-client tests pass
+locally. The owner regression is hosted in run 47759008366 on d58ae668;
+its actual failure and the follow-up green validation remain to be inspected.
+
+The owner uses the existing outlet-access guard and same verified pharmacy ID,
+temporarily exposes only the origin profile under RLS, and always restores target
+editor scope. It checks before source IO and after IO under both grant/profile
+locks. Tests cover origin reader plus target editor, denied origin write and
+target-reader stage, original recovery after origin revocation, refusal of new
+commands and revocation during held source IO. No new grant vocabulary, migration,
+route, release value or clinical/stock action is introduced. The cross-outlet UI
+selector, browser acceptance and production acceptance remain unfinished.

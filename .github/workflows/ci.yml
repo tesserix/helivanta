@@ -341,6 +341,7 @@ jobs:
       - name: Verify independent supplier receiving contracts
         run: |
           node scripts/generate-stock-products.mjs --check
+          node scripts/generate-catalogue-import-selections.mjs --check
           node scripts/generate-supply-stock.mjs --check
           node scripts/generate-operating-assignments.mjs --check
           node scripts/generate-supplier-trade.mjs --check

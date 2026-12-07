@@ -14,6 +14,7 @@ on:
             catalogue-import-owner,
             catalogue-import-contract,
             catalogue-import-ui,
+            catalogue-import-selections,
           ]
         default: all
   pull_request:
@@ -36,6 +37,10 @@ on:
       - "contracts/stock-products.json"
       - "contracts/pharmacy.json"
       - "contracts/catalogue-import-fields.json"
+      - "contracts/catalogue-import-selections.json"
+      - "scripts/generate-catalogue-import-selections.mjs"
+      - "packages/api/src/catalogue-import-selection-contract.ts"
+      - "packages/api/src/pharmacy-catalogue-selections*"
       - "scripts/generate-catalogue-import-fields*"
       - "packages/api/src/pharmacy-template-contract.test.ts"
       - "packages/api/src/pharmacy-template-recovery.test.ts"
@@ -331,3 +336,40 @@ jobs:
         run: go test -race -v -count=1 ./internal/testutil -run '^TestMigrationKey'
       - name: Concurrent trigram index identity and existing migration safety
         run: go test -race -v -count=1 -timeout 20m ./pkg/tenantdb -run 'Concurrent|Migration|Migrate'
+
+  catalogue-import-selection-input:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-selections'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Strict proposal input before source resolution or effects
+        working-directory: backend
+        run: go test -race -v -count=1 ./internal/modules/pharmacy -run '^TestCatalogueImportSelectionInput'
+  catalogue-import-selection-contract:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'catalogue-import-selections'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Canonical source composition and private row recovery
+        run: pnpm --filter @helivanta/api exec vitest run src/pharmacy-catalogue-selections.test.ts src/pharmacy-catalogue-mappings.test.ts src/pharmacy-catalogue-preview-client.test.ts src/account-scoped-request.test.ts
+      - name: Generated selection source and SDK static checks
+        run: |
+          node scripts/generate-catalogue-import-selections.mjs --check
+          pnpm --filter @helivanta/api type-check
+          pnpm --filter @helivanta/api exec eslint src/pharmacy-catalogue-selections.ts src/pharmacy-catalogue-selections.test.ts

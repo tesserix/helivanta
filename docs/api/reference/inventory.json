@@ -8538,7 +8538,7 @@
         },
         {
           "id": "0088_pharmacy_catalogue_import_validations",
-          "sql_sha256": "63b0c54979627af112b5ccaf69bf3ec66800ecb6cc49a36d9e0d15220b88c8ad",
+          "sql_sha256": "0a705c3df5fc7f20ce82531fb018df0fc8264fd92931eb8fe1847bd5efb1f901",
           "creates_tables": [
             "pharmacy_catalogue_import_validations",
             "pharmacy_catalogue_import_validation_chunks",

@@ -3204,7 +3204,15 @@ ordered unique rows and agree on offsets, per-status counts and progress state.
 Source/input invalidation stays explicit, independently of processing completion.
 Preparation receipts remain immutable zero-progress history. The canonical tenant
 reference accepts any nonzero UUID; command and resource IDs remain UUIDv7.
-This SDK boundary does not release the routes or implement browser orchestration.
+The retained-preview panel `pharmacy.catalogue_identity_validation` connects the
+account-bound browser controller and bounded result reads. Its canonical panel
+classification and every validation route remain `unreleased`. It requires the
+current account, Catalogue Read, exact preview/outlet/batch and original actor;
+new work additionally requires Catalogue Write and the current source version.
+Permission/release/account loss hides results or stops writes as applicable.
+The display preserves original source rows, incomplete lookups and review-required
+results; it neither approves import nor copies a local/clinical master. Native
+browser/Global API, qualified-content and full importer acceptance remain pending.
 Full commercial/unit normalization, regulatory classification, qualified review,
 non-drug/private completion, consequential commit/reconciliation and UI acceptance
 remain unfinished; see the

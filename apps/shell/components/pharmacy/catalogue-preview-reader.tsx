@@ -18,6 +18,7 @@ import {
 } from "@helivanta/api";
 import { LoadMore, RefreshButton, RequestFailure, useConfirmLeave } from "@helivanta/ui";
 import { CatalogueRowSelection } from "./catalogue-row-selection";
+import { CatalogueValidationPanel } from "./catalogue-validation-panel";
 
 import { Button } from "@tesserix/web";
 
@@ -161,6 +162,11 @@ function SavedPreview({
         {open ? "Hide retained rows" : "Show retained rows"}
       </Button>
       {open && <PreviewRows scope={scope} source={source} preview={preview} />}
+      <CatalogueValidationPanel
+        scope={{ ...scope, batchId: source.id, previewId: preview.id }}
+        preview={preview}
+        currentSourceVersion={source.source_version}
+      />
     </div>
   );
 }

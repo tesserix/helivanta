@@ -24,6 +24,7 @@ const controls = vi.hoisted(() => ({
   rows: vi.fn(),
   allowed: true,
   enabled: true,
+  validationEnabled: false,
   subject: "TEST-reader",
 }));
 vi.mock("@helivanta/api", async (original) => ({
@@ -40,7 +41,8 @@ vi.mock("@helivanta/api", async (original) => ({
     isLoading: false,
     isTransitioning: false,
     error: null,
-    available: () => controls.enabled,
+    available: (key: string) =>
+      key === "unreleased" ? controls.validationEnabled : controls.enabled,
   }),
 }));
 const scope = {
@@ -107,6 +109,7 @@ afterEach(() => {
   vi.resetAllMocks();
   controls.allowed = true;
   controls.enabled = true;
+  controls.validationEnabled = false;
   controls.subject = scope.subject;
 });
 it("opens a named row proposal without removing its original concerns", async () => {
@@ -329,3 +332,17 @@ it.each([{ file_id: source.id }, { source_sha256: "c".repeat(64) }])(
     expect(view.container.textContent).not.toContain(source.sha256);
   },
 );
+
+it("places the classified identity check beside the original actor's retained preview", async () => {
+  controls.subject = scope.subject;
+  controls.validationEnabled = true;
+  controls.head.mockResolvedValue({
+    batch_id: source.id,
+    outlet_id: scope.outletId,
+    preview: { ...receipt, actor_subject: scope.subject },
+  });
+  mount();
+  expect(
+    await screen.findByRole("region", { name: "Medicine identity check" }),
+  ).toBeInTheDocument();
+});

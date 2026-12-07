@@ -215,3 +215,18 @@ checks, API generators/lint/format and release parity. Actual logs/cache inspect
 nested panel classification, release/read/write/original-actor gates, progress
 and bounded rows, then integration/native browser acceptance. It does not release
 validation, approve import or complete normalization/sign-off/effects work.
+
+## Retained-preview identity panel
+
+The canonical `pharmacy.catalogue_identity_validation` panel is attached to retained
+previews and stays compiled-unreleased independently of the proposal MVP flag.
+Current account, read permission, original actor and resource matching gate mount;
+current source/write permission gate actions. It connects status, preparation,
+bounded processing, original recovery/retry/refusal reconciliation, interruption
+and minimal paged results. Read-only/history use, unavailable status, permission
+loss, late data and duplicate results are explicit.21 panel/62 parent-controller
+cases and static/parity/inventory checks pass locally; hosted Node24 is pending.
+Native browser/Global API acceptance remains next, followed by all outstanding
+normalization/classification/qualified review/sign-off/effects/reconciliation and
+source acceptance. No release/migration/domain completion follows from DOM tests.
+The backend correction's broad CI47879229895 passed independently.

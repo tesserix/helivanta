@@ -7554,6 +7554,10 @@
     {
       "key": "pharmacy.receiving_locations",
       "capability": "unreleased"
+    },
+    {
+      "key": "pharmacy.catalogue_identity_validation",
+      "capability": "unreleased"
     }
   ],
   "models": {

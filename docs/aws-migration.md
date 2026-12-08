@@ -4,6 +4,8 @@ Status on 2026-12-08: the isolated Terraform state and data/platform stacks are
 applied. Application migration remains pending; `https://dev.helivanta.app` is
 not deployed by this work.
 
+Hosting model: see the [cells design](superpowers/specs/2026-12-08-aws-cells-design.md) (#2105) for shared and dedicated tiers, the production account and cross-cell flows.
+
 - [Design and full component/replacement inventory](superpowers/specs/2026-12-08-aws-development-migration.md)
 - [Ordered implementation and acceptance plan](superpowers/plans/2026-12-08-aws-development-migration.md)
 - [Terraform stack instructions](../infra/aws/README.md)

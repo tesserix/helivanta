@@ -11378,6 +11378,11 @@
           "id": "0026_supply_reference_approval_identity",
           "sql_sha256": "1cc522b39cc88b1b25c002e351d93058cbdab70e493b50e0a90e02dd5a041fe0",
           "creates_tables": []
+        },
+        {
+          "id": "0027_supply_reference_purpose_protection",
+          "sql_sha256": "e9d83226a11b987507e3902e0c435468ed28d3437e03dea31a4ab84e40d76094",
+          "creates_tables": []
         }
       ]
     },

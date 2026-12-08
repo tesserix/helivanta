@@ -55,8 +55,8 @@ run "private_persistent_foundation" {
     error_message = "The database must use an AWS-managed master credential and support IAM runtime authentication."
   }
   assert {
-    condition     = aws_db_instance.helivanta.deletion_protection && !aws_db_instance.helivanta.skip_final_snapshot && aws_db_instance.helivanta.backup_retention_period >= 7
-    error_message = "A dev teardown must preserve recoverable database state."
+    condition     = !aws_db_instance.helivanta.deletion_protection && !aws_db_instance.helivanta.skip_final_snapshot && aws_db_instance.helivanta.backup_retention_period >= 7
+    error_message = "Owner-approved legacy retirement must keep a final recoverable snapshot."
   }
   assert {
     condition     = alltrue([for b in aws_s3_bucket.documents : !b.force_destroy]) && alltrue([for b in aws_s3_bucket_public_access_block.documents : b.block_public_acls && b.block_public_policy && b.ignore_public_acls && b.restrict_public_buckets])

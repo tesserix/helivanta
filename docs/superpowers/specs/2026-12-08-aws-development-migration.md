@@ -1,6 +1,6 @@
 # Helivanta AWS development migration
 
-Status: implementation in progress; no AWS resources applied and no application deployment claimed.
+Status: persistent infrastructure applied and verified; application migration and dev-domain deployment remain pending.
 
 ## Requested outcome and decisions
 
@@ -47,8 +47,9 @@ Inspected on 2026-12-08:
   resources. Its auth and media adapters are not present in Helivanta.
 - Read-only AWS discovery verified the development principal and shared VPC
   `vpc-00fc458c02b82ce74` (`10.20.0.0/16`), two foundation private subnets and the
-  `/platform/network/*` SSM metadata. No Helivanta Route 53 zone or Helivanta state
-  bucket exists in the discovered development account.
+  `/platform/network/*` SSM metadata. Initial discovery found no Helivanta Route 53
+  zone or state bucket. The first slice subsequently created the product state
+  bucket; DNS remains pending. See the live migration record.
 
 This is a complete module/dependency inventory and targeted migration design,
 not a line-by-line review of every frontend component, every issue or every
@@ -107,6 +108,11 @@ existing upstream URL. Add signing at that transport seam and exercise both
 `lambda:InvokeFunctionUrl` and `lambda:InvokeFunction`, or use an approved private
 HTTPS ingress. The shell's build-time `API_URL` must point at Global API.
 No public direct product URL and no `HELIVANTA_ENV=dev` bypass for deployed AWS.
+Use explicit development session issuer, origin, callback and WebAuthn RP scope;
+production cookies, signing keys and identity subjects are never dev fixtures.
+RDS clients must verify the server certificate and hostname using the RDS CA
+(`sslmode=verify-full` or equivalent); test wrong-host/untrusted-CA denial and
+IAM-auth credential refresh before enabling a runtime connection.
 
 ## Component and data-owner coverage
 
@@ -291,5 +297,6 @@ clinical eligibility or regulatory policy and makes no readiness certification.
 Monthly budget and existing-data versus fresh-QA choice remain unanswered.
 Public DNS delegation needs the domain owner's configured Cloudflare access.
 No permission change to a different product or production rollout is implied.
-Commit/push authorization is needed before hosted validation under the repository
-rules. A complete new-schema migration plan needs explicit approval before run.
+Commit/push authorization was received for the isolated migration branch, and
+hosted infrastructure validation passed. A complete new-schema migration plan
+needs explicit approval before run.

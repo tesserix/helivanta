@@ -1,7 +1,8 @@
 # Helivanta AWS migration runbook
 
-Status on 2026-12-08: design and first Terraform slice prepared; AWS resources
-not applied; `https://dev.helivanta.app` is not deployed by this work.
+Status on 2026-12-08: the isolated Terraform state and data/platform stacks are
+applied. Application migration remains pending; `https://dev.helivanta.app` is
+not deployed by this work.
 
 - [Design and full component/replacement inventory](superpowers/specs/2026-12-08-aws-development-migration.md)
 - [Ordered implementation and acceptance plan](superpowers/plans/2026-12-08-aws-development-migration.md)
@@ -79,7 +80,9 @@ files and native API entry must be tested on the real dev host.
 
 AWS Price List API queried on 2026-12-08 reports Mumbai single-AZ PostgreSQL
 `db.t4g.small` at USD 0.042/hour: USD 30.66 for a 730-hour month, compute only.
-The authored platform adds 20 GiB gp3 with a 100 GiB autoscaling ceiling, backups,
+Mumbai gp3 was quoted at USD 0.131/GiB-month: USD 2.62 for the initial 20 GiB.
+Compute plus initial storage totals USD 33.28/month, before the additional items
+below. The platform has a 100 GiB autoscaling ceiling, backups,
 KMS, private S3, ECR and CloudWatch. Usage, storage, I/O, excess backup, transfer,
 credits and tax are additional. No second VPC/NAT is created. Runtime/Lambda,
 Step Functions, queues, scanner, WAF, edge and any shared rate-limit store have
@@ -134,9 +137,60 @@ Executed locally on 2026-12-08, without application builds or running services:
 - `actionlint .github/workflows/aws-infrastructure.yml`, authored Markdown local
   link checks and Prettier formatting — passed.
 
-No hosted workflow has run for these uncommitted files. No database-role/RLS
-compatibility, application tests, cloud runtime, DNS delegation, public HTTPS,
+Hosted infrastructure validation and the existing image build/scan workflow
+passed on the migration branch. No database-role/RLS compatibility, application
+behavioral tests, cloud app runtime, DNS delegation, public HTTPS,
 alert delivery, data restore or rebuild rehearsal is claimed. In particular,
 verify the existing cross-tenant system-role requirements against RDS's managed
 Postgres privilege model before wiring any runtime; a private database resource
 alone does not prove `tenantdb.OpenWithSystem` compatibility.
+
+## Live deployment record — 2026-12-08
+
+Source branch: `feat/aws-development-migration`, in the isolated worktree
+`helivanta-aws-development-20261208`. Functional infrastructure and exact remote
+backends were applied from commit `dc0db2c9`. The user authorized committing and
+pushing migration work; no PR, merge or production change was performed.
+
+- Bootstrap apply: 8 added, 0 changed, 0 destroyed.
+- Platform/data apply: 34 added, 0 changed, 0 destroyed.
+- State bucket: `helivanta-development-tfstate-737498657979`; independent keys
+  `helivanta/development/bootstrap.tfstate` and
+  `helivanta/development/platform.tfstate`. Both state objects were verified as
+  versioned SSE-KMS objects. The protected pre-move bootstrap backup is at
+  `~/.local/state/helivanta-aws/2026-12-08-bootstrap/` on the operator workstation.
+- RDS: `helivanta-development`, Postgres 17.9, `db.t4g.small`, status `available`,
+  private, encrypted, IAM authentication enabled, deletion protection on and
+  seven-day automated backups. Its first AWS backup completed; no restore test
+  was performed. Parameter group is in sync and `rds.force_ssl` is `1`.
+  The AWS-managed master secret is active; its value was not read.
+- Private document buckets: `helivanta-development-quarantine-737498657979`,
+  `helivanta-development-released-737498657979` and
+  `helivanta-development-exports-737498657979`. Each has versioning, SSE-KMS and
+  all four public access blocks verified through AWS APIs.
+- Image repositories: `helivanta/development/api`, `shell` and `jobs`. AWS verified
+  immutable tags, KMS encryption and scan-on-push. No runtime image was published
+  to these repositories in this slice.
+- Database ingress was verified as TCP 5432 from only the dedicated Helivanta
+  runtime security group; no CIDR ingress exists. Shared network resources and
+  Mark8ly resources were not changed by either plan.
+
+Hosted evidence: [initial exact-backend validation](https://github.com/tesserix/helivanta/actions/runs/47963316367)
+passed all five mocked-provider safety runs with signed provider installation.
+The first hosted attempt exposed a missing Linux `h1` package hash; signed
+macOS/Linux hashes were added with `terraform providers lock`, then hosted
+checks passed. No cache removal or checksum-verification bypass was used.
+
+The first post-apply platform plan exposed metadata drift: AWS reports the
+already-enforced `rds.force_ssl=1` with apply method `pending-reboot`; the source
+had relied on Terraform's `immediate` default. The source now explicitly matches
+AWS's reported apply method. No parameter value was changed and no reboot was
+requested. Both post-apply `terraform plan -detailed-exitcode` checks returned
+exit code 0 with no changes after the metadata fix.
+
+There are no application schemas, migrated permissions/toggles, Cognito flows,
+SNS/SQS adapters, Standard workflows, Lambda app runtimes or dev DNS acceptance
+in this deployment. Existing-data versus synthetic QA, monthly runtime budget
+and shared-onboarding versus Helivanta-owned identity remain unanswered inputs.
+Keep the existing organization/onboarding owner authoritative until that choice
+and its contracts are resolved; never mint synthetic successful owner proofs.

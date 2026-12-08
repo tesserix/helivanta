@@ -2,7 +2,7 @@
 
 [Contract index](README.md) · 2026-10-22 · current implementation distinguished from target
 
-The application currently runs one Go API containing ten registered modules and one Next.js staff application. Separate product APIs are the proposed direction in [ADR-0007](../adr/0007-product-api-target-architecture.md). Preserve module ownership while documenting and extracting complete vertical slices; a new documentation section does not establish a new deployed service.
+The application has one Go modular API and one Next.js staff application. The [generated runtime inventory](reference/inventory.json) lists the registered owners; the current registry contains seventeen modules, beyond the ten-module baseline of this document. Separate product APIs are the proposed direction in [ADR-0007](../adr/0007-product-api-target-architecture.md). Preserve module ownership while documenting and extracting complete vertical slices; a new documentation section does not establish a new deployed service.
 
 ## Coverage matrix
 

@@ -16,7 +16,7 @@ platform reads only the two `/platform/network/*` SSM metadata parameters. It
 creates no VPC or NAT, modifies no shared resource, and grants no runtime public
 ingress. Public dev DNS belongs in a Helivanta-specific foundation stack.
 
-The first slice defines private RDS Postgres 17, isolated runtime/database
+The first slice provisions private RDS Postgres 17, isolated runtime/database
 security groups, separate quarantine/released/exports S3 buckets, rotating
 storage encryption and immutable encrypted ECR repositories. RDS owns its master
 password in Secrets Manager; Terraform never supplies or reads the password.
@@ -44,67 +44,50 @@ The `AWS infrastructure` workflow runs these focused checks without AWS
 credentials or OIDC write permissions. Application builds/services are not run
 locally; application migration validation belongs in hosted CI.
 
-## First apply sequence
+## Existing state and reviewed changes
 
-No apply has been executed. These are operator instructions after commit/push,
-hosted validation and review of the actual account-specific plan and costs.
-Preserve the public repository and obtain any required named live-action approvals.
+The product state bucket was created on 2026-12-08 and bootstrap state was copied
+into its encrypted, versioned S3 backend. Both stacks now have their exact
+backend bucket/key/KMS reference committed. A protected pre-move backup is at
+`~/.local/state/helivanta-aws/2026-12-08-bootstrap/` on the operator workstation;
+it is never committed. Remote state is the active authority. Do not bootstrap a
+second local state over these existing resources.
 
-1. Authenticate and verify the account:
+For normal inspection or a new reviewed change:
 
-   ```sh
-   aws sso login --profile tesserix-development
-   aws sts get-caller-identity --profile tesserix-development
-   export AWS_PROFILE=tesserix-development
-   umask 077
-   ```
+```sh
+aws sso login --profile tesserix-development
+aws sts get-caller-identity --profile tesserix-development
+export AWS_PROFILE=tesserix-development
+umask 077
+terraform -chdir=infra/aws/bootstrap init -input=false -lockfile=readonly
+terraform -chdir=infra/aws/development init -input=false -lockfile=readonly
+terraform -chdir=infra/aws/development plan -out=platform.tfplan
+terraform -chdir=infra/aws/development show platform.tfplan
+```
 
-2. Initialize `bootstrap/`, create a saved plan, inspect it and apply that exact
-   reviewed plan. Its initial state is local (as with foundation bootstrap) and
-   must be protected until migrated. It contains resource metadata, not generated
-   password values.
+After the source is committed/pushed, its hosted checks pass and the exact
+account-specific changes/costs have been reviewed, apply that saved plan within
+the user's authorized scope. Obtain named approval for migrations, deletion,
+replacement, production actions or other hard-to-recover changes as required
+by `AGENTS.md`. Never use `-target` to hide unrelated changes from review.
 
-   ```sh
-   terraform -chdir=infra/aws/bootstrap init -input=false
-   terraform -chdir=infra/aws/bootstrap plan -out=bootstrap.tfplan
-   terraform -chdir=infra/aws/bootstrap show bootstrap.tfplan
-   terraform -chdir=infra/aws/bootstrap apply bootstrap.tfplan
-   ```
+```sh
+terraform -chdir=infra/aws/development apply platform.tfplan
+```
 
-3. Capture a protected local state backup outside the repository. Promote
-   `bootstrap/backend.tf.example` to `bootstrap/backend.tf` in the owning branch,
-   review/commit this backend configuration, then migrate the local state to S3.
-   Use the key ARN from Terraform output; it is a reference, not a secret. Keep
-   that ARN in the operator's backend configuration for later `init` operations.
-   Do not disable encryption or discard the only state copy.
+Inspect state encryption/locking, private RDS, enforced TLS, versioning, public
+access blocks, exact KMS keys and security-group ingress in AWS. A database
+resource is not evidence of application schemas, DB-role compatibility, correct
+RLS, functioning backups/restores or a working app. Keep schema setup and
+synthetic data seeding separately reviewed and approved. Never supply the
+master secret to the HTTP runtime.
 
-   ```sh
-   terraform -chdir=infra/aws/bootstrap output state_kms_key_arn
-   terraform -chdir=infra/aws/bootstrap init -migrate-state \
-     -backend-config='kms_key_id=<state_kms_key_arn>'
-   ```
-
-4. Initialize the data/platform stack with the same state bucket and key ARN,
-   inspect a saved plan and apply only its reviewed contents:
-
-   ```sh
-   terraform -chdir=infra/aws/development init \
-     -backend-config='bucket=helivanta-development-tfstate-737498657979' \
-     -backend-config='kms_key_id=<state_kms_key_arn>'
-   terraform -chdir=infra/aws/development plan -out=platform.tfplan
-   terraform -chdir=infra/aws/development show platform.tfplan
-   terraform -chdir=infra/aws/development apply platform.tfplan
-   ```
-
-5. Record created resources, state location, costs and checks in the runbook.
-   Verify private/encrypted RDS, enforced TLS, versioning, public access blocks,
-   exact KMS keys, security-group ingress and backend locking in AWS. A fresh
-   instance is not permission to execute database schema changes. Keep schema
-   setup and synthetic data seeding separately reviewed and approved.
-
-There is no automatic apply workflow and no authorization to reuse Mark8ly's
-administrator deploy role. Add a Helivanta-specific OIDC deployment role with
-reviewed resource scope and environment restrictions before CI can apply.
+The source has no automatic apply workflow and no authorization to reuse
+Mark8ly's administrator deploy role. Add a Helivanta-specific OIDC deployment
+role with reviewed resource scope and environment restrictions before CI can
+apply. Initial empty-state creation and state recovery require their own
+reviewed procedure; never discard the only state copy or disable encryption.
 
 ## Rebuild and teardown
 

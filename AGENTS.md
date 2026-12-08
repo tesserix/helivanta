@@ -115,14 +115,21 @@ consumer compatibility. Implementation summaries and PRs must identify the
 contracts consulted or changed, validation evidence and unresolved review items;
 do not claim enterprise, clinical or regulatory readiness beyond that evidence.
 
-## Hosted validation before merge
+## Validation and development delivery
 
-Do not run local builds or use Colima. Do not start local applications, databases
-or container runtimes for validation. Commit and push changes, then use focused
-GitHub Actions builds and tests for the affected targets before broadening checks.
-Inspect the actual workflow logs and cache restoration evidence; do not infer a
-cache defect from a timeout or assertion failure. Preserve dependencies, shared
-caches and unrelated work. Required protected checks apply except for the
+For development, local builds, tests, application runs, databases and container
+runtimes (including Colima) are owner-authorized for fast iteration. Changes
+needed for the requested dev task may be committed, pushed and deployed directly
+to the verified dev target without waiting for hosted CI. Run affected local
+checks before deployment, record commands/results and fix subsequent CI failures.
+Keep the deployed configuration in its owning repository and preserve unrelated
+work. This development exception supersedes earlier hosted-only restrictions.
+
+Production delivery retains its hosted validation and approval requirements.
+Use focused GitHub Actions builds and tests for affected release targets before
+broadening checks. Inspect actual workflow logs and cache restoration evidence;
+do not infer a cache defect from a timeout or assertion failure. Preserve
+shared caches and dependencies. Required protected checks apply except for the
 explicit prototype delivery exception below.
 
 ### Owner-authorized prototype delivery

@@ -10,10 +10,14 @@ feature flags. Do not create a new per-product dev RDS. The existing
 `helivanta-development` instance is transitional and remains protected until its
 named retirement is approved and recovery captures are verified.
 
-The survivor is `mark8ly-development-dbinstance-ddaaokfm`, resource ID
-`db-INTIDZYQMZQ65HSYHGPVRMOYII`. Foundation publishes only non-secret connection
-metadata under `/platform/postgres/*`. Physical adoption remains blocked until
-SST releases ownership; never bypass the foundation ownership verifier.
+The owner now requires a parallel new foundation VPC and one new shared dev
+RDS for Roamie, Mark8ly and Helivanta. Keep the existing Mark8ly stack running
+until the replacement is verified; do not retire it during the parallel build.
+Its retained RDS resource ID is `db-INTIDZYQMZQ65HSYHGPVRMOYII`, now renamed to
+`development-dbinstance`. Existing metadata remains under `/platform/postgres/*`.
+Publish the parallel target under a separate namespace so existing consumers
+remain on their current VPC/RDS until their reviewed cutover. Shared ownership
+and product-specific database/role isolation remain required.
 
 Product runtime teardown must retain shared RDS, state, DNS, network, backup
 material and Helivanta's persistent data/storage keys. Use separate product
@@ -31,6 +35,8 @@ verify actual authenticated access and delegation before claiming the host works
 Read [the migration record](../../docs/aws-migration.md),
 [shared RDS decision](../../docs/aws-shared-development-rds.md) and
 [continuation evidence](../../docs/handoffs/2026-12-08-aws-development-continuation.md)
-before resuming. No local application builds, databases or containers; use
-focused hosted checks. Named ownership handoff, schema migration, deletion,
-rotation and rollback need their specific approval under the root agreements.
+before resuming. Development permits local builds, tests, application runs,
+databases and containers, plus commit/push and direct deployment to verified dev
+targets for fast iteration. Run affected local checks and record the evidence;
+follow the root development delivery rule. Named ownership handoff, schema
+migration, deletion, rotation and rollback retain their specific approval gates.

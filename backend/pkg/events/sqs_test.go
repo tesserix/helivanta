@@ -48,8 +48,7 @@ func sqsDatabase(t *testing.T) *tenantdb.DB {
 		 CREATE POLICY tenant_isolation ON sqs_test_effects
 		 USING (tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid)
 		 WITH CHECK (tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid);
-		 GRANT SELECT,INSERT ON sqs_test_effects TO hms_app;
-		 GRANT SELECT ON sqs_test_effects TO helivanta_system;`).Error
+		 GRANT SELECT,INSERT ON sqs_test_effects TO hms_app;`).Error
 	}))
 	return db
 }
@@ -131,7 +130,7 @@ func TestSQSConsumerRollsBackClaimAndEffectAndKeepsOtherRecords(t *testing.T) {
 	require.Equal(t, []awsEvents.SQSBatchItemFailure{{ItemIdentifier: failed.MessageId}}, result.BatchItemFailures)
 	var effects, claims int64
 	check := func() {
-		require.NoError(t, db.WithAllTenants(t.Context(), func(tx *gorm.DB) error {
+		require.NoError(t, db.WithTenant(t.Context(), evt.TenantID, func(tx *gorm.DB) error {
 			if err := tx.Raw(`SELECT count(*) FROM sqs_test_effects`).Scan(&effects).Error; err != nil {
 				return err
 			}

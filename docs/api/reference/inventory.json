@@ -8549,6 +8549,11 @@
           "id": "0089_pharmacy_catalogue_validation_versions",
           "sql_sha256": "46b940c73a48285d466fb6e0abcc7263b07e204acb913ab500e535dd169f0a5d",
           "creates_tables": []
+        },
+        {
+          "id": "0090_pharmacy_catalogue_validation_identity_v3",
+          "sql_sha256": "0fbb7c19c2a60ffd9b0b6f1ae0e6af91a87cf204d08fb9d6331ef02cdba5e1ee",
+          "creates_tables": []
         }
       ]
     },

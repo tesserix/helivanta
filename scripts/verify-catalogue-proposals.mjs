@@ -107,6 +107,7 @@ try {
   await page.getByRole("button", { name: "Inspect TEST proposal.csv", exact: true }).click();
   await page.getByRole("button", { name: "Show retained rows", exact: true }).click();
   await page.getByText("TEST private medicine row", { exact: true }).waitFor();
+  await page.getByText("TEST source maker", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Review source proposal for row 2", exact: true }).click();
   const proposalRegion = page.getByRole("region", {
     name: "Source proposal for row 2",
@@ -152,6 +153,11 @@ try {
   const originalRow = retained.data.find((row) => row.id === fixture.row);
   assert.ok(originalRow, "The original physical source row must remain available");
   assert.equal(originalRow.source_row, 2);
+  assert.deepEqual(
+    originalRow.fields.filter((field) => field.field === "manufacturer").map((field) => field.text),
+    ["  TEST source maker  "],
+    "The Global API must preserve exact manufacturer source evidence after reload",
+  );
   assert.ok(originalRow.concerns.length > 0, "proposal must preserve unresolved source concerns");
   await request(context, "reader", `${rowPath}/candidates?q=TEST%20Stock`, 404);
   await request(context, "reader", `${selectionPath}/${history.data[0].id}`, 404);
@@ -330,6 +336,21 @@ try {
     path: new URL(`${fixture.ownership}-identity-locked.png`, artifactDir).pathname,
     fullPage: true,
   });
+  const manufacturerMapping = page.getByRole("combobox", { name: "Map Maker", exact: true });
+  await manufacturerMapping.click();
+  await page.getByRole("option", { name: "Manufacturer", exact: true }).click();
+  await manufacturerMapping.getByText("Manufacturer", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Show retained rows", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Discard", exact: true }).click();
+  await page.getByText("TEST source maker", { exact: true }).waitFor();
+  const afterMapping = await (
+    await request(context, "owner", `${importPath}/previews/latest`)
+  ).json();
+  assert.equal(
+    afterMapping.preview.id,
+    fixture.preview,
+    "An unsaved mapping must not replace the retained preview",
+  );
   await readerContext.unrouteAll({ behavior: "wait" });
   await readerContext.close();
   await context.unrouteAll({ behavior: "wait" });

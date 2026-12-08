@@ -13,7 +13,7 @@ import (
 
 func validationMatchingFixture(t *testing.T, changes map[string]string) catalogueValidationWork {
 	t.Helper()
-	values := map[string]string{"local_code": "TEST-01", "gtin": "8901234567890", "brand_name": "TEST Stock", "dosage_form": "capsule", "strength": "500 mg", "pack_size": "10", "unit_of_issue": "capsule"}
+	values := map[string]string{"local_code": "TEST-01", "gtin": "8901234567890", "brand_name": "TEST Stock", "manufacturer": "TEST manufacturer", "generic_name": "TEST molecule", "dosage_form": "capsule", "strength": "500 mg", "pack_size": "10", "unit_of_issue": "capsule"}
 	for key, value := range changes {
 		values[key] = value
 	}
@@ -35,7 +35,53 @@ func validationMatchingFixture(t *testing.T, changes map[string]string) catalogu
 
 func validationMatchingSource() stockproduct.CatalogueProduct {
 	barcode := "8901234567890"
-	return stockproduct.CatalogueProduct{VersionID: uuid.Must(uuid.NewV7()), BrandName: "TEST Stock", DoseForm: "capsule", PackSize: 10, UnitOfIssue: "capsule", Gtin: &barcode, RegulatoryClass: "H", Ingredients: []stockproduct.CatalogueIngredient{{InnName: "TEST molecule", StrengthValue: "500", StrengthUnit: "mg"}}}
+	return stockproduct.CatalogueProduct{VersionID: uuid.Must(uuid.NewV7()), BrandName: "TEST Stock", Manufacturer: "TEST manufacturer", DoseForm: "capsule", PackSize: 10, UnitOfIssue: "capsule", Gtin: &barcode, RegulatoryClass: "H", Ingredients: []stockproduct.CatalogueIngredient{{InnName: "TEST molecule", StrengthValue: "500", StrengthUnit: "mg"}}}
+}
+
+func TestCatalogueImportValidationMatchingRequiresStructuredManufacturerAndIngredientEvidence(t *testing.T) {
+	source := validationMatchingSource()
+	for _, example := range []struct {
+		name, field, value string
+	}{
+		{"missing manufacturer", "manufacturer", ""},
+		{"different manufacturer", "manufacturer", "OTHER manufacturer"},
+		{"missing ingredient", "generic_name", ""},
+	} {
+		t.Run(example.name, func(t *testing.T) {
+			work := validationMatchingFixture(t, map[string]string{"gtin": "", example.field: example.value})
+			row := resolveValidationWork(work, &stockproduct.CatalogueSearchResult{Data: []stockproduct.CatalogueProduct{source}, Matching: "similar"}, nil)
+			require.Equal(t, "review_required", row.Status)
+			require.Nil(t, row.Source)
+		})
+	}
+	work := validationMatchingFixture(t, map[string]string{"manufacturer": "OTHER manufacturer"})
+	row := resolveValidationWork(work, &stockproduct.CatalogueSearchResult{Data: []stockproduct.CatalogueProduct{source}, Matching: "gtin"}, nil)
+	require.Equal(t, "review_required", row.Status, "GTIN must not discard conflicting manufacturer evidence")
+	require.Nil(t, row.Source)
+
+	work = validationMatchingFixture(t, map[string]string{"gtin": "", "manufacturer": "  test MANUFACTURER  "})
+	row = resolveValidationWork(work, &stockproduct.CatalogueSearchResult{Data: []stockproduct.CatalogueProduct{source}, Matching: "similar"}, nil)
+	require.Equal(t, "matched", row.Status, "case and surrounding whitespace do not change the explicit manufacturer")
+
+	work = validationMatchingFixture(t, map[string]string{"manufacturer": "", "generic_name": ""})
+	row = resolveValidationWork(work, &stockproduct.CatalogueSearchResult{Data: []stockproduct.CatalogueProduct{source}, Matching: "gtin"}, nil)
+	require.Equal(t, "matched", row.Status, "a unique GTIN retains the existing optional structured-evidence rules")
+}
+
+func TestCatalogueImportValidationMatchingChecksProvidedManufacturerOnExplicitProposals(t *testing.T) {
+	source := validationMatchingSource()
+	for _, example := range []struct{ manufacturer, status string }{
+		{"OTHER manufacturer", "review_required"},
+		{"", "matched"},
+	} {
+		work := validationMatchingFixture(t, map[string]string{"gtin": "", "manufacturer": example.manufacturer, "generic_name": ""})
+		work.proposal = &CatalogueImportSelection{ID: uuid.Must(uuid.NewV7()), Version: 1, Source: source, Input: CatalogueImportSelectionInput{VersionID: source.VersionID}}
+		row := resolveValidationWork(work, nil, &source)
+		require.Equal(t, example.status, row.Status)
+		if example.status != "matched" {
+			require.Nil(t, row.Source, "an explicit proposal cannot discard manufacturer contradictions")
+		}
+	}
 }
 
 func TestCatalogueImportValidationMatchingRefusesConflictsAndImplicitUnitConversions(t *testing.T) {

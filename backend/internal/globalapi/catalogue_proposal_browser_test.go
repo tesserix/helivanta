@@ -136,7 +136,7 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 			require.NoError(t, db.WithGuardedTenantCommand(fixtureContext, testutil.TenantA, time.Now().Add(time.Minute), func(*gorm.DB) error { return nil }, func(ctx context.Context) error {
 				return workforce.NewCustomerWorkspaceInitializer(platform.Deps{DB: db, PharmacyEmployers: pharmacy.New().PharmacyEmployers(db)})(ctx, workspace)
 			}))
-			source := []byte("Code,Label,Kind,GTIN\n,TEST private medicine row,,\nTEST-PACK,TEST Stock,medicine,8901234567890\n")
+			source := []byte("Code,Label,Kind,GTIN,Maker\n,TEST private medicine row,,,  TEST source maker  \nTEST-PACK,TEST Stock,medicine,8901234567890,\n")
 			batchRoot := root + "/catalogue/imports/" + batchID
 			call("PUT", batchRoot, "application/json", fmt.Appendf(nil, `{"file_id":%q,"filename":"TEST proposal.csv","content_type":"text/csv","size":%d,"sha256":"%x"}`, fileID, len(source), sha256.Sum256(source)), 201)
 			call("PUT", batchRoot+"/source", "text/csv", source, 202)
@@ -159,7 +159,7 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 			require.NoError(t, json.Unmarshal(call("GET", batchRoot, "application/json", nil, 200), &progress))
 			require.Positive(t, progress.SourceVersion)
 			previewRoot := batchRoot + "/previews/" + previewID
-			call("PUT", previewRoot, "application/json", fmt.Appendf(nil, `{"source_version":%d,"expected_preview_version":0,"sheet_name":"","columns":[{"header":"Code","field":"local_code"},{"header":"Label","field":"brand_name"},{"header":"Kind","field":"item_class"},{"header":"GTIN","field":"gtin"}]}`, progress.SourceVersion), 201)
+			call("PUT", previewRoot, "application/json", fmt.Appendf(nil, `{"source_version":%d,"expected_preview_version":0,"sheet_name":"","columns":[{"header":"Code","field":"local_code"},{"header":"Label","field":"brand_name"},{"header":"Kind","field":"item_class"},{"header":"GTIN","field":"gtin"},{"header":"Maker","field":"manufacturer"}]}`, progress.SourceVersion), 201)
 			var rows struct {
 				Data []pharmacy.CatalogueImportPreviewRow `json:"data"`
 			}
@@ -172,6 +172,13 @@ func TestCatalogueProposalBuiltBrowser(t *testing.T) {
 				}
 			}
 			require.NotNil(t, original)
+			manufacturers := []string{}
+			for _, field := range original.Fields {
+				if field.Field == "manufacturer" {
+					manufacturers = append(manufacturers, field.Text)
+				}
+			}
+			require.Equal(t, []string{"  TEST source maker  "}, manufacturers)
 			require.NotEmpty(t, original.Concerns)
 
 			enforce.Store(true)

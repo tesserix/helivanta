@@ -44,6 +44,21 @@ func TestMappingRetainsSourceMeaningAndReusesBindingsAcrossReorderedFiles(t *tes
 	}
 }
 
+func TestMappingRetainsManufacturerEvidenceWithoutNormalizingSourceCells(t *testing.T) {
+	source, err := ParseCSV([]byte("Code,Maker\nTEST-1,  TEST maker & Co.  \n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mapped, err := MapSource(source, []ColumnBinding{{Header: "Code", Field: "local_code"}, {Header: "Maker", Field: "manufacturer"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Cell{Kind: "text", Text: "  TEST maker & Co.  "}
+	if len(mapped.Rows) != 1 || mapped.Rows[0].SourceRow != 2 || mapped.Rows[0].Fields["manufacturer"] != want || source.Rows[0].Cells[1] != want {
+		t.Fatal("manufacturer mapping lost original cell evidence")
+	}
+}
+
 func TestMappingRejectsAmbiguousBindingsWithoutPartialResults(t *testing.T) {
 	source, err := ParseCSV([]byte("Code,Label\nTEST-1,TEST capsule\n"))
 	if err != nil {

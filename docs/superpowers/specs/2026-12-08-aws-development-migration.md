@@ -19,6 +19,15 @@ migration, production data access, release activation or clinical approval from
 this development request. Until the data-source question is answered, no existing
 data is copied and no database migrations are executed.
 
+### Shared development database update
+
+The user's later 2026-12-08 decision supersedes this document's original dedicated
+RDS topology: all dev products share one foundation-owned RDS instance, with a
+separate Helivanta logical database and scoped roles. The [shared RDS decision](../../aws-shared-development-rds.md)
+is authoritative for adoption, client isolation, product teardown, approval and
+current two-instance transition status. The existing per-product RDS is retained
+for approved retirement only; no new dedicated dev instance may be created.
+
 ## Evidence and review limits
 
 Inspected on 2026-12-08:
@@ -85,7 +94,7 @@ flowchart TD
   Edge --> Web[Next.js OpenNext Lambda]
   Edge --> Gateway[Global API Lambda with approved AWS ingress]
   Gateway --> API[Private owner API Lambda]
-  API --> DB[(Helivanta RDS Postgres)]
+  API --> DB[(Shared dev RDS: Helivanta database)]
   API --> Identity[Cognito identity]
   API --> Files[Private S3 quarantine and released versions]
   API --> KMS[KMS encryption and MAC]
@@ -116,7 +125,7 @@ IAM-auth credential refresh before enabling a runtime connection.
 
 ## Component and data-owner coverage
 
-All existing business tables remain in the dedicated Helivanta Postgres database,
+All existing business tables remain in Helivanta's dedicated logical Postgres database on the shared dev RDS,
 with module ownership, forced RLS and narrower resource checks unchanged. These
 counts are from the generated inventory referenced above.
 

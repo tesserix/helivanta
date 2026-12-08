@@ -24,6 +24,24 @@ The master secret reference is for operators/migration only. Workload DB roles,
 IAM database connection refresh, schema and release/authorization tables arrive
 in reviewed application slices. No existing data or secret is copied here.
 
+## Shared dev RDS target and retained legacy instance
+
+The user selected one foundation-owned RDS for all dev products after this stack
+was initially applied. See the [consolidation decision and current status](../../docs/aws-shared-development-rds.md).
+Keep separate logical databases and credentials. The existing Mark8ly instance
+is the preferred survivor; foundation adoption and Helivanta client wiring are
+not implemented yet. This stack temporarily retains its old instance only until
+explicitly approved retirement. An instance lookup/physical-ID guard prevents
+recreating it after removal or silently managing a replacement. A fresh dev
+product deployment must consume the shared service instead. The guard must be
+removed with the legacy resources in the approved retirement change.
+
+Do not destroy the current RDS, transfer ownership, create roles/databases or
+rotate credentials from this decision alone. The shared instance's lifecycle
+and state stay outside any individual product teardown. The resource counts
+and initial-apply instructions below describe the historical foundation slice,
+not permission to create another per-product dev RDS.
+
 ## Offline infrastructure checks
 
 These validate Terraform schemas and controls. Tests use an explicit mock AWS

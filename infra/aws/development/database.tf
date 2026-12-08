@@ -1,3 +1,7 @@
+data "aws_db_instance" "retained_helivanta" {
+  db_instance_identifier = local.name
+}
+
 resource "aws_db_subnet_group" "helivanta" {
   name       = local.name
   subnet_ids = [for subnet in data.aws_subnet.private : subnet.id]
@@ -50,7 +54,13 @@ resource "aws_db_instance" "helivanta" {
   final_snapshot_identifier           = "${local.name}-final"
   copy_tags_to_snapshot               = true
   performance_insights_enabled        = false
-  lifecycle { prevent_destroy = true }
+  lifecycle {
+    prevent_destroy = true
+    precondition {
+      condition     = data.aws_db_instance.retained_helivanta.resource_id == "db-WCLJA66UK636ITMBQ23MAFBO5M"
+      error_message = "The dedicated Helivanta dev database is retained only for approved consolidation. Do not recreate it; use the shared development RDS."
+    }
+  }
   depends_on = [aws_cloudwatch_log_group.database]
 }
 

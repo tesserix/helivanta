@@ -23,6 +23,18 @@ independent teardown/rebuild. Keep the full app's current owners and release gat
 | 9. Dev DNS and acceptance      | Foundation-owned dev DNS zone, parent delegation, ACM, public edge routes and WAF; dev QA records and reviewed flags                                                            | HTTPS on exact dev host; full released UI journeys through Global API; cross-tenant/scope denial; accepted event/workflow final state                 | Pending                                                                 |
 | 10. Rebuild rehearsal          | Capture retained state/snapshots, drain runtime work, destroy only reviewed Helivanta runtime plan, rebuild and reconcile                                                       | Same authority and data after rebuild; no Mark8ly/foundation change; measured recovery record                                                         | Pending, specific teardown approval required                            |
 
+## Shared dev RDS consolidation — required before application wiring
+
+The user's subsequent decision is one dev RDS for all products. The [consolidation
+plan](../../aws-shared-development-rds.md) supersedes the dedicated-instance part
+of slice 1. The existing Mark8ly instance is the preferred shared survivor;
+foundation adoption, exact grants, Helivanta logical DB creation/cutover and
+snapshot/retirement of the redundant Helivanta instance are pending. Keep the
+survivor outside product teardown. Existing dedicated-instance metadata and
+Terraform deletion guards remain until named execution approvals; missing or
+recreated Helivanta RDS identities now fail planning instead of allocating a new
+per-product instance. No live consolidation has been executed.
+
 ## Validation workflow
 
 Write adverse behavior tests before each adapter change and run them against

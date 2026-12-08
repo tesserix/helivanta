@@ -215,6 +215,16 @@ resources. Follow [the migration record](docs/aws-migration.md) and its linked
 design/plan. These are target decisions, not evidence that adapters or the dev
 deployment are implemented; verify the recorded status before continuing.
 
+AWS development uses **one shared RDS Postgres instance for all products**,
+per the user's 2026-12-08 cost decision. Keep separate logical databases,
+product-scoped runtime/migration roles and credentials, plus existing tenant RLS.
+The foundation owns shared RDS lifecycle; a product teardown/rebuild must reuse
+it and cannot delete it or another product's data. Do not provision additional
+per-product dev RDS instances. The existing Helivanta instance is retained only
+pending approved consolidation/retirement; see the [shared RDS decision and
+live transition status](docs/aws-shared-development-rds.md). This does not grant
+approval for database migrations, ownership handoffs, deletion or production work.
+
 ## Repository visibility
 
 `tesserix/helivanta` must remain public. Never make it private, including as

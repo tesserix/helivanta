@@ -19,6 +19,9 @@ mock_provider "aws" {
   mock_data "aws_caller_identity" {
     defaults = { account_id = "737498657979" }
   }
+  mock_data "aws_db_instance" {
+    defaults = { resource_id = "db-WCLJA66UK636ITMBQ23MAFBO5M" }
+  }
   mock_data "aws_ssm_parameter" {
     defaults = { value = "unused" }
   }
@@ -96,4 +99,22 @@ run "reject_public_network" {
     }
   }
   expect_failures = [data.aws_subnet.private]
+}
+
+run "reject_replacement_dedicated_database" {
+  command = plan
+  override_data {
+    target = data.aws_db_instance.retained_helivanta
+    values = { resource_id = "db-recreated-dedicated-instance" }
+  }
+  expect_failures = [aws_db_instance.helivanta]
+}
+
+run "reject_missing_retained_database_identity" {
+  command = plan
+  override_data {
+    target = data.aws_db_instance.retained_helivanta
+    values = { resource_id = "" }
+  }
+  expect_failures = [aws_db_instance.helivanta]
 }

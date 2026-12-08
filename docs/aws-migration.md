@@ -9,6 +9,16 @@ not deployed by this work.
 - [Terraform stack instructions](../infra/aws/README.md)
 - [Shared migration playbook](https://github.com/tesserix/aws-foundation/tree/main/docs/migration)
 
+## Shared dev RDS decision — supersedes dedicated-instance target
+
+All dev products will share one RDS instance, with separate logical databases,
+roles and credentials. The [shared RDS decision and consolidation plan](aws-shared-development-rds.md)
+records the preferred existing Mark8ly survivor, central ownership, access and
+teardown boundaries, exact current resource IDs and approval-gated sequence.
+Two instances still run; consolidation and cost savings have not happened yet.
+The deployed Helivanta RDS below is historical/transitional and is protected
+only until approved retirement. Do not recreate it for a new dev deployment.
+
 ## Account and ownership
 
 Use `tesserix-development` SSO, workload region `ap-south-1`, account

@@ -3,7 +3,9 @@
 The owner subsequently requested a fresh Helivanta application on the shared dev
 VPC/RDS, with its own Lambda runtime and `https://dev.helivanta.app`. The client
 group and connection budget are applied. Application adapters/runtime and the
-public domain remain pending; follow the [current continuation](../../docs/handoffs/2026-12-08-aws-development-continuation.md).
+public application remain pending. Foundation has restored the dev DNS delegation
+and verified it publicly; the service alias, certificate and real runtime remain
+pending. Follow the [current continuation](../../docs/handoffs/2026-12-08-aws-development-continuation.md).
 
 ## Retired legacy platform and retained recovery assets
 

@@ -5,6 +5,13 @@ The owner's latest request is to deploy a fresh Helivanta application to
 and RDS with Mark8ly and Roamie. Legacy Helivanta resources remain retired.
 No production patient/staff data copy is authorized.
 
+The owner subsequently authorized removal of the full Helivanta GKE deployment
+**once the full AWS replacement is working**. That condition has not been met.
+No GKE workloads, GitOps applications, databases, PVCs or tunnels have been
+deleted by this continuation. Capture recoverable state before that retirement
+and remove the owning GitOps/Kargo definitions so reconcilers cannot recreate
+the product. Shared platform services and other products remain out of scope.
+
 ## Applied shared foundation
 
 Foundation source: `tesserix/aws-foundation` commit `c8f54e2097479884c1610b0651b404f173142a97`.
@@ -30,6 +37,40 @@ adapter, private SigV4 owner transport and ingress role binding exist. No fresh
 Helivanta owner Lambda, application DB/schema, Cognito pool or public dev edge
 has been deployed by this continuation. DNS/TLS and a real browser-to-owner
 journey remain unverified.
+
+## Restored DNS delegation — 2026-12-09
+
+Foundation commits `f8c417ce13ffc41eea4b1de70b494303361266bf` and
+`36254a11b2fd664c2663ef53c23eb2e57eecc03f` reactivate the retained foundation
+owner `products/helivanta/development/dns`, using its existing state key and
+`/platform/dns/helivanta-development/{zone-id,name-servers}` metadata contract.
+The seven-create plan applied with no existing-resource updates/deletions.
+Hosted validation passed in run `48165351951`, after adding Linux provider
+checksums to the lockfile without changing provider versions.
+
+The new public zone is `Z0780942A3AO3MRO235C`, `dev.helivanta.app`, delegated by
+four unproxied NS records in Cloudflare parent zone
+`e76d96d83878f5121cd527d34da713d7`:
+
+- `ns-1468.awsdns-55.org`
+- `ns-1663.awsdns-15.co.uk`
+- `ns-422.awsdns-52.com`
+- `ns-836.awsdns-40.net`
+
+AWS/Cloudflare readback, the parent authoritative server and public resolver
+`1.1.1.1` agree. The production apex's existing Cloudflare tunnel CNAME is
+unchanged. Private recovery evidence is under
+`~/.local/state/tesserix-parallel-dev/2026-12-08/helivanta-dns/`, including
+`before-cloudflare-zone.json`, `before-reactivation.pull.log` and the reviewed
+`reactivation.*` plan/apply files. Never publish their raw contents.
+
+This establishes delegation only: there is no application A/AAAA alias, ACM
+certificate or new AWS Helivanta owner runtime behind this domain yet. HTTPS
+application acceptance remains pending. The production apex still relies on
+GKE; a working fresh dev host alone cannot prove that every current production
+entry point, callback, workflow and datastore has been replaced. Keep the GKE
+deployment until that replacement and its recoverable-state captures are
+verified. The current no-production-data-copy restriction remains in force.
 
 `events.NewSQSHandler` adds a bounded standard-queue consumer adapter with raw
 SNS subject attributes, an exact queue/region/consumer binding, partial batch

@@ -1,1 +1,0 @@
-Non-executable Terraform mock fixture. Never deploy this as application code.

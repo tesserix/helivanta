@@ -24,7 +24,8 @@ func request() *events.LambdaFunctionURLRequest {
 }
 
 func TestLambdaIngressPreservesCookiesQueryBodyAndAuthoritativePeer(t *testing.T) {
-	key := struct{}{}
+	type contextKey struct{}
+	key := contextKey{}
 	ctx := context.WithValue(t.Context(), key, "TEST context")
 	called := false
 	handler, err := lambdahttp.New(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

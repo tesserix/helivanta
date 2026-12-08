@@ -7,6 +7,8 @@ terraform {
     }
   }
   backend "s3" {
+    bucket              = "helivanta-development-tfstate-737498657979"
+    kms_key_id          = "arn:aws:kms:ap-south-1:737498657979:key/3860531c-6fda-4125-bebf-3b0f99582217"
     key                 = "helivanta/development/platform.tfstate"
     region              = "ap-south-1"
     encrypt             = true

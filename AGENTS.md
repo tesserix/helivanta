@@ -115,10 +115,14 @@ consumer compatibility. Implementation summaries and PRs must identify the
 contracts consulted or changed, validation evidence and unresolved review items;
 do not claim enterprise, clinical or regulatory readiness beyond that evidence.
 
-## Hosted validation before merge
+## Development validation and delivery
 
-Do not run local builds or use Colima. Do not start local applications, databases
-or container runtimes for validation. Commit and push changes, then use focused
+For requested development work, local builds, tests, applications, databases and
+container runtimes (including Colima) are authorized. Run affected checks before
+pushing or deploying directly to the verified AWS development target. Keep the
+deployment represented in its owning repository and record the exact revision,
+commands and live results. Production delivery and named destructive actions
+retain their separate approval requirements. Use focused
 GitHub Actions builds and tests for the affected targets before broadening checks.
 Inspect the actual workflow logs and cache restoration evidence; do not infer a
 cache defect from a timeout or assertion failure. Preserve dependencies, shared

@@ -599,7 +599,7 @@ func (b *Bus) handleMsg(ctx context.Context, db OutboxStore, c Consumer, msg *na
 			return
 		}
 	}
-	err := b.runConsumerTx(ctx, db, c, evt)
+	err := runConsumerTx(ctx, db, c, evt)
 	if err == nil && c.AfterCommit != nil {
 		externalCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
@@ -649,12 +649,11 @@ func scopeTenant(evt Event) string {
 // the panic to an error lets it flow through handleMsg's normal Nak /
 // maxDeliver / dead-letter path exactly like a returned error, so a
 // malformed-but-parseable payload costs one event instead of the API.
-func (b *Bus) runConsumerTx(ctx context.Context, db OutboxStore, c Consumer, evt Event) (err error) {
+func runConsumerTx(ctx context.Context, db OutboxStore, c Consumer, evt Event) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			slog.Error("consumer panic", "consumer", c.Name, "event_id", evt.ID,
-				"panic", fmt.Sprint(r), "stack", string(debug.Stack()))
-			err = fmt.Errorf("consumer panic: %v", r)
+			// A panic may contain private event data; the caller records only the safe failure.
+			err = errors.New("consumer panic")
 		}
 	}()
 	encoded, err := json.Marshal(evt)

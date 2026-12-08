@@ -196,7 +196,7 @@ func TestPruneCannotResurrectADuplicate(t *testing.T) {
 	}
 
 	// First delivery: claims the ledger row and runs the handler once.
-	require.NoError(t, bus.runConsumerTx(ctx, db, consumer, evt))
+	require.NoError(t, runConsumerTx(ctx, db, consumer, evt))
 	require.Equal(t, int32(1), attempts.Load())
 	require.Equal(t, int64(1), countLedgerRows(t, db, consumerName, uuid.MustParse(evt.ID)))
 
@@ -210,7 +210,7 @@ func TestPruneCannotResurrectADuplicate(t *testing.T) {
 	require.Equal(t, int64(0), result.LedgerDeleted, "the ledger row must still be within processedRetention")
 
 	// Simulate the redelivery JetStream could still legitimately send.
-	require.NoError(t, bus.runConsumerTx(ctx, db, consumer, evt))
+	require.NoError(t, runConsumerTx(ctx, db, consumer, evt))
 	require.Equal(t, int32(1), attempts.Load(),
 		"a redelivered event whose ledger row survived pruning must not be processed a second time")
 	require.Equal(t, int64(1), countLedgerRows(t, db, consumerName, uuid.MustParse(evt.ID)),

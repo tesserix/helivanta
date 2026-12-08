@@ -5,11 +5,13 @@ on:
     paths:
       - "backend/internal/lambdahttp/**"
       - "backend/cmd/global-api-lambda/**"
+      - "backend/pkg/events/**"
       - ".github/workflows/aws-application.yml"
   push:
     paths:
       - "backend/internal/lambdahttp/**"
       - "backend/cmd/global-api-lambda/**"
+      - "backend/pkg/events/**"
       - ".github/workflows/aws-application.yml"
 permissions:
   contents: read
@@ -30,13 +32,15 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - run: go test -race -count=1 -timeout=3m ./internal/lambdahttp ./cmd/global-api-lambda
+      - name: Verify transactional event delivery and SQS retry contracts
+        run: go test -race -count=1 -timeout=5m ./pkg/events
       - name: Verify Global API ingress and existing HTTP contracts
         run: >-
           go test -race -count=1 -timeout=5m ./internal/globalapi
           -run '^(TestAWSOwnerTransport|TestEnvironmentRequires|TestRoutesProduct|TestRegisterExport|TestUnconfiguredAndAmbiguous|TestRejectsUnsafeUpstreams|TestUnavailableOwnerDoesNotRetry|TestRequestBodyLimitBefore|TestTimeoutCancelsOwner|TestCrossSiteMutationIsNotForwarded|TestMediConnectHasAnExplicitOwner|TestResponseKeepsOneGateway|TestProvisioningCredentialsReachOnly)'
       - name: Check the production Global API Lambda entrypoint
         run: |
-          go vet ./internal/lambdahttp ./cmd/global-api-lambda
+          go vet ./internal/lambdahttp ./cmd/global-api-lambda ./pkg/events
           CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags lambda.norpc -trimpath -ldflags '-s -w' -o "$RUNNER_TEMP/bootstrap" ./cmd/global-api-lambda
       - name: Package immutable Lambda deployment artifact
         working-directory: ${{ runner.temp }}

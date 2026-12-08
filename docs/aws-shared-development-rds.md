@@ -4,19 +4,23 @@ User decision, 2026-12-08: all products in development account `737498657979`
 share one RDS Postgres instance to reduce steady-state costs. This supersedes
 the dedicated Helivanta instance in the initial AWS migration design.
 
-Status: decision recorded and a dedicated-instance recreation guard implemented.
-Live consolidation has not run. Two instances currently exist. No database was
-created, copied, dropped or deleted by this change, and no credentials were read.
+Current status, 2026-12-09: foundation owns `development-shared-postgres`, resource
+`db-3JVMXNZ43HN2PRVLUOVJWQSAQU`, in `vpc-0bdd0f13b1cb22fdd`. Mark8ly and
+Roamie are migrated. Both legacy RDS instances and the old VPC were retired.
+Helivanta's new client group and eight-connection budget are applied; its logical
+database, roles, application migrations and runtime are not deployed. See the
+[continuation evidence](handoffs/2026-12-08-aws-development-continuation.md).
+The older discovery and consolidation sequence below is historical; it is not
+an instruction to import, rename or restore either retired database.
 
 ## Target ownership and isolation
 
 The AWS foundation owns the shared RDS instance, its persistent network access,
 parameter/subnet groups, backup/restore, deletion protection and administrative
-credential lifecycle. Put its Terraform in an independent
-`aws-foundation/shared/development/postgres/` stack and separate state. This
-stack is now implemented in foundation commit
-`efa37790d95dd08bf94ec959c90e3288738f4348`; a saved plan is prepared, but live
-adoption has not been executed by this Helivanta migration work.
+credential lifecycle. The active Terraform owner is the independent
+`aws-foundation/shared/development/parallel/` stack; `postgres-contract/` publishes
+canonical metadata. The older `postgres/` stack retains legacy recovery
+references only. Product code must consume the active shared contract.
 
 Each product owns its own logical PostgreSQL database, schema migrations,
 runtime/migration roles, scoped credentials and business records. Helivanta
@@ -59,7 +63,7 @@ product-owned data. It cannot destroy the shared instance, keys, shared state,
 backups or another product's roles/data. A Helivanta rebuild must reuse the
 shared service and must not allocate a replacement dedicated RDS.
 
-## Read-only AWS discovery
+## Historical read-only AWS discovery before consolidation
 
 Verified through `tesserix-development` SSO in Mumbai (`ap-south-1`):
 

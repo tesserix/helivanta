@@ -1,6 +1,11 @@
 # AWS development implementation plan
 
-Status: slice 1 applied; application migration is in progress. The private Global API Lambda runtime, SigV4 owner transport and runtime Terraform passed hosted checks; no app traffic has moved. See the [application migration record](../../deployment/2026-12-08-aws-application-migration.md) for exact evidence and full remaining coverage.
+Status: original slice 1 retired; fresh shared-development migration in progress.
+Shared client access is applied. Global API Lambda source and SigV4 owner
+transport passed hosted checks; the old unapplied runtime Terraform was removed
+during retirement. SQS consumer source is under validation. No app traffic has
+moved. See the [current continuation](../../handoffs/2026-12-08-aws-development-continuation.md)
+and [application checklist](../../deployment/2026-12-08-aws-application-migration.md).
 
 Design: [AWS development migration](../specs/2026-12-08-aws-development-migration.md).
 Operational record: [AWS migration runbook](../../aws-migration.md).
@@ -27,13 +32,11 @@ independent teardown/rebuild. Keep the full app's current owners and release gat
 
 The user's subsequent decision is one dev RDS for all products. The [consolidation
 plan](../../aws-shared-development-rds.md) supersedes the dedicated-instance part
-of slice 1. The existing Mark8ly instance is the preferred shared survivor;
-foundation adoption, exact grants, Helivanta logical DB creation/cutover and
-snapshot/retirement of the redundant Helivanta instance are pending. Keep the
-survivor outside product teardown. Existing dedicated-instance metadata and
-Terraform deletion guards remain until named execution approvals; missing or
-recreated Helivanta RDS identities now fail planning instead of allocating a new
-per-product instance. No live consolidation has been executed.
+of slice 1. The active target is foundation-owned `development-shared-postgres`
+in `vpc-0bdd0f13b1cb22fdd`; Mark8ly/Roamie have moved and both legacy RDS
+instances are deleted. Helivanta's scoped client and budget are applied. Its
+logical DB creation, roles/schema and runtime cutover remain pending. Keep the
+shared service and old recovery assets outside product runtime teardown.
 
 ## Validation workflow
 

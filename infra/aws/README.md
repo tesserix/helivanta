@@ -1,4 +1,11 @@
-# Retired Helivanta AWS development platform
+# Helivanta shared AWS development migration
+
+The owner subsequently requested a fresh Helivanta application on the shared dev
+VPC/RDS, with its own Lambda runtime and `https://dev.helivanta.app`. The client
+group and connection budget are applied. Application adapters/runtime and the
+public domain remain pending; follow the [current continuation](../../docs/handoffs/2026-12-08-aws-development-continuation.md).
+
+## Retired legacy platform and retained recovery assets
 
 The owner explicitly requested deleting the legacy Helivanta AWS development
 resources on 8 December 2026. The dedicated RDS, runtime/database security

@@ -1,8 +1,10 @@
 # Helivanta AWS migration runbook
 
-Status on 2026-12-08: the isolated Terraform state and data/platform stacks are
-applied. Application migration remains pending; `https://dev.helivanta.app` is
-not deployed by this work.
+Status on 2026-12-09: the legacy Helivanta data/platform stack is retired, with
+recovery assets retained. The owner requested a fresh application on the shared
+dev VPC/RDS. Helivanta's isolated client group and eight-connection budget are
+applied; the application and `https://dev.helivanta.app` remain pending. See the
+[current continuation](handoffs/2026-12-08-aws-development-continuation.md).
 
 - [Design and full component/replacement inventory](superpowers/specs/2026-12-08-aws-development-migration.md)
 - [Ordered implementation and acceptance plan](superpowers/plans/2026-12-08-aws-development-migration.md)
@@ -13,11 +15,11 @@ not deployed by this work.
 
 All dev products will share one RDS instance, with separate logical databases,
 roles and credentials. The [shared RDS decision and consolidation plan](aws-shared-development-rds.md)
-records the preferred existing Mark8ly survivor, central ownership, access and
-teardown boundaries, exact current resource IDs and approval-gated sequence.
-Two instances still run; consolidation and cost savings have not happened yet.
-The deployed Helivanta RDS below is historical/transitional and is protected
-only until approved retirement. Do not recreate it for a new dev deployment.
+records central ownership, access and teardown boundaries. The current target is
+`development-shared-postgres` (`db-3JVMXNZ43HN2PRVLUOVJWQSAQU`) in VPC
+`vpc-0bdd0f13b1cb22fdd`. Mark8ly and Roamie use it; both legacy RDS instances
+are deleted. The original deployment records below are historical. Do not
+recreate a dedicated Helivanta database instance for the new dev application.
 
 ## Account and ownership
 

@@ -1,6 +1,8 @@
 # Helivanta AWS development migration
 
-Status: persistent infrastructure applied and verified; application migration and dev-domain deployment remain pending.
+Status: legacy persistent infrastructure retired; shared client allocation applied.
+Application migration and dev-domain deployment remain pending. Current target:
+[continuation](../../handoffs/2026-12-08-aws-development-continuation.md).
 
 ## Requested outcome and decisions
 
@@ -24,9 +26,10 @@ data is copied and no database migrations are executed.
 The user's later 2026-12-08 decision supersedes this document's original dedicated
 RDS topology: all dev products share one foundation-owned RDS instance, with a
 separate Helivanta logical database and scoped roles. The [shared RDS decision](../../aws-shared-development-rds.md)
-is authoritative for adoption, client isolation, product teardown, approval and
-current two-instance transition status. The existing per-product RDS is retained
-for approved retirement only; no new dedicated dev instance may be created.
+is authoritative for client isolation, product teardown and approval. The active
+shared instance is `development-shared-postgres` in `vpc-0bdd0f13b1cb22fdd`.
+Both legacy instances are retired; their recovery material is retained. No new
+dedicated dev instance may be created.
 
 ## Evidence and review limits
 

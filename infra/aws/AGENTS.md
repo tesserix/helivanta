@@ -4,20 +4,14 @@ Use the human SSO profile `tesserix-development`, account `737498657979`, worklo
 region `ap-south-1`. Verify `aws sts get-caller-identity` before cloud work. Never
 commit credentials or print secret values, private state or environment dumps.
 
-All dev products share one foundation-owned RDS instance. Helivanta keeps its
-own logical database, roles and credentials for business data, authorization and
-feature flags. Do not create a new per-product dev RDS. The existing
-`helivanta-development` instance is transitional and remains protected until its
-named retirement is approved and recovery captures are verified.
-
-The owner now requires a parallel new foundation VPC and one new shared dev
-RDS for Roamie, Mark8ly and Helivanta. Keep the existing Mark8ly stack running
-until the replacement is verified; do not retire it during the parallel build.
-Its retained RDS resource ID is `db-INTIDZYQMZQ65HSYHGPVRMOYII`, now renamed to
-`development-dbinstance`. Existing metadata remains under `/platform/postgres/*`.
-Publish the parallel target under a separate namespace so existing consumers
-remain on their current VPC/RDS until their reviewed cutover. Shared ownership
-and product-specific database/role isolation remain required.
+All dev products share the foundation VPC `vpc-0bdd0f13b1cb22fdd` and RDS
+`development-shared-postgres`, resource `db-3JVMXNZ43HN2PRVLUOVJWQSAQU`.
+Mark8ly and Roamie have moved; both legacy RDS instances and the old VPC were
+retired. Canonical `/platform/network/*` and `/platform/postgres/*` metadata
+identify the new target. Helivanta's client group is `sg-04bd446d22b9175eb`
+and its shared connection budget is eight. Verify these live before mutation.
+Helivanta keeps its own logical database, roles and credentials for business
+data, authorization and feature flags. Do not create a per-product VPC or RDS.
 
 Product runtime teardown must retain shared RDS, state, DNS, network, backup
 material and Helivanta's persistent data/storage keys. Use separate product
@@ -51,3 +45,9 @@ old network, buckets or ECR repositories. The shared state bucket/key are owned
 by `tesserix/aws-foundation` and remain required by other products. The obsolete
 product bootstrap configuration was removed; never run product teardown against
 that shared backend. This supersedes earlier retain-the-legacy-instance wording.
+
+The owner's subsequent request reactivates a fresh Helivanta application on the
+shared target, with its own Lambda runtime and `https://dev.helivanta.app`.
+It does not restore dedicated database/network ownership or authorize copying
+production patient/staff data. Recovery keys/snapshots remain retained. Complete
+real application adapters and acceptance before claiming the host works.

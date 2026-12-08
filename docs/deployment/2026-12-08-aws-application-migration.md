@@ -1,5 +1,12 @@
 # AWS development application migration record
 
+Current continuation, 2026-12-09: both legacy RDS instances and old VPC are
+retired. A fresh Helivanta app is requested on foundation VPC
+`vpc-0bdd0f13b1cb22fdd` and RDS `development-shared-postgres`. The product client
+group/budget are applied. The original unapplied `infra/aws/runtime` was removed
+during retirement; references below describe historical validation. See the
+[current state and remaining work](../handoffs/2026-12-08-aws-development-continuation.md).
+
 Target: account `737498657979`, profile `tesserix-development`, Mumbai
 `ap-south-1`. Released GCP baseline: `3004ce2b`. Runtime preparation was merged
 in [#2103](https://github.com/tesserix/helivanta/pull/2103), followed by owner

@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import {
   getSupplierReferencePreparation,
   prepareSupplierReferenceTransmission,
+  checkSupplierReferencePreparationAccess,
 } from "./supplier-reference-preparation";
 import type { SupplierSourceOrderScope } from "./supplier-orders";
 
@@ -57,6 +58,53 @@ function serve(value: unknown = receipt, status = 200) {
   return fetch;
 }
 afterEach(() => vi.unstubAllGlobals());
+
+it("checks current preparation duty at the exact order through the Global API without a command", async () => {
+  const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", fetch);
+  const controller = new AbortController();
+  await expect(
+    checkSupplierReferencePreparationAccess(scope, order, controller.signal),
+  ).resolves.toBeUndefined();
+  expect(fetch).toHaveBeenCalledTimes(1);
+  const [path, init] = fetch.mock.calls[0]!;
+  expect(path).toBe(
+    `/api/v1/supply/stock-owners/supply/organizations/${scope.organizationId}/locations/${scope.locationId}/supplier-orders/${order}/transmission-preparation-access`,
+  );
+  expect(init.method ?? "GET").toBe("GET");
+  expect(init.body).toBeUndefined();
+  expect(init.cache).toBe("no-store");
+  expect(init.signal).toBe(controller.signal);
+  const headers = new Headers(init.headers);
+  expect(headers.get("X-Helivanta-Expected-Tenant")).toBe(scope.tenantId);
+  expect(headers.get("X-Helivanta-Expected-Subject")).toBe(scope.subject);
+});
+
+it("does not treat an ordinary success payload as current preparation access", async () => {
+  serve({ can_prepare: true });
+  await expect(checkSupplierReferencePreparationAccess(scope, order)).rejects.toMatchObject({
+    code: "supplier_reference_invalid",
+    status: 503,
+  });
+});
+
+it("keeps denied current preparation access distinct from unavailable authority", async () => {
+  const fetch = serve({ error: "not_found", message: "TEST denied" }, 404);
+  await expect(checkSupplierReferencePreparationAccess(scope, order)).rejects.toMatchObject({
+    code: "not_found",
+    status: 404,
+  });
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("rejects unsupported preparation-access scope before any request", async () => {
+  const fetch = serve();
+  await expect(
+    checkSupplierReferencePreparationAccess({ ...scope, hospitalId: scope.organizationId }, order),
+  ).rejects.toMatchObject({ code: "supplier_reference_scope_unsupported", status: 404 });
+  await expect(checkSupplierReferencePreparationAccess(scope, "not-an-order")).rejects.toThrow();
+  expect(fetch).not.toHaveBeenCalled();
+});
 
 it("refuses duplicated commercial lines in retained preparation evidence", async () => {
   serve({

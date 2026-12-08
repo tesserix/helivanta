@@ -115,6 +115,13 @@ func testReferencePreparationAPI(t *testing.T, product string) {
 		return response
 	}
 	connection, replacement, disabledID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	access := prefix + "/supplier-orders/" + source.ID.String() + "/transmission-preparation-access"
+	require.Empty(t, call(http.MethodGet, access, "sender", nil, 204).Body.String())
+	for _, token := range []string{"reader", "configurator", "foreign"} {
+		call(http.MethodGet, access, token, nil, 404)
+	}
+	call(http.MethodGet, access+"?unknown=private", "sender", nil, 400)
+	call(http.MethodGet, strings.Replace(access, source.ID.String(), uuid.Must(uuid.NewV7()).String(), 1), "sender", nil, 404)
 	connectionPath := func(id uuid.UUID) string { return prefix + "/supplier-reference-connections/" + id.String() }
 	at := time.Now().UTC().Truncate(time.Microsecond)
 	configuration := supplycontract.SupplierReferenceConnectionInput{Synthetic: true, ExpectedVersion: 0, Name: "TEST preparation connection", Endpoint: "http://127.0.0.1:12345", Status: "active", Reason: "TEST private connection reason", ValidFrom: at.Add(-time.Minute), ExpiresAt: at.Add(time.Hour)}
@@ -206,15 +213,18 @@ func testReferencePreparationAPI(t *testing.T, product string) {
 	require.Equal(t, original, read(call(http.MethodGet, root, "reader", nil, 200)))
 	for _, flag := range []*bool{&down, &wrongGrant} {
 		*flag = true
+		call(http.MethodGet, access, "sender", nil, 503)
 		failed := call(http.MethodGet, root, "reader", nil, 503)
 		require.NotContains(t, failed.Body.String(), "document")
 		*flag = false
 	}
 	revoked = true
+	call(http.MethodGet, access, "sender", nil, 404)
 	call(http.MethodGet, root, "reader", nil, 404)
 	call(http.MethodPut, root, "sender", input, 404)
 	revoked = false
 	credentialRevoked = true
+	call(http.MethodGet, access, "sender", nil, 401)
 	call(http.MethodGet, root, "reader", nil, 401)
 	credentialRevoked = false
 	newOrder, newScope, _ := supply.TestReferenceSiblingOrderAt(t, source, time.Now().UTC().Add(-time.Minute))

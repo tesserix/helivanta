@@ -28,4 +28,8 @@ func TestSupplierReferencePreparationRoutesAuthenticateBeforeBodyQueryOrStorage(
 			require.NotContains(t, response.Body.String(), "private")
 		}
 	}
+	access := strings.Split(path, "/transmissions/")[0] + "/transmission-preparation-access"
+	response := httptest.NewRecorder()
+	engine.ServeHTTP(response, httptest.NewRequest(http.MethodGet, access+"?unknown=private", nil))
+	require.Equal(t, 401, response.Code, response.Body.String())
 }

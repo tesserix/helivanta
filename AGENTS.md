@@ -180,6 +180,41 @@ records, preserve audit history and restore authorized temporary flag changes.
 Report unexecuted checks explicitly; hosted fixtures do not prove live onboarding
 or staff sign-in.
 
+## AWS development CLI access
+
+Verified on 2026-12-08 on Samyak's workstation: AWS CLI profile
+`tesserix-development` uses IAM Identity Center SSO directly into development
+account `737498657979`, permission set `Admin`. The workload region is
+`ap-south-1` (Mumbai); Identity Center is in `us-east-1`, using SSO session
+`tesserix` and start URL
+`https://ssoins-7223cda4dc3f6833.portal.us-east-1.app.aws`.
+
+Use `--profile tesserix-development` explicitly. Verify the current identity with
+`aws sts get-caller-identity --profile tesserix-development` before account work;
+the returned account must match the development account above. If the session
+expires, run `aws sso login --profile tesserix-development` and complete browser
+sign-in. Local configuration is in `~/.aws/config`; never copy SSO tokens or
+credentials into this repository, notes or chat. Existing `default` and
+`aws-sandbox` profiles failed authentication at verification; do not use them as
+fallbacks or assume a future session is still authenticated.
+
+The owning foundation repository is
+[tesserix/aws-foundation](https://github.com/tesserix/aws-foundation), with the
+migration playbook in `docs/migration/` and human access in `identity/main.tf`.
+At verification, the identity configuration and portal supported this direct SSO
+profile, while parts of the README and migration docs still described an older
+management-account login chain. Recheck current source and live identity when
+resuming. CLI access does not authorize deployment, migration or destructive
+actions; obtain the specific approvals required by the cloud working agreements.
+
+The user-selected AWS target replaces Temporal/NATS/OpenBao with AWS services
+and keeps authorization plus feature-toggle state in Helivanta's own Postgres
+database. Keep Helivanta Terraform under `infra/aws/` with product-specific state;
+separate runtime teardown from retained data/keys/state and shared foundation
+resources. Follow [the migration record](docs/aws-migration.md) and its linked
+design/plan. These are target decisions, not evidence that adapters or the dev
+deployment are implemented; verify the recorded status before continuing.
+
 ## Repository visibility
 
 `tesserix/helivanta` must remain public. Never make it private, including as

@@ -1,9 +1,9 @@
 {
   "format_version": 1,
-  "registry_sha256": "34e5431ccf7065a410bf82780e51c7cda4e60d855eb6e4824a15e29f59aeff6b",
+  "registry_sha256": "56e573c69ec36a6bc25daee86f9155bbcbaba9519bba03b19eaa08b852dccd54",
   "scope": "Registered HTTP routes, unauthenticated allowlist entries, async consumers and broadcasts only. This is a source-review ledger, not proof of runtime cutoff or a complete inventory of timers, external integrations and unregistered background work.",
   "summary": {
-    "total": 1425,
+    "total": 1426,
     "unclassified": 1246
   },
   "entries": [
@@ -17747,6 +17747,60 @@
       "review": null
     },
     {
+      "id": "http supply GET /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmission-preparation-access",
+      "kind": "http",
+      "module": "supply",
+      "registration": {
+        "source": "backend/internal/modules/supply/module.go",
+        "method": "GET",
+        "path": "/v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmission-preparation-access",
+        "permission": "public",
+        "authentication_required": true,
+        "membership_required": true,
+        "paginated": false,
+        "counted": false
+      },
+      "review": {
+        "id": "http supply GET /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmission-preparation-access",
+        "registration_sha256": "f6b83ff972dee7ecf288b0e85f360c790fcf5c1ae61d2aa5cd95574004d04984",
+        "authority_kind": "mixed",
+        "resource_scope": "Verified tenant, current independent source sender duty and exact supplier-premise/pharmacy-outlet order. No hospital or department scope.",
+        "rationale": "Authentication and expected-account checks precede path/query processing. Current preparation duty is consumed through the guarded IAM/Staff/source boundary; a visible owner order and atomic opaque read audit are required for204. No payload, permit, current connection eligibility, preparation, supplier contact, order acceptance, stock or financial effect is returned or executed. Private no-store response is a momentary UI observation; every actual command retains its own current authority checks. Denied/foreign/missing source is opaque404, revoked credential401, changed account409 and unavailable authority/storage/audit503. Supplier collaboration remains release locked. This source review is not native UI or durable dispatch acceptance.",
+        "authority_sources": [
+          {
+            "path": "backend/internal/modules/supply/supplier_reference_choices_http.go",
+            "sha256": "bf74b3821ede0882d164f592d43b2d587c755bbf5a6c67cc4b53339b05c88b8d",
+            "symbol": "func referenceSupplierRoutes("
+          },
+          {
+            "path": "backend/internal/modules/supply/supplier_reference_transmission_http.go",
+            "sha256": "e64c55938863b6d23402e6e395141ca5f1813eaf26feb5e8013a80e01e728a05",
+            "symbol": "func (h *purchaseOrderHandlers) referencePreparationAccess("
+          },
+          {
+            "path": "backend/internal/modules/supply/supplier_reference_authority.go",
+            "sha256": "f955ce91ab7aaea7ac6d4d5a7268d375e2ae275266563cd0383de3728dfaf8e6",
+            "symbol": "func (h *purchaseOrderHandlers) referenceSupplier("
+          },
+          {
+            "path": "backend/internal/modules/supply/orders_http.go",
+            "sha256": "bd3c64083807a7752764a1d144df485a41860b0aa4ad13640d6a7c4db0c7135a",
+            "symbol": "func purchaseOrderPrincipal("
+          },
+          {
+            "path": "backend/internal/modules/iam/operating_authority.go",
+            "sha256": "e2484f3cafa8d2f2b425db166be475943f7babfad1872989b75e1745476b2bb3",
+            "symbol": "func (a *operatingAuthority) consume("
+          }
+        ],
+        "remaining": [
+          "Require hosted real-Postgres both-source denial, revocation and audit-refusal tests and native Global API acceptance at the exact source revision.",
+          "Connect named sender preparation/recovery UI; the check is not preparation eligibility or an external dispatch permit.",
+          "Keep durable dispatch authority, attempts, restart recovery, credential resolution and the full hospital/vendor scope explicitly unfinished."
+        ]
+      }
+    },
+    {
       "id": "http supply GET /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmissions/:transmission",
       "kind": "http",
       "module": "supply",
@@ -17769,17 +17823,17 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/supply/supplier_reference_choices_http.go",
-            "sha256": "26d9614fa9b04dfe1a7fb0978a783e9a73191c5d3c6a1dc733374cfa1e7ce0d6",
+            "sha256": "bf74b3821ede0882d164f592d43b2d587c755bbf5a6c67cc4b53339b05c88b8d",
             "symbol": "func referenceSupplierRoutes("
           },
           {
             "path": "backend/internal/modules/supply/supplier_reference_transmission_http.go",
-            "sha256": "db7d50c09b161e337d39ab44fae28afc6eb88043b131813d8b964f08deea4e10",
+            "sha256": "e64c55938863b6d23402e6e395141ca5f1813eaf26feb5e8013a80e01e728a05",
             "symbol": "func referencePreparationRequest("
           },
           {
             "path": "backend/internal/modules/supply/supplier_reference_transmission_http.go",
-            "sha256": "db7d50c09b161e337d39ab44fae28afc6eb88043b131813d8b964f08deea4e10",
+            "sha256": "e64c55938863b6d23402e6e395141ca5f1813eaf26feb5e8013a80e01e728a05",
             "symbol": "func auditReferencePreparationRead("
           },
           {
@@ -17834,7 +17888,7 @@
           },
           {
             "path": "backend/internal/modules/supply/supplier_reference_transmission_http.go",
-            "sha256": "db7d50c09b161e337d39ab44fae28afc6eb88043b131813d8b964f08deea4e10",
+            "sha256": "e64c55938863b6d23402e6e395141ca5f1813eaf26feb5e8013a80e01e728a05",
             "symbol": "func (h *purchaseOrderHandlers) getReferenceTransmission("
           }
         ],
@@ -17869,7 +17923,7 @@
           {
             "path": "backend/internal/modules/supply/supplier_reference_choices_http.go",
             "symbol": "func referenceSupplierRoutes(",
-            "sha256": "26d9614fa9b04dfe1a7fb0978a783e9a73191c5d3c6a1dc733374cfa1e7ce0d6"
+            "sha256": "bf74b3821ede0882d164f592d43b2d587c755bbf5a6c67cc4b53339b05c88b8d"
           },
           {
             "path": "backend/internal/modules/supply/supplier_reference_configuration_index.go",
@@ -17942,17 +17996,17 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/supply/module.go",
-            "sha256": "e82d26fabf6cc278b0565078c2321e23401aba1deedc1b44f5bbbe9255defd49",
+            "sha256": "7882128559d74707dafc8feae26c7fd6864032e6ea4380d384af392babd4669f",
             "symbol": "func (*Module) Routes("
           },
           {
             "path": "backend/internal/modules/supply/supplier_reference_choices_http.go",
-            "sha256": "26d9614fa9b04dfe1a7fb0978a783e9a73191c5d3c6a1dc733374cfa1e7ce0d6",
+            "sha256": "bf74b3821ede0882d164f592d43b2d587c755bbf5a6c67cc4b53339b05c88b8d",
             "symbol": "func (h *purchaseOrderHandlers) listReferenceConnectionChoices("
           },
           {
             "path": "backend/internal/modules/supply/supplier_reference_choices_http.go",
-            "sha256": "26d9614fa9b04dfe1a7fb0978a783e9a73191c5d3c6a1dc733374cfa1e7ce0d6",
+            "sha256": "bf74b3821ede0882d164f592d43b2d587c755bbf5a6c67cc4b53339b05c88b8d",
             "symbol": "func readReferenceConnectionChoices("
           },
           {
@@ -18022,7 +18076,7 @@
           {
             "path": "backend/internal/modules/supply/supplier_reference_choices_http.go",
             "symbol": "func referenceSupplierRoutes(",
-            "sha256": "26d9614fa9b04dfe1a7fb0978a783e9a73191c5d3c6a1dc733374cfa1e7ce0d6"
+            "sha256": "bf74b3821ede0882d164f592d43b2d587c755bbf5a6c67cc4b53339b05c88b8d"
           },
           {
             "path": "backend/internal/modules/supply/supplier_reference_configuration_http.go",
@@ -18101,7 +18155,7 @@
           {
             "path": "backend/internal/modules/supply/supplier_reference_choices_http.go",
             "symbol": "func referenceSupplierRoutes(",
-            "sha256": "26d9614fa9b04dfe1a7fb0978a783e9a73191c5d3c6a1dc733374cfa1e7ce0d6"
+            "sha256": "bf74b3821ede0882d164f592d43b2d587c755bbf5a6c67cc4b53339b05c88b8d"
           },
           {
             "path": "backend/internal/modules/supply/supplier_reference_configuration_http.go",
@@ -18180,7 +18234,7 @@
           {
             "path": "backend/internal/modules/supply/supplier_reference_choices_http.go",
             "symbol": "func referenceSupplierRoutes(",
-            "sha256": "26d9614fa9b04dfe1a7fb0978a783e9a73191c5d3c6a1dc733374cfa1e7ce0d6"
+            "sha256": "bf74b3821ede0882d164f592d43b2d587c755bbf5a6c67cc4b53339b05c88b8d"
           },
           {
             "path": "backend/internal/modules/supply/supplier_reference_workplace_http.go",
@@ -19200,17 +19254,17 @@
         "authority_sources": [
           {
             "path": "backend/internal/modules/supply/supplier_reference_choices_http.go",
-            "sha256": "26d9614fa9b04dfe1a7fb0978a783e9a73191c5d3c6a1dc733374cfa1e7ce0d6",
+            "sha256": "bf74b3821ede0882d164f592d43b2d587c755bbf5a6c67cc4b53339b05c88b8d",
             "symbol": "func referenceSupplierRoutes("
           },
           {
             "path": "backend/internal/modules/supply/supplier_reference_transmission_http.go",
-            "sha256": "db7d50c09b161e337d39ab44fae28afc6eb88043b131813d8b964f08deea4e10",
+            "sha256": "e64c55938863b6d23402e6e395141ca5f1813eaf26feb5e8013a80e01e728a05",
             "symbol": "func referencePreparationRequest("
           },
           {
             "path": "backend/internal/modules/supply/supplier_reference_transmission_http.go",
-            "sha256": "db7d50c09b161e337d39ab44fae28afc6eb88043b131813d8b964f08deea4e10",
+            "sha256": "e64c55938863b6d23402e6e395141ca5f1813eaf26feb5e8013a80e01e728a05",
             "symbol": "func auditReferencePreparationRead("
           },
           {
@@ -19265,7 +19319,7 @@
           },
           {
             "path": "backend/internal/modules/supply/supplier_reference_transmission_http.go",
-            "sha256": "db7d50c09b161e337d39ab44fae28afc6eb88043b131813d8b964f08deea4e10",
+            "sha256": "e64c55938863b6d23402e6e395141ca5f1813eaf26feb5e8013a80e01e728a05",
             "symbol": "func (h *purchaseOrderHandlers) prepareReferenceTransmission("
           },
           {
@@ -19320,7 +19374,7 @@
           {
             "path": "backend/internal/modules/supply/supplier_reference_choices_http.go",
             "symbol": "func referenceSupplierRoutes(",
-            "sha256": "26d9614fa9b04dfe1a7fb0978a783e9a73191c5d3c6a1dc733374cfa1e7ce0d6"
+            "sha256": "bf74b3821ede0882d164f592d43b2d587c755bbf5a6c67cc4b53339b05c88b8d"
           },
           {
             "path": "backend/internal/modules/supply/supplier_reference_configuration_http.go",

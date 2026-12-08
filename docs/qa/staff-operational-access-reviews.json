@@ -7600,7 +7600,7 @@
       "authority_sources": [
         {
           "path": "backend/internal/modules/supply/module.go",
-          "sha256": "e82d26fabf6cc278b0565078c2321e23401aba1deedc1b44f5bbbe9255defd49",
+          "sha256": "7882128559d74707dafc8feae26c7fd6864032e6ea4380d384af392babd4669f",
           "symbol": "func (*Module) Routes("
         },
         {
@@ -8155,7 +8155,7 @@
     },
     {
       "id": "http supply GET /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmission-preparation-access",
-      "registration_sha256": "46fc640990329fa559b8f7614f55ac3885438a2cd5069f1190f8e082be0eed8b",
+      "registration_sha256": "f6b83ff972dee7ecf288b0e85f360c790fcf5c1ae61d2aa5cd95574004d04984",
       "authority_kind": "mixed",
       "resource_scope": "Verified tenant, current independent source sender duty and exact supplier-premise/pharmacy-outlet order. No hospital or department scope.",
       "rationale": "Authentication and expected-account checks precede path/query processing. Current preparation duty is consumed through the guarded IAM/Staff/source boundary; a visible owner order and atomic opaque read audit are required for204. No payload, permit, current connection eligibility, preparation, supplier contact, order acceptance, stock or financial effect is returned or executed. Private no-store response is a momentary UI observation; every actual command retains its own current authority checks. Denied/foreign/missing source is opaque404, revoked credential401, changed account409 and unavailable authority/storage/audit503. Supplier collaboration remains release locked. This source review is not native UI or durable dispatch acceptance.",

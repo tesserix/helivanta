@@ -29,4 +29,20 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
-      - run: go test -race -count=1 -timeout=3m ./internal/lambdahttp
+      - run: go test -race -count=1 -timeout=3m ./internal/lambdahttp ./cmd/global-api-lambda
+      - name: Check the production Global API Lambda entrypoint
+        run: |
+          go vet ./internal/lambdahttp ./cmd/global-api-lambda
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags lambda.norpc -trimpath -ldflags '-s -w' -o "$RUNNER_TEMP/bootstrap" ./cmd/global-api-lambda
+      - name: Package immutable Lambda deployment artifact
+        working-directory: ${{ runner.temp }}
+        run: |
+          zip global-api-lambda.zip bootstrap
+          sha256sum global-api-lambda.zip > global-api-lambda.zip.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: helivanta-global-api-lambda-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/global-api-lambda.zip
+            ${{ runner.temp }}/global-api-lambda.zip.sha256
+          retention-days: 7

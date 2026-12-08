@@ -13,8 +13,10 @@ created, copied, dropped or deleted by this change, and no credentials were read
 The AWS foundation owns the shared RDS instance, its persistent network access,
 parameter/subnet groups, backup/restore, deletion protection and administrative
 credential lifecycle. Put its Terraform in an independent
-`aws-foundation/shared/development/postgres/` stack and separate state; this is
-the proposed location, not an existing implemented foundation stack.
+`aws-foundation/shared/development/postgres/` stack and separate state. This
+stack is now implemented in foundation commit
+`efa37790d95dd08bf94ec959c90e3288738f4348`; a saved plan is prepared, but live
+adoption has not been executed by this Helivanta migration work.
 
 Each product owns its own logical PostgreSQL database, schema migrations,
 runtime/migration roles, scoped credentials and business records. Helivanta
@@ -78,11 +80,14 @@ the initial database; it is not an inventory of all actual databases. No SQL
 catalog, user data, role grants or activity was queried here, so data presence,
 retirement of OpenFGA storage and permission compatibility remain unverified.
 
-The preferred survivor is the existing Mark8ly instance. Keeping its physical
-identifier, endpoint, key and credentials avoids a Mark8ly data move and preserves
-the smaller current compute class. Its eventual shared owner is the foundation;
-renaming the physical instance is unnecessary and could change its endpoint.
-This selection is a plan, not evidence that ownership or sharing has changed.
+The survivor is the existing Mark8ly physical instance. The foundation's newer
+[rename and consumer-cutover procedure](https://github.com/tesserix/aws-foundation/blob/main/shared/development/rename.md)
+targets identifier `development-dbinstance`, superseding the earlier decision
+to keep the old identifier. The physical resource ID, key, credentials and
+compute class remain retained. Renaming changes the endpoint and can interrupt
+shared dev connections; it requires the named apply and consumer hostname
+cutover, with capture/snapshot readiness and client acceptance. Prepared source
+and SSM metadata are not evidence that ownership or sharing has changed.
 Do not promise that the current micro class can handle every product: measure
 memory, connections and combined dev load and review any resize separately.
 
@@ -134,6 +139,16 @@ memory, connections and combined dev load and review any resize separately.
 hard-to-recover actions. This architectural decision is not that named execution
 approval. No ownership handoff, schema migration, deletion, resize, credential
 rotation, shared-secret disclosure or production change was performed here.
+
+The latest foundation read-only verifier returned `released=true`, indicating
+SST's managed database resources have been released independently. The
+foundation Postgres remote-state object was not present at the subsequent read.
+Do not repeat state release or infer that Terraform adoption has already run.
+See the [application migration record](deployment/2026-12-08-aws-application-migration.md)
+for the protected saved-plan location, hash, exact changes and pending named
+execution approval. The foundation runbook records a rolled-back BYPASSRLS
+capability probe; Helivanta's actual schema, role grants, foreign-product denial
+and tenant RLS still need their own hosted/live acceptance.
 
 ## Guard during transition
 

@@ -1,9 +1,11 @@
 # AWS development application migration record
 
 Target: account `737498657979`, profile `tesserix-development`, Mumbai
-`ap-south-1`. Source baseline: main/released revision `3004ce2b`. Work is isolated
-on `feat/aws-development-runtime`; unrelated changes in the original checkout
-are preserved. The full application migration is incomplete. No Helivanta app
+`ap-south-1`. Released GCP baseline: `3004ce2b`. Runtime preparation was merged
+in [#2103](https://github.com/tesserix/helivanta/pull/2103), followed by owner
+ingress in [#2104](https://github.com/tesserix/helivanta/pull/2104), main revision
+`b6eb3a24b3035a85e0181f91fcd47ba229b60ed6`. Unrelated changes in the original
+checkout are preserved. The full application migration is incomplete. No Helivanta app
 traffic, GCP workload or data was moved by the changes recorded here.
 
 ## Implemented request runtime
@@ -20,8 +22,13 @@ execution. Binary responses stream without a JSON/base64 reconstruction step.
 the default AWS workload credential provider. It never falls back to unsigned
 HTTPS, retrieves current credentials per request through the SDK provider,
 preserves caller cookie/command identity and body bytes, and keeps credential
-provider failures private. The separately relayed bearer token still requires
-the owner-side expected-gateway/session verification before deployment. Public
+provider failures private. `lambdahttp.NewOwner` verifies the Function URL IAM
+authorizer account, immutable gateway role ID and matching assumed-role session
+before restoring the optional bounded bearer relay. It rejects ambiguous or
+malformed credentials and removes workload credentials from HTTP headers and
+the SDK event context. Terraform exports the gateway's immutable role ID.
+Owner Lambda wiring and original user-session verification remain required
+before deployment. Public
 CloudFront bearer and viewer-IP provenance also require their own acceptance;
 the Function URL's direct peer address alone is not a verified viewer address
 behind a CDN.
@@ -60,6 +67,14 @@ This stack has not been applied; its owner/API and edge prerequisites remain.
   formatting ran. No local Go build/test, application, database or container ran.
 - No live Lambda invocation, deployed IAM/network parity, application database,
   Cognito login or browser acceptance is claimed by these unit/IaC results.
+- Owner ingress [RED 47988207123](https://github.com/tesserix/helivanta/actions/runs/47988207123)
+  failed for missing `NewOwner`. An unused import in the first implementation
+  was caught by hosted compilation and removed. Merged main revision `b6eb3a24`
+  passed [application 47989114015](https://github.com/tesserix/helivanta/actions/runs/47989114015)
+  (race tests, HTTP regressions, vet and Linux ARM64 artifact) and
+  [infrastructure 47989114043](https://github.com/tesserix/helivanta/actions/runs/47989114043)
+  (all three Terraform stacks). Broader CI remains pending; fast-track merging
+  is not evidence that those checks passed.
 
 ## Live discovery and prerequisites
 
@@ -103,11 +118,36 @@ No secret values, database records or existing contacts were read/copied. The
 fresh-dev versus explicitly selected GCP dataset question remains unanswered.
 Do not use this migration as consent to copy production patient/staff records.
 
+The foundation checkout has advanced to `efa37790d95dd08bf94ec959c90e3288738f4348`.
+Its adoption stack and endpoint-cutover procedure are implemented, and its
+documentation records a rolled-back managed-RDS role-capability probe. That
+evidence does not establish Helivanta schema, grant or isolation acceptance.
+The latest read-only ownership verifier returned `released=true`; the earlier
+`released=false` baseline in the foundation runbook is historical. No foundation
+Postgres remote state object was present at the subsequent read. Avoid repeating
+SST state release or racing another operator's adoption.
+
+A fresh saved foundation adoption plan was prepared without applying it:
+SHA256 `b561ad1509a733cf031e71f7aacae882f7fd497888ca73fe3f06fc0fc403b63b`.
+Protected local plan/logs/summary:
+`~/.local/state/helivanta-aws-migration/20261208-foundation-plan/`.
+It imports five existing resources; updates them in place; creates a retained
+Roamie client group, its SSM metadata and a Terraform-local ownership gate; and
+contains no deletes or replacements. The RDS physical resource ID, engine 17.9,
+private/encrypted status, KMS key and passwords remain unchanged. It renames the
+instance to `development-dbinstance`, enables deletion protection and increases
+backups from one to seven days. This rename changes the endpoint and requires
+the foundation's Mark8ly SecureString hostname update and reference-only dev
+deployment, plus bounded readiness and client checks. It can interrupt shared
+dev connections. The plan, snapshot/capture readiness and current ownership
+must be rechecked before an explicitly approved apply. No shared foundation
+setting, connection parameter, app deployment or data schema was changed here.
+
 ## Full component exit checklist
 
 | Component | AWS target and remaining evidence |
 | --- | --- |
-| Global API | Native Lambda source, signed transport and Terraform implemented; expected-owner bearer relay, edge viewer identity and live acceptance remain |
+| Global API | Native Lambda source, signed transport, owner-ingress role binding and Terraform implemented; owner wiring, edge viewer identity and live acceptance remain |
 | Owner/product API and all registered modules | Request-only Lambda boot; remove migration/system credentials and long-lived startup loops; retain current domain owners, sessions, RLS and exact-scope authorization |
 | Next.js Shell | Lambda package and asset delivery, same-origin Global API path, secure cookies, PKCE/callbacks, CSP, account switching and live browser parity |
 | IAM/OpenFGA | IAM-owned Postgres permission/current-authority adapter and narrow subject discovery; real revocation/concurrency/object-scope parity before removing tuple dependence |

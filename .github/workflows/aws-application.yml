@@ -1,0 +1,32 @@
+name: AWS application migration
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "backend/internal/lambdahttp/**"
+      - "backend/cmd/global-api-lambda/**"
+      - ".github/workflows/aws-application.yml"
+  push:
+    paths:
+      - "backend/internal/lambdahttp/**"
+      - "backend/cmd/global-api-lambda/**"
+      - ".github/workflows/aws-application.yml"
+permissions:
+  contents: read
+concurrency:
+  group: aws-application-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  lambda-http:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: go test -race -count=1 -timeout=3m ./internal/lambdahttp

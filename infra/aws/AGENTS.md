@@ -40,3 +40,14 @@ databases and containers, plus commit/push and direct deployment to verified dev
 targets for fast iteration. Run affected local checks and record the evidence;
 follow the root development delivery rule. Named ownership handoff, schema
 migration, deletion, rotation and rollback retain their specific approval gates.
+
+
+## Approved legacy retirement, 8 December 2026
+
+The owner explicitly requested deleting all legacy Helivanta AWS development
+resources. Recovery snapshots/state were captured; `development/` now retains
+only snapshot decryption/recovery assets. Do not recreate the dedicated RDS,
+old network, buckets or ECR repositories. The shared state bucket/key are owned
+by `tesserix/aws-foundation` and remain required by other products. The obsolete
+product bootstrap configuration was removed; never run product teardown against
+that shared backend. This supersedes earlier retain-the-legacy-instance wording.

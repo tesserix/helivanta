@@ -1,4 +1,4 @@
-import { ApiError, apiFetch } from "./client";
+import { ApiError, apiFetch, apiFetchResponse } from "./client";
 import { membershipRequestOptions } from "./membership-commands";
 import {
   SupplierReferencePreparationInputContract,
@@ -17,14 +17,34 @@ const invalid = () =>
     "The supplier preparation receipt could not be verified. Recover the original preparation.",
     503,
   );
-function preparationRoot(scope: SupplierSourceOrderScope, order: string, id: string) {
+function preparationOrderRoot(scope: SupplierSourceOrderScope, order: string) {
   if (scope.hospitalId !== undefined || scope.departmentId !== undefined)
     throw new ApiError(
       "supplier_reference_scope_unsupported",
       "Choose an independent supplier premise or pharmacy outlet.",
       404,
     );
-  return `${supplierSourceOrdersRoot(scope)}/${record.parse(order)}/transmissions/${record.parse(id)}`;
+  return `${supplierSourceOrdersRoot(scope)}/${record.parse(order)}`;
+}
+function preparationRoot(scope: SupplierSourceOrderScope, order: string, id: string) {
+  return `${preparationOrderRoot(scope, order)}/transmissions/${record.parse(id)}`;
+}
+
+export async function checkSupplierReferencePreparationAccess(
+  scope: SupplierSourceOrderScope,
+  order: string,
+  signal?: AbortSignal,
+) {
+  const path = `${preparationOrderRoot(scope, order)}/transmission-preparation-access`;
+  try {
+    const response = await apiFetchResponse(path, { ...membershipRequestOptions(scope), signal });
+    if (response.status !== 204) throw invalid();
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (error instanceof DOMException && error.name === "AbortError")
+      throw new DOMException("The request was cancelled.", "AbortError");
+    throw invalid();
+  }
 }
 async function preparationResponse(path: string, init: RequestInit, order: string, id: string) {
   let value: unknown;

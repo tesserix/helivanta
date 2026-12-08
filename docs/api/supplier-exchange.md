@@ -117,6 +117,30 @@ command IDs. Cancellation, malformed success and response loss can leave the
 outcome uncertain; callers must retain the original command/input for explicit
 recovery. These SDK tests use synthetic HTTP responses, not deployed admission.
 
+## Current preparation access
+
+`GET /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmission-preparation-access`
+checks the current exact-source `supply.supplier_transmission.prepare` operating
+duty and the visibility of the selected order. It accepts no query parameters.
+Authentication and expected-account preconditions run before path processing.
+Hospital/department sources remain unsupported. A successful read commits an
+opaque `supplier_reference_preparation_access_read` audit and returns `204` with
+no payload and `Cache-Control: private, no-store`.
+
+This is a UI observation of the sender's current duty, not an eligibility
+reservation or a dispatch permit. It neither prepares a transmission nor checks
+a selected connection, changes an order, contacts a supplier or grants authority.
+The preparation PUT independently rechecks duty, order and connection. Readers,
+configurators, foreign scope and missing orders receive opaque `404`; changed
+expected account is `409`, revoked credentials `401`, and unavailable authority,
+storage or audit is `503`. Query/path validation uses the existing `400` contract.
+
+The SDK's `checkSupplierReferencePreparationAccess` uses the Global API,
+expected-account headers, cancellation and no-store. It accepts only `204`,
+distinguishes denial from unavailable authority and never retries automatically.
+A payload such as `{"can_prepare":true}` cannot substitute for this response.
+The sender UI and durable dispatch remain separate unfinished work.
+
 ## Safe connection choices
 
 `GET /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-reference-connections`

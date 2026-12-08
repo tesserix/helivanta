@@ -17,6 +17,37 @@ import (
 )
 
 const referenceTransmissionsPath = "/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmissions/:transmission"
+const referencePreparationAccessPath = "/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmission-preparation-access"
+
+func (h *purchaseOrderHandlers) referencePreparationAccess(c *gin.Context) {
+	p, ok := purchaseOrderPrincipal(c)
+	if !ok {
+		return
+	}
+	scope, ok := sourcePathScope(c)
+	if !ok {
+		return
+	}
+	scope.order, ok = purchaseOrderID(c, "order", false)
+	if !ok {
+		return
+	}
+	err := h.referenceSupplier(c.Request.Context(), p, scope, PermSupplierTransmissionPrepare, func(_ context.Context, tx *gorm.DB, _ supplierorder.Actor) error {
+		if _, err := loadPurchaseOrder(tx, p.TenantID, scope.order); err != nil {
+			return err
+		}
+		if err := tx.Exec(`INSERT INTO audit_events(tenant_id,actor_subject,action,resource_type,resource_id)VALUES(?,?,'supplier_reference_preparation_access_read','supply_purchase_orders',?)`, p.TenantID, p.Subject, scope.order).Error; err != nil {
+			return errSupplierExchangeUnavailable
+		}
+		return nil
+	})
+	if err != nil {
+		referencePreparationHTTPError(c, err)
+		return
+	}
+	c.Header("Cache-Control", "private, no-store")
+	c.Status(http.StatusNoContent)
+}
 
 func referencePreparationRequest(c *gin.Context) (authn.Principal, sellerOrderScope, uuid.UUID, bool) {
 	p, ok := purchaseOrderPrincipal(c)

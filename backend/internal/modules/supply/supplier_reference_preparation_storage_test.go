@@ -121,6 +121,7 @@ func testReferencePreparationAPI(t *testing.T, product string) {
 		call(http.MethodGet, access, token, nil, 404)
 	}
 	call(http.MethodGet, access+"?unknown=private", "sender", nil, 400)
+	call(http.MethodGet, strings.Replace(access, location.String(), uuid.Must(uuid.NewV7()).String(), 1), "sender", nil, 404)
 	call(http.MethodGet, strings.Replace(access, source.ID.String(), uuid.Must(uuid.NewV7()).String(), 1), "sender", nil, 404)
 	connectionPath := func(id uuid.UUID) string { return prefix + "/supplier-reference-connections/" + id.String() }
 	at := time.Now().UTC().Truncate(time.Microsecond)
@@ -256,4 +257,6 @@ func testReferencePreparationAPI(t *testing.T, product string) {
 			return nil
 		})
 	}))
+	require.NoError(t, db.Migrate(t.Context(), []tenantdb.Migration{{ID: "test_preparation_access_audit_refusal", SQL: `ALTER TABLE audit_events ADD CONSTRAINT test_preparation_access_audit_refusal CHECK(action<>'supplier_reference_preparation_access_read') NOT VALID`}}))
+	call(http.MethodGet, access, "sender", nil, 503)
 }

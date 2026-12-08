@@ -27,6 +27,7 @@ func referenceSupplierRoutes(r *platform.Router, deps platform.Deps) {
 	r.GET(referenceConnectionChoicesPath+"/:connection/revisions/:revision", authz.Public, h.getReferenceConnectionConfiguration)
 	r.PUT(referenceTransmissionsPath, authz.Public, h.prepareReferenceTransmission)
 	r.GET(referenceTransmissionsPath, authz.Public, h.getReferenceTransmission)
+	r.GET(referencePreparationAccessPath, authz.Public, h.referencePreparationAccess)
 }
 
 func (h *purchaseOrderHandlers) listReferenceConnectionChoices(c *gin.Context, page pagination.Params) ([]referenceConnectionChoice, error) {

@@ -21,12 +21,17 @@ func (f supplierCompoundFixture) assertPublicReferencePreparation(t *testing.T, 
 	connectionID, transmissionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	connectionPath := root + "/supplier-reference-connections/" + connectionID.String()
 	path := root + "/supplier-orders/" + order.ID.String() + "/transmissions/" + transmissionID.String()
+	access := root + "/supplier-orders/" + order.ID.String() + "/transmission-preparation-access"
 	input := supplycontract.SupplierReferencePreparationInput{Synthetic: true, Intent: supplycontract.SupplierReferenceTransmissionInput{ExpectedOrderVersion: order.Version, ConnectionID: connectionID, ExpectedConnectionVersion: 1, Reason: "TEST immutable native preparation intent"}}
 	call := func(method, target string, body any, status int) string {
 		t.Helper()
 		response := f.sourceStaffRequest(t, operator.principal, method, target, body)
 		require.Equal(t, status, response.Code, "%s %s: %s", method, target, response.Body.String())
-		require.Equal(t, "no-store", response.Header().Get("Cache-Control"))
+		if status == 204 {
+			require.Equal(t, "private, no-store", response.Header().Get("Cache-Control"))
+		} else {
+			require.Equal(t, "no-store", response.Header().Get("Cache-Control"))
+		}
 		return response.Body.String()
 	}
 	revoke := func(duty string) {
@@ -35,14 +40,17 @@ func (f supplierCompoundFixture) assertPublicReferencePreparation(t *testing.T, 
 	}
 	call("PUT", path, input, 404)
 	call("GET", path, nil, 404)
+	call("GET", access, nil, 404)
 	configurator := f.approveSourceOperatingDuty(t, admin, operator, seller.Product+".supplier_reference_configurator.v1", "TEST separate synthetic configuration duty")
 	at := time.Now().UTC().Truncate(time.Microsecond)
 	configuration := supplycontract.SupplierReferenceConnectionInput{Synthetic: true, ExpectedVersion: 0, Name: "TEST native supplier reference", Endpoint: "http://127.0.0.1:12345", Status: "active", Reason: "TEST independent source configuration", ValidFrom: at.Add(-time.Minute), ExpiresAt: at.Add(time.Hour)}
 	call("PUT", connectionPath, configuration, 201)
 	call("PUT", path, input, 404)
+	call("GET", access, nil, 404)
 	revoke(configurator)
 	call("GET", connectionPath, nil, 404)
 	sender := f.approveSourceOperatingDuty(t, admin, operator, seller.Product+".supplier_reference_sender.v1", "TEST current exact-source preparation duty")
+	require.Empty(t, call("GET", access, nil, 204))
 	call("GET", connectionPath, nil, 404)
 	call("PUT", connectionPath, configuration, 404)
 	created := call("PUT", path, input, 201)
@@ -74,6 +82,7 @@ func (f supplierCompoundFixture) assertPublicReferencePreparation(t *testing.T, 
 	t.Cleanup(func() { f.graphUnavailable.Store(false) })
 	call("GET", path, nil, 503)
 	call("PUT", path, input, 503)
+	call("GET", access, nil, 503)
 	f.graphUnavailable.Store(false)
 	require.JSONEq(t, created, call("GET", path, nil, 200))
 	changed := input
@@ -106,9 +115,11 @@ func (f supplierCompoundFixture) assertPublicReferencePreparation(t *testing.T, 
 		require.JSONEq(t, created, call("PUT", path, input, 200))
 		require.JSONEq(t, created, call("GET", path, nil, 200))
 		revoke(sender)
+		call("GET", access, nil, 404)
 		call("PUT", path, input, 404)
 		call("GET", path, nil, 404)
 		f.approveSourceOperatingDuty(t, admin, operator, seller.Product+".supplier_reference_reader.v1", "TEST separately reviewed historical evidence reader")
+		call("GET", access, nil, 404)
 		require.JSONEq(t, created, call("GET", path, nil, 200))
 		call("PUT", path, input, 404)
 		call("GET", connectionPath, nil, 404)

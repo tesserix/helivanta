@@ -16,8 +16,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/gin-gonic/gin"
 	"github.com/tesserix/helivanta/internal/httpserver"
+	"github.com/tesserix/helivanta/internal/lambdahttp"
 	"github.com/tesserix/helivanta/internal/platform/requestid"
 )
 
@@ -28,6 +30,8 @@ type Config struct {
 	MaxBodyBytes      int64
 	TrustedProxyCIDRs []string
 	TransportSecurity string
+	AWSRegion         string
+	AWSCredentials    aws.CredentialsProvider
 }
 
 var owners = map[string]string{
@@ -39,7 +43,7 @@ var owners = map[string]string{
 // New keeps the owner's authentication, authorization and wire response intact.
 // It never derives authority from forwarded identity or tenant headers.
 func New(cfg Config) (http.Handler, error) {
-	if cfg.TransportSecurity != "" && cfg.TransportSecurity != "tls" && cfg.TransportSecurity != "istio" {
+	if cfg.TransportSecurity != "" && cfg.TransportSecurity != "tls" && cfg.TransportSecurity != "istio" && cfg.TransportSecurity != "aws-lambda" {
 		return nil, errors.New("invalid Global API transport security mode")
 	}
 	if len(cfg.Upstreams) == 0 {
@@ -83,12 +87,22 @@ func New(cfg Config) (http.Handler, error) {
 			return nil, fmt.Errorf("HTTPS required for %s (development HTTP is loopback only)", product)
 		}
 		transport := http.DefaultTransport.(*http.Transport).Clone()
+		if cfg.TransportSecurity == "aws-lambda" && !lambdahttp.ValidOrigin(raw, cfg.AWSRegion) {
+			return nil, fmt.Errorf("invalid Lambda owner origin for %s", product)
+		}
 		transport.Proxy = nil
 		transport.MaxConnsPerHost = 32
 		transport.MaxIdleConnsPerHost = 8
 		transport.ResponseHeaderTimeout = cfg.Timeout
+		var upstreamTransport http.RoundTripper = transport
+		if cfg.TransportSecurity == "aws-lambda" {
+			upstreamTransport, err = lambdahttp.NewSignedTransport(cfg.AWSRegion, cfg.AWSCredentials, transport, cfg.MaxBodyBytes)
+			if err != nil {
+				return nil, err
+			}
+		}
 		if product == "platform" {
-			client := &http.Client{Transport: transport, Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+			client := &http.Client{Transport: upstreamTransport, Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 			readyChecks = append(readyChecks, httpserver.ReadyCheck{Name: "platform", Check: func(ctx context.Context) error {
 				req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.Scheme+"://"+target.Host+"/readyz", nil)
 				if err != nil {
@@ -108,7 +122,7 @@ func New(cfg Config) (http.Handler, error) {
 			}})
 		}
 		proxies[product] = &httputil.ReverseProxy{
-			Transport: transport,
+			Transport: upstreamTransport,
 			Rewrite: func(p *httputil.ProxyRequest) {
 				p.SetURL(target)
 				// Allowlisted forwarding prevents client-supplied identity and proxy headers

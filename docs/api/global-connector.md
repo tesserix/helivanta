@@ -70,6 +70,15 @@ service identities as authority. A configured URL alone is not an approved servi
   transport allows only Kubernetes service DNS over HTTP protected by STRICT mesh
   mTLS and workload authorization. development HTTP is
   limited to loopback. Never disable certificate validation.
+- The AWS migration adds explicit `aws-lambda` transport: regional HTTPS
+  Function URLs only, signed with current workload credentials for the `lambda`
+  service. Readiness probes use the same transport. Body bytes, command identity,
+  cookie credentials and raw query order are preserved; credential/signing
+  failures never fall back to unsigned requests. A caller bearer credential is
+  relayed separately as `X-Helivanta-Session-Authorization` because SigV4 occupies
+  `Authorization`. This internal relay is not authority: the owner must bind it
+  to the expected IAM gateway and verify the original session. Owner relay and
+  public-edge bearer/viewer-IP acceptance remain migration gates before activation.
 - Forward an allowlist of transport headers; discard caller-supplied identity,
   tenant and forwarding assertions. Configure exact trusted proxy CIDRs. Backend
   proxy trust must include only the actual connector peers, so login rate limits

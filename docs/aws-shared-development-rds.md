@@ -40,7 +40,12 @@ Proposed non-secret foundation interface:
 - `/platform/postgres/resource-id`
 - `/platform/postgres/security-group-id`
 
-These parameters are not published yet. Product application credentials remain
+On 8 December, read-only AWS discovery found all five parameters published. They
+identify `mark8ly-development-dbinstance-ddaaokfm` in Mumbai, resource
+`db-INTIDZYQMZQ65HSYHGPVRMOYII`. Parameter availability alone does not establish
+foundation state adoption, product database/role setup or application acceptance.
+No Helivanta-specific Secrets Manager/SSM application configuration was found in
+that discovery. Product application credentials remain
 in product-scoped Secrets Manager/SSM paths and are never published in shared
 metadata. No application gets the shared master secret. Shared DB ingress is an
 explicit list of approved product/migration security groups, not whole-VPC trust.

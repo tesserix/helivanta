@@ -9,7 +9,7 @@ and [operational runbook](../../docs/aws-migration.md) describe the complete mig
 | ----------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `bootstrap/`      | Product-specific encrypted, versioned Terraform state bucket/key | `helivanta/development/bootstrap.tfstate` after initial bootstrap |
 | `development/`    | Persistent Helivanta data/artifact prerequisites                 | `helivanta/development/platform.tfstate`                          |
-| Future `runtime/` | Reviewed Lambda, workflows, queues, scanner and edge integration | `helivanta/development/runtime.tfstate`                           |
+| `runtime/` | Reviewed Lambda, workflows, queues, scanner and edge integration | `helivanta/development/runtime.tfstate`                           |
 
 These states never include Mark8ly or the shared VPC/NAT/DNS foundation. The
 platform reads only the two `/platform/network/*` SSM metadata parameters. It

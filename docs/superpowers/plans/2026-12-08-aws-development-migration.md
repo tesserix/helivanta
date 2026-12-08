@@ -1,6 +1,6 @@
 # AWS development implementation plan
 
-Status: slice 1 applied; infrastructure checks passed. Application migration slices remain pending.
+Status: slice 1 applied; application migration is in progress. The private Global API Lambda runtime, SigV4 owner transport and runtime Terraform passed hosted checks; no app traffic has moved. See the [application migration record](../../deployment/2026-12-08-aws-application-migration.md) for exact evidence and full remaining coverage.
 
 Design: [AWS development migration](../specs/2026-12-08-aws-development-migration.md).
 Operational record: [AWS migration runbook](../../aws-migration.md).

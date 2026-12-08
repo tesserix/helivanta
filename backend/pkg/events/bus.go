@@ -188,7 +188,85 @@ func Migrations() []tenantdb.Migration {
 		      SET LOCAL statement_timeout='60s';
 		      ALTER TABLE processed_events ADD COLUMN delivery_hash text
 		      CHECK(delivery_hash IS NULL OR delivery_hash ~ '^[a-f0-9]{64}$');`,
+	}, {
+		ID: "0006_events_publish_leases",
+		SQL: `SET LOCAL lock_timeout='5s';
+		      SET LOCAL statement_timeout='60s';
+		      ALTER TABLE outbox_events ADD COLUMN publish_lease_id uuid,
+		      ADD COLUMN publish_lease_until timestamptz,
+		      ADD COLUMN publish_attempt_at timestamptz NOT NULL DEFAULT 'epoch'::timestamptz,
+		      ADD CONSTRAINT outbox_publish_lease_pair CHECK((publish_lease_id IS NULL)=(publish_lease_until IS NULL));`,
+	}, {
+		ID: "0007_events_dispatch_ready_index",
+		ConcurrentIndexes: []tenantdb.ConcurrentIndex{{Name: "outbox_dispatch_ready", Table: "outbox_events", Columns: []tenantdb.IndexColumn{
+			{Name: "published_at"}, {Name: "publish_attempt_at"}, {Name: "created_at"}, {Name: "id"},
+		}}},
 	}}
+}
+
+// DispatchResult counts durable outbox outcomes without exposing event contents.
+type DispatchResult struct {
+	Claimed   int `json:"claimed"`
+	Published int `json:"published"`
+	Failed    int `json:"failed"`
+}
+
+// DispatchSNS publishes at most twenty leased events, with no network call inside a database transaction.
+// A crash or uncertain acknowledgment leaves accepted work eligible for replay under its original event ID.
+func DispatchSNS(ctx context.Context, db OutboxStore, publisher *SNSPublisher) (result DispatchResult, err error) {
+	defer func() {
+		if recover() != nil {
+			result.Failed = result.Claimed - result.Published
+			err = errOutboxUnavailable
+		}
+	}()
+	if db == nil || publisher == nil {
+		return result, errOutboxUnavailable
+	}
+	ctx, cancel := context.WithTimeout(ctx, 110*time.Second)
+	defer cancel()
+	lease := uuid.NewString()
+	var rows []outboxRow
+	err = db.WithAllTenants(ctx, func(tx *gorm.DB) error {
+		return tx.Raw(`WITH candidates AS (
+		 SELECT id FROM outbox_events WHERE published_at IS NULL
+		 AND (publish_lease_until IS NULL OR publish_lease_until<=now())
+		 ORDER BY publish_attempt_at,created_at,id LIMIT 20 FOR UPDATE SKIP LOCKED
+		) UPDATE outbox_events AS event SET publish_lease_id=?,publish_lease_until=now()+interval '2 minutes',publish_attempt_at=now()
+		 FROM candidates WHERE event.id=candidates.id
+		 RETURNING event.id,event.subject,event.payload,event.tenant_id`, lease).Scan(&rows).Error
+	})
+	if err != nil {
+		return result, errOutboxUnavailable
+	}
+	result.Claimed = len(rows)
+	for _, row := range rows {
+		if ctx.Err() != nil {
+			result.Failed = result.Claimed - result.Published
+			return result, errOutboxUnavailable
+		}
+		if publisher.publish(ctx, row) != nil {
+			result.Failed++
+			// Keep failed work leased until retry; new events retain priority over poison batches.
+			continue
+		}
+		settled := false
+		err = db.WithAllTenants(ctx, func(tx *gorm.DB) error {
+			update := tx.Exec(`UPDATE outbox_events SET publish_lease_id=NULL,publish_lease_until=NULL,published_at=now()
+			 WHERE id=? AND publish_lease_id=? AND published_at IS NULL`, row.ID, lease)
+			settled = update.Error == nil && update.RowsAffected == 1
+			return update.Error
+		})
+		if err != nil || !settled {
+			result.Failed = result.Claimed - result.Published
+			return result, errOutboxUnavailable
+		}
+		result.Published++
+	}
+	if result.Failed > 0 {
+		return result, errSNSUnavailable
+	}
+	return result, nil
 }
 
 type Bus struct {

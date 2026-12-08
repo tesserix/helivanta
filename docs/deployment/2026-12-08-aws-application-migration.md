@@ -122,7 +122,8 @@ prove ownership adoption, logical database isolation or RDS role/RLS compatibili
 No Helivanta-specific Secrets Manager/SSM application configuration or Cognito
 pool was found. The existing Mark8ly user pools are not Helivanta identities.
 No secret values, database records or existing contacts were read/copied. The
-fresh-dev versus explicitly selected GCP dataset question remains unanswered.
+fresh-dev versus explicitly selected GCP dataset question was subsequently
+resolved: the owner selected fresh dev with a retained encrypted backup.
 Do not use this migration as consent to copy production patient/staff records.
 
 The foundation checkout has advanced to `efa37790d95dd08bf94ec959c90e3288738f4348`.

@@ -17718,6 +17718,40 @@
       "creates_tables": []
     },
     {
+      "id": "0006_events_publish_leases",
+      "sql_sha256": "e5c3717792a04266e13afbe356d74c18e6e6240537d75520858d13cf9f03d705",
+      "creates_tables": []
+    },
+    {
+      "id": "0007_events_dispatch_ready_index",
+      "sql_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "creates_tables": [],
+      "concurrent_indexes": [
+        {
+          "name": "outbox_dispatch_ready",
+          "table": "outbox_events",
+          "columns": [
+            {
+              "name": "published_at",
+              "descending": false
+            },
+            {
+              "name": "publish_attempt_at",
+              "descending": false
+            },
+            {
+              "name": "created_at",
+              "descending": false
+            },
+            {
+              "name": "id",
+              "descending": false
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "0001_audit_events",
       "sql_sha256": "ee72dd3b467474c08383fc46bc30daf8396a39393b4ab9d73863d95106c4aba7",
       "creates_tables": [

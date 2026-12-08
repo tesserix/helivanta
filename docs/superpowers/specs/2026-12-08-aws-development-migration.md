@@ -306,8 +306,11 @@ clinical eligibility or regulatory policy and makes no readiness certification.
 
 ## Open operational inputs
 
-Monthly budget and existing-data versus fresh-QA choice remain unanswered.
-Public DNS delegation needs the domain owner's configured Cloudflare access.
+The owner selected fresh dev with a retained backup: no production patient/staff
+records are copied to AWS dev. Retain an encrypted, verified recoverable CNPG
+backup before the conditionally approved GKE retirement. Monthly budget remains
+unspecified; use the shared development connection/network and cost limits.
+Public DNS delegation is applied; application DNS/TLS remains pending.
 No permission change to a different product or production rollout is implied.
 Commit/push authorization was received for the isolated migration branch, and
 hosted infrastructure validation passed. A complete new-schema migration plan

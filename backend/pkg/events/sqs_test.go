@@ -40,16 +40,15 @@ func sqsDatabase(t *testing.T) *tenantdb.DB {
 	db, err := tenantdb.OpenWithSystem(app, owner, system)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
-	require.NoError(t, db.Migrate(t.Context(), append(tenantdb.Migrations(), events.Migrations()...)))
-	require.NoError(t, db.WithAdmin(t.Context(), func(tx *gorm.DB) error {
-		return tx.Exec(`CREATE TABLE sqs_test_effects (tenant_id uuid NOT NULL, event_id uuid NOT NULL, PRIMARY KEY(tenant_id,event_id));
+	migrations := append(tenantdb.Migrations(), events.Migrations()...)
+	migrations = append(migrations, tenantdb.Migration{ID: "0001_sqs_test_effects", SQL: `CREATE TABLE sqs_test_effects (tenant_id uuid NOT NULL, event_id uuid NOT NULL, PRIMARY KEY(tenant_id,event_id));
 		 ALTER TABLE sqs_test_effects ENABLE ROW LEVEL SECURITY;
 		 ALTER TABLE sqs_test_effects FORCE ROW LEVEL SECURITY;
 		 CREATE POLICY tenant_isolation ON sqs_test_effects
 		 USING (tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid)
 		 WITH CHECK (tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid);
-		 GRANT SELECT,INSERT ON sqs_test_effects TO hms_app;`).Error
-	}))
+		 GRANT SELECT,INSERT ON sqs_test_effects TO hms_app;`})
+	require.NoError(t, db.Migrate(t.Context(), migrations))
 	return db
 }
 

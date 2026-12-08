@@ -2139,4 +2139,5 @@ Migration table declarations:
 Source: `backend/internal/bootstrap/migrations.go` includes tenantdb, events and audit in runtime apply order. The migrator separately creates `schema_migrations` bookkeeping in `backend/pkg/tenantdb/db.go`; it is not a module-owned table.
 
 - `0001_events_outbox`: `outbox_events`, `processed_events`.
+- `0007_events_dispatch_ready_index`: concurrent index `outbox_dispatch_ready` on `outbox_events (published_at, publish_attempt_at, created_at, id)`.
 - `0001_audit_events`: `audit_events`.

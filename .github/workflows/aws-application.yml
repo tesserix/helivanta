@@ -32,12 +32,12 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - run: go test -race -count=1 -timeout=3m ./internal/lambdahttp ./cmd/global-api-lambda
-      - name: Verify transactional event delivery and SQS retry contracts
+      - name: Verify transactional SNS publication and SQS retry contracts
         run: go test -race -count=1 -timeout=5m ./pkg/events
       - name: Verify registered consumers and database privilege boundaries
         run: >-
           go test -count=1 -timeout=4m ./internal/archtest
-          -run '^(TestConsumerContracts|TestEveryConsumedSubjectIsPublished|TestNoSubjectIsPublishedByTwoModules|TestWithAllTenantsIsOnlyCalledFromTheAllowlist)$'
+          -run '^(TestConsumerContracts|TestEveryConsumedSubjectIsPublished|TestNoSubjectIsPublishedByTwoModules|TestWithAllTenantsIsOnlyCalledFromTheAllowlist|TestWithAdminIsOnlyCalledFromTheAllowlist)$'
       - name: Verify Global API ingress and existing HTTP contracts
         run: >-
           go test -race -count=1 -timeout=5m ./internal/globalapi

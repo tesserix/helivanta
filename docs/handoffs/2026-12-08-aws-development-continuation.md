@@ -3,7 +3,10 @@
 The owner's latest request is to deploy a fresh Helivanta application to
 `https://dev.helivanta.app` after Roamie, sharing the existing development VPC
 and RDS with Mark8ly and Roamie. Legacy Helivanta resources remain retired.
-No production patient/staff data copy is authorized.
+The owner explicitly selected **fresh dev with retained backup**. Create an
+isolated logical database/schema on shared RDS using synthetic development data;
+do not copy production patient/staff records. Retain an encrypted, recoverable
+CNPG backup before removing the existing deployment.
 
 The owner subsequently authorized removal of the full Helivanta GKE deployment
 **once the full AWS replacement is working**. That condition has not been met.
@@ -95,7 +98,37 @@ metadata validation cannot authenticate an arbitrary direct Lambda invocation.
 Retention/redrive/replay must preserve the inbox ledger's deduplication window;
 do not deploy AWS queues whose retention exceeds that ledger's supported window.
 
-Still required: bounded SNS outbox delivery, deployed event-source mappings,
+## SNS outbox source and backup discovery — 2026-12-09
+
+`events.DispatchSNS` now claims at most twenty committed events with a durable
+two-minute lease, releases database locks before publishing, and settles only
+after a nonempty SNS acknowledgment and a matching lease. Uncertain outcomes
+replay the original business event ID. Attempt ordering prevents a whole poison
+batch from starving later work. Publication is restricted to the exact dev topic;
+envelope/row identity, tenant, directed destination, UTF-8 and the SNS message
+size including its subject attribute are validated before sending. Provider
+errors remain private. Migrations `0006_events_publish_leases` and
+`0007_events_dispatch_ready_index` are append-only and **not applied live**.
+
+Local validation: `go mod tidy`, `go test -race -count=1 -timeout=5m ./pkg/events`
+(39.773s), `go vet ./pkg/events`, `go build ./pkg/events`,
+`golangci-lint run ./pkg/events/...` (zero issues), and
+`go run ./cmd/contractdocs -check` passed. Tests use isolated PostgreSQL/NATS
+containers; SNS calls use a test double. They establish transaction/lease/retry
+behavior, not live AWS publication. The earlier missing-implementation and
+poison-starvation regressions were observed failing before the fix.
+
+Read-only GKE discovery found `helivanta/helivanta-postgres` healthy with two
+ready instances and continuous archiving enabled. Scheduled backups run every
+six hours with 30-day retention under
+`gs://tesseracthub-480811-helivanta-backups-prod/cnpg`. The bucket enforces public
+access prevention and uniform access, enables versioning and seven-day soft
+delete, and uses GCS encryption. No restore rehearsal or fresh final backup has
+been performed: recoverability is not yet proven. The five product PVCs use
+`economy-rwo-retain`; PVC deletion alone would leave billable disks. Preserve
+backup access/keys while removing the approved product disks after acceptance.
+
+Still required: deployed SNS dispatcher and event-source mappings,
 audited DLQ recovery, authoritative revocation without ephemeral broadcasts,
 Postgres authorization/flags, Cognito/onboarding, private S3/KMS and scanning,
 seven workflow-family replacements, request-only owner boot and migrations/

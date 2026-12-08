@@ -265,6 +265,66 @@ purpose, types, date range, validity, access mode) so an ABDM-originated consent
 and an internal one are the same object with the same checks and audit. Verify
 field mapping against the current ABDM specification before implementing.
 
+## Operating every cell
+
+Each control below is a **cell-module or organisation default**, so a new cell
+gets it by construction rather than by checklist. All items are *(call)*.
+
+### Rebuildable-cell proof
+
+The cell module is accepted only after a throwaway second cell is built in the
+development account from inputs alone, exercised (sign-in, one tenant, one
+event, one workflow), then torn down, with no code change and no effect on the
+first cell. Repeat the rehearsal before the first dedicated cell. It doubles as
+the test for #812's idempotent, resumable tenant provisioning.
+
+### Backup and disaster recovery (#484)
+
+- Each cell declares its recovery point and recovery time objectives as inputs;
+  values are set with D11's availability decision.
+- Automated database backups plus point-in-time recovery; versioned S3 with
+  object lock (compliance mode) on backup and audit buckets so an account
+  administrator cannot delete them.
+- Backups copied to a second Indian region (ap-south-2, Hyderabad) under a
+  separate key. The org region SCP permits only ap-south-1 today; adding
+  ap-south-2 for backup services is a deliberate change in `aws-foundation`.
+  Data still never leaves India.
+- A restore is rehearsed into a fresh account per cell on a schedule, and the
+  measured times are recorded; an untested backup does not count.
+
+### Security baseline
+
+Enabled through the organisation with delegated administration so every
+member account inherits it: GuardDuty, Security Hub (AWS Foundational Security
+Best Practices standard), AWS Config with a conformance pack, IAM Access
+Analyzer, and the existing organisation CloudTrail. Findings route to the
+cross-cell alerting below. Evidence from these services answers hospital
+security questionnaires for both tiers.
+
+### Log retention (#446)
+
+Security and access logs are retained for at least 180 days within India by
+default in every cell, which is the CERT-In retention expectation as currently
+understood; verify against the current CERT-In directions before relying on it.
+The organisation trail bucket keeps 365 days today. Application logs carry no
+patient data beyond identifiers (existing rule), so retention does not widen
+disclosure.
+
+### Cost per cell (#825)
+
+Every resource carries `cell`, `tier`, `stage` and `product` tags, enforced by a
+tag policy and the module's tests. Each cell account has its own budget and
+anomaly alert. Monthly cost per cell is reported so the dedicated tier can be
+priced from measured fixed cost and a hospital can be shown its own spend.
+
+### Cross-cell monitoring
+
+Each cell's alarms, Security Hub findings and deployment events forward to one
+place (a central account dashboard and Slack, as Mark8ly does). The operator
+view from "Releases across cells" shows version, health and open alarms per
+cell. An alarm that cannot be delivered is itself an alarm, so a dedicated cell
+cannot fail silently.
+
 ## Residency
 
 A cell belongs to exactly one country. India today: development and production
@@ -288,13 +348,16 @@ slice order *(call)*. Changes:
 - Slice 4 (Cognito) builds against pools in the platform account for
   production; development may keep a dev-account pool for disposable rebuilds
   *(call)*, with the same token contract.
+- Slice 1 and 8 also adopt the operating defaults above (tags, retention,
+  backup copy, alarm forwarding); the rebuildable-cell proof gates the cell
+  module's acceptance.
 - Central layer, cross-cell bus, consent service and dedicated-cell provisioning
   are separate later slices under #2105, triggered by the patient app or the
   first dedicated customer.
 
 ## Related issues
 
-Dedicated: #27, #28, #29, #249. Residency: #461, #572, #669. Provisioning: #13,
+Dedicated: #27, #28, #29, #249. Operations: #484, #446, #825. Residency: #461, #572, #669. Provisioning: #13,
 #812. Patient: #11, #35, #36, #37. Practitioner: #39, #1374. Consent: #60, #62.
 ABDM: #267, #462, #465, #466, #467, #468.
 
@@ -311,4 +374,6 @@ ABDM: #267, #462, #465, #466, #467, #468.
 | Whether Helivanta prod may use the foundation's shared WAF | foundation owner |
 | Doctors' combined schedule view | user |
 | Hostnames for the static site versus the app (D13) | user |
+| Adding ap-south-2 to the region SCP for backup copies | foundation owner |
+| CERT-In log-retention requirement verified against current directions | to verify |
 | `aws-foundation` migration README lists Helivanta as "not started"; correct it there | foundation repo |

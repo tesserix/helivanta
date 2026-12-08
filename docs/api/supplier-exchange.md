@@ -21,6 +21,30 @@ history for explicit review. This constraint does not authorize another buyer
 epoch, approve an amendment or dispatch to a supplier. External transmission
 commands, dispatch authority and durable continuation remain unfinished.
 
+## Reference-table purpose protection
+
+Forward migration `0027_supply_reference_purpose_protection` adds restrictive
+read/write and delete policies to all three reference evidence tables for the
+existing operating-location-choice and shared-shipment purposes. Those purposes
+cannot disclose private connection configuration or transmission evidence. The
+normal reference-exchange scope, actor checks and immutable evidence remain intact.
+
+The migration first verifies both existing policy-integrity checks. Prior policy
+or function drift refuses installation rather than approving a changed authority
+boundary. It then extends those checks to include the new restrictive policies;
+later tampering continues to fail closed. No existing policy or owner record is
+rewritten. Five-second lock and sixty-second statement limits bound application.
+There is no automatic down migration; older application images remain compatible
+with the added restrictions.
+
+Missing purpose coverage makes existing owner reads unavailable; weakening the
+support check could expose private evidence. Regression acceptance therefore
+requires both existing purpose-support checks to succeed, exact restrictive
+policy coverage, predecessor-drift refusal without partial installation, later
+policy-drift denial and the real shared-shipment/current-Staff regression suites.
+Hosted results are recorded in the candidate PR; this migration does not release
+supplier exchange or establish production acceptance.
+
 ## Preparation command and original receipt
 
 `PUT /v1/supply/stock-owners/:product/organizations/:organization/locations/:location/supplier-orders/:order/transmissions/:transmission`

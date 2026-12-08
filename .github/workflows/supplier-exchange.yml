@@ -20,6 +20,7 @@ on:
       - backend/internal/modules/supply/supplier_reference_preparation*.go
       - backend/internal/modules/supply/supplier_reference_transmission*.go
       - backend/internal/modules/supply/supplier_reference_approval_identity.sql
+      - backend/internal/modules/supply/supplier_reference_purpose*
       - backend/internal/modules/supply/supplier_reference_permissions.go
       - backend/internal/modules/supply/supplier_reference_authority*.go
       - backend/internal/modules/supply/supplier_exchange_*.go

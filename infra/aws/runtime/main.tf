@@ -170,3 +170,8 @@ resource "aws_lambda_function_url" "gateway" {
 output "global_api_origin" {
   value = aws_lambda_function_url.gateway.function_url
 }
+
+output "global_api_role_id" {
+  description = "Immutable IAM gateway role ID for owner ingress; changes when the role is recreated."
+  value       = aws_iam_role.gateway.unique_id
+}

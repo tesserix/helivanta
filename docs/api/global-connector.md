@@ -76,9 +76,13 @@ service identities as authority. A configured URL alone is not an approved servi
   cookie credentials and raw query order are preserved; credential/signing
   failures never fall back to unsigned requests. A caller bearer credential is
   relayed separately as `X-Helivanta-Session-Authorization` because SigV4 occupies
-  `Authorization`. This internal relay is not authority: the owner must bind it
-  to the expected IAM gateway and verify the original session. Owner relay and
-  public-edge bearer/viewer-IP acceptance remain migration gates before activation.
+  `Authorization`. `lambdahttp.NewOwner` accepts this relay only after matching
+  the AWS Function URL authorizer's account, immutable gateway IAM role ID and
+  assumed-role session. It rejects malformed/ambiguous relays and removes AWS
+  credentials from application headers and the SDK request context. The owner
+  must still verify the original user session and current resource authority.
+  Owner Lambda wiring, direct-invocation restrictions and public-edge
+  bearer/viewer-IP acceptance remain migration gates before activation.
 - Forward an allowlist of transport headers; discard caller-supplied identity,
   tenant and forwarding assertions. Configure exact trusted proxy CIDRs. Backend
   proxy trust must include only the actual connector peers, so login rate limits

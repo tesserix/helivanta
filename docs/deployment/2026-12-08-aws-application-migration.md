@@ -63,6 +63,30 @@ This stack has not been applied; its owner/API and edge prerequisites remain.
 
 ## Live discovery and prerequisites
 
+### Owner ingress trust boundary
+
+The owner ingress adapter is a separate prerequisite from IAM-owned business
+authorization. Its protected assets are user sessions and tenant-owned data;
+untrusted clients and other AWS workloads must not impersonate the Global API.
+Only AWS Function URL `AWS_IAM` authorizer metadata can identify the gateway.
+The configured immutable IAM role ID, authorizer account and assumed-role ARN
+must agree. A recreated role with the same name must fail closed until the
+owner's reviewed configuration is updated. No request header supplies this proof.
+
+After this workload check, restore the optional bounded bearer relay to the
+normal HTTP Authorization header. Refuse ambiguous or malformed relays; remove
+SigV4 credentials and the internal relay from both HTTP headers and the SDK
+request context. Cookie-only and public authentication routes still reach their
+existing application guards. This adapter does not validate user sessions or
+grant tenant, membership, professional or object authority; the existing owner
+middleware remains responsible for those decisions.
+
+The deployed owner must use this adapter, prohibit direct function invocation
+except an explicitly separate operator path, and restrict its Function URL to
+the gateway workload. Unit events cannot establish that live AWS policy. The
+owner Lambda boot, IAM-owned Postgres authorization, public edge viewer address
+and end-to-end authentication remain required before activation.
+
 The shared Postgres SSM metadata now exists. It identifies
 `mark8ly-development-dbinstance-ddaaokfm`, resource
 `db-INTIDZYQMZQ65HSYHGPVRMOYII`, Postgres 17.9. Read-only discovery found it

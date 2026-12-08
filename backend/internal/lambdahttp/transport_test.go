@@ -28,6 +28,7 @@ func TestSignedLambdaTransportPreservesSessionCommandAndPayloadWhileSigningTheAW
 		require.Equal(t, "/v1/pharmacy/orders", r.URL.Path)
 		require.Contains(t, r.Header.Get("Authorization"), "AWS4-HMAC-SHA256 Credential=TESTKEY/")
 		require.Contains(t, r.Header.Get("Authorization"), "/ap-south-1/lambda/aws4_request")
+		require.Contains(t, r.Header.Get("Authorization"), "x-helivanta-session-authorization", "the relayed user credential must be covered by the AWS signature")
 		require.Equal(t, "Bearer TEST-caller-session", r.Header.Get("X-Helivanta-Session-Authorization"))
 		require.Equal(t, "hms_session=TEST-cookie", r.Header.Get("Cookie"))
 		require.Equal(t, "TEST-command", r.Header.Get("Idempotency-Key"))

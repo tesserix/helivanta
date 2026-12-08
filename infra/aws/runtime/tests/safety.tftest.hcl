@@ -9,7 +9,10 @@ mock_provider "aws" {
     defaults = { vpc_id = "vpc-0123456789abcdef0", map_public_ip_on_launch = false }
   }
   mock_resource "aws_iam_role" {
-    defaults = { arn = "arn:aws:iam::737498657979:role/helivanta-development-global-api" }
+    defaults = {
+      arn       = "arn:aws:iam::737498657979:role/helivanta-development-global-api"
+      unique_id = "AROAAAAAAAAAAAAAAAAAA"
+    }
   }
   mock_resource "aws_lambda_function" {
     defaults = { arn = "arn:aws:lambda:ap-south-1:737498657979:function:helivanta-development-global-api", version = "1" }
@@ -33,6 +36,10 @@ variables {
 
 run "private_immutable_bounded_gateway" {
   command = apply
+  assert {
+    condition     = output.global_api_role_id == "AROAAAAAAAAAAAAAAAAAA"
+    error_message = "Owner ingress must bind the immutable gateway role identity, including after recreation."
+  }
   assert {
     condition     = aws_lambda_function_url.gateway.authorization_type == "AWS_IAM" && aws_lambda_function_url.gateway.invoke_mode == "RESPONSE_STREAM" && aws_lambda_function_url.gateway.qualifier == "live"
     error_message = "HTTP origins must require IAM and use the tested streaming integration on an immutable alias."

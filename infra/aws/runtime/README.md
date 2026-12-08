@@ -18,7 +18,12 @@ new VPC/NAT, shared RDS lifecycle or Mark8ly resource in this state.
 
 Do not apply this stack before the owner API Lambda and its authenticated
 credential-relay contract are implemented and tested. Signed upstream transport
-alone is not complete owner authentication. The public CloudFront cookie/bearer
+alone is not complete owner authentication. `global_api_role_id` exports the
+immutable IAM role identity required by `lambdahttp.NewOwner`; bind the owner to
+this output, never to a caller header or a role-name prefix. Recreating the
+gateway role changes this ID and requires reviewed owner configuration. Owner
+session verification and restrictive URL/direct-invocation policies still apply.
+The public CloudFront cookie/bearer
 forwarding, dev identity and DNS acceptance must also pass before exposing traffic.
 The existing owner binary still has migration and background-work startup paths
 that cannot run on request-scoped Lambda credentials. These are explicit remaining

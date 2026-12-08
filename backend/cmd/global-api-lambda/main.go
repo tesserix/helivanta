@@ -20,7 +20,7 @@ func main() {
 		slog.Error("Global API Lambda configuration unavailable")
 		os.Exit(1)
 	}
-	lambda.Start(handler, lambdaurl.WithDetectContentType(true))
+	lambda.StartWithOptions(handler, lambdaurl.WithDetectContentType(true))
 }
 
 func configuredHandler(getenv func(string) string) (lambdahttp.Handler, error) {

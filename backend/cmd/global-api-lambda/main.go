@@ -2,12 +2,15 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"os"
+	"time"
 
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/aws/aws-lambda-go/lambdaurl"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/tesserix/helivanta/internal/globalapi"
 	"github.com/tesserix/helivanta/internal/lambdahttp"
 	"github.com/tesserix/helivanta/pkg/logging"
@@ -32,6 +35,15 @@ func configuredHandler(getenv func(string) string) (lambdahttp.Handler, error) {
 		return nil, err
 	}
 	cfg.MaxBodyBytes = 4 << 20
+	if cfg.TransportSecurity == "aws-lambda" {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		aws, err := awsconfig.LoadDefaultConfig(ctx, awsconfig.WithRegion(cfg.AWSRegion))
+		if err != nil {
+			return nil, errors.New("AWS workload identity configuration unavailable")
+		}
+		cfg.AWSCredentials = aws.Credentials
+	}
 	app, err := globalapi.New(cfg)
 	if err != nil {
 		return nil, err

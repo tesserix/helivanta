@@ -140,7 +140,7 @@ resource "aws_lambda_function" "gateway" {
     variables = {
       HELIVANTA_ENV                  = "aws-development"
       HELIVANTA_AWS_ACCOUNT_ID       = "737498657979"
-      GLOBAL_API_TRANSPORT_SECURITY  = "tls"
+      GLOBAL_API_TRANSPORT_SECURITY  = "aws-lambda"
       GLOBAL_API_TRUSTED_PROXY_CIDRS = "none"
       GLOBAL_API_UPSTREAMS           = jsonencode({ for owner in local.owners : owner => var.owner_api_origin })
     }

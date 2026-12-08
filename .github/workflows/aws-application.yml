@@ -30,6 +30,10 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - run: go test -race -count=1 -timeout=3m ./internal/lambdahttp ./cmd/global-api-lambda
+      - name: Verify Global API ingress and existing HTTP contracts
+        run: >-
+          go test -race -count=1 -timeout=5m ./internal/globalapi
+          -run '^(TestAWSOwnerTransport|TestEnvironmentRequires|TestRoutesProduct|TestRegisterExport|TestUnconfiguredAndAmbiguous|TestRejectsUnsafeUpstreams|TestUnavailableOwnerDoesNotRetry|TestRequestBodyLimitBefore|TestTimeoutCancelsOwner|TestCrossSiteMutationIsNotForwarded|TestMediConnectHasAnExplicitOwner|TestResponseKeepsOneGateway|TestProvisioningCredentialsReachOnly)'
       - name: Check the production Global API Lambda entrypoint
         run: |
           go vet ./internal/lambdahttp ./cmd/global-api-lambda

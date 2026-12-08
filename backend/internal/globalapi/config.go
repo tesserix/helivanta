@@ -9,7 +9,7 @@ import (
 
 // FromEnv requires explicit production destinations and proxy trust.
 func FromEnv(getenv func(string) string) (Config, error) {
-	cfg := Config{Development: getenv("HELIVANTA_ENV") == "dev", Timeout: 30 * time.Second, TransportSecurity: getenv("GLOBAL_API_TRANSPORT_SECURITY")}
+	cfg := Config{Development: getenv("HELIVANTA_ENV") == "dev", Timeout: 30 * time.Second, TransportSecurity: getenv("GLOBAL_API_TRANSPORT_SECURITY"), AWSRegion: getenv("AWS_REGION")}
 	raw := getenv("GLOBAL_API_UPSTREAMS")
 	if raw == "" {
 		if !cfg.Development {

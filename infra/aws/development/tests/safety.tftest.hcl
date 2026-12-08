@@ -10,11 +10,11 @@ override_resource {
 run "retain_only_source_recovery" {
   command = apply
   assert {
-    condition = aws_db_snapshot.final.db_instance_identifier == "helivanta-development" && aws_db_snapshot.final.db_snapshot_identifier == "helivanta-development-retirement-20261208"
+    condition     = aws_db_snapshot.final.db_instance_identifier == "helivanta-development" && aws_db_snapshot.final.db_snapshot_identifier == "helivanta-development-retirement-20261208"
     error_message = "Retain the exact approved source snapshot."
   }
   assert {
-    condition = aws_kms_key.storage.enable_key_rotation && aws_kms_key.storage.deletion_window_in_days == 30 && aws_kms_alias.storage.target_key_id == aws_kms_key.storage.key_id
+    condition     = aws_kms_key.storage.enable_key_rotation && aws_kms_key.storage.deletion_window_in_days == 30 && aws_kms_alias.storage.target_key_id == aws_kms_key.storage.key_id
     error_message = "The source storage key remains required to decrypt retained snapshots."
   }
 }

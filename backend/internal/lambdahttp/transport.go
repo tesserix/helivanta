@@ -68,6 +68,13 @@ func (t *signedTransport) RoundTrip(request *http.Request) (*http.Response, erro
 		signed.Header = make(http.Header)
 	}
 	signed.Host = signed.URL.Host
+	// AWS frontdoors and HTTP transports own these fields on each hop.
+	for name := range signed.Header {
+		lower := strings.ToLower(name)
+		if lower == "host" || lower == "content-length" || lower == "forwarded" || strings.HasPrefix(lower, "x-forwarded-") || strings.HasPrefix(lower, "x-amzn-") || strings.HasPrefix(lower, "x-amz-") {
+			signed.Header.Del(name)
+		}
+	}
 	signed.Header.Del("X-Helivanta-Session-Authorization")
 	if original := request.Header.Get("Authorization"); strings.HasPrefix(original, "Bearer ") {
 		signed.Header.Set("X-Helivanta-Session-Authorization", original)
@@ -75,7 +82,10 @@ func (t *signedTransport) RoundTrip(request *http.Request) (*http.Response, erro
 	for _, name := range []string{"Authorization", "X-Amz-Security-Token", "X-Amz-Date", "X-Amz-Content-Sha256", "Proxy-Authorization"} {
 		signed.Header.Del(name)
 	}
-	signed.Body = io.NopCloser(bytes.NewReader(body))
+	signed.Body = http.NoBody
+	if len(body) > 0 {
+		signed.Body = io.NopCloser(bytes.NewReader(body))
+	}
 	signed.ContentLength = int64(len(body))
 	signed.GetBody = nil
 	digest := sha256.Sum256(body)

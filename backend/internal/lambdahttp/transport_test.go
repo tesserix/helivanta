@@ -1,12 +1,17 @@
 package lambdahttp_test
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"errors"
+	"github.com/aws/aws-sdk-go-v2/aws/signer/v4"
 	"io"
 	"net/http"
+	"net/http/httputil"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/stretchr/testify/require"
@@ -84,4 +89,44 @@ func TestSignedLambdaTransportKeepsCredentialFailuresPrivateAndNeverSends(t *tes
 	require.Error(t, err)
 	require.NotContains(t, err.Error(), "TEST-private")
 	require.False(t, called)
+}
+
+func TestSignedLambdaTransportSignatureSurvivesHTTPEncoding(t *testing.T) {
+	credential := aws.Credentials{AccessKeyID: "TESTKEY", SecretAccessKey: "TEST-signing-key", SessionToken: "TEST-session-token"}
+	provider := aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) { return credential, nil })
+	wire := roundTripFunc(func(sent *http.Request) (*http.Response, error) {
+		encoded, err := httputil.DumpRequestOut(sent, true)
+		require.NoError(t, err)
+		received, err := http.ReadRequest(bufio.NewReader(bytes.NewReader(encoded)))
+		require.NoError(t, err)
+		received.URL.Scheme = "https"
+		received.URL.Host = received.Host
+		actual := received.Header.Get("Authorization")
+		signedAt, err := time.Parse("20060102T150405Z", received.Header.Get("X-Amz-Date"))
+		require.NoError(t, err)
+		signedNames := strings.Split(strings.Split(strings.Split(actual, "SignedHeaders=")[1], ",")[0], ";")
+		selected := make(http.Header)
+		for _, name := range signedNames {
+			if name != "host" {
+				selected[http.CanonicalHeaderKey(name)] = received.Header.Values(name)
+			}
+		}
+		received.Header = selected
+		require.Empty(t, sent.Header.Get("X-Forwarded-For"), "proxy addresses must not be signed or relayed as end-user authority")
+		require.Empty(t, sent.Header.Get("X-Amzn-Cipher-Suite"), "AWS frontdoor metadata belongs to its own hop")
+		require.NoError(t, v4.NewSigner().SignHTTP(t.Context(), credential, received, received.Header.Get("X-Amz-Content-Sha256"), "lambda", "ap-south-1", signedAt))
+		require.Equal(t, received.Header.Get("Authorization"), actual, "wire encoding must not change any signed header")
+		return &http.Response{StatusCode: 204, Header: make(http.Header), Body: http.NoBody, Request: sent}, nil
+	})
+	transport, err := lambdahttp.NewSignedTransport("ap-south-1", provider, wire, 4096)
+	require.NoError(t, err)
+	req, err := http.NewRequestWithContext(t.Context(), "GET", "https://testowner.lambda-url.ap-south-1.on.aws/v1/auth/oidc/start", nil)
+	require.NoError(t, err)
+	req.Header.Set("Host", "testgateway.lambda-url.ap-south-1.on.aws")
+	req.Header.Set("X-Forwarded-For", "203.0.113.10")
+	req.Header.Set("X-Amzn-Cipher-Suite", "previous-hop-cipher")
+	req.Header.Set("Content-Length", "0")
+	req.Header.Set("Authorization", "AWS4-HMAC-SHA256 Credential=previous-hop")
+	_, err = transport.RoundTrip(req)
+	require.NoError(t, err)
 }

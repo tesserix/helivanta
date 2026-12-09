@@ -171,6 +171,10 @@ func TestCredentialCreationIsScopedAndProviderErrorsStayPrivate(t *testing.T) {
 				require.Len(t, password, 43)
 			}
 			require.Equal(t, 1, writes)
+			missing, readErr := readExistingCredential(t.Context(), manager, "database-app", "hms_app")
+			require.Error(t, readErr)
+			require.Empty(t, missing)
+			require.Equal(t, 1, writes, "a schema credential lookup must never create or rotate a secret")
 		})
 	}
 }

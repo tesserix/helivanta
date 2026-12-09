@@ -9,7 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
-	"github.com/tesserix/helivanta/internal/bootstrap"
+	"github.com/tesserix/helivanta/internal/awsschema"
 	"github.com/tesserix/helivanta/pkg/tenantdb"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 )
@@ -128,22 +128,46 @@ func TestFreshBootstrapPreservesForeignDataAndSeparatesAuthority(t *testing.T) {
 	urlDSN.User = url.UserPassword("helivanta", passwords.owner)
 	ownerDSN := urlDSN.String()
 	urlDSN.User = url.UserPassword("hms_app", passwords.app)
-	store, err := tenantdb.Open(urlDSN.String(), ownerDSN)
+	appConfig, err := pgx.ParseConfig(urlDSN.String())
+	require.NoError(t, err)
+	ownerConfig, err := pgx.ParseConfig(ownerDSN)
+	require.NoError(t, err)
+	require.NoError(t, app.Close(t.Context()))
+	require.NoError(t, owner.Close(t.Context()))
+	_, err = admin.Exec(t.Context(), `GRANT helivanta_system TO hms_app`)
+	require.NoError(t, err)
+	unsafe, err := tenantdb.OpenMigrationConfigs(t.Context(), appConfig, ownerConfig)
+	if unsafe != nil {
+		require.NoError(t, unsafe.Close())
+	}
+	require.Error(t, err, "inherited cross-tenant authority must not enter migration app connections")
+	_, err = admin.Exec(t.Context(), `REVOKE helivanta_system FROM hms_app`)
+	require.NoError(t, err)
+	manifest, err := awsschema.Describe()
+	require.NoError(t, err)
+	readApp, readOwner := appConfig.Copy(), ownerConfig.Copy()
+	readApp.RuntimeParams["default_transaction_read_only"] = "on"
+	readOwner.RuntimeParams["default_transaction_read_only"] = "on"
+	readOnly, err := tenantdb.OpenMigrationConfigs(t.Context(), readApp, readOwner)
+	require.NoError(t, err)
+	_, err = awsschema.ApplyInitial(t.Context(), readOnly, manifest.SHA256)
+	require.Error(t, err, "the plan's server-enforced read-only sessions must refuse DDL")
+	count, err = readOnly.MigrationRelationCount(t.Context())
+	require.NoError(t, err)
+	require.Zero(t, count)
+	require.NoError(t, readOnly.Close())
+	store, err := tenantdb.OpenMigrationConfigs(t.Context(), appConfig, ownerConfig)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
-	registry, err := bootstrap.NewRegistry(nil, nil)
-	require.NoError(t, err)
-	migrations := bootstrap.PlatformMigrations()
-	for _, module := range registry.All() {
-		migrations = append(migrations, module.Migrations()...)
-	}
-	require.NoError(t, store.Migrate(t.Context(), migrations), "the complete fresh registry must apply as the non-bypass production-named owner on PostgreSQL17.9")
-	bad, err := store.LintRLS(t.Context())
-	require.NoError(t, err)
-	require.Empty(t, bad)
-	directed, err := store.LintDirectedProvenance(t.Context(), registry.DirectedWriteTables())
-	require.NoError(t, err)
-	require.Empty(t, directed)
+	result, err := awsschema.ApplyInitial(t.Context(), store, manifest.SHA256)
+	require.NoError(t, err, "the reviewed canonical order must apply as the production-named owner on PostgreSQL17.9")
+	require.True(t, result.Applied)
+	require.True(t, result.RLSVerified)
+	require.True(t, result.DirectedProvenanceVerified)
+	require.Positive(t, result.UserRelations)
+	_, err = awsschema.ApplyInitial(t.Context(), store, manifest.SHA256)
+	require.Error(t, err, "a repeated initial schema must not adopt an existing database")
+
 	plan, err = Inspect(t.Context(), admin)
 	require.NoError(t, err)
 	require.False(t, plan.Fresh)

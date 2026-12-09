@@ -207,25 +207,7 @@ func ensureCredential(ctx context.Context, manager *secretsmanager.Client, suffi
 	name := "helivanta/development/" + suffix
 	metadata, err := manager.DescribeSecret(ctx, &secretsmanager.DescribeSecretInput{SecretId: aws.String(name)})
 	if err == nil {
-		if metadata == nil || metadata.DeletedDate != nil || aws.ToString(metadata.Name) != name || !productSecretARN(aws.ToString(metadata.ARN), name) {
-			return "", errors.New("awsdevdb: product credential metadata unavailable")
-		}
-		tags := make(map[string]string)
-		for _, tag := range metadata.Tags {
-			tags[aws.ToString(tag.Key)] = aws.ToString(tag.Value)
-		}
-		if tags["Product"] != "helivanta" || tags["Environment"] != "development" || tags["ManagedBy"] != "helivanta-development-bootstrap" {
-			return "", errors.New("awsdevdb: refusing to adopt an unmanaged product credential")
-		}
-		value, err := manager.GetSecretValue(ctx, &secretsmanager.GetSecretValueInput{SecretId: metadata.ARN, VersionStage: aws.String("AWSCURRENT")})
-		if err != nil || value == nil || value.SecretString == nil || aws.ToString(value.ARN) != aws.ToString(metadata.ARN) || len(*value.SecretString) > 65536 || !slices.Contains(value.VersionStages, "AWSCURRENT") {
-			return "", errors.New("awsdevdb: existing product credential unavailable; no rotation performed")
-		}
-		var doc secretDocument
-		if json.Unmarshal([]byte(*value.SecretString), &doc) != nil || doc.Host != sharedHost || doc.Port != 5432 || doc.DBName != Database || doc.Username != username || len(doc.Password) < 32 || len(doc.Password) > 256 {
-			return "", errors.New("awsdevdb: existing product credential target mismatch")
-		}
-		return doc.Password, nil
+		return existingCredential(ctx, manager, name, username, metadata)
 	}
 	var absent *secrettypes.ResourceNotFoundException
 	if !errors.As(err, &absent) {
@@ -260,4 +242,35 @@ func productSecretARN(arn, name string) bool {
 		}
 	}
 	return true
+}
+
+func readExistingCredential(ctx context.Context, manager *secretsmanager.Client, suffix, username string) (string, error) {
+	name := "helivanta/development/" + suffix
+	metadata, err := manager.DescribeSecret(ctx, &secretsmanager.DescribeSecretInput{SecretId: aws.String(name)})
+	if err != nil {
+		return "", errors.New("awsdevdb: existing schema credential unavailable; no creation or rotation permitted")
+	}
+	return existingCredential(ctx, manager, name, username, metadata)
+}
+
+func existingCredential(ctx context.Context, manager *secretsmanager.Client, name, username string, metadata *secretsmanager.DescribeSecretOutput) (string, error) {
+	if metadata == nil || metadata.DeletedDate != nil || aws.ToString(metadata.Name) != name || !productSecretARN(aws.ToString(metadata.ARN), name) {
+		return "", errors.New("awsdevdb: product credential metadata unavailable")
+	}
+	tags := make(map[string]string)
+	for _, tag := range metadata.Tags {
+		tags[aws.ToString(tag.Key)] = aws.ToString(tag.Value)
+	}
+	if tags["Product"] != "helivanta" || tags["Environment"] != "development" || tags["ManagedBy"] != "helivanta-development-bootstrap" {
+		return "", errors.New("awsdevdb: refusing to adopt an unmanaged product credential")
+	}
+	value, err := manager.GetSecretValue(ctx, &secretsmanager.GetSecretValueInput{SecretId: metadata.ARN, VersionStage: aws.String("AWSCURRENT")})
+	if err != nil || value == nil || value.SecretString == nil || aws.ToString(value.ARN) != aws.ToString(metadata.ARN) || len(*value.SecretString) > 65536 || !slices.Contains(value.VersionStages, "AWSCURRENT") {
+		return "", errors.New("awsdevdb: existing product credential unavailable; no rotation performed")
+	}
+	var doc secretDocument
+	if json.Unmarshal([]byte(*value.SecretString), &doc) != nil || doc.Host != sharedHost || doc.Port != 5432 || doc.DBName != Database || doc.Username != username || len(doc.Password) < 32 || len(doc.Password) > 256 {
+		return "", errors.New("awsdevdb: existing product credential target mismatch")
+	}
+	return doc.Password, nil
 }

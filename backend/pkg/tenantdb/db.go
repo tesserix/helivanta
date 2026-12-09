@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -32,6 +34,72 @@ type DB struct {
 	app    *gorm.DB
 	admin  *gorm.DB
 	system *gorm.DB
+}
+
+// OpenMigrationConfigs preserves verified pgx TLS/dial settings and exposes only app/schema-owner pools.
+func OpenMigrationConfigs(ctx context.Context, appConfig, ownerConfig *pgx.ConnConfig) (result *DB, err error) {
+	unavailable := errors.New("tenantdb: bounded migration identity unavailable")
+	if appConfig == nil || ownerConfig == nil || appConfig.Database != ownerConfig.Database {
+		return nil, unavailable
+	}
+	var opened []*sql.DB
+	defer func() {
+		if result != nil {
+			return
+		}
+		for _, pool := range opened {
+			if pool.Close() != nil {
+				err = errors.New("tenantdb: migration pool cleanup unavailable")
+			}
+		}
+	}()
+	open := func(config *pgx.ConnConfig, limit int) (*gorm.DB, error) {
+		pool := stdlib.OpenDB(*config.Copy())
+		opened = append(opened, pool)
+		pool.SetMaxOpenConns(limit)
+		pool.SetMaxIdleConns(limit)
+		pool.SetConnMaxLifetime(2 * time.Minute)
+		return gorm.Open(postgres.New(postgres.Config{Conn: pool}), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent), DisableAutomaticPing: true})
+	}
+	app, openErr := open(appConfig, 1)
+	if openErr != nil {
+		return nil, unavailable
+	}
+	owner, openErr := open(ownerConfig, 2)
+	if openErr != nil {
+		return nil, unavailable
+	}
+	var appAllowed, ownerAllowed bool
+	appProbe := app.WithContext(ctx).Raw(`SELECT NOT(r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
+	 AND NOT EXISTS(SELECT 1 FROM pg_auth_members WHERE member=r.oid)
+	 AND NOT has_schema_privilege(current_user,'public','CREATE') AND NOT pg_has_role(current_user,d.datdba,'MEMBER')
+	 FROM pg_roles r CROSS JOIN pg_database d WHERE r.rolname=current_user AND d.datname=current_database()`).Scan(&appAllowed)
+	if appProbe.Error != nil || appProbe.RowsAffected != 1 || !appAllowed {
+		return nil, unavailable
+	}
+	ownerProbe := owner.WithContext(ctx).Raw(`SELECT NOT(r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
+	 AND NOT EXISTS(SELECT 1 FROM pg_auth_members WHERE member=r.oid)
+	 AND d.datdba=r.oid AND n.nspowner=r.oid
+	 FROM pg_roles r CROSS JOIN pg_database d CROSS JOIN pg_namespace n
+	 WHERE r.rolname=current_user AND d.datname=current_database() AND n.nspname='public'`).Scan(&ownerAllowed)
+	if ownerProbe.Error != nil || ownerProbe.RowsAffected != 1 || !ownerAllowed {
+		return nil, unavailable
+	}
+	return &DB{app: app, admin: owner}, nil
+}
+
+// MigrationRelationCount observes user schemas through the separately authenticated migration owner.
+func (d *DB) MigrationRelationCount(ctx context.Context) (int, error) {
+	if d.admin == nil {
+		return 0, errNoSchemaPool
+	}
+	var count int
+	query := d.admin.WithContext(ctx).Raw(`SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+	 WHERE n.nspname NOT IN('pg_catalog','information_schema') AND n.nspname !~ '^pg_' AND c.relkind IN('r','p','f','v','m')`).Scan(&count)
+	if query.Error != nil || query.RowsAffected != 1 {
+		return 0, errors.New("tenantdb: migration relation inspection unavailable")
+	}
+	return count, nil
 }
 
 // Open opens the app and admin pools. Callers that never cross tenant

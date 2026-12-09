@@ -5,6 +5,13 @@ on:
     paths:
       - "backend/internal/awsdevdb/**"
       - "backend/cmd/aws-dev-database/**"
+      - "backend/cmd/aws-dev-schema/**"
+      - "backend/internal/awsschema/**"
+      - "backend/internal/bootstrap/**"
+      - "backend/internal/modules/**"
+      - "backend/pkg/tenantdb/**"
+      - "backend/pkg/events/**"
+      - "backend/pkg/audit/**"
       - "backend/go.mod"
       - "backend/go.sum"
       - "infra/aws/certs/**"
@@ -13,6 +20,13 @@ on:
     paths:
       - "backend/internal/awsdevdb/**"
       - "backend/cmd/aws-dev-database/**"
+      - "backend/cmd/aws-dev-schema/**"
+      - "backend/internal/awsschema/**"
+      - "backend/internal/bootstrap/**"
+      - "backend/internal/modules/**"
+      - "backend/pkg/tenantdb/**"
+      - "backend/pkg/events/**"
+      - "backend/pkg/audit/**"
       - "backend/go.mod"
       - "backend/go.sum"
       - "infra/aws/certs/**"
@@ -36,12 +50,13 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - name: Verify fresh PostgreSQL 17.9 initialization and complete registry migrations
-        run: go test -race -count=1 -timeout=5m ./internal/awsdevdb
+        run: go test -race -count=1 -timeout=5m ./internal/awsdevdb ./internal/awsschema ./pkg/tenantdb
       - name: Vet and build the non-deploying database task
         run: |
-          go vet ./internal/awsdevdb ./cmd/aws-dev-database
+          go vet ./internal/awsdevdb ./internal/awsschema ./pkg/tenantdb ./cmd/aws-dev-database ./cmd/aws-dev-schema
           mkdir -p "$RUNNER_TEMP/database-task"
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags '-s -w' -o "$RUNNER_TEMP/database-task/aws-dev-database" ./cmd/aws-dev-database
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags '-s -w' -o "$RUNNER_TEMP/database-task/aws-dev-schema" ./cmd/aws-dev-schema
           cp ../infra/aws/certs/rds-ap-south-1-bundle.pem "$RUNNER_TEMP/database-task/"
       - name: Package reviewed operator artifact
         working-directory: ${{ runner.temp }}/database-task
@@ -49,7 +64,7 @@ jobs:
           SOURCE_REVISION: ${{ github.sha }}
         run: |
           printf '%s\n' "$SOURCE_REVISION" > SOURCE_REVISION.txt
-          zip database-task.zip aws-dev-database rds-ap-south-1-bundle.pem SOURCE_REVISION.txt
+          zip database-task.zip aws-dev-database aws-dev-schema rds-ap-south-1-bundle.pem SOURCE_REVISION.txt
           sha256sum database-task.zip > database-task.zip.sha256
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

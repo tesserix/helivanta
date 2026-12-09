@@ -242,6 +242,42 @@ build/scan checks also passed with production publication/deploy disabled.
 Managed role/database initialization is verified; full schema, application,
 backup recovery and clinical acceptance remain unproven.
 
+## Initial application-schema task prepared — 2026-12-09
+
+[`infra/aws/application/schema/README.md`](../../infra/aws/application/schema/README.md)
+defines a separate, not-yet-approved initial schema action. `cmd/aws-dev-schema`
+uses existing owner/app Secrets Manager credentials only, preserving the pinned
+RDS TLS/SSM connection configuration directly through pgx. It creates/rotates no
+credentials or roles. Migration pools are app one/owner two, with no system pool;
+both identities reject administrative/bypass authority and role memberships, and
+the owner must own the logical database/public schema. Plan sessions are enforced
+read-only by PostgreSQL, not merely a CLI convention.
+
+The exact ordered manifest has 408 canonical migrations and SHA256
+`8a46cb72a70038a51b9c55fd2a2d4e6516519afb2118bb7f420cbfd0ab1a5c90`.
+Apply requires that digest before cloud access and DDL, refuses existing user
+relations, preserves the existing canonical dependency order and per-migration
+recovery, and requires forced-RLS/directed-provenance lints. No publisher grant,
+worker activation, identity, flag or runtime deployment is bundled into this task.
+
+Local PostgreSQL 17.9 race testing applies the full manifest through the new
+bounded pools, proves read-only DDL refusal without residual relations, inherited
+system-role rejection, digest/repeat refusal and successful lints. A failed test
+caught an initial lexicographic-order mistake; canonical registration order is
+now retained, with duplicate IDs rejected independently. Final affected suites
+passed: `internal/awsdevdb` 19.308s, `internal/awsschema` 4.599s and
+`pkg/tenantdb` 42.120s, with clean vet/lint. Architecture privilege/GORM guards
+passed (2.881s) without allowlist expansion; contract parity passed.
+
+The real read-only schema plan reports the same count/digest, one initialized
+database/twelve roles, zero foreign PUBLIC CONNECT and **zero user relations**.
+Read-only owner inspection confirms trusted `btree_gist` 1.7 and `pg_trgm` 1.6
+available/permitted by RDS, with owner database CREATE authority. Neither
+extension nor schema was installed by those observations. Safe plan evidence:
+`~/.local/state/tesserix-parallel-dev/2026-12-09/helivanta-database/schema-read-only-plan.json`.
+The SSM tunnel was closed. The earlier approval covered only empty database
+initialization; **do not apply this manifest until its separate named approval**.
+
 Use local controlled synthetic fixtures and focused hosted checks. Keep protected
 recovery assets and shared backend state. An ingress allocation or passing test
 does not establish application, clinical or human sign-in acceptance.

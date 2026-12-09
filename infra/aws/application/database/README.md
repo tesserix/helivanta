@@ -98,8 +98,9 @@ Temporary administrator membership in the owner role is removed on exit.
 
 This initialization **does not apply module schemas**, grant the publisher table
 access, enable a worker, expose an HTTP runtime or change release flags. The next
-schema task must apply the canonical registry, run RLS/directed-provenance lints,
-grant publisher SELECT/UPDATE on the committed outbox only, verify both directions
+schema and publisher activation tasks must apply the canonical registry, run
+RLS/directed-provenance lints, grant publisher SELECT/UPDATE on the committed
+outbox only, verify both directions
 of actual cross-product denial and respect bounded migration pools. Do not boot
 an incomplete app against the empty database.
 

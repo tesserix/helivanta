@@ -306,3 +306,23 @@ initialization; **do not apply this manifest until its separate named approval**
 Use local controlled synthetic fixtures and focused hosted checks. Keep protected
 recovery assets and shared backend state. An ingress allocation or passing test
 does not establish application, clinical or human sign-in acceptance.
+
+
+## Dedicated Cognito and Google provider verified — 2026-12-09
+
+Native Cognito source `388fd95c` created the protected Helivanta development pool,
+public PKCE browser client, hosted domain and nine non-secret SSM contracts.
+Dedicated Google activation source `3ff8f3f8` then created one Google provider,
+updated the browser provider list/enabled contract and deleted nothing. Google
+credentials were validated against the owner-supplied file and stored as two
+new product-scoped SSM SecureStrings without displaying their contents or
+reusing another product's client. Readback and a real authorization redirect to
+Google verified the client and exact Cognito callback; no personal sign-in was
+performed. See [identity evidence](../../infra/aws/identity/README.md).
+
+The 408 application migrations plus the independent release-policy migration
+are already applied. Database flags remain disabled at version 1. Do not replay
+initialization or the completed schema continuation. These verified components
+do not complete request-only owner runtime, scoped authorization/session/factor
+adapters, events/workflows/storage, frontend/edge/DNS or backup recovery. Keep
+GKE intact until full AWS application and recovery acceptance is recorded.

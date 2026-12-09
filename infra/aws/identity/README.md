@@ -127,3 +127,14 @@ three mocked safety runs passed with the bootstrap test explicitly retaining
 its disabled-provider fixture. This is a configuration-only activation; no
 application/session behavior was added. Private plans and live acceptance
 reports remain under the identity evidence directory above.
+
+Google activation source `3ff8f3f8` was applied successfully: one provider created,
+browser provider list and non-secret enabled contract updated, no resources
+deleted. Live Cognito readback confirmed the dedicated public Google client,
+both browser providers and exact app callback. A fresh S256 authorization
+request returned HTTP 302 to `accounts.google.com` with that Google client and
+the exact Cognito `/oauth2/idpresponse` redirect. No personal sign-in or product
+session was exercised. Safe evidence: `google-enable.safe-plan.json` and
+`google-enable.safe-verification.json`; protected plan/apply logs remain local.
+
+Post-activation `terraform plan -detailed-exitcode` returned 0: no drift.

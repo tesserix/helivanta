@@ -7,6 +7,7 @@ require (
 	github.com/aws/aws-lambda-go v1.55.1
 	github.com/aws/aws-sdk-go-v2 v1.49.1
 	github.com/aws/aws-sdk-go-v2/config v1.33.27
+	github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.51.4
 	github.com/aws/aws-sdk-go-v2/service/sns v1.48.4
 	github.com/containerd/errdefs v1.0.0
 	github.com/coreos/go-oidc/v3 v3.21.0

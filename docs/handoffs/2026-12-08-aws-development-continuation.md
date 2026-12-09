@@ -116,7 +116,31 @@ Local validation: `go mod tidy`, `go test -race -count=1 -timeout=5m ./pkg/event
 `go run ./cmd/contractdocs -check` passed. Tests use isolated PostgreSQL/NATS
 containers; SNS calls use a test double. They establish transaction/lease/retry
 behavior, not live AWS publication. The earlier missing-implementation and
-poison-starvation regressions were observed failing before the fix.
+poison-starvation regressions were observed failing before the fix. Commit
+`dc6f919280364d07b5c5d18c57a781c8f3d0dc5a` passed hosted application workflow
+`48191117550`, including its Linux ARM64 Global API package.
+
+The subsequent `cmd/outbox-lambda` source adds a scheduled, publication-only
+entrypoint. It pins the function alias, EventBridge rule, AWS region/account,
+Secrets Manager credential ARN, fresh product DB and shared RDS endpoint. It
+fetches AWSCURRENT per valid invocation, verifies PostgreSQL TLS with AWS's
+regional CA, and closes its single connection afterward. Event metadata is not
+an IAM substitute: a deployed alias must deny other invokers. The independent
+`tenantdb.OutboxDispatcher` exposes no HTTP/tenant or migration pool, requires
+cross-tenant publication privileges, and rejects DDL, table ownership, role
+membership, DELETE, column REFERENCES and access to unrelated user tables.
+The existing broad system role deliberately fails its capability probe.
+
+Local source checks passed: full `pkg/tenantdb` and `pkg/events` race suites
+(39.231s/37.907s), `cmd/outbox-lambda` race tests (5.534s), focused consumer/
+privilege/GORM architecture guards, contract inventory parity, affected vet and
+lint (zero issues), and a Linux ARM64 static build. Tests first failed for the
+absent entrypoint/pool, then reproduced two privilege-probe gaps (column grants
+and a second user schema) before their fixes. Hosted packaging now includes an
+independent outbox ZIP with the CA bundle. See its
+[deployment contract](../../backend/cmd/outbox-lambda/README.md).
+No SNS topic, dispatcher role/secret, schedule, Lambda or migration was applied
+live by this source work; live queue delivery and IAM acceptance remain pending.
 
 Read-only GKE discovery found `helivanta/helivanta-postgres` healthy with two
 ready instances and continuous archiving enabled. Scheduled backups run every

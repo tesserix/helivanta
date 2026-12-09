@@ -211,9 +211,14 @@ type DispatchResult struct {
 	Failed    int `json:"failed"`
 }
 
+// SNSOutboxStore is the publication-only capability; it needs no tenant request or schema-owner pool.
+type SNSOutboxStore interface {
+	WithAllTenants(context.Context, func(*gorm.DB) error) error
+}
+
 // DispatchSNS publishes at most twenty leased events, with no network call inside a database transaction.
 // A crash or uncertain acknowledgment leaves accepted work eligible for replay under its original event ID.
-func DispatchSNS(ctx context.Context, db OutboxStore, publisher *SNSPublisher) (result DispatchResult, err error) {
+func DispatchSNS(ctx context.Context, db SNSOutboxStore, publisher *SNSPublisher) (result DispatchResult, err error) {
 	defer func() {
 		if recover() != nil {
 			result.Failed = result.Claimed - result.Published

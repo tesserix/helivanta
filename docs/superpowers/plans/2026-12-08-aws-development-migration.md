@@ -3,7 +3,8 @@
 Status: original slice 1 retired; fresh shared-development migration in progress.
 Shared client access is applied. Global API Lambda source and SigV4 owner
 transport passed hosted checks; the old unapplied runtime Terraform was removed
-during retirement. SQS consumer source is under validation. No app traffic has
+during retirement. SQS consumer and SNS leased publisher source passed focused
+local/hosted checks; the publication-only Lambda is being validated. No app traffic has
 moved. See the [current continuation](../../handoffs/2026-12-08-aws-development-continuation.md)
 and [application checklist](../../deployment/2026-12-08-aws-application-migration.md).
 
@@ -13,6 +14,9 @@ Operational record: [AWS migration runbook](../../aws-migration.md).
 User decisions: AWS-native replacement of Temporal/NATS/OpenBao; Helivanta-owned
 Postgres authorization and feature toggles; separate product directory/state and
 independent teardown/rebuild. Keep the full app's current owners and release gates.
+The owner selected fresh dev with a retained encrypted backup; do not copy
+production patient/staff records. GKE retirement remains conditional on complete
+AWS application acceptance and proven recovery of the retained backup.
 
 | Slice                          | Implementation                                                                                                                                                                  | Required exit evidence                                                                                                                                | Status                                                                  |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |

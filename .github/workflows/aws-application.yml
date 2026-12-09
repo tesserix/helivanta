@@ -5,13 +5,23 @@ on:
     paths:
       - "backend/internal/lambdahttp/**"
       - "backend/cmd/global-api-lambda/**"
+      - "backend/cmd/outbox-lambda/**"
+      - "backend/pkg/tenantdb/**"
       - "backend/pkg/events/**"
+      - "backend/go.mod"
+      - "backend/go.sum"
+      - "infra/aws/certs/**"
       - ".github/workflows/aws-application.yml"
   push:
     paths:
       - "backend/internal/lambdahttp/**"
       - "backend/cmd/global-api-lambda/**"
+      - "backend/cmd/outbox-lambda/**"
+      - "backend/pkg/tenantdb/**"
       - "backend/pkg/events/**"
+      - "backend/go.mod"
+      - "backend/go.sum"
+      - "infra/aws/certs/**"
       - ".github/workflows/aws-application.yml"
 permissions:
   contents: read
@@ -32,20 +42,27 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - run: go test -race -count=1 -timeout=3m ./internal/lambdahttp ./cmd/global-api-lambda
+      - name: Verify isolated scheduled outbox runtime and database authority
+        run: go test -race -count=1 -timeout=5m ./cmd/outbox-lambda ./pkg/tenantdb
       - name: Verify transactional SNS publication and SQS retry contracts
         run: go test -race -count=1 -timeout=5m ./pkg/events
       - name: Verify registered consumers and database privilege boundaries
         run: >-
           go test -count=1 -timeout=4m ./internal/archtest
-          -run '^(TestConsumerContracts|TestEveryConsumedSubjectIsPublished|TestNoSubjectIsPublishedByTwoModules|TestWithAllTenantsIsOnlyCalledFromTheAllowlist|TestWithAdminIsOnlyCalledFromTheAllowlist)$'
+          -run '^(TestConsumerContracts|TestEveryConsumedSubjectIsPublished|TestNoSubjectIsPublishedByTwoModules|TestWithAllTenantsIsOnlyCalledFromTheAllowlist|TestWithAdminIsOnlyCalledFromTheAllowlist|TestGormOpenIsOnlyCalledFromTheAllowlist)$'
       - name: Verify Global API ingress and existing HTTP contracts
         run: >-
           go test -race -count=1 -timeout=5m ./internal/globalapi
           -run '^(TestAWSOwnerTransport|TestEnvironmentRequires|TestRoutesProduct|TestRegisterExport|TestUnconfiguredAndAmbiguous|TestRejectsUnsafeUpstreams|TestUnavailableOwnerDoesNotRetry|TestRequestBodyLimitBefore|TestTimeoutCancelsOwner|TestCrossSiteMutationIsNotForwarded|TestMediConnectHasAnExplicitOwner|TestResponseKeepsOneGateway|TestProvisioningCredentialsReachOnly)'
       - name: Check the production Global API Lambda entrypoint
         run: |
-          go vet ./internal/lambdahttp ./cmd/global-api-lambda ./pkg/events
+          go vet ./internal/lambdahttp ./cmd/global-api-lambda ./cmd/outbox-lambda ./pkg/events ./pkg/tenantdb
           CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags lambda.norpc -trimpath -ldflags '-s -w' -o "$RUNNER_TEMP/bootstrap" ./cmd/global-api-lambda
+      - name: Build publication-only Lambda with verified RDS CA bundle
+        run: |
+          mkdir -p "$RUNNER_TEMP/outbox"
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags lambda.norpc -trimpath -ldflags '-s -w' -o "$RUNNER_TEMP/outbox/bootstrap" ./cmd/outbox-lambda
+          cp ../infra/aws/certs/rds-ap-south-1-bundle.pem "$RUNNER_TEMP/outbox/"
       - name: Package immutable Lambda deployment artifact
         working-directory: ${{ runner.temp }}
         run: |
@@ -57,4 +74,16 @@ jobs:
           path: |
             ${{ runner.temp }}/global-api-lambda.zip
             ${{ runner.temp }}/global-api-lambda.zip.sha256
+          retention-days: 7
+      - name: Package immutable outbox Lambda artifact
+        working-directory: ${{ runner.temp }}/outbox
+        run: |
+          zip outbox-lambda.zip bootstrap rds-ap-south-1-bundle.pem
+          sha256sum outbox-lambda.zip > outbox-lambda.zip.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: helivanta-outbox-lambda-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/outbox/outbox-lambda.zip
+            ${{ runner.temp }}/outbox/outbox-lambda.zip.sha256
           retention-days: 7

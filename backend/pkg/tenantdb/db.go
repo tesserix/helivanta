@@ -588,3 +588,68 @@ func OpenRuntime(ctx context.Context, dsn string) (*DB, error) {
 	pool.SetMaxIdleConns(2)
 	return db, nil
 }
+
+// OutboxDispatcher exposes only the cross-tenant publication transaction capability.
+type OutboxDispatcher struct {
+	pool *gorm.DB
+}
+
+// OpenOutboxDispatcher verifies a non-administrative identity with only outbox SELECT/UPDATE access.
+func OpenOutboxDispatcher(ctx context.Context, dsn string) (*OutboxDispatcher, error) {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	unavailable := errors.New("tenantdb: isolated outbox publication identity unavailable")
+	g, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent), DisableAutomaticPing: true})
+	if err != nil {
+		return nil, unavailable
+	}
+	pool, err := g.DB()
+	if err != nil {
+		return nil, unavailable
+	}
+	pool.SetMaxOpenConns(1)
+	pool.SetMaxIdleConns(1)
+	pool.SetConnMaxLifetime(2 * time.Minute)
+	var caps struct{ Allowed bool }
+	result := g.WithContext(ctx).Raw(`SELECT rolcanlogin AND rolbypassrls AND NOT rolsuper
+	 AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication
+	 AND NOT has_schema_privilege(current_user,'public','CREATE')
+	 AND NOT EXISTS(SELECT 1 FROM pg_namespace n WHERE n.nspname NOT IN('pg_catalog','information_schema')
+	  AND n.nspname NOT LIKE 'pg_%' AND has_schema_privilege(current_user,n.oid,'CREATE'))
+	 AND NOT has_database_privilege(current_user,current_database(),'CREATE')
+	 AND NOT EXISTS(SELECT 1 FROM pg_auth_members WHERE member=pg_roles.oid)
+	 AND has_table_privilege(current_user,'public.outbox_events','SELECT')
+	 AND has_table_privilege(current_user,'public.outbox_events','UPDATE')
+	 AND NOT has_table_privilege(current_user,'public.outbox_events','INSERT,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+	 AND NOT has_any_column_privilege(current_user,'public.outbox_events','INSERT,REFERENCES')
+	 AND NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+	  WHERE n.nspname NOT IN('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_%'
+	  AND c.relkind IN('r','p','f','v','m')
+	  AND (pg_has_role(current_user,c.relowner,'USAGE')
+	   OR (NOT(n.nspname='public' AND c.relname='outbox_events') AND
+	    (has_table_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+	     OR has_any_column_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,REFERENCES'))))) AS allowed
+	 FROM pg_roles WHERE rolname=current_user`).Scan(&caps)
+	if result.Error != nil || result.RowsAffected != 1 || !caps.Allowed {
+		// An unverifiable or widened worker identity must never publish private tenant events.
+		if pool.Close() != nil {
+			return nil, errors.New("tenantdb: isolated outbox pool cleanup unavailable")
+		}
+		return nil, unavailable
+	}
+	return &OutboxDispatcher{pool: g}, nil
+}
+
+// WithAllTenants runs one short publication transaction without schema-owner authority.
+func (d *OutboxDispatcher) WithAllTenants(ctx context.Context, fn func(*gorm.DB) error) error {
+	return d.pool.WithContext(ctx).Transaction(fn)
+}
+
+// Close releases the dispatcher's single bounded connection pool.
+func (d *OutboxDispatcher) Close() error {
+	pool, err := d.pool.DB()
+	if err != nil {
+		return err
+	}
+	return pool.Close()
+}

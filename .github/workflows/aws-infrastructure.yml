@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       matrix:
-        stack: [development]
+        stack: [development, identity]
     defaults:
       run:
         working-directory: infra/aws/${{ matrix.stack }}

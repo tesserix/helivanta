@@ -3,6 +3,7 @@ package tenantdb
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -372,7 +373,11 @@ func (d *DB) WithAllTenants(ctx context.Context, fn func(tx *gorm.DB) error) err
 // forgets its own table's isolation is still caught the same as before —
 // this table stopped being a hole.
 var lintAllowlist = map[string]bool{
-	"schema_migrations": true,
+	// Product-wide environment policy and its immutable operator journal contain
+	// no clinical rows. Forced RLS and explicit app read-only grants protect them.
+	"release_policy_state":   true,
+	"release_policy_changes": true,
+	"schema_migrations":      true,
 	// processed_events is the cross-consumer idempotency ledger
 	// (consumer, event_id, processed_at) — keyed on (consumer, event_id),
 	// not per-tenant. Not every event carries a tenant (broadcasts, e.g.
@@ -430,6 +435,22 @@ var lintAllowlist = map[string]bool{
 	// (#1373 A4): the same global reference data, read-only to requests;
 	// only the medicore-molecule-published consumer inserts.
 	"medicore_drug_molecules": true,
+}
+
+// ReadReleasePolicy exposes only the configured environment's product-wide availability document.
+func (d *DB) ReadReleasePolicy(ctx context.Context, environment string) (json.RawMessage, int64, error) {
+	if d.app == nil || (environment != "development" && environment != "production") {
+		return nil, 0, errors.New("tenantdb: release policy unavailable")
+	}
+	var state struct {
+		Document json.RawMessage
+		Version  int64
+	}
+	result := d.app.WithContext(ctx).Raw(`SELECT document,version FROM public.release_policy_state WHERE environment=?`, environment).Scan(&state)
+	if result.Error != nil || result.RowsAffected != 1 || len(state.Document) > 256<<10 {
+		return nil, 0, errors.New("tenantdb: release policy unavailable")
+	}
+	return state.Document, state.Version, nil
 }
 
 // LintRLS returns every table that is not properly tenant-isolated, each

@@ -11,7 +11,7 @@ with Terraform-owned, independently rebuildable infrastructure. Use Mark8ly's AW
 migration as a reference. The user explicitly selected AWS replacements for
 Temporal, NATS and OpenBao, and Helivanta's own Postgres database for authorization
 and feature toggles. Preserve the healthcare domain behavior and release gates.
-Cognito is the proposed replacement for Zitadel, following Mark8ly; its detailed
+Cognito is the owner-selected replacement for Zitadel, following Mark8ly; its detailed
 account, recovery, MFA and staff-onboarding compatibility must be demonstrated.
 
 All workload and protected data stays in `ap-south-1`. Identity Center is in

@@ -45,9 +45,12 @@ type Config struct {
 }
 
 type providerSnapshot struct {
-	loadedAt   time.Time
-	validUntil time.Time
-	features   *gb.Client
+	loadedAt        time.Time
+	validUntil      time.Time
+	features        *gb.Client
+	databasePolicy  *DatabasePolicy
+	databaseVersion int64
+	databaseDigest  [32]byte
 }
 
 type Service struct {
@@ -57,6 +60,7 @@ type Service struct {
 	current            atomic.Pointer[providerSnapshot]
 	developmentFixture bool
 	pilot              *PilotConfig
+	database           *databaseSource
 }
 
 // New creates a locally evaluated, bounded-lifetime GrowthBook release source.
@@ -104,6 +108,9 @@ func (s *Service) Refresh(ctx context.Context) error {
 	if ctx.Err() != nil {
 		return ErrUnavailable
 	}
+	if s.database != nil {
+		return s.refreshDatabase(ctx)
+	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, s.endpoint, nil)
 	if err != nil {
 		return ErrUnavailable
@@ -148,6 +155,9 @@ func (s *Service) Run(ctx context.Context) {
 		}
 	}
 	refresh()
+	if s.database != nil {
+		return
+	}
 	ticker := time.NewTicker(RefreshInterval)
 	defer ticker.Stop()
 	for {
@@ -161,19 +171,30 @@ func (s *Service) Run(ctx context.Context) {
 }
 
 func (s *Service) evaluate(ctx context.Context, tenant string) ([]ReleaseCapability, *providerSnapshot, error) {
+	if s.database != nil {
+		s.ensureDatabaseSnapshot(ctx)
+	}
 	current := s.current.Load()
 	now := s.now()
 	if ctx.Err() != nil || current == nil || now.Before(current.loadedAt) || !now.Before(current.loadedAt.Add(SnapshotLifetime)) {
 		return nil, nil, ErrUnavailable
 	}
-	pilotAllowed := s.pilotAllows(tenant, now)
+	pilot := s.pilot
+	if current.databasePolicy != nil {
+		pilot = current.databasePolicy.Pilot
+	}
+	pilotAllowed := pilotAllows(pilot, tenant, now)
 	attributes := gb.Attributes{}
 	if tenant != "" {
 		attributes["tenant_id"] = tenant
 	}
-	client, err := current.features.WithAttributes(attributes)
-	if err != nil {
-		return nil, nil, ErrUnavailable
+	var client *gb.Client
+	if current.databasePolicy == nil {
+		var err error
+		client, err = current.features.WithAttributes(attributes)
+		if err != nil {
+			return nil, nil, ErrUnavailable
+		}
 	}
 	resolved := map[string]bool{}
 	var resolve func(string) (bool, error)
@@ -196,13 +217,19 @@ func (s *Service) evaluate(ctx context.Context, tenant string) ([]ReleaseCapabil
 		if !eligible {
 			return false, nil
 		}
-		result := client.EvalFeature(ctx, flagPrefix+key)
-		if result == nil || result.Value == nil {
-			return false, nil
-		}
-		value, ok := result.Value.(bool)
-		if !ok {
-			return false, ErrUnavailable
+		value := false
+		if current.databasePolicy != nil {
+			value = current.databasePolicy.Values[key]
+		} else {
+			result := client.EvalFeature(ctx, flagPrefix+key)
+			if result == nil || result.Value == nil {
+				return false, nil
+			}
+			var ok bool
+			value, ok = result.Value.(bool)
+			if !ok {
+				return false, ErrUnavailable
+			}
 		}
 		if !value {
 			return false, nil
@@ -229,8 +256,8 @@ func (s *Service) evaluate(ctx context.Context, tenant string) ([]ReleaseCapabil
 	}
 	evaluated := *current
 	evaluated.validUntil = current.loadedAt.Add(SnapshotLifetime)
-	if pilotAllowed && s.pilot.ExpiresAt.Before(evaluated.validUntil) {
-		evaluated.validUntil = s.pilot.ExpiresAt
+	if pilotAllowed && pilot.ExpiresAt.Before(evaluated.validUntil) {
+		evaluated.validUntil = pilot.ExpiresAt
 	}
 	return result, &evaluated, nil
 }

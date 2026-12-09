@@ -1,5 +1,16 @@
 # Release capability admission
 
+AWS development selects the product-owned PostgreSQL provider with
+`HELIVANTA_RELEASE_PROVIDER=database` and
+`HELIVANTA_RELEASE_ENVIRONMENT=development`. Its metadata schema and authenticated
+operator workflow are documented in [the database release policy](../../infra/aws/application/release/README.md).
+That schema is prepared, not applied. Its app credential is read-only; changes
+use version/command-bound immutable operator receipts. Database mode needs no
+GrowthBook service or key, uses request-driven bounded refresh for Lambda and
+retains the canonical eligibility/dependency/pilot and v1 account-snapshot rules.
+The GrowthBook instructions below describe the still-running GKE deployment;
+they do not configure the AWS target.
+
 For operator instructions, dependency order, command recovery and chart-driven
 provisioning, see [Manage Helivanta feature flags](../runbooks/feature-flags.md).
 

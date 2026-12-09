@@ -22,6 +22,10 @@ Postgres authorization/flags. Adapters must preserve owner contracts,
 authorization, tenant/resource isolation, audit, retries and recovery. Do not
 deploy stub handlers or infer completion from infrastructure tests.
 
+The owner explicitly confirmed Cognito for AWS identity and Helivanta-owned
+database feature flags. Do not deploy Zitadel or GrowthBook as AWS dependencies.
+Keep existing GKE behavior until the working replacement and recovery are verified.
+
 The dev host is `https://dev.helivanta.app`. Foundation owns its delegated DNS
 stack under `products/helivanta/development/dns`. Parent DNS is Cloudflare;
 verify actual authenticated access and delegation before claiming the host works.

@@ -558,12 +558,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	var releasePolicy *release.Service
-	if fixture := os.Getenv("HELIVANTA_IDENTITY_FIXTURE"); fixture != "" {
-		releasePolicy, err = release.DevelopmentFixture(cfg.Env, cfg.ZitadelIssuerURL, fixture)
-	} else {
-		releasePolicy, err = release.FromFile(os.Getenv("GROWTHBOOK_API_URL"), os.Getenv("GROWTHBOOK_SDK_KEY_FILE"), os.Getenv("RELEASE_PILOT_POLICY_FILE"))
-	}
+	releasePolicy, err := release.ForRuntime(db, cfg.Env, cfg.ZitadelIssuerURL, os.Getenv)
 	if err != nil {
 		return err
 	}

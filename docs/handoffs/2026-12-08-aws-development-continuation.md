@@ -1,5 +1,11 @@
 # Shared AWS development continuation
 
+The owner reconfirmed Cognito identity and product-owned database flags for AWS;
+do not provision Zitadel/GrowthBook dependencies in the AWS target. The database
+flag provider, audited operator CLI and independent metadata-schema task are
+implemented and under validation. Its schema has not been applied or approved;
+see [the reviewable release task](../../infra/aws/application/release/README.md).
+
 Latest schema status, 2026-12-09: all 408 canonical migrations are applied and
 live forced-RLS/directed-write provenance checks passed. The initial `239826e9`
 command stopped at its five-minute deadline after 357 migrations. The owner

@@ -911,6 +911,12 @@ func TestEveryCollectionGETIsPaginated(t *testing.T) {
 // same bypass this rule exists to surface, which is why test files are
 // allowlisted one at a time rather than excluded as a class.
 var withAdminAllowlist = map[string]bool{
+	// The verified development SSO operator CLI updates only global release
+	// metadata and its journal. It has no HTTP route or cross-tenant business read.
+	"cmd/aws-dev-release/main.go": true,
+	// Synthetic release-policy tests exercise owner-only operator transactions;
+	// HTTP requests retain the read-only app capability.
+	"internal/release/database_test.go": true,
 	// Operator-only manual source import has no request route. The application
 	// role cannot bootstrap assurance; tests exercise the actual owner boundary.
 	"cmd/manual-person-source/main.go":                 true,

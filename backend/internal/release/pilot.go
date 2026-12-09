@@ -34,11 +34,11 @@ func copyPilot(p *PilotConfig, now time.Time) (*PilotConfig, error) {
 	return &PilotConfig{TenantIDs: append([]uuid.UUID(nil), p.TenantIDs...), ExpiresAt: p.ExpiresAt}, nil
 }
 
-func (s *Service) pilotAllows(tenant string, now time.Time) bool {
-	if s.pilot == nil || !now.Before(s.pilot.ExpiresAt) {
+func pilotAllows(pilot *PilotConfig, tenant string, now time.Time) bool {
+	if pilot == nil || !now.Before(pilot.ExpiresAt) {
 		return false
 	}
-	for _, id := range s.pilot.TenantIDs {
+	for _, id := range pilot.TenantIDs {
 		if id.String() == tenant {
 			return true
 		}

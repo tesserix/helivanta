@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
 	"github.com/tesserix/helivanta/internal/awsschema"
+	"github.com/tesserix/helivanta/internal/release"
 	"github.com/tesserix/helivanta/pkg/tenantdb"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 )
@@ -167,6 +168,14 @@ func TestFreshBootstrapPreservesForeignDataAndSeparatesAuthority(t *testing.T) {
 	require.Positive(t, result.UserRelations)
 	_, err = awsschema.ApplyInitial(t.Context(), store, manifest.SHA256)
 	require.Error(t, err, "a repeated initial schema must not adopt an existing database")
+	require.NoError(t, store.Migrate(t.Context(), release.DatabaseMigrations()), "the separate product release metadata schema must work on the initialized PostgreSQL17.9 target")
+	policy, version, err := store.ReadReleasePolicy(t.Context(), "development")
+	require.NoError(t, err)
+	require.EqualValues(t, 1, version)
+	require.JSONEq(t, `{"values":{}}`, string(policy))
+	bad, err := store.LintRLS(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, bad)
 
 	plan, err = Inspect(t.Context(), admin)
 	require.NoError(t, err)

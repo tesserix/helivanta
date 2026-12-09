@@ -8,28 +8,26 @@ the legacy platform/recovery state or another product's identity state.
 
 Target: account `737498657979`, region `ap-south-1`. There is no VPC, RDS,
 network, clinical-data import or GKE mutation in this stack. The owner explicitly
-selected Cognito for AWS; existing Zitadel code is retained only for the GKE
-deployment until the replacement is accepted.
+selected Cognito for AWS. GKE was subsequently retired at the owner's explicit
+request; retaining legacy source does not keep that deployment running.
 
 ## Identity and assurance boundary
 
-Pool `helivanta-development-users` uses Essentials, the lowest Cognito tier
-supporting the existing passkey requirement. Plus/adaptive-security and SMS
-resources are not provisioned. Native passwords have a twelve-character minimum,
-verified-email recovery and user-existence protection. TOTP remains available;
-passkeys require user verification and the exact `dev.helivanta.app` relying party.
-Optional pool MFA permits the passkey flow; it does not waive the application's
-existing session/factor or staff/professional checks. A configured TOTP factor or
-Google sign-in alone is not evidence that a required challenge was completed.
+The owner explicitly removed MFA from development on 9 December 2026. The
+reviewed configuration sets pool MFA OFF, disables software-token MFA, offers
+PASSWORD as the only native first factor, and removes application passkey
+configuration/choice-based authentication. Hosted Cognito/Google is the simple
+sign-in path. No TOTP, SMS, passkey-enrollment or mandatory second-factor flow
+should be introduced into the AWS dev UI. Existing password strength, verified
+email, S256 PKCE, state/nonce, issuer/audience, revocation and tenant/resource
+permissions still apply. The historical passkey RP SSM string is unused metadata.
 
-Native account creation is owner-managed. The pool does not create any test or
-real account, set a password, send mail or establish an organization/tenant
-membership. No Cognito group is an application permission. The native passkey
-UI/API adapter, scoped identity-owner projections, session/factor issuance,
-per-session logout and email delivery must pass their actual integration checks
-before application sign-in is claimed complete. Classic hosted UI is used for
-provider/password authorization; passkey ceremonies belong to the application
-origin and its configured RP, not the Amazon Cognito hosted origin.
+Native account creation is owner-managed. This stack does not create any test
+or real account, set a password, send mail or establish organization membership.
+No Cognito group is an application permission. Current identity-owner
+projections, session issuance, per-session logout and email delivery still need
+actual integration acceptance. Google login is single-factor identity evidence;
+it does not manufacture membership, clinical credentials or session receipts.
 
 The browser client has no client secret, permits only the code flow, and uses
 the existing server callback:
@@ -138,3 +136,21 @@ session was exercised. Safe evidence: `google-enable.safe-plan.json` and
 `google-enable.safe-verification.json`; protected plan/apply logs remain local.
 
 Post-activation `terraform plan -detailed-exitcode` returned 0: no drift.
+
+
+## Owner-directed single-factor update
+
+The no-MFA source is separately tested and applied to the existing pool/client;
+plan/apply/readback evidence is retained privately. It must be an in-place
+configuration update: keep the same pool, client, Google provider, redirect,
+credentials and non-secret metadata. Never recreate or rotate them to disable
+MFA. The earlier native-factor verification above is historical, not the current
+development requirement.
+
+The Cognito ID-token verifier pins Mumbai's issuer namespace, the issuer's exact
+JWKS URL, RS256 and one app-client audience. It checks ID-token purpose,
+authentication/issue times and canonical subject UUID. It deliberately supplies
+no tenant, provider-session receipt or MFA claim from groups, `sid` or
+`origin_jti`. Real signed-JWT tests cover issuer/audience/purpose/time failures,
+symmetric-token substitution and ignored privilege/session claims. The new
+verifier is a component; it is not yet browser-session acceptance.

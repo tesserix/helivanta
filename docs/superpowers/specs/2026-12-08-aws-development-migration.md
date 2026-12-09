@@ -12,7 +12,12 @@ migration as a reference. The user explicitly selected AWS replacements for
 Temporal, NATS and OpenBao, and Helivanta's own Postgres database for authorization
 and feature toggles. Preserve the healthcare domain behavior and release gates.
 Cognito is the owner-selected replacement for Zitadel, following Mark8ly; its detailed
-account, recovery, MFA and staff-onboarding compatibility must be demonstrated.
+account, recovery, session and staff-onboarding compatibility must be demonstrated.
+The owner subsequently removed MFA from AWS development: use simple Cognito/Google
+sign-in, without TOTP or passkey setup. This supersedes earlier development MFA
+or native-factor parity requirements. Keep tenant/resource authority and signed
+session/revocation checks; never fabricate a factor proof or alter production
+assurance rules through this development override.
 
 All workload and protected data stays in `ap-south-1`. Identity Center is in
 `us-east-1`. Public edge certificates and CloudFront are global-service exceptions;

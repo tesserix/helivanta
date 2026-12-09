@@ -4,16 +4,16 @@ mock_provider "aws" {
   }
 }
 
-run "isolated_identity_preserves_native_factor_options" {
+run "isolated_identity_has_simple_sign_in_without_mfa" {
   command = plan
   variables { google_enabled = false }
   assert {
-    condition     = aws_cognito_user_pool.users.user_pool_tier == "ESSENTIALS" && aws_cognito_user_pool.users.mfa_configuration == "OPTIONAL" && aws_cognito_user_pool.users.software_token_mfa_configuration[0].enabled
-    error_message = "The least passkey-capable tier must preserve native TOTP without SMS."
+    condition     = aws_cognito_user_pool.users.user_pool_tier == "ESSENTIALS" && aws_cognito_user_pool.users.mfa_configuration == "OFF" && !aws_cognito_user_pool.users.software_token_mfa_configuration[0].enabled
+    error_message = "Development Cognito must not require or offer TOTP MFA."
   }
   assert {
-    condition     = aws_cognito_user_pool.users.web_authn_configuration[0].relying_party_id == "dev.helivanta.app" && aws_cognito_user_pool.users.web_authn_configuration[0].user_verification == "required"
-    error_message = "Passkeys require the exact dev application RP and user verification."
+    condition     = length(aws_cognito_user_pool.users.web_authn_configuration) == 0 && aws_cognito_user_pool.users.sign_in_policy[0].allowed_first_auth_factors == toset(["PASSWORD"])
+    error_message = "Development offers simple password/Google sign-in without passkey setup."
   }
   assert {
     condition     = aws_cognito_user_pool.users.deletion_protection == "ACTIVE" && aws_cognito_user_pool.users.admin_create_user_config[0].allow_admin_create_user_only

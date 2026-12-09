@@ -15,16 +15,12 @@ resource "aws_cognito_user_pool" "users" {
   username_attributes      = ["email"]
   auto_verified_attributes = ["email"]
   deletion_protection      = "ACTIVE"
-  mfa_configuration        = "OPTIONAL"
+  mfa_configuration        = "OFF"
 
   admin_create_user_config { allow_admin_create_user_only = true }
   username_configuration { case_sensitive = false }
-  software_token_mfa_configuration { enabled = true }
-  sign_in_policy { allowed_first_auth_factors = ["PASSWORD", "WEB_AUTHN"] }
-  web_authn_configuration {
-    relying_party_id  = "dev.helivanta.app"
-    user_verification = "required"
-  }
+  software_token_mfa_configuration { enabled = false }
+  sign_in_policy { allowed_first_auth_factors = ["PASSWORD"] }
   user_attribute_update_settings { attributes_require_verification_before_update = ["email"] }
   account_recovery_setting {
     recovery_mechanism {
@@ -90,7 +86,7 @@ resource "aws_cognito_user_pool_client" "browser" {
   callback_urls                        = ["${local.origin}/api/v1/auth/oidc/callback"]
   logout_urls                          = ["${local.origin}/login"]
   supported_identity_providers         = var.google_enabled ? ["COGNITO", "Google"] : ["COGNITO"]
-  explicit_auth_flows                  = ["ALLOW_USER_SRP_AUTH", "ALLOW_USER_AUTH"]
+  explicit_auth_flows                  = ["ALLOW_USER_SRP_AUTH"]
   prevent_user_existence_errors        = "ENABLED"
   enable_token_revocation              = true
   access_token_validity                = 15

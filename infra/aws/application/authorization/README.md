@@ -1,6 +1,7 @@
 # Development database authorization
 
-Status: implemented and tested; not applied or wired into an application Lambda.
+Status: applied and read back on AWS development; application Lambda wiring
+remains pending. The owner explicitly approved this exact policy/index migration.
 The existing 408 application migrations and independent release migration remain
 unchanged. Runtime account discovery needs the separately reviewed migration
 `0001_iam_database_authorization` before deployment.
@@ -94,3 +95,16 @@ all four policy-broadening mutations, incorrect approval and completed-checkpoin
 replay refusal. Vet and affected lint passed (zero issues). Hosted checks and a
 real read-only target plan are recorded separately; none of this establishes a
 working browser sign-in, product runtime or public application.
+
+
+## Approved live execution
+
+Applied with clean-source native artifact `1670e7ab` (same reviewed Go/SQL as
+`f80e1377`, explicit VCS revision and modified=false). Native artifact SHA256 and
+safe before/apply/after reports are retained in the private `helivanta-authority`
+evidence directory. The real default read-only inspection matched 409 entries
+and 543 relations before the owner's separate approval. Apply then verified
+410 entries, FORCE RLS, the exact policy and valid subject/tenant index; a fresh
+read-only inspection also passed. The old initializer and this completed
+checkpoint must not be replayed. All database and SSM sessions are closed after
+inspection. No application/HTTP readiness is inferred from this execution.

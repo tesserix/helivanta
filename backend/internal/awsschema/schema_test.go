@@ -33,3 +33,17 @@ func TestRecoveryManifestMatchesRetainedLedgerAndRejectsWrongApprovalBeforeSQL(t
 	_, err = ResumeAfterTimeout(t.Context(), nil, manifest.SHA256, "wrong-checkpoint")
 	require.ErrorContains(t, err, "checkpoint")
 }
+
+func TestDatabaseAuthorizationPlanPreservesCompletedSchemaAndRequiresExactApproval(t *testing.T) {
+	plan, err := DescribeDatabaseAuthorization()
+	require.NoError(t, err)
+	require.Equal(t, "0001_iam_database_authorization", plan.MigrationID)
+	require.Equal(t, 409, plan.BeforeMigrations)
+	require.Equal(t, 410, plan.AfterMigrations)
+	require.Equal(t, 543, plan.UserRelations)
+	require.Len(t, plan.SchemaSHA256, 64)
+	_, err = ApplyDatabaseAuthorization(t.Context(), nil, "wrong-approval")
+	require.ErrorContains(t, err, "approval")
+	_, err = ApplyDatabaseAuthorization(t.Context(), nil, plan.SchemaSHA256)
+	require.ErrorContains(t, err, "connection")
+}

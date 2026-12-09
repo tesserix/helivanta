@@ -326,3 +326,26 @@ initialization or the completed schema continuation. These verified components
 do not complete request-only owner runtime, scoped authorization/session/factor
 adapters, events/workflows/storage, frontend/edge/DNS or backup recovery. Keep
 GKE intact until full AWS application and recovery acceptance is recorded.
+
+
+## Post-GKE AWS continuation — 2026-12-09
+
+The owner subsequently directed immediate GKE/GCP retirement, explicitly
+including backups, superseding the earlier retain condition. GKE runtime and
+dedicated namespaces are deleted (tesserix-k8s PRs #1793 and #1795); remaining
+GCP storage-access/retention cleanup is recorded separately in that repository.
+Do not recreate GKE or claim AWS is working. Read-only AWS inventory still
+shows no Helivanta application Lambda and only NS/SOA in the dev zone.
+
+The next source slice adds a one-connection, app-only request pool, explicit
+IAM database route authorization and a separately guarded, subject-scoped
+account-discovery policy/index task. See the [exact schema approval scope](../../infra/aws/application/authorization/README.md).
+The 408 business migrations and disabled database flags remain unchanged.
+The new policy migration has NOT been approved/applied on live AWS. It is not
+an authorization replacement for governed/resource/clinical checks.
+
+The [edge stack](../../infra/aws/edge/README.md) prepares only the real certificate
+and validation CNAME, with no application aliases or placeholder Lambda.
+Cognito/onboarding/session/factor adapters, scoped/operating authorization,
+files/crypto/scanner, consumers/workflows, request Lambda, frontend/Global API,
+application edge routing and full acceptance remain unfinished.

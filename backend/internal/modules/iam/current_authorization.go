@@ -22,7 +22,7 @@ type currentGraph interface {
 func (a *CurrentAuthorization) ListRoles(ctx context.Context, subject string) ([]authz.RoleBinding, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	candidates, err := a.graph.ListRoleCandidates(ctx, subject)
+	candidates, err := a.roleCandidates(ctx, subject)
 	if err != nil {
 		return nil, err
 	}
@@ -39,6 +39,10 @@ func (a *CurrentAuthorization) ListRoles(ctx context.Context, subject string) ([
 		}
 		proofs := make(map[authz.Membership]bool, len(before))
 		for _, member := range before {
+			if a.database {
+				proofs[member] = true
+				continue
+			}
 			ready, err := a.graph.IsMembershipReady(ctx, member)
 			if err != nil {
 				return nil, err
@@ -68,19 +72,32 @@ func (a *CurrentAuthorization) ListRoles(ctx context.Context, subject string) ([
 type CurrentAuthorization struct {
 	db          *tenantdb.DB
 	graph       currentGraph
+	database    bool
 	permissions map[authz.Role]authz.PermissionSet
 }
 
 // NewCurrentAuthorization constructs current tenant permission and membership checks.
 func NewCurrentAuthorization(db *tenantdb.DB, registry *platform.Registry, graph currentGraph) (*CurrentAuthorization, error) {
-	if db == nil || registry == nil || graph == nil {
+	if graph == nil {
+		return nil, errors.New("current authorization dependencies missing")
+	}
+	a, err := newCurrentAuthorization(db, registry)
+	if err != nil {
+		return nil, err
+	}
+	a.graph = graph
+	return a, nil
+}
+
+func newCurrentAuthorization(db *tenantdb.DB, registry *platform.Registry) (*CurrentAuthorization, error) {
+	if db == nil || registry == nil {
 		return nil, errors.New("current authorization dependencies missing")
 	}
 	grants, err := platform.GrantsFor(registry)
 	if err != nil {
 		return nil, err
 	}
-	a := &CurrentAuthorization{db: db, graph: graph, permissions: make(map[authz.Role]authz.PermissionSet)}
+	a := &CurrentAuthorization{db: db, permissions: make(map[authz.Role]authz.PermissionSet)}
 	for _, grant := range grants {
 		for _, role := range grant.Roles {
 			if a.permissions[role] == nil {
@@ -102,6 +119,10 @@ func (a *CurrentAuthorization) Resolve(ctx context.Context, subject, tenant stri
 	}
 	proofs := make(map[authz.Membership]authz.PermissionSet, len(before))
 	for _, member := range before {
+		if a.database {
+			proofs[member] = a.permissions[member.Role]
+			continue
+		}
 		proof, err := a.graph.ResolveMembership(ctx, member)
 		if err != nil {
 			return nil, fmt.Errorf("resolve membership permissions: %w", err)
@@ -133,6 +154,10 @@ func (a *CurrentAuthorization) IsMember(ctx context.Context, subject, tenant str
 	}
 	proofs := make(map[authz.Membership]bool, len(before))
 	for _, member := range before {
+		if a.database {
+			proofs[member] = true
+			continue
+		}
 		ready, err := a.graph.IsMembershipReady(ctx, member)
 		if err != nil {
 			return false, fmt.Errorf("check membership projection: %w", err)

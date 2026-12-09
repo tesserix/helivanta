@@ -482,6 +482,8 @@ func (d *DB) LintRLS(ctx context.Context) ([]string, error) {
 	// A single permissive policy grants access; every added restrictive policy
 	// is ANDed with it and can only narrow access. Never count a restrictive
 	// policy as proof that the required permissive tenant policy exists.
+	// IAM additionally permits one exact SELECT-only, hms_app-only subject
+	// discovery policy. Any broader predicate, role or command still fails.
 	err := d.admin.WithContext(ctx).Raw(`
 		SELECT c.relname,
 		       (c.relkind = 'v') AS is_view,
@@ -492,7 +494,11 @@ func (d *DB) LintRLS(ctx context.Context) ([]string, error) {
 		       c.relrowsecurity        AS rls,
 		       c.relforcerowsecurity   AS forced,
 		       (SELECT COUNT(*) FROM pg_policies p
-		               WHERE p.schemaname = n.nspname AND p.tablename = c.relname AND p.permissive = 'PERMISSIVE') AS policy_count,
+		               WHERE p.schemaname = n.nspname AND p.tablename = c.relname AND p.permissive = 'PERMISSIVE'
+		                 AND NOT COALESCE((n.nspname='public' AND c.relname='iam_members'
+		                   AND p.policyname='iam_subject_role_discovery' AND p.cmd='SELECT'
+		                   AND p.roles=ARRAY['hms_app']::name[] AND p.with_check IS NULL
+		                   AND p.qual=$iam_discovery$(subject = NULLIF(current_setting('app.iam_discovery_subject'::text, true), ''::text))$iam_discovery$),false)) AS policy_count,
 		       EXISTS (SELECT 1 FROM pg_policies p
 		               WHERE p.schemaname = n.nspname AND p.tablename = c.relname AND p.permissive = 'PERMISSIVE'
 		                 AND p.qual IS NOT NULL AND p.with_check IS NOT NULL) AS has_policy,
@@ -642,6 +648,43 @@ func (d *DB) LintDirectedProvenance(ctx context.Context, tables []string) ([]str
 		}
 	}
 	return bad, nil
+}
+
+// OpenRequestConfig preserves verified pgx TLS/dial settings and limits HTTP access to one unprivileged connection.
+func OpenRequestConfig(ctx context.Context, config *pgx.ConnConfig) (*DB, error) {
+	unavailable := errors.New("tenantdb: bounded request database unavailable")
+	if config == nil || ctx.Err() != nil {
+		return nil, unavailable
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	pool := stdlib.OpenDB(*config.Copy())
+	pool.SetMaxOpenConns(1)
+	pool.SetMaxIdleConns(1)
+	pool.SetConnMaxLifetime(2 * time.Minute)
+	pool.SetConnMaxIdleTime(30 * time.Second)
+	g, err := gorm.Open(postgres.New(postgres.Config{Conn: pool}), &gorm.Config{
+		Logger: logger.Default.LogMode(logger.Silent), DisableAutomaticPing: true,
+	})
+	if err != nil {
+		return nil, errors.Join(unavailable, pool.Close())
+	}
+	var allowed bool
+	result := g.WithContext(ctx).Raw(`SELECT session_user=current_user
+	 AND NOT(r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
+	 AND NOT EXISTS(SELECT 1 FROM pg_auth_members WHERE member=r.oid)
+	 AND NOT has_schema_privilege(current_user,'public','CREATE')
+	 AND NOT has_database_privilege(current_user,current_database(),'CREATE')
+	 AND NOT pg_has_role(current_user,d.datdba,'MEMBER')
+	 AND NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+	  WHERE n.nspname NOT IN('pg_catalog','information_schema') AND n.nspname !~ '^pg_'
+	  AND c.relkind IN('r','p','f') AND pg_has_role(current_user,c.relowner,'USAGE'))
+	 FROM pg_roles r CROSS JOIN pg_database d
+	 WHERE r.rolname=current_user AND d.datname=current_database()`).Scan(&allowed)
+	if result.Error != nil || result.RowsAffected != 1 || !allowed {
+		return nil, errors.Join(unavailable, pool.Close())
+	}
+	return &DB{app: g}, nil
 }
 
 // OpenRuntime connects a runtime identity without owner or cross-tenant pools.

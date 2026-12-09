@@ -24,7 +24,9 @@ deploy stub handlers or infer completion from infrastructure tests.
 
 The owner explicitly confirmed Cognito for AWS identity and Helivanta-owned
 database feature flags. Do not deploy Zitadel or GrowthBook as AWS dependencies.
-Keep existing GKE behavior until the working replacement and recovery are verified.
+The owner explicitly deleted the Helivanta GKE deployment and its GCP backups on
+9 December 2026. Do not recreate it. AWS application acceptance is still pending;
+its absence is an outage, not evidence of a successful migration.
 
 The dev host is `https://dev.helivanta.app`. Foundation owns its delegated DNS
 stack under `products/helivanta/development/dns`. Parent DNS is Cloudflare;

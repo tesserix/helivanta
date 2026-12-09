@@ -917,6 +917,9 @@ var withAdminAllowlist = map[string]bool{
 	// Synthetic release-policy tests exercise owner-only operator transactions;
 	// HTTP requests retain the read-only app capability.
 	"internal/release/database_test.go": true,
+	// Synthetic policy mutations verify that the RLS checker rejects a broadened
+	// IAM discovery predicate, role or command. Request code has no owner pool.
+	"internal/modules/iam/database_authorization_test.go": true,
 	// Operator-only manual source import has no request route. The application
 	// role cannot bootstrap assurance; tests exercise the actual owner boundary.
 	"cmd/manual-person-source/main.go":                 true,

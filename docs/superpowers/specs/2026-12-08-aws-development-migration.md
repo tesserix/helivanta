@@ -2,6 +2,8 @@
 
 Status: persistent infrastructure applied and verified; application migration and dev-domain deployment remain pending.
 
+The [cells design](2026-12-08-aws-cells-design.md) (#2105) amends this document: `infra/aws/` becomes a per-cell module, Helivanta production gets its own account, and nothing may assume a single Helivanta deployment.
+
 ## Requested outcome and decisions
 
 Run Helivanta at `https://dev.helivanta.app` in development account `737498657979`,

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import localFont from "next/font/local";
+import { accountOnlyMode } from "@/lib/account-mode";
 import { ApplicationProviders } from "@/components/application-providers";
 import { CHROME_INIT_SCRIPT } from "@helivanta/ui";
 import { SessionRenewal } from "@/components/session-renewal";
@@ -53,7 +54,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: CHROME_INIT_SCRIPT }} />
         <ApplicationProviders>
           <StyleNonce nonce={nonce} />
-          <SessionRenewal />
+          {!accountOnlyMode() && <SessionRenewal />}
           {children}
         </ApplicationProviders>
       </body>

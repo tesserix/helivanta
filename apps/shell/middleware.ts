@@ -3,6 +3,7 @@ import { CSP_REPORT_PATH, contentSecurityPolicy, createNonce } from "@/lib/csp";
 import { CLIENT_ERROR_PATH } from "@/lib/frontend-errors-contract";
 import { LOGIN_ENDED_HEADER, SESSION_ENDED_COOKIE, decideLogin } from "@/lib/login-decision";
 import { PUBLIC_PAGES } from "@/lib/session-routes";
+import { accountOnlyMode } from "@/lib/account-mode";
 
 // "/api/session" (the old Firebase-era route that set the cookie from a
 // raw ID token) is gone; the API sets the cookie itself now (design spec
@@ -55,6 +56,20 @@ export function middleware(req: NextRequest) {
   };
 
   const { pathname } = req.nextUrl;
+  if (accountOnlyMode()) {
+    if (pathname.startsWith("/api/")) {
+      return withPolicy(NextResponse.json({ error: "not_found" }, { status: 404 }));
+    }
+    if (
+      ["/login", "/account", "/icon.svg", "/robots.txt"].includes(pathname) ||
+      BRAND_FILES.has(pathname)
+    ) {
+      return next();
+    }
+    return withPolicy(
+      NextResponse.redirect(new URL(pathname === "/" ? "/login" : "/account", req.url)),
+    );
+  }
   if (pathname === "/login") return login(req, withPolicy, next);
   // The API's start mints the handshake cookie, overwriting any sign-in in
   // flight, so only a document navigation may reach it (see isDocumentNavigation).

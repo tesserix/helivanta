@@ -125,7 +125,7 @@ RUN mkdir -p /src/apps/shell/public
 # certificates and the non-root nextjs user. It is weekly rebuilt and
 # Trivy-gated before the moving `latest` tag advances.
 # ---------------------------------------------------------------------------
-FROM ${NODE_RUNTIME_IMAGE} AS runtime
+FROM ${NODE_RUNTIME_IMAGE} AS application
 
 WORKDIR /app
 
@@ -192,3 +192,14 @@ EXPOSE 4301
 # The shared runtime's tini ENTRYPOINT remains PID 1 and forwards signals to
 # the standalone Next server selected here.
 CMD ["node", "apps/shell/server.js"]
+
+
+# The existing standalone server runs unchanged behind the Lambda Web Adapter.
+FROM application AS lambda
+COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter@sha256:46d6625e68cbbdd2efab4a20245977664513f13ffef47915b000d431adcea0b4 /lambda-adapter /opt/extensions/lambda-adapter
+ENV AWS_LWA_PORT=4301 \
+    AWS_LWA_READINESS_CHECK_PATH=/login \
+    AWS_LWA_INVOKE_MODE=response_stream
+
+# Preserve the original default/non-Lambda runtime target.
+FROM application AS runtime

@@ -5,10 +5,12 @@ on:
     paths:
       - "backend/internal/lambdahttp/**"
       - "backend/cmd/global-api-lambda/**"
+      - "backend/cmd/account-api-lambda/**"
       - "backend/cmd/outbox-lambda/**"
       - "backend/pkg/tenantdb/**"
       - "backend/pkg/authn/**"
       - "backend/internal/modules/iam/oidc_handshake*.go"
+      - "backend/internal/modules/iam/account*.go"
       - "backend/pkg/events/**"
       - "backend/go.mod"
       - "backend/go.sum"
@@ -18,10 +20,12 @@ on:
     paths:
       - "backend/internal/lambdahttp/**"
       - "backend/cmd/global-api-lambda/**"
+      - "backend/cmd/account-api-lambda/**"
       - "backend/cmd/outbox-lambda/**"
       - "backend/pkg/tenantdb/**"
       - "backend/pkg/authn/**"
       - "backend/internal/modules/iam/oidc_handshake*.go"
+      - "backend/internal/modules/iam/account*.go"
       - "backend/pkg/events/**"
       - "backend/go.mod"
       - "backend/go.sum"
@@ -49,7 +53,9 @@ jobs:
       - name: Verify Cognito identity and retained session authentication
         run: go test -race -count=1 -timeout=3m ./pkg/authn
       - name: Verify browser OIDC binding for Cognito and legacy providers
-        run: go test -race -count=1 -timeout=5m ./internal/modules/iam -run '^TestOIDC'
+        run: go test -race -count=1 -timeout=5m ./internal/modules/iam -run '^Test(Account|OIDC)'
+      - name: Verify identity-only request bootstrap
+        run: go test -race -count=1 -timeout=3m ./cmd/account-api-lambda
       - name: Verify isolated scheduled outbox runtime and database authority
         run: go test -race -count=1 -timeout=5m ./cmd/outbox-lambda ./pkg/tenantdb
       - name: Verify transactional SNS publication and SQS retry contracts
@@ -64,13 +70,30 @@ jobs:
           -run '^(TestAWSOwnerTransport|TestEnvironmentRequires|TestRoutesProduct|TestRegisterExport|TestUnconfiguredAndAmbiguous|TestRejectsUnsafeUpstreams|TestUnavailableOwnerDoesNotRetry|TestRequestBodyLimitBefore|TestTimeoutCancelsOwner|TestCrossSiteMutationIsNotForwarded|TestMediConnectHasAnExplicitOwner|TestResponseKeepsOneGateway|TestProvisioningCredentialsReachOnly)'
       - name: Check the production Global API Lambda entrypoint
         run: |
-          go vet ./pkg/authn ./internal/lambdahttp ./cmd/global-api-lambda ./cmd/outbox-lambda ./pkg/events ./pkg/tenantdb
+          go vet ./cmd/account-api-lambda ./pkg/authn ./internal/lambdahttp ./cmd/global-api-lambda ./cmd/outbox-lambda ./pkg/events ./pkg/tenantdb
           CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags lambda.norpc -trimpath -ldflags '-s -w' -o "$RUNNER_TEMP/bootstrap" ./cmd/global-api-lambda
       - name: Build publication-only Lambda with verified RDS CA bundle
         run: |
           mkdir -p "$RUNNER_TEMP/outbox"
           CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags lambda.norpc -trimpath -ldflags '-s -w' -o "$RUNNER_TEMP/outbox/bootstrap" ./cmd/outbox-lambda
           cp ../infra/aws/certs/rds-ap-south-1-bundle.pem "$RUNNER_TEMP/outbox/"
+      - name: Build identity-only account owner
+        run: |
+          mkdir -p "$RUNNER_TEMP/account"
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -buildvcs=true -tags lambda.norpc -trimpath -ldflags '-s -w' -o "$RUNNER_TEMP/account/bootstrap" ./cmd/account-api-lambda
+          cp ../infra/aws/certs/rds-ap-south-1-bundle.pem "$RUNNER_TEMP/account/"
+      - name: Package immutable account artifact
+        working-directory: ${{ runner.temp }}/account
+        run: |
+          zip account-api-lambda.zip bootstrap rds-ap-south-1-bundle.pem
+          sha256sum account-api-lambda.zip > account-api-lambda.zip.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: helivanta-account-api-lambda-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/account/account-api-lambda.zip
+            ${{ runner.temp }}/account/account-api-lambda.zip.sha256
+          retention-days: 7
       - name: Package immutable Lambda deployment artifact
         working-directory: ${{ runner.temp }}
         run: |

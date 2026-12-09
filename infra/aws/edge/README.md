@@ -13,8 +13,8 @@ retained. The certificate is protected from destruction. Review actual saved
 plans for only the certificate, DNS CNAME and validation resource before apply.
 No Google credentials are read by this stack.
 
-`terraform validate` and three mocked runs pass: the exact development host and
-one validation record, wrong-account refusal and wrong-zone refusal. Parent NS
+`terraform validate` and four mocked runs pass: the exact development host and
+one validation record, wrong-account refusal wrong-zone refusal and provider-normalized zone names. Parent NS
 delegation was verified publicly before planning. A certificate being issued is
 not evidence that the application or HTTPS endpoint is working. Deploy the real
 request runtime, Global API and frontend before adding application edge routes.

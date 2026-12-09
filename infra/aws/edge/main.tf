@@ -3,7 +3,7 @@ data "aws_route53_zone" "development" {
   private_zone = false
   lifecycle {
     postcondition {
-      condition     = self.name == "dev.helivanta.app." && !self.private_zone
+      condition     = trimsuffix(self.name, ".") == "dev.helivanta.app" && !self.private_zone
       error_message = "Only the existing delegated Helivanta development zone may be used."
     }
   }

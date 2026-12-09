@@ -45,3 +45,11 @@ run "wrong_dns_zone_is_refused" {
   }
   expect_failures = [data.aws_route53_zone.development]
 }
+
+run "provider_normalized_zone_name_is_accepted" {
+  command = plan
+  override_data {
+    target = data.aws_route53_zone.development
+    values = { name = "dev.helivanta.app", private_zone = false }
+  }
+}

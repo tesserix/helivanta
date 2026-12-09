@@ -1,13 +1,15 @@
 # Shared AWS development continuation
 
-Latest schema status, 2026-12-09: the approved initial application-schema command
-from `239826e9` reached its five-minute deadline after 357 of 408 canonical
-migrations. A read-only catalog capture found 519 user relations, no invalid
-indexes and no other database sessions. Committed work is retained. The schema
-and its lints are not accepted live. A guarded 51-migration forward continuation
-is prepared for separate named approval in
+Latest schema status, 2026-12-09: all 408 canonical migrations are applied and
+live forced-RLS/directed-write provenance checks passed. The initial `239826e9`
+command stopped at its five-minute deadline after 357 migrations. The owner
+separately approved `b51ac589`'s guarded continuation; it completed the remaining
+51 after verifying the exact retained checkpoint. Read-only acceptance found 541
+user relations, zero invalid indexes, the eight-connection database limit,
+unchanged role isolation and all three existing TLS logins working. See
 [the schema execution record](../../infra/aws/application/schema/README.md).
-No reset/rollback/retry, runtime activation or GKE deletion followed the failure.
+No reset/rollback, runtime activation or GKE deletion occurred. Full application
+migration and recoverable-backup acceptance remain incomplete.
 
 The owner's latest request is to deploy a fresh Helivanta application to
 `https://dev.helivanta.app` after Roamie, sharing the existing development VPC
@@ -45,10 +47,10 @@ and `canonical-contract/helivanta-client.*`. Never publish their raw contents.
 ## Application status
 
 The application migration remains incomplete. The Go Global API streaming
-adapter, private SigV4 owner transport and ingress role binding exist. No fresh
-Helivanta owner Lambda, application DB/schema, Cognito pool or public dev edge
-has been deployed by this continuation. DNS/TLS and a real browser-to-owner
-journey remain unverified.
+adapter, private SigV4 owner transport and ingress role binding exist. The fresh
+application database/schema is applied and verified on shared RDS. No fresh
+Helivanta owner Lambda, Cognito pool or public dev edge has been deployed by this
+continuation. DNS/TLS and a real browser-to-owner journey remain unverified.
 
 ## Restored DNS delegation — 2026-12-09
 
@@ -251,7 +253,11 @@ build/scan checks also passed with production publication/deploy disabled.
 Managed role/database initialization is verified; full schema, application,
 backup recovery and clinical acceptance remain unproven.
 
-## Initial application-schema task prepared — 2026-12-09
+## Initial application-schema preparation history — 2026-12-09
+
+This section records the pre-approval baseline. The successful approved schema
+execution and subsequent checkpoint continuation are recorded at the top of this
+handoff and in the linked schema execution record.
 
 [`infra/aws/application/schema/README.md`](../../infra/aws/application/schema/README.md)
 defines a separate, not-yet-approved initial schema action. `cmd/aws-dev-schema`

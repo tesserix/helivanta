@@ -1,9 +1,10 @@
 # Initial shared-development application schema
 
-The owner approved the initial schema on 2026-12-09. Its five-minute execution
-deadline interrupted the canonical runner after **357 of 408 migrations**.
-Committed steps are retained; the schema is **partially applied**, not accepted.
-The guarded forward continuation below is prepared for separate named approval.
+All **408 canonical migrations are applied** to the fresh development database,
+and live forced-RLS and directed-write provenance checks passed on 2026-12-09.
+The initial five-minute execution stopped after 357 migrations; the separately
+approved checkpoint continuation completed the remaining 51 without reset or
+replaying committed migrations. The full application migration is still incomplete.
 
 Target: AWS `737498657979`, `ap-south-1`, shared resource
 `db-3JVMXNZ43HN2PRVLUOVJWQSAQU`, logical database `helivanta_development`.
@@ -151,7 +152,7 @@ All four exact-source hosted checks passed: database `48211196638`, application
 operator ZIP source, checksum, official CA and four expected entries
 were independently verified; hosted success does not change the partial live state.
 
-## Reviewed forward continuation — pending approval
+## Reviewed forward continuation — approved and applied
 
 The continuation keeps the full 408-migration manifest unchanged and applies only
 the remaining **51 canonical migrations**. It cannot initialize/adopt arbitrary
@@ -169,7 +170,9 @@ continuation has a fifteen-minute overall deadline for the observed remote
 round-trip cost; normal initial runs retain their five-minute deadline.
 There is no unbounded retry, destructive rollback or shared-RDS restore path.
 
-After separate named approval of the reviewed continuation source/artifact:
+The following command executed once after separate named approval of the
+reviewed continuation source/artifact. It is an execution record, not a rerun
+instruction: the checkpoint no longer matches the completed database.
 
 ```sh
 aws-dev-schema --rds-ca ../infra/aws/certs/rds-ap-south-1-bundle.pem \
@@ -201,3 +204,46 @@ access. Local container tests use Colima with its explicit Docker host and
 `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`; the initial missing
 socket/reaper configuration failed before tests ran and was corrected without
 disabling cleanup. An initial row-close lint finding was fixed before final checks.
+
+## Successful live continuation and acceptance — 2026-12-09
+
+The owner approved the forward continuation from clean, pushed source
+`b51ac589b1dd01112edebbcbc0b21961c4e8e1c7`. The native artifact embeds that revision
+with `vcs.modified=false`; SHA256:
+`b93733358b4999b35f2a1af37e9e98f001bd83581467b8c2dc3fed269bbc19ab`.
+The development SSO identity, account/region, exact RDS immutable resource, VPC,
+private/encrypted/deletion-protected available instance and retained checkpoint
+were reverified before the approved command ran. A fresh read-only baseline again
+found the exact 357-ID digest, 519 relations, zero invalid indexes and zero other
+database sessions. The guarded continuation exited zero; its report records
+`schema.applied=true`, all 408 migrations, **541 user relations**,
+`rls_verified=true` and `directed_provenance_verified=true`.
+
+Independent server-enforced read-only verification confirmed:
+
+- 408 unique migration ledger entries and zero invalid indexes. The compact,
+  sorted full ledger JSON has SHA256
+  `7e546d7cf72c4247f8ec39ed5c96c9dd7319ab44ef466251087ec18bb9c93621`.
+- The database still enforces eight connections. Twelve product roles remain;
+  active login limits total five, nine roles remain unable to log in, and there
+  are no product role memberships. Owner/app remain non-superuser/non-bypass
+  without role/database creation or replication authority.
+- All three existing product credentials authenticate using verified RDS TLS.
+  App CONNECT remains denied to all three foreign product databases. No foreign
+  credentials or business records were read.
+- The inactive publisher retains zero user-table DML grants; schema application
+  did not activate it. No other sessions remained in the Helivanta database.
+
+Protected evidence lives beside the earlier captures:
+`schema-before-approved-continuation.json`, `schema-approved-continuation.json`,
+`schema-approved-continuation.safe.log` (empty: no errors) and
+`schema-after-approved-continuation.json`. All operator database/SSM sessions were
+closed. No credential rotation, production-data copy, runtime/worker/flag
+activation, DNS change, rollback/reset or GKE/CNPG/storage deletion occurred.
+
+All exact-source hosted workflows passed: database `48214415029`, application
+`48214415050`, infrastructure `48214414817` and images `48214415150`. This remains
+feature-branch validation, not production publication or an operational API/web
+deployment. The schema is accepted; application adapters, identity, runtime,
+workflow transport/recovery, HTTPS acceptance and retained-backup restore proof
+remain required before the full migration and GKE retirement can be completed.

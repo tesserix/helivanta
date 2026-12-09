@@ -1,7 +1,9 @@
 # Fresh shared-development database task
 
-**Approved and initialized on 9 December 2026.** The new logical database is
-empty; application schemas and runtimes remain pending. The owner selected
+**Approved and initialized on 9 December 2026.** The initially empty logical
+database subsequently received all 408 separately approved canonical migrations;
+see [the schema execution record](../schema/README.md). Runtime remains pending.
+The owner selected
 fresh dev with retained encrypted backup. No patient/staff records were copied,
 and no GKE, CNPG, backup, DNS, shared VPC or physical RDS resource was changed.
 Do not rerun initialization to reset this database: existing names are rejected.
@@ -180,8 +182,8 @@ TLS authentication with all three product credentials. The app credential
 received actual permission denials from all three foreign product databases;
 their CONNECT ACLs also deny it. Other non-administrative product login roles
 have no CONNECT grant to Helivanta. No foreign credential or business record was
-read. Public business-table count is zero, so schema/application acceptance is
-explicitly not established.
+read. At this initialization checkpoint, public business-table count was zero;
+schema acceptance was established later by the separately approved schema task.
 
 The SSM tunnel and verification connections were closed. Protected evidence is
 under `~/.local/state/tesserix-parallel-dev/2026-12-09/helivanta-database/`:
@@ -191,5 +193,5 @@ These safe reports contain no credentials. Hosted
 [database tests/package](https://github.com/tesserix/helivanta/actions/runs/48201184060)
 and [application regressions](https://github.com/tesserix/helivanta/actions/runs/48201183732)
 passed at the exact source revision. This completes only the approved empty
-database/role/credential initialization; the next reviewed schema/runtime tasks
-and full AWS acceptance remain required before GKE retirement.
+database/role/credential initialization. The later schema continuation is recorded
+separately; runtime and full AWS acceptance remain required before GKE retirement.

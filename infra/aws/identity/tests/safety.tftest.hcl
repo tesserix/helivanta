@@ -8,7 +8,7 @@ run "isolated_identity_has_simple_sign_in_without_mfa" {
   command = plan
   variables { google_enabled = false }
   assert {
-    condition     = aws_cognito_user_pool.users.user_pool_tier == "ESSENTIALS" && aws_cognito_user_pool.users.mfa_configuration == "OFF" && !aws_cognito_user_pool.users.software_token_mfa_configuration[0].enabled
+    condition     = aws_cognito_user_pool.users.user_pool_tier == "ESSENTIALS" && aws_cognito_user_pool.users.mfa_configuration == "OFF" && length(aws_cognito_user_pool.users.software_token_mfa_configuration) == 0
     error_message = "Development Cognito must not require or offer TOTP MFA."
   }
   assert {

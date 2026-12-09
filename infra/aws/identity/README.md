@@ -140,7 +140,7 @@ Post-activation `terraform plan -detailed-exitcode` returned 0: no drift.
 
 ## Owner-directed single-factor update
 
-The no-MFA source is separately tested and applied to the existing pool/client;
+The no-MFA source is separately tested for the existing pool/client;
 plan/apply/readback evidence is retained privately. It must be an in-place
 configuration update: keep the same pool, client, Google provider, redirect,
 credentials and non-secret metadata. Never recreate or rotate them to disable
@@ -154,3 +154,10 @@ no tenant, provider-session receipt or MFA claim from groups, `sid` or
 `origin_jti`. Real signed-JWT tests cover issuer/audience/purpose/time failures,
 symmetric-token substitution and ignored privilege/session claims. The new
 verifier is a component; it is not yet browser-session acceptance.
+
+
+The AWS 6.75.0 provider sends a software-token block even when its `enabled`
+value is false. Cognito rejects that block together with MFA OFF. Omit the block
+entirely for the owner-selected no-MFA configuration; do not work around this by
+recreating the pool or ignoring credential/factor drift. The rejected first apply
+left the live MFA setting unchanged; the corrected plan is reviewed separately.

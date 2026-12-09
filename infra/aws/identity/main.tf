@@ -19,7 +19,6 @@ resource "aws_cognito_user_pool" "users" {
 
   admin_create_user_config { allow_admin_create_user_only = true }
   username_configuration { case_sensitive = false }
-  software_token_mfa_configuration { enabled = false }
   sign_in_policy { allowed_first_auth_factors = ["PASSWORD"] }
   user_attribute_update_settings { attributes_require_verification_before_update = ["email"] }
   account_recovery_setting {

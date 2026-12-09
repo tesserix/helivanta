@@ -136,7 +136,11 @@ Local source checks passed: full `pkg/tenantdb` and `pkg/events` race suites
 privilege/GORM architecture guards, contract inventory parity, affected vet and
 lint (zero issues), and a Linux ARM64 static build. Tests first failed for the
 absent entrypoint/pool, then reproduced two privilege-probe gaps (column grants
-and a second user schema) before their fixes. Hosted packaging now includes an
+and a second user schema) before their fixes. A final regression also proved
+that SQL `LIKE 'pg_%'` mistakenly excludes user schemas such as `pgx_private`;
+the outbox probe now excludes only the literal reserved `pg_` prefix. Its full
+tenantdb and Lambda race suites passed again (40.539s/4.039s), with clean vet,
+lint and the rebuilt Linux ARM64 binary. Hosted packaging now includes an
 independent outbox ZIP with the CA bundle. See its
 [deployment contract](../../backend/cmd/outbox-lambda/README.md).
 No SNS topic, dispatcher role/secret, schedule, Lambda or migration was applied

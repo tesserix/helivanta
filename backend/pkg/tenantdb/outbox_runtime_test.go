@@ -67,6 +67,9 @@ func TestOutboxRuntimeHasOnePoolAndOnlyPublicationAuthority(t *testing.T) {
 		{`CREATE SCHEMA outside_public; CREATE TABLE outside_public.probe(id int);
 		 GRANT USAGE ON SCHEMA outside_public TO helivanta_system; GRANT SELECT ON outside_public.probe TO helivanta_system`,
 			`REVOKE SELECT ON outside_public.probe FROM helivanta_system`},
+		{`CREATE SCHEMA pgx_private; CREATE TABLE pgx_private.probe(id int);
+		 GRANT USAGE ON SCHEMA pgx_private TO helivanta_system; GRANT SELECT ON pgx_private.probe TO helivanta_system`,
+			`REVOKE SELECT ON pgx_private.probe FROM helivanta_system`},
 	} {
 		require.NoError(t, db.WithAdmin(t.Context(), func(tx *gorm.DB) error { return tx.Exec(widened.grant).Error }))
 		unsafe, err := tenantdb.OpenOutboxDispatcher(t.Context(), system)

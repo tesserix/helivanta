@@ -615,7 +615,7 @@ func OpenOutboxDispatcher(ctx context.Context, dsn string) (*OutboxDispatcher, e
 	 AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication
 	 AND NOT has_schema_privilege(current_user,'public','CREATE')
 	 AND NOT EXISTS(SELECT 1 FROM pg_namespace n WHERE n.nspname NOT IN('pg_catalog','information_schema')
-	  AND n.nspname NOT LIKE 'pg_%' AND has_schema_privilege(current_user,n.oid,'CREATE'))
+	  AND n.nspname !~ '^pg_' AND has_schema_privilege(current_user,n.oid,'CREATE'))
 	 AND NOT has_database_privilege(current_user,current_database(),'CREATE')
 	 AND NOT EXISTS(SELECT 1 FROM pg_auth_members WHERE member=pg_roles.oid)
 	 AND has_table_privilege(current_user,'public.outbox_events','SELECT')
@@ -623,7 +623,7 @@ func OpenOutboxDispatcher(ctx context.Context, dsn string) (*OutboxDispatcher, e
 	 AND NOT has_table_privilege(current_user,'public.outbox_events','INSERT,DELETE,TRUNCATE,REFERENCES,TRIGGER')
 	 AND NOT has_any_column_privilege(current_user,'public.outbox_events','INSERT,REFERENCES')
 	 AND NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-	  WHERE n.nspname NOT IN('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_%'
+	  WHERE n.nspname NOT IN('pg_catalog','information_schema') AND n.nspname !~ '^pg_'
 	  AND c.relkind IN('r','p','f','v','m')
 	  AND (pg_has_role(current_user,c.relowner,'USAGE')
 	   OR (NOT(n.nspname='public' AND c.relname='outbox_events') AND

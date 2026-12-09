@@ -1,6 +1,6 @@
 # Development outbox publication permission
 
-Prepared, not applied. This is a separate named database migration, not a
+Approved and applied on 9 December 2026. This is a separate named database migration, not a
 request Lambda or application availability claim. The default operator uses
 server-enforced read-only sessions and reads only target/schema/ACL metadata.
 
@@ -65,3 +65,21 @@ The grant does not activate event publication. Real consumers, SNS delivery
 horizon/idempotency, current authorization, workflow adapters, queue recovery
 and alarms must pass before a scheduled publisher can be enabled. See the
 [messaging stage](../../messaging/README.md).
+
+
+## Verified live execution
+
+The owner approved the exact SQL digest above. Clean-source artifact
+`b361f905f467792d881b2e2e605a9b8e1d946427` (VCS modified=false), native SHA256
+`f4f9072f52af235e8597a96cb6059286d26a10f4d5998c7c990db94d09fcfa96`, applied
+successfully after a fresh read-only 410-entry checkpoint check. Independent
+post-apply read-only inspection confirms 411 entries, both intended grants,
+bounded role and no other access. RLS/directed-provenance lints passed, with
+543 relations unchanged. The database pools and SSM tunnel are closed. The
+completed checkpoint must not be replayed.
+
+Private safe reports: `before-approved-grant.json`, `approved-grant.json` and
+`after-approved-grant-read-only.json` in the evidence directory above. Hosted
+application `48241699402`, database `48241699503` and infrastructure
+`48241699403` checks passed for the source revision. This grant does not start
+a scheduled publisher or make the application available.

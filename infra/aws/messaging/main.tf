@@ -26,7 +26,7 @@ resource "aws_sns_topic_policy" "events" {
       Action    = "sns:Publish", Resource = local.topic_arn,
       Condition = { ArnNotEquals = { "aws:PrincipalArn" = local.publisher_arn } }
       }, {
-      Sid       = "RequireTLS", Effect = "Deny", Principal = "*", Action = "sns:*", Resource = local.topic_arn,
+      Sid       = "RequireTLS", Effect = "Deny", Principal = "*", Action = ["sns:Publish", "sns:Subscribe"], Resource = local.topic_arn,
       Condition = { Bool = { "aws:SecureTransport" = "false", "aws:PrincipalIsAWSService" = "false" } }
     }]
   })

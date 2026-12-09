@@ -1,17 +1,18 @@
 # Current continuation, 9 December 2026
 
-The live database now has **410 ledger entries** and 543 relations, including
-the separately approved IAM discovery migration. Release flags remain disabled
+The live database now has **411 ledger entries** and 543 relations, including
+the separately approved IAM discovery and outbox publication migrations. Release flags remain disabled
 at version 1. Cognito MFA is OFF; the same pool/client/Google provider remain,
 with a no-drift post-apply plan. The dev TLS certificate is ISSUED. These
 completed resources do not establish application availability: the request-only
 owner Lambda, owner/session/scoped authorization adapters, workflows/storage,
 frontend and public application routing still require completion.
 
-The outbox publication-only grant is prepared and tested, with a successful
-live read-only checkpoint inspection; it is NOT applied. Its
+The outbox publication-only grant is approved and applied at clean source
+`b361f905`, with independent post-apply read-only inspection. Its
 [exact approval scope](../../infra/aws/application/outbox/README.md) grants only
 SELECT/UPDATE on the outbox to the already-created dispatcher role. The
+completed checkpoint must not be replayed. The
 [messaging stack](../../infra/aws/messaging/README.md) provisions no publisher or
 consumer compute. Never activate publication before actual consumer and retry/
 ledger-horizon acceptance. Old task status below is chronological history;

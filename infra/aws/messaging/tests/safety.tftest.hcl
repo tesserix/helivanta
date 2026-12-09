@@ -26,6 +26,10 @@ run "registered_consumers_have_isolated_encrypted_queues" {
     error_message = "Other workloads must not inject publication events."
   }
   assert {
+    condition     = jsondecode(aws_sns_topic_policy.events.policy).Statement[2].Action == ["sns:Publish", "sns:Subscribe"]
+    error_message = "SNS topic policies require supported explicit actions; protect publication and subscription over TLS."
+  }
+  assert {
     condition     = aws_sns_topic.events.kms_master_key_id == "alias/aws/sns"
     error_message = "Events must be encrypted at rest."
   }

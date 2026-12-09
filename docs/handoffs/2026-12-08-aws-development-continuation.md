@@ -181,6 +181,47 @@ seven workflow-family replacements, request-only owner boot and migrations/
 workers split, Next.js hosting, DNS/TLS and end-to-end acceptance. Follow the
 [component checklist](../deployment/2026-12-08-aws-application-migration.md).
 
+## Fresh database initialization task prepared — 2026-12-09
+
+[`infra/aws/application/database/README.md`](../../infra/aws/application/database/README.md)
+defines the exact named approval scope and recovery phases for
+`cmd/aws-dev-database`. Default mode is server-enforced read-only discovery. The
+guarded apply automatically requires a successful, rolled-back BYPASSRLS role
+probe, then creates three independently scoped Secrets Manager credentials,
+twelve product roles (only owner/app/publisher may log in) and one empty logical
+database with a hard eight-connection ceiling. Active role limits total five.
+It rejects name collisions, repeat resets, unmanaged/foreign/stale credentials,
+foreign product PUBLIC CONNECT and widened cloud targets; it never rotates an
+existing secret or mutates other products' grants. It creates no physical RDS,
+network or compute resource. Application schemas/flags/runtime remain separate.
+
+The real default-mode run verified the expected SSO identity, account, immutable
+RDS/VPC/private endpoint and certificate: zero Helivanta DBs/reserved roles and
+zero foreign product PUBLIC CONNECT grants, with `applied=false`. The temporary
+SSM tunnel was closed. **No managed role probe, product secret creation or SQL
+initialization has been performed.** Named migration approval is still required
+by `infra/aws/AGENTS.md` and step four of the shared-RDS procedure.
+
+Local PostgreSQL **17.9** testing now applies the complete canonical registry as
+the production-named, non-bypass owner, then passes RLS and directed-provenance
+lints. It verifies actual cross-product connection denial in both directions,
+FORCE RLS against the owner, real SCRAM password/wrong-password refusal,
+foreign-data preservation, no-login workers, role collisions, concurrency and
+repeat refusal, and rollback-only role-probe cleanup. The final complete race
+suite passed in 16.026s; focused AWS adapter tests passed in 3.041s. Earlier RED
+tests reproduced missing initialization, foreign secret account/version
+acceptance, foreign PUBLIC CONNECT and the absent database connection ceiling.
+Synthetic isolation fixture cleanup preserves the canonical schema lint.
+
+`go vet`, affected `golangci-lint` (zero issues), `actionlint`, documentation links
+and Linux AMD64 operator build passed. The SDK's required accept-encoding and
+presigned-url patch updates were covered by event, Lambda ingress and selected
+Global API race regressions (36.607s/2.515s/3.272s/3.108s); contract inventory
+parity passed. New focused CI packages a non-deploying, checksummed operator ZIP
+with CA and exact source revision; record its actual result before claiming
+hosted acceptance. Local/synthetic SQL proof does not establish managed RDS,
+full application, backup recovery or clinical acceptance.
+
 Use local controlled synthetic fixtures and focused hosted checks. Keep protected
 recovery assets and shared backend state. An ingress allocation or passing test
 does not establish application, clinical or human sign-in acceptance.

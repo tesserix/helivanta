@@ -1,0 +1,60 @@
+name: AWS fresh development database
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "backend/internal/awsdevdb/**"
+      - "backend/cmd/aws-dev-database/**"
+      - "backend/go.mod"
+      - "backend/go.sum"
+      - "infra/aws/certs/**"
+      - ".github/workflows/aws-database.yml"
+  pull_request:
+    paths:
+      - "backend/internal/awsdevdb/**"
+      - "backend/cmd/aws-dev-database/**"
+      - "backend/go.mod"
+      - "backend/go.sum"
+      - "infra/aws/certs/**"
+      - ".github/workflows/aws-database.yml"
+permissions:
+  contents: read
+concurrency:
+  group: aws-database-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  database-bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Verify fresh PostgreSQL 17.9 initialization and complete registry migrations
+        run: go test -race -count=1 -timeout=5m ./internal/awsdevdb
+      - name: Vet and build the non-deploying database task
+        run: |
+          go vet ./internal/awsdevdb ./cmd/aws-dev-database
+          mkdir -p "$RUNNER_TEMP/database-task"
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags '-s -w' -o "$RUNNER_TEMP/database-task/aws-dev-database" ./cmd/aws-dev-database
+          cp ../infra/aws/certs/rds-ap-south-1-bundle.pem "$RUNNER_TEMP/database-task/"
+      - name: Package reviewed operator artifact
+        working-directory: ${{ runner.temp }}/database-task
+        env:
+          SOURCE_REVISION: ${{ github.sha }}
+        run: |
+          printf '%s\n' "$SOURCE_REVISION" > SOURCE_REVISION.txt
+          zip database-task.zip aws-dev-database rds-ap-south-1-bundle.pem SOURCE_REVISION.txt
+          sha256sum database-task.zip > database-task.zip.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: helivanta-development-database-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/database-task/database-task.zip
+            ${{ runner.temp }}/database-task/database-task.zip.sha256
+          retention-days: 7

@@ -8,6 +8,7 @@ on:
       - "backend/cmd/aws-dev-schema/**"
       - "backend/cmd/aws-dev-release/**"
       - "backend/cmd/aws-dev-authorization/**"
+      - "backend/cmd/aws-dev-outbox/**"
       - "backend/cmd/api/**"
       - "backend/internal/release/**"
       - "backend/internal/awsschema/**"
@@ -27,6 +28,7 @@ on:
       - "backend/cmd/aws-dev-schema/**"
       - "backend/cmd/aws-dev-release/**"
       - "backend/cmd/aws-dev-authorization/**"
+      - "backend/cmd/aws-dev-outbox/**"
       - "backend/cmd/api/**"
       - "backend/internal/release/**"
       - "backend/internal/awsschema/**"
@@ -58,17 +60,18 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - name: Verify fresh PostgreSQL 17.9 initialization and complete registry migrations
-        run: go test -race -count=1 -timeout=5m ./internal/awsdevdb ./internal/awsschema ./pkg/tenantdb ./internal/release ./cmd/aws-dev-release ./cmd/aws-dev-authorization ./cmd/api
+        run: go test -race -count=1 -timeout=5m ./internal/awsdevdb ./internal/awsschema ./pkg/tenantdb ./internal/release ./cmd/aws-dev-release ./cmd/aws-dev-authorization ./cmd/aws-dev-outbox ./cmd/api
       - name: Verify database-owned IAM and retained route authority
         run: go test -race -count=1 -timeout=4m ./internal/modules/iam -run '^(TestDatabase|TestCurrentAuthorization|TestCredentialRevocationScope)'
       - name: Vet and build the non-deploying database task
         run: |
-          go vet ./internal/awsdevdb ./internal/awsschema ./pkg/tenantdb ./internal/release ./cmd/api ./cmd/aws-dev-database ./cmd/aws-dev-schema ./cmd/aws-dev-release ./cmd/aws-dev-authorization
+          go vet ./internal/awsdevdb ./internal/awsschema ./pkg/tenantdb ./internal/release ./cmd/api ./cmd/aws-dev-database ./cmd/aws-dev-schema ./cmd/aws-dev-release ./cmd/aws-dev-authorization ./cmd/aws-dev-outbox
           mkdir -p "$RUNNER_TEMP/database-task"
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags '-s -w' -o "$RUNNER_TEMP/database-task/aws-dev-database" ./cmd/aws-dev-database
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags '-s -w' -o "$RUNNER_TEMP/database-task/aws-dev-schema" ./cmd/aws-dev-schema
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags '-s -w' -o "$RUNNER_TEMP/database-task/aws-dev-release" ./cmd/aws-dev-release
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags '-s -w' -o "$RUNNER_TEMP/database-task/aws-dev-authorization" ./cmd/aws-dev-authorization
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags '-s -w' -o "$RUNNER_TEMP/database-task/aws-dev-outbox" ./cmd/aws-dev-outbox
           cp ../infra/aws/certs/rds-ap-south-1-bundle.pem "$RUNNER_TEMP/database-task/"
       - name: Package reviewed operator artifact
         working-directory: ${{ runner.temp }}/database-task
@@ -76,7 +79,7 @@ jobs:
           SOURCE_REVISION: ${{ github.sha }}
         run: |
           printf '%s\n' "$SOURCE_REVISION" > SOURCE_REVISION.txt
-          zip database-task.zip aws-dev-database aws-dev-schema aws-dev-release aws-dev-authorization rds-ap-south-1-bundle.pem SOURCE_REVISION.txt
+          zip database-task.zip aws-dev-database aws-dev-schema aws-dev-release aws-dev-authorization aws-dev-outbox rds-ap-south-1-bundle.pem SOURCE_REVISION.txt
           sha256sum database-task.zip > database-task.zip.sha256
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

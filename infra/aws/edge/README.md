@@ -18,3 +18,12 @@ one validation record, wrong-account refusal wrong-zone refusal and provider-nor
 delegation was verified publicly before planning. A certificate being issued is
 not evidence that the application or HTTPS endpoint is working. Deploy the real
 request runtime, Global API and frontend before adding application edge routes.
+
+
+## Live certificate verification, 9 December 2026
+
+Source `cfc87932` applied the three-create certificate/validation plan. The
+certificate is ISSUED in CloudFront's required `us-east-1` region:
+`arn:aws:acm:us-east-1:737498657979:certificate/844c773b-952f-472f-b833-3a296df81686`.
+The post-apply plan returned 0 (no drift). This does not create an application
+alias, CloudFront distribution or working HTTPS application.

@@ -3,10 +3,12 @@ on:
   pull_request:
     paths:
       - "infra/aws/**"
+      - "docs/api/reference/inventory.json"
       - ".github/workflows/aws-infrastructure.yml"
   push:
     paths:
       - "infra/aws/**"
+      - "docs/api/reference/inventory.json"
       - ".github/workflows/aws-infrastructure.yml"
   workflow_dispatch:
 permissions:
@@ -20,7 +22,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       matrix:
-        stack: [development, identity, edge]
+        stack: [development, identity, edge, messaging]
     defaults:
       run:
         working-directory: infra/aws/${{ matrix.stack }}

@@ -47,3 +47,17 @@ func TestDatabaseAuthorizationPlanPreservesCompletedSchemaAndRequiresExactApprov
 	_, err = ApplyDatabaseAuthorization(t.Context(), nil, plan.SchemaSHA256)
 	require.ErrorContains(t, err, "connection")
 }
+
+func TestOutboxPublicationPlanRequiresExactApproval(t *testing.T) {
+	plan, err := DescribeOutboxPublication()
+	require.NoError(t, err)
+	require.Equal(t, "0001_aws_outbox_publication", plan.MigrationID)
+	require.Equal(t, 410, plan.BeforeMigrations)
+	require.Equal(t, 411, plan.AfterMigrations)
+	require.Equal(t, 543, plan.UserRelations)
+	require.Len(t, plan.SchemaSHA256, 64)
+	_, err = ApplyOutboxPublication(t.Context(), nil, "wrong-approval")
+	require.ErrorContains(t, err, "approval")
+	_, err = ApplyOutboxPublication(t.Context(), nil, plan.SchemaSHA256)
+	require.ErrorContains(t, err, "connection")
+}

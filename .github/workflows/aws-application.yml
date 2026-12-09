@@ -7,6 +7,7 @@ on:
       - "backend/cmd/global-api-lambda/**"
       - "backend/cmd/outbox-lambda/**"
       - "backend/pkg/tenantdb/**"
+      - "backend/pkg/authn/**"
       - "backend/pkg/events/**"
       - "backend/go.mod"
       - "backend/go.sum"
@@ -18,6 +19,7 @@ on:
       - "backend/cmd/global-api-lambda/**"
       - "backend/cmd/outbox-lambda/**"
       - "backend/pkg/tenantdb/**"
+      - "backend/pkg/authn/**"
       - "backend/pkg/events/**"
       - "backend/go.mod"
       - "backend/go.sum"
@@ -42,6 +44,8 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - run: go test -race -count=1 -timeout=3m ./internal/lambdahttp ./cmd/global-api-lambda
+      - name: Verify Cognito identity and retained session authentication
+        run: go test -race -count=1 -timeout=3m ./pkg/authn
       - name: Verify isolated scheduled outbox runtime and database authority
         run: go test -race -count=1 -timeout=5m ./cmd/outbox-lambda ./pkg/tenantdb
       - name: Verify transactional SNS publication and SQS retry contracts
@@ -56,7 +60,7 @@ jobs:
           -run '^(TestAWSOwnerTransport|TestEnvironmentRequires|TestRoutesProduct|TestRegisterExport|TestUnconfiguredAndAmbiguous|TestRejectsUnsafeUpstreams|TestUnavailableOwnerDoesNotRetry|TestRequestBodyLimitBefore|TestTimeoutCancelsOwner|TestCrossSiteMutationIsNotForwarded|TestMediConnectHasAnExplicitOwner|TestResponseKeepsOneGateway|TestProvisioningCredentialsReachOnly)'
       - name: Check the production Global API Lambda entrypoint
         run: |
-          go vet ./internal/lambdahttp ./cmd/global-api-lambda ./cmd/outbox-lambda ./pkg/events ./pkg/tenantdb
+          go vet ./pkg/authn ./internal/lambdahttp ./cmd/global-api-lambda ./cmd/outbox-lambda ./pkg/events ./pkg/tenantdb
           CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags lambda.norpc -trimpath -ldflags '-s -w' -o "$RUNNER_TEMP/bootstrap" ./cmd/global-api-lambda
       - name: Build publication-only Lambda with verified RDS CA bundle
         run: |

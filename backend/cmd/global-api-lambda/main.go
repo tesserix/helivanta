@@ -48,5 +48,5 @@ func configuredHandler(getenv func(string) string) (lambdahttp.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return lambdahttp.New(app, getenv("HELIVANTA_AWS_ACCOUNT_ID"), getenv("AWS_REGION"), 4<<20)
+	return lambdahttp.NewCloudFront(app, getenv("HELIVANTA_AWS_ACCOUNT_ID"), getenv("AWS_REGION"), 4<<20)
 }

@@ -27,6 +27,17 @@ var urlIDPattern = regexp.MustCompile(`^[a-z0-9]+$`)
 
 // New validates AWS ingress metadata before passing a bounded request to the existing handler.
 func New(app http.Handler, account, region string, maxBodyBytes int) (Handler, error) {
+	return newHandler(app, account, region, maxBodyBytes, false)
+}
+
+// NewCloudFront accepts AWS service callers whose signing account differs from
+// the function owner. The IAM-only URL resource policy must restrict invocation
+// to the owning CloudFront distribution; event metadata is not authorization.
+func NewCloudFront(app http.Handler, account, region string, maxBodyBytes int) (Handler, error) {
+	return newHandler(app, account, region, maxBodyBytes, true)
+}
+
+func newHandler(app http.Handler, account, region string, maxBodyBytes int, serviceCaller bool) (Handler, error) {
 	if app == nil || !accountPattern.MatchString(account) || !regionPattern.MatchString(region) || maxBodyBytes < 1 || maxBodyBytes > 4<<20 {
 		return nil, errors.New("lambda HTTP: invalid runtime configuration")
 	}
@@ -38,7 +49,7 @@ func New(app http.Handler, account, region string, maxBodyBytes int) (Handler, e
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if event == nil || event.Version != "2.0" || event.RequestContext.AccountID != account {
+		if event == nil || event.Version != "2.0" || !validCaller(event, account, serviceCaller) {
 			return refused(http.StatusBadRequest), nil
 		}
 		domain := event.RequestContext.DomainName
@@ -107,4 +118,15 @@ func refused(status int) *events.LambdaFunctionURLStreamingResponse {
 		Headers:    map[string]string{"Content-Type": "application/json", "Cache-Control": "no-store"},
 		Body:       io.NopCloser(strings.NewReader(`{"error":"invalid_request","message":"Lambda HTTP ingress refused this request."}`)),
 	}
+}
+
+func validCaller(event *events.LambdaFunctionURLRequest, account string, serviceCaller bool) bool {
+	if event.RequestContext.AccountID == account {
+		return true
+	}
+	if !serviceCaller || !accountPattern.MatchString(event.RequestContext.AccountID) || event.RequestContext.Authorizer == nil || event.RequestContext.Authorizer.IAM == nil {
+		return false
+	}
+	iam := event.RequestContext.Authorizer.IAM
+	return iam.AccountID == event.RequestContext.AccountID && iam.UserARN != "" && iam.UserID != ""
 }

@@ -120,3 +120,31 @@ func TestLambdaIngressBoundsDecodedPayloadsWithoutPartialApplication(t *testing.
 		require.False(t, called)
 	}
 }
+
+func TestCloudFrontIngressUsesAuthenticatedCallerMetadataAndResourcePolicy(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		caller string
+		iam    *events.LambdaFunctionURLRequestContextAuthorizerIAMDescription
+		status int
+	}{
+		{"service signer", "123456789012", &events.LambdaFunctionURLRequestContextAuthorizerIAMDescription{AccountID: "123456789012", UserARN: "arn:aws:sts::123456789012:assumed-role/TestServiceRole/test", UserID: "TEST-service:session"}, 200},
+		{"missing IAM", "123456789012", nil, 400},
+		{"mismatched IAM", "123456789012", &events.LambdaFunctionURLRequestContextAuthorizerIAMDescription{AccountID: "111111111111", UserARN: "TEST", UserID: "TEST"}, 400},
+		{"anonymous", "anonymous", nil, 400},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			called := false
+			handler, err := lambdahttp.NewCloudFront(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true; w.WriteHeader(200) }), "737498657979", "ap-south-1", 4096)
+			require.NoError(t, err)
+			e := request()
+			e.RequestContext.AccountID = tc.caller
+			e.RequestContext.Authorizer = &events.LambdaFunctionURLRequestContextAuthorizerDescription{IAM: tc.iam}
+			response, err := handler(t.Context(), e)
+			require.NoError(t, err)
+			defer response.Close()
+			require.Equal(t, tc.status, response.StatusCode)
+			require.Equal(t, tc.status == 200, called)
+		})
+	}
+}

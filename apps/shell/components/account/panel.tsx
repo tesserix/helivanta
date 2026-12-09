@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useApiQuery } from "@helivanta/api";
+import { Button } from "@tesserix/web";
+import { ApiError, useApiQuery } from "@helivanta/api";
 import { isRefusal, RequestFailure, Panel, PageHeading } from "@helivanta/ui";
 import { loadAccount } from "@/lib/account-api";
 import { ACCOUNT_LOGOUT_ORIGIN } from "@/lib/account-mode";
@@ -49,6 +50,13 @@ export function AccountPanel() {
                 />
               </div>
             )}
+            {profile.error instanceof ApiError &&
+              profile.error.status === 401 &&
+              !locallySignedOut && (
+                <Button asChild className="mt-4">
+                  <a href="/login">Sign in</a>
+                </Button>
+              )}
             {!refused && profile.data && (
               <>
                 <p className="mt-4 font-medium">{profile.data.name || "You’re signed in"}</p>

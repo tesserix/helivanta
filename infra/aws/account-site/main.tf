@@ -17,7 +17,8 @@ locals {
   functions = { shell = "helivanta-development-shell", api = "helivanta-development-global-api" }
 }
 data "aws_route53_zone" "dev" {
-  zone_id = "Z0780942A3AO3MRO235C"
+  zone_id      = "Z0780942A3AO3MRO235C"
+  private_zone = false
   lifecycle {
     postcondition {
       condition     = trimsuffix(self.name, ".") == "dev.helivanta.app" && !self.private_zone

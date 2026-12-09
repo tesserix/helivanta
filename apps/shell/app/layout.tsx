@@ -52,7 +52,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             so no theme script runs. */}
         {/* eslint-disable-next-line no-restricted-syntax */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: CHROME_INIT_SCRIPT }} />
-        <ApplicationProviders>
+        <ApplicationProviders accountOnly={accountOnlyMode()}>
           <StyleNonce nonce={nonce} />
           {!accountOnlyMode() && <SessionRenewal />}
           {children}

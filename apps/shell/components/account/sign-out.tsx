@@ -45,8 +45,8 @@ export function AccountSignOut({
       },
       onError(error) {
         if (error instanceof ApiError && error.code === "account_signout_incomplete") {
-          notifySessionChanged();
           onLocalSignOut?.();
+          notifySessionChanged();
         }
       },
     },

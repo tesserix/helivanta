@@ -165,7 +165,6 @@ resource "aws_lambda_function" "gateway" {
       HELIVANTA_AWS_ACCOUNT_ID       = "737498657979"
       GLOBAL_API_TRANSPORT_SECURITY  = "aws-lambda"
       GLOBAL_API_TRUSTED_PROXY_CIDRS = "none"
-      HELIVANTA_MAX_BODY_BYTES       = "65536"
       GLOBAL_API_UPSTREAMS           = jsonencode({ platform = aws_lambda_function_url.account.function_url })
     }
   }

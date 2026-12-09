@@ -160,4 +160,13 @@ The AWS 6.75.0 provider sends a software-token block even when its `enabled`
 value is false. Cognito rejects that block together with MFA OFF. Omit the block
 entirely for the owner-selected no-MFA configuration; do not work around this by
 recreating the pool or ignoring credential/factor drift. The rejected first apply
-left the live MFA setting unchanged; the corrected plan is reviewed separately.
+left the live MFA setting unchanged. The corrected saved plan at `dcc8a991`
+applied successfully on 9 December 2026 with two in-place updates. Live
+`get-user-pool-mfa-config` confirms `OFF`; native first factors contain only
+`PASSWORD`. The same client retains Cognito/Google, authorization-code OAuth,
+token revocation and the exact development callback. Post-apply
+`terraform plan -detailed-exitcode` returned 0 (no drift).
+
+`go test -race ./pkg/authn` passed. These checks verify the identity
+configuration; the AWS application runtime and browser sign-in acceptance
+remain incomplete.

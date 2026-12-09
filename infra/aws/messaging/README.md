@@ -15,7 +15,8 @@ usage. There is no per-consumer always-running service.
 The topic accepts publication only from the dedicated dispatcher role. Queues
 accept sends only from that exact product topic/account, retain raw original
 envelopes/subject attributes and refuse direct message injection. Topic and
-queues encrypt at rest and require TLS for workload access. A queue can redrive
+queues encrypt at rest. The topic and delivery-queue policies require TLS for
+workload access; DLQs retain their exact-source redrive allow policy. A queue can redrive
 only into its own DLQ, after five receives. Queues/DLQs retain messages for 24
 hours; consumer visibility is 900 seconds for a maximum 150-second Lambda with
 zero batching window. Future mappings must use batches of at most ten and

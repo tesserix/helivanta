@@ -1,0 +1,1 @@
+Non-executable Terraform mock input. AWS must never receive this file.

@@ -1,8 +1,8 @@
 # AWS development account release — 2026-12-09
 
 The approved sign-in-first milestone is deployed at https://dev.helivanta.app.
-The frontend image is from `07b75868`; the gateway includes the CloudFront service
-signing identity fix in `a2f80614`. The account backend retains the verified
+The frontend image is from `07b75868`; the clean gateway artifact is from
+`1343aa72`, including the CloudFront service signing identity fix in `a2f80614`. The account backend retains the verified
 identity-only release. Terraform owns the frontend, gateway/account backends,
 CloudFront, origin permissions, and delegated development DNS aliases.
 
@@ -20,7 +20,8 @@ CloudFront, origin permissions, and delegated development DNS aliases.
 - Cognito MFA is OFF. No personal Google sign-in or real email test was performed.
 - Public DNS-over-HTTPS returns both A and AAAA records; IPv4 HTTPS login returns
   200 with hostname verification. A local resolver retained a negative A response
-  from before DNS publication during verification.
+  from before DNS publication during verification; it subsequently resolved A
+  records successfully.
 - Frontend, site, and backend post-deployment Terraform plans show no drift.
 
 CloudFront OAC uses an AWS service signing account, not the development resource
@@ -56,6 +57,11 @@ No secret values or user records belong in this handoff or release evidence.
   zero issues.
 - The initial broader `globalapi` test attempt lacked the Docker socket and
   failed at test-container startup. A rerun uses the explicitly configured
-  Colima socket; its result is recorded in private release evidence.
-- Latest infrastructure and image CI passed; application migration CI is tracked
-  in the owning repository.
+  Colima socket timed out after ten minutes in the pre-existing clinical scenario
+  `TestPreEmploymentPersonReviewPreservesInactiveJoiner/activation_identity_restore`.
+  It is not a passing clinical-suite result; those flows remain excluded from
+  this release. No assertion failed before the timeout.
+- All infrastructure, image, and application migration CI workflows for the
+  gateway fix (`a2f80614`) passed.
+- Final public probes also verify foreign-origin sign-out rejection (403), GET
+  sign-out refusal (404), and invalid callback redirection to login (303).

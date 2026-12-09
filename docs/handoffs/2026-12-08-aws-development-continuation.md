@@ -152,6 +152,24 @@ been performed: recoverability is not yet proven. The five product PVCs use
 `economy-rwo-retain`; PVC deletion alone would leave billable disks. Preserve
 backup access/keys while removing the approved product disks after acceptance.
 
+The latest readback found scheduled backup
+`helivanta-postgres-scheduled-backup-20261209000000` completed at
+`2026-12-09T00:00:40Z`. Bucket lifecycle deletes only noncurrent object versions
+after seven days; no current-object age deletion rule was returned. CNPG's
+separate 30-day retention still applies while it is running. Do not delete the
+backup bucket, current retained objects or their required access during product
+retirement. A successful scheduled backup remains separate from proven restore.
+
+The same continuation reverified shared RDS 17.9 as available, private,
+encrypted and deletion-protected, with the expected immutable ID/VPC. A
+TLS-verified read-only SQL catalog query found no Helivanta databases or canonical
+roles, without reading business records. Its temporary SSM tunnel was closed.
+The complete fresh registry migration/RLS lint also passed locally under
+`go test -race -count=1 -timeout=5m ./internal/archtest -run
+'^(TestAllMigrationsPassRLSLint|TestAllMigrationsHaveUniqueIDs)$'` (17.931s).
+This uses isolated PostgreSQL 16 containers, not live managed PostgreSQL 17;
+managed-role/extension/schema and cross-product denial acceptance remain pending.
+
 Still required: deployed SNS dispatcher and event-source mappings,
 audited DLQ recovery, authoritative revocation without ephemeral broadcasts,
 Postgres authorization/flags, Cognito/onboarding, private S3/KMS and scanning,

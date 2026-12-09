@@ -25,7 +25,8 @@ references only. Product code must consume the active shared contract.
 Each product owns its own logical PostgreSQL database, schema migrations,
 runtime/migration roles, scoped credentials and business records. Helivanta
 keeps authorization, release flags and other owner tables in its own logical
-`helivanta` database on the shared instance. Sharing a host does not merge data
+`helivanta_development` database on the shared instance for the owner's fresh-dev
+choice. Sharing a host does not merge data
 masters, schemas, permissions or tenant/resource scope.
 
 Use the existing product role names required by canonical migrations only after
@@ -37,6 +38,15 @@ existing authorized clients have been inventoried and preserved. Verify actual
 cross-database connection denial and table/role restrictions, not merely distinct
 connection strings. In-database tenant RLS and hospital/outlet scope still apply.
 Do not introduce FDW/dblink or cross-product SQL as a shortcut.
+
+On 9 December, a TLS-verified, read-only catalog query on the exact shared
+resource found no `helivanta%` databases and no `hms_owner`, `hms_app`,
+`helivanta` or `helivanta_%` roles. It retrieved the shared administrator
+credential only in memory through Secrets Manager and a temporary SSM tunnel;
+no credentials or business records were printed, copied or changed. The tunnel
+was closed afterward. This establishes a fresh-name baseline, not schema or
+managed-RDS role acceptance. Prepare the complete role/migration artifact and
+verify effective privileges before the separately approved schema application.
 
 Proposed non-secret foundation interface:
 

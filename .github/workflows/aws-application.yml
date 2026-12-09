@@ -8,6 +8,7 @@ on:
       - "backend/cmd/outbox-lambda/**"
       - "backend/pkg/tenantdb/**"
       - "backend/pkg/authn/**"
+      - "backend/internal/modules/iam/oidc_handshake*.go"
       - "backend/pkg/events/**"
       - "backend/go.mod"
       - "backend/go.sum"
@@ -20,6 +21,7 @@ on:
       - "backend/cmd/outbox-lambda/**"
       - "backend/pkg/tenantdb/**"
       - "backend/pkg/authn/**"
+      - "backend/internal/modules/iam/oidc_handshake*.go"
       - "backend/pkg/events/**"
       - "backend/go.mod"
       - "backend/go.sum"
@@ -46,6 +48,8 @@ jobs:
       - run: go test -race -count=1 -timeout=3m ./internal/lambdahttp ./cmd/global-api-lambda
       - name: Verify Cognito identity and retained session authentication
         run: go test -race -count=1 -timeout=3m ./pkg/authn
+      - name: Verify browser OIDC binding for Cognito and legacy providers
+        run: go test -race -count=1 -timeout=5m ./internal/modules/iam -run '^TestOIDC'
       - name: Verify isolated scheduled outbox runtime and database authority
         run: go test -race -count=1 -timeout=5m ./cmd/outbox-lambda ./pkg/tenantdb
       - name: Verify transactional SNS publication and SQS retry contracts

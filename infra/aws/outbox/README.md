@@ -44,3 +44,21 @@ When activation is ready, bind the exact named rule/account to the alias, bound
 retry/age behavior and validate live publication, downstream effects, DLQ
 recovery, freshness and workload-origin denial. Runtime preparation is not full
 application or human sign-in acceptance.
+
+
+## Live deployment verification, 9 December 2026
+
+Infrastructure source `d62dfcae` applied a reviewed five-create plan (no
+updates/replacements/deletes). The existing hosted `b361f905` ZIP above is live
+as immutable version **1** and alias `live`. AWS confirms Active/Successful,
+ARM64, 256 MiB, 150 seconds, the shared VPC and reserved concurrency one. The
+post-apply Terraform plan returned 0 (no drift). Hosted infrastructure check
+`48244636851` passed.
+
+An invocation of alias `live` with invalid scheduler metadata was rejected with
+the expected static refusal. No valid schedule event was sent, no business
+publication was tested, and there are no event-source mappings or EventBridge
+rules targeting this alias. This verifies the negative invocation path; it is
+not positive publisher or application acceptance. Private plan/apply/probe
+reports are under
+`~/.local/state/tesserix-parallel-dev/2026-12-09/helivanta-outbox-lambda/`.

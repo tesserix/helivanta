@@ -13,9 +13,19 @@ The outbox publication-only grant is approved and applied at clean source
 [exact approval scope](../../infra/aws/application/outbox/README.md) grants only
 SELECT/UPDATE on the outbox to the already-created dispatcher role. The
 completed checkpoint must not be replayed. The
-[messaging stack](../../infra/aws/messaging/README.md) provisions no publisher or
-consumer compute. Never activate publication before actual consumer and retry/
-ledger-horizon acceptance. Old task status below is chronological history;
+[messaging stack](../../infra/aws/messaging/README.md) is deployed and verified.
+The [publication Lambda](../../infra/aws/outbox/README.md) is live as version 1
+with concurrency one, without a schedule or consumer compute. Never activate publication before actual consumer and retry/
+ledger-horizon acceptance. Cognito handshake provider mode is now explicitly selectable: omit the legacy
+Zitadel organization scope while retaining server-bound tenant/state/PKCE/nonce.
+AWS request-only bootstrap must use `Provider: OIDCProviderCognito` together with
+`authn.NewCognitoVerifier`; the legacy `cmd/api` remains unsuitable for Lambda.
+The new mode is tested source, not a deployed application callback. The actual
+onboarding source is now verified at main `8b36f08` in isolated worktree
+`onboarding-service-helivanta-cognito-20261209` (clean, no code changes yet).
+Its signup identity source is still concretely Zitadel-bound and customer
+provisioning still consumes Kubernetes claims; those need real AWS owners.
+Old task status below is chronological history;
 completed migration checkpoints must not be replayed.
 
 ---

@@ -74,18 +74,26 @@ const nilTenant = "00000000-0000-0000-0000-000000000000"
 // A function type, so iam names no other package's types.
 type SignupContinuation func(*gin.Context, authn.Principal) error
 
-// OIDCHandshakeDeps are the handshake routes' dependencies. Every field is
-// required; NewOIDCHandshakeHandlers refuses to build without one, so a
-// missing wire is a boot failure rather than a route that fails per request.
+// OIDCProvider selects provider authorization parameters; it grants no tenant authority.
+type OIDCProvider string
+
+const (
+	OIDCProviderZitadel OIDCProvider = "zitadel"
+	OIDCProviderCognito OIDCProvider = "cognito"
+)
+
+// OIDCHandshakeDeps provides validated login, state storage and provider configuration.
 type OIDCHandshakeDeps struct {
-	// Login supplies the Zitadel verifier and the sign-in decision
+	// Provider defaults to the legacy Zitadel wiring; AWS must select Cognito.
+	Provider OIDCProvider
+
+	// Login supplies the native identity verifier and the sign-in decision
 	// (issueSession) the callback runs.
 	Login *LoginHandlers
 	// SigningSeed is the session signing key's seed; the handshake key is
 	// derived from it (oidchandshake.NewSealer).
 	SigningSeed []byte
-	// ClientID is the shell's registered OIDC client
-	// (NEXT_PUBLIC_ZITADEL_CLIENT_ID = ZITADEL_CLIENT_ID).
+	// ClientID is the registered public OIDC client ID.
 	ClientID string
 	// Endpoint is the issuer's discovered authorize and token endpoints.
 	Endpoint oauth2.Endpoint
@@ -110,6 +118,8 @@ type OIDCHandshakeDeps struct {
 // (#915 spec D1): the browser never holds the state, nonce, PKCE verifier
 // or id_token, only a sealed cookie scoped to these two routes.
 type OIDCHandshakeHandlers struct {
+	provider OIDCProvider
+
 	login      *LoginHandlers
 	sealer     *oidchandshake.Sealer
 	oauth      oauth2.Config
@@ -123,6 +133,14 @@ type OIDCHandshakeHandlers struct {
 
 // NewOIDCHandshakeHandlers validates and wires the handshake routes.
 func NewOIDCHandshakeHandlers(d OIDCHandshakeDeps) (*OIDCHandshakeHandlers, error) {
+	provider := d.Provider
+	if provider == "" {
+		provider = OIDCProviderZitadel
+	}
+	if provider != OIDCProviderZitadel && provider != OIDCProviderCognito {
+		return nil, errors.New("iam: oidc identity provider is unsupported")
+	}
+
 	if d.Login == nil || d.Login.verifier == nil || d.Signup == nil || d.DB == nil || d.ClientID == "" ||
 		d.Endpoint.AuthURL == "" || d.Endpoint.TokenURL == "" || d.WebOrigin == "" {
 		return nil, errors.New("iam: oidc handshake requires login, verifier, signup, database, client id, endpoints and web origin")
@@ -144,8 +162,9 @@ func NewOIDCHandshakeHandlers(d OIDCHandshakeDeps) (*OIDCHandshakeHandlers, erro
 	// the body and no secret. PKCE is what binds the code to this server.
 	endpoint.AuthStyle = oauth2.AuthStyleInParams
 	return &OIDCHandshakeHandlers{
-		login:  d.Login,
-		sealer: sealer,
+		provider: provider,
+		login:    d.Login,
+		sealer:   sealer,
 		oauth: oauth2.Config{
 			ClientID:    d.ClientID,
 			Endpoint:    endpoint,
@@ -196,15 +215,15 @@ func (h *OIDCHandshakeHandlers) Start(c *gin.Context) {
 	}
 
 	scope := "openid profile email"
-	if payload.Tenant != "" {
+	if payload.Tenant != "" && h.provider == OIDCProviderZitadel {
 		scope += " " + orgScopePrefix + payload.Tenant
 	}
 	opts := []oauth2.AuthCodeOption{
 		oauth2.S256ChallengeOption(payload.Verifier),
 		oauth2.SetAuthURLParam("scope", scope),
 		oauth2.SetAuthURLParam("nonce", payload.Nonce),
-		// Always: a live Zitadel session must never sign the next person
-		// in without a password (spec D1, D4).
+		// Always request a new provider sign-in; this does not assert
+		// upstream password or MFA evidence.
 		oauth2.SetAuthURLParam("prompt", "login"),
 	}
 	if payload.LoginHint != "" {

@@ -50,3 +50,21 @@ Real deployment uses the existing SSO profile, a private saved plan and a
 reviewed create-only resource summary. Never print raw state or protected
 plans. Verify the active development account before apply. Never infer a
 working application, sign-in or business delivery from queue creation.
+
+
+## Live infrastructure verification, 9 December 2026
+
+The initial source `b361f905` created the transport but AWS rejected the topic
+policy's `sns:*` TLS-deny action. Source `54c37dc8` replaced it with supported
+explicit publish/subscribe actions, added a regression assertion, and applied
+the reviewed one-policy create. Final Terraform plan returned 0 (no drift).
+Read-only AWS metadata independently verified all 76 delivery queues, 76 DLQs,
+76 exact-subject/raw subscriptions, encryption, retention, visibility and source
+policies. A synthetic unmatched-subject publication from the SSO operator was
+rejected by explicit resource-policy deny. No business event was published.
+
+Private evidence is under
+`~/.local/state/tesserix-parallel-dev/2026-12-09/helivanta-messaging/`, including
+the original failure, corrected saved plan/apply, post-plan, complete metadata
+report and negative publisher probe. Live delivery and downstream effects
+remain pending; resource creation does not implement the consumers.

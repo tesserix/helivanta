@@ -202,8 +202,9 @@ type handshakeEnv struct {
 
 // handshakeOptions vary the wiring for the few tests that need it.
 type handshakeOptions struct {
-	limiter ratelimit.Limiter
-	limit   ratelimit.Rule
+	provider OIDCProvider
+	limiter  ratelimit.Limiter
+	limit    ratelimit.Rule
 }
 
 func newHandshakeEnv(t *testing.T, options ...handshakeOptions) *handshakeEnv {
@@ -244,7 +245,7 @@ func newHandshakeEnv(t *testing.T, options ...handshakeOptions) *handshakeEnv {
 	})
 	seed := bytes.Repeat([]byte{7}, 32)
 	h, err := NewOIDCHandshakeHandlers(OIDCHandshakeDeps{
-		Login: login, SigningSeed: seed, ClientID: handshakeClientID, Endpoint: endpoint,
+		Login: login, SigningSeed: seed, ClientID: handshakeClientID, Endpoint: endpoint, Provider: opts.provider,
 		WebOrigin: handshakeOrigin, DB: env.db, Now: clock,
 		Limiter: opts.limiter, Limit: opts.limit,
 		Signup: func(_ *gin.Context, p authn.Principal) error {
@@ -629,4 +630,31 @@ func TestOIDCCallbackRefusesAnAmbiguousCookie(t *testing.T) {
 	env.router.ServeHTTP(w, r)
 	requireRefused(t, w, "/login?again=1")
 	requireStage(t, env, "cookie_ambiguous")
+}
+
+// This local issuer exercises the handshake contract; pkg/authn separately verifies real Cognito token semantics.
+func TestOIDCCognitoStartKeepsTenantBindingWithoutLegacyOrganizationScope(t *testing.T) {
+	env := newHandshakeEnv(t, handshakeOptions{provider: OIDCProviderCognito})
+	rr, cookie := env.start(t, "purpose=workspace-login&tenant="+handshakeTenantA+"&provider=zitadel")
+	require.Equal(t, http.StatusFound, rr.Code)
+	location, err := url.Parse(rr.Header().Get("Location"))
+	require.NoError(t, err)
+	q := location.Query()
+	require.Equal(t, "openid profile email", q.Get("scope"))
+	require.Equal(t, "S256", q.Get("code_challenge_method"))
+	require.NotEmpty(t, q.Get("nonce"))
+	require.NotEmpty(t, q.Get("state"))
+	require.Equal(t, "login", q.Get("prompt"))
+	callback := env.callback(t, cookie, url.Values{"state": {q.Get("state")}, "code": {env.zitadel.authorize(rr.Header().Get("Location"))}}.Encode())
+	require.Equal(t, http.StatusFound, callback.Code)
+	issued := findCookie(callback, authn.SessionCookie)
+	require.NotNil(t, issued)
+	principal, err := env.sessions.Verify(issued.Value)
+	require.NoError(t, err)
+	require.Equal(t, handshakeTenantA, principal.TenantID, "tenant authority remains server-bound even without a provider organization scope")
+}
+
+func TestOIDCHandshakeRejectsUnknownProviderBeforeInitialization(t *testing.T) {
+	_, err := NewOIDCHandshakeHandlers(OIDCHandshakeDeps{Provider: "cognito-ish"})
+	require.ErrorContains(t, err, "identity provider")
 }

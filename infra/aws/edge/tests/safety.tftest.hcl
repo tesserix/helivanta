@@ -21,11 +21,11 @@ override_resource {
 run "certificate_is_bound_only_to_the_delegated_development_host" {
   command = apply
   assert {
-    condition = aws_acm_certificate.web.domain_name == "dev.helivanta.app" && aws_acm_certificate.web.validation_method == "DNS" && aws_acm_certificate.web.key_algorithm == "RSA_2048"
+    condition     = aws_acm_certificate.web.domain_name == "dev.helivanta.app" && aws_acm_certificate.web.validation_method == "DNS" && aws_acm_certificate.web.key_algorithm == "RSA_2048"
     error_message = "The public certificate must cover only the actual development host."
   }
   assert {
-    condition = aws_route53_record.certificate.type == "CNAME" && aws_route53_record.certificate.ttl == 300 && aws_route53_record.certificate.name == "_synthetic.dev.helivanta.app."
+    condition     = aws_route53_record.certificate.type == "CNAME" && aws_route53_record.certificate.ttl == 300 && aws_route53_record.certificate.name == "_synthetic.dev.helivanta.app."
     error_message = "Only the certificate validation record may be published before the application exists."
   }
 }

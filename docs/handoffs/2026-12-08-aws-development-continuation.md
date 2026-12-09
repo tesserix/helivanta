@@ -2,9 +2,13 @@
 
 The owner reconfirmed Cognito identity and product-owned database flags for AWS;
 do not provision Zitadel/GrowthBook dependencies in the AWS target. The database
-flag provider, audited operator CLI and independent metadata-schema task are
-implemented and under validation. Its schema has not been applied or approved;
-see [the reviewable release task](../../infra/aws/application/release/README.md).
+flag provider and audited operator CLI are implemented. The owner approved its
+independent metadata-schema task from `e4a955e1`; it applied successfully and
+read-only verification passed. There are 409 total migrations (408 application
+plus one release metadata migration), 543 relations, and development policy
+version 1 with all flags disabled. App writes/journal reads remain forbidden;
+roles, connection budgets and other-product isolation are unchanged. See
+[the release execution record](../../infra/aws/application/release/README.md).
 
 Latest schema status, 2026-12-09: all 408 canonical migrations are applied and
 live forced-RLS/directed-write provenance checks passed. The initial `239826e9`

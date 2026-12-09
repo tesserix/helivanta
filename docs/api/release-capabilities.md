@@ -4,7 +4,7 @@ AWS development selects the product-owned PostgreSQL provider with
 `HELIVANTA_RELEASE_PROVIDER=database` and
 `HELIVANTA_RELEASE_ENVIRONMENT=development`. Its metadata schema and authenticated
 operator workflow are documented in [the database release policy](../../infra/aws/application/release/README.md).
-That schema is prepared, not applied. Its app credential is read-only; changes
+That schema is initialized on development with every capability disabled. Its app credential is read-only; changes
 use version/command-bound immutable operator receipts. Database mode needs no
 GrowthBook service or key, uses request-driven bounded refresh for Lambda and
 retains the canonical eligibility/dependency/pilot and v1 account-snapshot rules.

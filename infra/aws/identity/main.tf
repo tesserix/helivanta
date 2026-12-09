@@ -6,7 +6,7 @@ locals {
 variable "google_enabled" {
   description = "Enable only after the dedicated Google client and exact Cognito redirect are verified."
   type        = bool
-  default     = false
+  default     = true
 }
 
 resource "aws_cognito_user_pool" "users" {

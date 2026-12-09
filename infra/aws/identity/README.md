@@ -42,7 +42,8 @@ The browser cannot write the verified-email attribute.
 
 ## Google integration
 
-`google_enabled=false` is the bootstrap default. Enabling it requires a reviewed
+`google_enabled=true` is the reviewed development configuration. Initial bootstrap
+used `false`; enabling it requires a reviewed
 Helivanta development Google OAuth client, published/authorized consent as
 applicable, and exact redirect registration:
 
@@ -103,3 +104,26 @@ credential parameter is read in this plan. Evidence is protected under
 `~/.local/state/tesserix-parallel-dev/2026-12-09/helivanta-identity/`:
 `before-native-bootstrap.json`, `native-bootstrap.tfplan`,
 `native-bootstrap.plan.log` and `native-bootstrap.safe-plan.json`.
+
+
+## Verified native deployment and Google preparation — 9 December 2026
+
+Native identity source `388fd95c3ec9772d292c1db8d6afe06412e161ae` was applied:
+twelve resources created, none changed/deleted. Pool `ap-south-1_LLvIpJE4a`
+and public browser client `2vfqb6mjvrb3u8i32qpnlhro5t` passed API readback,
+OIDC issuer/JWKS discovery and S256 authorization checks. An unregistered
+callback was rejected; subsequent Terraform plan reported no changes.
+
+The owner created and supplied the dedicated `helivanta-development-cognito`
+Google client in project `tesseracthub-480811`, with only the Cognito callback
+above and no JavaScript origins. The supplied local download was validated in
+memory against its project, public client ID and exact redirect. Both product
+credential paths were created as SecureString version 1 with overwrite disabled;
+decrypted readback matched without printing values. No other product's client
+or credentials were changed. The user's original download remains retained.
+
+Google activation uses the same protected stack. Formatting, validation and
+three mocked safety runs passed with the bootstrap test explicitly retaining
+its disabled-provider fixture. This is a configuration-only activation; no
+application/session behavior was added. Private plans and live acceptance
+reports remain under the identity evidence directory above.

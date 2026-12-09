@@ -6,6 +6,7 @@ mock_provider "aws" {
 
 run "isolated_identity_preserves_native_factor_options" {
   command = plan
+  variables { google_enabled = false }
   assert {
     condition     = aws_cognito_user_pool.users.user_pool_tier == "ESSENTIALS" && aws_cognito_user_pool.users.mfa_configuration == "OPTIONAL" && aws_cognito_user_pool.users.software_token_mfa_configuration[0].enabled
     error_message = "The least passkey-capable tier must preserve native TOTP without SMS."

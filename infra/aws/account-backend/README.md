@@ -10,3 +10,9 @@ owner reads the app-only database credential and account-state key. The Global
 API can invoke only the account alias through its IAM URL, and the owner checks
 the actual execution-role identity. Clinical upstreams are not configured.
 See [the release boundary](../application/account/README.md).
+
+
+Gateway configuration uses the actual Global API contract:
+`GLOBAL_API_TRANSPORT_SECURITY=aws-lambda`, `GLOBAL_API_UPSTREAMS` containing only
+`platform`, and `GLOBAL_API_TRUSTED_PROXY_CIDRS=none`. The earlier descriptive
+`HELIVANTA_GLOBAL_API_*` names are not loader inputs and must never be deployed.

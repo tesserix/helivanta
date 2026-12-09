@@ -45,7 +45,7 @@ run "private_identity_only_backends" {
     error_message = "Only IAM-authenticated immutable aliases may be origins."
   }
   assert {
-    condition     = aws_lambda_function.account.environment[0].variables.HELIVANTA_ENV == "aws-development-account" && toset(keys(jsondecode(aws_lambda_function.gateway.environment[0].variables.HELIVANTA_GLOBAL_API_UPSTREAMS))) == toset(["platform"])
+    condition     = aws_lambda_function.account.environment[0].variables.HELIVANTA_ENV == "aws-development-account" && toset(keys(jsondecode(aws_lambda_function.gateway.environment[0].variables.GLOBAL_API_UPSTREAMS))) == toset(["platform"])
     error_message = "This deployment must not activate clinical owners or development auth bypasses."
   }
 }

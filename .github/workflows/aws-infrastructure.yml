@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       matrix:
-        stack: [development, identity, edge, messaging, outbox, account-bootstrap, account-backend]
+        stack: [development, identity, edge, messaging, outbox, account-bootstrap, account-backend, account-frontend, account-site]
     defaults:
       run:
         working-directory: infra/aws/${{ matrix.stack }}

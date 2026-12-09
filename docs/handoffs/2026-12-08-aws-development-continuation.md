@@ -1,5 +1,14 @@
 # Shared AWS development continuation
 
+Latest schema status, 2026-12-09: the approved initial application-schema command
+from `239826e9` reached its five-minute deadline after 357 of 408 canonical
+migrations. A read-only catalog capture found 519 user relations, no invalid
+indexes and no other database sessions. Committed work is retained. The schema
+and its lints are not accepted live. A guarded 51-migration forward continuation
+is prepared for separate named approval in
+[the schema execution record](../../infra/aws/application/schema/README.md).
+No reset/rollback/retry, runtime activation or GKE deletion followed the failure.
+
 The owner's latest request is to deploy a fresh Helivanta application to
 `https://dev.helivanta.app` after Roamie, sharing the existing development VPC
 and RDS with Mark8ly and Roamie. Legacy Helivanta resources remain retired.

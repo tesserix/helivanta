@@ -26,6 +26,7 @@ func main() {
 func run() (err error) {
 	apply := flag.Bool("apply", false, "apply only the explicitly approved initial schema")
 	expected := flag.String("expect-manifest", "", "approved exact migration manifest SHA256")
+	checkpoint := flag.String("resume-checkpoint", "", "separately approved retained timeout checkpoint SHA256")
 	manifestOnly := flag.Bool("manifest-only", false, "describe the canonical manifest without cloud or database access")
 	port := flag.Uint64("ssm-port", 16444, "local SSM forwarding port")
 	ca := flag.String("rds-ca", "../infra/aws/certs/rds-ap-south-1-bundle.pem", "verified regional RDS CA")
@@ -35,7 +36,7 @@ func run() (err error) {
 		return err
 	}
 	if *manifestOnly {
-		if *apply {
+		if *apply || *checkpoint != "" {
 			return errors.New("schema manifest-only mode cannot apply")
 		}
 		return json.NewEncoder(os.Stdout).Encode(manifest)
@@ -43,9 +44,22 @@ func run() (err error) {
 	if *apply && *expected != manifest.SHA256 {
 		return errors.New("schema reviewed manifest does not match this artifact")
 	}
+	if *checkpoint != "" {
+		recovery, recoveryErr := awsschema.DescribeRecovery()
+		if recoveryErr != nil {
+			return recoveryErr
+		}
+		if !*apply || *checkpoint != recovery.SHA256 {
+			return errors.New("schema continuation requires apply and the separately reviewed checkpoint")
+		}
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	deadline := 5 * time.Minute
+	if *checkpoint != "" {
+		deadline = 15 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(ctx, deadline)
 	defer cancel()
 	db, target, err := awsdevdb.OpenSchemaRuntime(ctx, awsdevdb.Options{Profile: "tesserix-development", LocalPort: *port, CAFile: *ca, Apply: *apply})
 	if err != nil {
@@ -58,7 +72,11 @@ func run() (err error) {
 	}()
 	result := awsschema.Result{Manifest: manifest}
 	if *apply {
-		result, err = awsschema.ApplyInitial(ctx, db, *expected)
+		if *checkpoint != "" {
+			result, err = awsschema.ResumeAfterTimeout(ctx, db, *expected, *checkpoint)
+		} else {
+			result, err = awsschema.ApplyInitial(ctx, db, *expected)
+		}
 	} else {
 		result.UserRelations, err = db.MigrationRelationCount(ctx)
 	}

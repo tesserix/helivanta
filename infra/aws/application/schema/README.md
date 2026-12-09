@@ -1,8 +1,9 @@
 # Initial shared-development application schema
 
-Prepared for separate named schema approval; **not applied**. The earlier
-approval initialized only the empty database, roles and credentials. The real
-schema plan still reports zero user relations and `applied=false`.
+The owner approved the initial schema on 2026-12-09. Its five-minute execution
+deadline interrupted the canonical runner after **357 of 408 migrations**.
+Committed steps are retained; the schema is **partially applied**, not accepted.
+The guarded forward continuation below is prepared for separate named approval.
 
 Target: AWS `737498657979`, `ap-south-1`, shared resource
 `db-3JVMXNZ43HN2PRVLUOVJWQSAQU`, logical database `helivanta_development`.
@@ -116,4 +117,87 @@ one database/twelve roles, zero foreign PUBLIC CONNECT grants and zero user
 relations. Verified owner inspection found trusted `btree_gist` 1.7 and `pg_trgm`
 1.6 available, permitted by the managed extension allowlist, with owner database
 CREATE authority. Neither extension was installed by that inspection. Managed
-schema execution, lints and application acceptance remain pending named approval.
+schema execution was subsequently approved; its partial outcome follows.
+
+## Initial execution and retained checkpoint — 2026-12-09
+
+Approved source: `239826e9313021b39fd5bbc8105a5ef1a0b7876b`. The clean native
+artifact embeds that revision with `vcs.modified=false`; SHA256:
+`5589599f902f43769a60319794b278e1a693bb3ba9db2dba179f9028490f6f9c`.
+The fresh read-only baseline again reported zero relations and the exact manifest
+above. The live command used `--apply --expect-manifest` and exited nonzero at
+its five-minute deadline. Its sanitized error retained all committed steps.
+No reset, rollback, retry or ledger edit followed.
+
+Subsequent server-enforced read-only owner inspection found 357 ledger entries,
+519 user relations, zero invalid indexes and zero other sessions in this database.
+The final ledger entry is `0083_workforce_posting_supervisor_choice_index`.
+The sorted ID list matches exactly the first 357 canonical migrations; its JSON
+SHA256 (compact UTF-8 array, no trailing newline) is:
+
+```text
+2cedcf740641359d8e4e8aea8a2b9b8b6c52e9587a991b9da48109c6da275354
+```
+
+Protected operator evidence is under
+`~/.local/state/tesserix-parallel-dev/2026-12-09/helivanta-database/`:
+`schema-before-approved-apply.json`, `schema-approved-apply.safe.log` and
+`schema-after-timeout-catalog.json`. These contain sanitized task/catalog metadata,
+not credentials or business records. The failed command's JSON report is empty;
+it is not successful migration evidence. All SSM/database sessions were closed.
+
+All four exact-source hosted checks passed: database `48211196638`, application
+`48211196682`, infrastructure `48211196681` and images `48211196583`. The database
+operator ZIP source, checksum, official CA and four expected entries
+were independently verified; hosted success does not change the partial live state.
+
+## Reviewed forward continuation — pending approval
+
+The continuation keeps the full 408-migration manifest unchanged and applies only
+the remaining **51 canonical migrations**. It cannot initialize/adopt arbitrary
+existing databases. The exact retained 357-ID ledger, 519-relation count and zero
+invalid indexes are checked on the session holding the migration advisory lock,
+before any remaining schema DDL. Any extra/missing/changed ledger ID, relation-count
+drift, invalid index or completed checkpoint refuses continuation. Captured IDs
+are metadata; the tool does not query patient/staff/business tables.
+
+The existing AWS account/resource, TLS, role authority and bounded-pool guards
+remain active. No initial migration is replayed or its timestamp rewritten. The
+existing transactional/concurrent-index runner applies only the canonical suffix,
+followed by both RLS/provenance lints and the relation-count observation. The
+continuation has a fifteen-minute overall deadline for the observed remote
+round-trip cost; normal initial runs retain their five-minute deadline.
+There is no unbounded retry, destructive rollback or shared-RDS restore path.
+
+After separate named approval of the reviewed continuation source/artifact:
+
+```sh
+aws-dev-schema --rds-ca ../infra/aws/certs/rds-ap-south-1-bundle.pem \
+  --apply \
+  --expect-manifest 8a46cb72a70038a51b9c55fd2a2d4e6516519afb2118bb7f420cbfd0ab1a5c90 \
+  --resume-checkpoint 2cedcf740641359d8e4e8aea8a2b9b8b6c52e9587a991b9da48109c6da275354
+```
+
+The checkpoint digest and explicit apply mode are required before cloud access,
+then the actual retained ledger is checked under the lock. A second/partial failed
+continuation requires fresh inspection and its own reviewed forward recovery;
+do not change the captured constants to bypass a refusal. The original initial
+command still refuses this nonempty database.
+
+Local PostgreSQL 17.9 recovery tests reproduce this exact prefix and relation
+count, finish its suffix and pass both lints, then reject repeat continuation.
+Checkpoint drift and invalid-index fixtures refuse remaining DDL; read-only
+connections cannot continue migrations. Committed ledger timestamps remain intact.
+None of these local checks authorizes live forward repair. Runtime/publisher,
+identity, flags, DNS, production-data copying and GKE retirement remain excluded.
+
+Final affected race suites passed with the bounded checkpoint query:
+`go test -race -count=1 -timeout=5m ./internal/awsdevdb ./internal/awsschema ./pkg/tenantdb`
+(30.659s, 31.179s and 51.144s). Affected vet/lint passed with zero issues, as did
+the architecture consumer/privilege/GORM checks (32.945s), contract inventory
+parity, `go mod tidy -diff`, Linux AMD64/native builds and Markdown local links.
+CLI negative checks rejected incorrect manifest/checkpoint values before cloud
+access. Local container tests use Colima with its explicit Docker host and
+`TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`; the initial missing
+socket/reaper configuration failed before tests ran and was corrected without
+disabling cleanup. An initial row-close lint finding was fixed before final checks.

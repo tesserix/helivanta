@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"math/big"
+	"slices"
 	"strings"
 	"time"
 )
@@ -17,6 +18,35 @@ var ErrInvalidMigration = errors.New("tenantdb: invalid migration")
 
 // Migrate applies ordered migrations once on a dedicated, session-affine admin connection.
 func (d *DB) Migrate(ctx context.Context, migs []Migration) (err error) {
+	return d.migrate(ctx, migs, nil)
+}
+
+type migrationCheckpoint struct {
+	ids       []string
+	relations int
+}
+
+// MigrateFromCheckpoint verifies the retained ledger under the migration lock before applying remaining steps.
+func (d *DB) MigrateFromCheckpoint(ctx context.Context, remaining []Migration, appliedIDs []string, relations int) error {
+	ids := slices.Clone(appliedIDs)
+	slices.Sort(ids)
+	if len(ids) == 0 || relations < 1 {
+		return ErrInvalidMigration
+	}
+	for i, id := range ids {
+		if strings.TrimSpace(id) == "" || (i > 0 && id == ids[i-1]) {
+			return ErrInvalidMigration
+		}
+	}
+	for _, m := range remaining {
+		if _, exists := slices.BinarySearch(ids, m.ID); exists {
+			return ErrInvalidMigration
+		}
+	}
+	return d.migrate(ctx, remaining, &migrationCheckpoint{ids: ids, relations: relations})
+}
+
+func (d *DB) migrate(ctx context.Context, migs []Migration, checkpoint *migrationCheckpoint) (err error) {
 	if d.admin == nil {
 		return errNoSchemaPool
 	}
@@ -66,6 +96,11 @@ func (d *DB) Migrate(ctx context.Context, migs []Migration) (err error) {
 	if err = acquireMigrationLock(ctx, conn); err != nil {
 		return err
 	}
+	if checkpoint != nil {
+		if err = verifyMigrationCheckpoint(ctx, conn, checkpoint); err != nil {
+			return err
+		}
+	}
 	if _, err = conn.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (id text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())`); err != nil {
 		return err
 	}
@@ -78,6 +113,43 @@ func (d *DB) Migrate(ctx context.Context, migs []Migration) (err error) {
 		if err != nil {
 			return fmt.Errorf("migration %s: %w", m.ID, err)
 		}
+	}
+	return nil
+}
+
+func verifyMigrationCheckpoint(ctx context.Context, conn *sql.Conn, expected *migrationCheckpoint) (err error) {
+	unavailable := errors.New("tenantdb: retained migration checkpoint changed or unavailable")
+	rows, err := conn.QueryContext(ctx, `SELECT id FROM public.schema_migrations ORDER BY id COLLATE "C" LIMIT $1`, len(expected.ids)+1)
+	if err != nil {
+		return unavailable
+	}
+	defer func() {
+		if rows.Close() != nil {
+			err = unavailable
+		}
+	}()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err = rows.Scan(&id); err != nil {
+			break
+		}
+		ids = append(ids, id)
+	}
+	err = errors.Join(err, rows.Err())
+	if err != nil || !slices.Equal(ids, expected.ids) {
+		return unavailable
+	}
+	var relations, invalidIndexes int
+	err = conn.QueryRowContext(ctx, `SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+	 WHERE n.nspname NOT IN('pg_catalog','information_schema') AND n.nspname !~ '^pg_' AND c.relkind IN('r','p','f','v','m')`).Scan(&relations)
+	if err != nil || relations != expected.relations {
+		return unavailable
+	}
+	err = conn.QueryRowContext(ctx, `SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid JOIN pg_namespace n ON n.oid=c.relnamespace
+	 WHERE NOT i.indisvalid AND n.nspname NOT IN('pg_catalog','information_schema') AND n.nspname !~ '^pg_'`).Scan(&invalidIndexes)
+	if err != nil || invalidIndexes != 0 {
+		return unavailable
 	}
 	return nil
 }

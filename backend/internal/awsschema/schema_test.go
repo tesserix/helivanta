@@ -18,3 +18,18 @@ func TestManifestIsStableAndWrongApprovalCannotReachSQL(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "manifest")
 }
+
+func TestRecoveryManifestMatchesRetainedLedgerAndRejectsWrongApprovalBeforeSQL(t *testing.T) {
+	checkpoint, err := DescribeRecovery()
+	require.NoError(t, err)
+	require.Equal(t, 357, checkpoint.AppliedMigrations)
+	require.Equal(t, 51, checkpoint.RemainingMigrations)
+	require.Equal(t, 519, checkpoint.UserRelations)
+	require.Equal(t, "2cedcf740641359d8e4e8aea8a2b9b8b6c52e9587a991b9da48109c6da275354", checkpoint.SHA256)
+	manifest, err := Describe()
+	require.NoError(t, err)
+	_, err = ResumeAfterTimeout(t.Context(), nil, "wrong-manifest", checkpoint.SHA256)
+	require.ErrorContains(t, err, "manifest")
+	_, err = ResumeAfterTimeout(t.Context(), nil, manifest.SHA256, "wrong-checkpoint")
+	require.ErrorContains(t, err, "checkpoint")
+}

@@ -7,8 +7,10 @@ the dedicated Helivanta instance in the initial AWS migration design.
 Current status, 2026-12-09: foundation owns `development-shared-postgres`, resource
 `db-3JVMXNZ43HN2PRVLUOVJWQSAQU`, in `vpc-0bdd0f13b1cb22fdd`. Mark8ly and
 Roamie are migrated. Both legacy RDS instances and the old VPC were retired.
-Helivanta's new client group and eight-connection budget are applied; its logical
-database, roles, application migrations and runtime are not deployed. See the
+Helivanta's new client group, empty `helivanta_development` logical database,
+twelve product roles and three scoped Secrets Manager credentials are applied.
+The DB enforces eight connections; active role limits total five and nine worker
+roles cannot log in. Application schemas and runtime are not deployed. See the
 [continuation evidence](handoffs/2026-12-08-aws-development-continuation.md).
 The older discovery and consolidation sequence below is historical; it is not
 an instruction to import, rename or restore either retired database.

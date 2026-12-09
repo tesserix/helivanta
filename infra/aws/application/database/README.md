@@ -1,8 +1,10 @@
 # Fresh shared-development database task
 
-Prepared for named approval; **not applied**. The owner selected fresh dev with
-retained encrypted backup. No patient/staff records are copied, and no GKE,
-CNPG, backup, DNS, shared VPC or physical RDS resource is changed by this task.
+**Approved and initialized on 9 December 2026.** The new logical database is
+empty; application schemas and runtimes remain pending. The owner selected
+fresh dev with retained encrypted backup. No patient/staff records were copied,
+and no GKE, CNPG, backup, DNS, shared VPC or physical RDS resource was changed.
+Do not rerun initialization to reset this database: existing names are rejected.
 
 Apply automatically runs the rollback-only capability probe before any credential
 creation or initialization; it cannot skip a failed probe. The separate probe-only
@@ -157,8 +159,36 @@ public/unencrypted/unprotected/wrong-VPC targets, trusted TLS, foreign/unmanaged
 old-version secrets, scoped credential creation and private provider failures.
 These are local proofs, not managed-RDS or clinical/application acceptance.
 
-The real default-mode discovery on 9 December verified the pinned AWS target
+Before approval, real default-mode discovery on 9 December verified the pinned AWS target
 over TLS: zero existing Helivanta databases, zero reserved roles, zero foreign
-product PUBLIC CONNECT grants, and `applied=false`. No live role probe, secret
-creation or SQL initialization has run. Record the exact commit, artifact hash,
-hosted results and the approval before executing the two mutation modes.
+product PUBLIC CONNECT grants, and `applied=false`.
+
+## Approved execution record
+
+The owner explicitly approved the probe and fresh database initialization for
+source `10bb55fc1fc005f0986615cea646614b44071379`. The native Darwin ARM64
+operator artifact had clean VCS metadata at that exact revision and SHA256
+`776b94e07bcc30e6ef2d42c8525cf153903a5c9595e79a16af01c7cf778eba81`.
+Its standalone managed-RDS role probe passed and verified rollback. Approved
+apply reran that guard and returned `applied=true` on the exact shared resource.
+
+Read-only live verification confirmed database/schema owner `helivanta`, twelve
+roles, nine inactive worker logins, active role connection limits totaling five,
+database limit eight, no residual temporary memberships and successful verified
+TLS authentication with all three product credentials. The app credential
+received actual permission denials from all three foreign product databases;
+their CONNECT ACLs also deny it. Other non-administrative product login roles
+have no CONNECT grant to Helivanta. No foreign credential or business record was
+read. Public business-table count is zero, so schema/application acceptance is
+explicitly not established.
+
+The SSM tunnel and verification connections were closed. Protected evidence is
+under `~/.local/state/tesserix-parallel-dev/2026-12-09/helivanta-database/`:
+`before-approved-initialization.json`, `approved-role-probe.safe.log`,
+`approved-initialization.safe.log`, and `after-approved-initialization.json`.
+These safe reports contain no credentials. Hosted
+[database tests/package](https://github.com/tesserix/helivanta/actions/runs/48201184060)
+and [application regressions](https://github.com/tesserix/helivanta/actions/runs/48201183732)
+passed at the exact source revision. This completes only the approved empty
+database/role/credential initialization; the next reviewed schema/runtime tasks
+and full AWS acceptance remain required before GKE retirement.

@@ -181,7 +181,7 @@ seven workflow-family replacements, request-only owner boot and migrations/
 workers split, Next.js hosting, DNS/TLS and end-to-end acceptance. Follow the
 [component checklist](../deployment/2026-12-08-aws-application-migration.md).
 
-## Fresh database initialization task prepared — 2026-12-09
+## Fresh database initialization approved and applied — 2026-12-09
 
 [`infra/aws/application/database/README.md`](../../infra/aws/application/database/README.md)
 defines the exact named approval scope and recovery phases for
@@ -195,12 +195,29 @@ foreign product PUBLIC CONNECT and widened cloud targets; it never rotates an
 existing secret or mutates other products' grants. It creates no physical RDS,
 network or compute resource. Application schemas/flags/runtime remain separate.
 
-The real default-mode run verified the expected SSO identity, account, immutable
+The initial default-mode run verified the expected SSO identity, account, immutable
 RDS/VPC/private endpoint and certificate: zero Helivanta DBs/reserved roles and
 zero foreign product PUBLIC CONNECT grants, with `applied=false`. The temporary
-SSM tunnel was closed. **No managed role probe, product secret creation or SQL
-initialization has been performed.** Named migration approval is still required
-by `infra/aws/AGENTS.md` and step four of the shared-RDS procedure.
+SSM tunnel was closed. The owner then explicitly approved the rollback-only
+probe and fresh database initialization at source
+`10bb55fc1fc005f0986615cea646614b44071379`, native artifact SHA256
+`776b94e07bcc30e6ef2d42c8525cf153903a5c9595e79a16af01c7cf778eba81`.
+The managed role probe passed with verified cleanup, and approved apply created
+the empty database, twelve roles and three product secrets. **Module schemas,
+outbox grants, workers, flags and application runtime were not applied.**
+
+Live read-only verification authenticated all three product credentials over
+verified RDS TLS, confirmed database/schema ownership, active connection limits
+of five and hard DB limit eight, nine inactive worker logins and zero temporary
+memberships. Actual app-to-foreign connection attempts were denied by all three
+other product DBs, matching their CONNECT ACLs. No other non-admin product role
+has a Helivanta CONNECT grant. Public business-table count remains zero; no
+production data was copied or foreign business records/credentials read. Libpq
+startup errors omit SQLSTATE; the denial evidence pairs exact authenticated
+server permission messages with authoritative catalog grants. The tunnel and
+all verification connections were closed. Safe before/probe/apply/after reports
+are protected under
+`~/.local/state/tesserix-parallel-dev/2026-12-09/helivanta-database/`.
 
 Local PostgreSQL **17.9** testing now applies the complete canonical registry as
 the production-named, non-bypass owner, then passes RLS and directed-provenance
@@ -217,10 +234,13 @@ Synthetic isolation fixture cleanup preserves the canonical schema lint.
 and Linux AMD64 operator build passed. The SDK's required accept-encoding and
 presigned-url patch updates were covered by event, Lambda ingress and selected
 Global API race regressions (36.607s/2.515s/3.272s/3.108s); contract inventory
-parity passed. New focused CI packages a non-deploying, checksummed operator ZIP
-with CA and exact source revision; record its actual result before claiming
-hosted acceptance. Local/synthetic SQL proof does not establish managed RDS,
-full application, backup recovery or clinical acceptance.
+parity passed. Focused hosted database workflow `48201184060` and application
+regressions `48201183732` passed at the exact source revision. The database job
+packages a non-deploying, checksummed operator ZIP with CA and source revision;
+CI did not apply SQL or receive cloud credentials. Feature-branch API/shell image
+build/scan checks also passed with production publication/deploy disabled.
+Managed role/database initialization is verified; full schema, application,
+backup recovery and clinical acceptance remain unproven.
 
 Use local controlled synthetic fixtures and focused hosted checks. Keep protected
 recovery assets and shared backend state. An ingress allocation or passing test

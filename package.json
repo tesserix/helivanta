@@ -19,11 +19,11 @@
     "test": "turbo run test"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
-    "@types/react": "19.3.0",
+    "@playwright/test": "^1.65.2",
+    "@types/react": "19.3.3",
     "pg": "^8.23.1",
-    "prettier": "^3.10.1",
-    "turbo": "^2.11.11"
+    "prettier": "^3.10.2",
+    "turbo": "^2.11.14"
   },
   "pnpm": {
     "overrides": {

@@ -1,0 +1,12 @@
+{
+  "product": "helivanta",
+  "account": "737498657979",
+  "region": "ap-south-1",
+  "lambdaPrefixes": [
+    "helivanta-development-shell",
+    "helivanta-development-account-api",
+    "helivanta-development-global-api",
+    "helivanta-development-outbox-dispatcher"
+  ],
+  "services": []
+}

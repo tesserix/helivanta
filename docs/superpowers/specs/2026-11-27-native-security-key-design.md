@@ -270,7 +270,32 @@ tesserix-k8s change if it goes ahead.
 
 - **D4 gap: accepted** by the product owner on 2026-11-27. A moved user may be
   password-only between the reset and re-enrolment.
-- **Who resets a tenant owner's key?** #1703's reset protects ordinary targets
-  and is run by an administrator. If the only legacy key belongs to an owner with
-  no administrator above them, the move needs a named operator path, which is
-  decided before slice 3.
+- **Who resets a tenant owner's key? Decided** by the product owner on
+  2026-11-27. #1703's reset refuses owner and administrator targets
+  (`ordinaryMFATarget`), so it cannot move an owner's key. The current ordinary
+  Staff reset removes TOTP and security keys under #1905; that does not widen its
+  target authority.
+  A Tesserix operator removes each legacy owner key once through Zitadel's API,
+  following a runbook that records the removal in Helivanta's audit trail. The
+  owner then registers a new key on Helivanta's page at the next sign-in (D3).
+  This replaces D4(2) for owners. The ordinary reset implementation and its
+  remaining acceptance are tracked by
+  [#1905](https://github.com/tesserix/helivanta/issues/1905).
+- **The count.** `scripts/security-key-inventory.mjs` takes it read-only: every
+  `iam_members` subject's READY u2f factors, less the `iam_security_keys`
+  registry, by the rule sign-in uses. It exits 0 only at zero legacy keys, and
+  never reports zero when a lookup fails.
+
+### Inventory validation and operational evidence
+
+The [cutover runbook](../../runbooks/security-key-cutover.md) requires one
+authorized global database snapshot, private exports and a complete native scan.
+Malformed factor envelopes, states and U2F IDs now fail closed; the pinned
+Zitadel v4.19.5 omitted-result encoding remains a valid empty list. The regression
+was reproduced before the fix; the focused Node suite passes 19 tests, including
+13 malformed-response cases. A focused hosted workflow checks the same suite on
+Node 24 without production credentials.
+
+No production zero count has been recorded here. The owner removal's supported
+Helivanta audit-write path remains unverified, so the runbook stops before that
+credential mutation. This evidence does not complete D4 or authorize D5 deletion.

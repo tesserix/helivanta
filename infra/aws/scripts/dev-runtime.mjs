@@ -10,12 +10,12 @@ const region = 'ap-south-1';
 const integer = value => Number.isSafeInteger(value) && value >= 0 && value <= 1000;
 
 function validateConfig(config) {
-  assert.ok(['mark8ly', 'roamie', 'helivanta'].includes(config.product), 'Unsupported product');
+  assert.ok(['mark8ly', 'roamie', 'helivanta', 'homechef'].includes(config.product), 'Unsupported product');
   assert.equal(config.account, account, 'Only the development account is allowed');
   assert.equal(config.region, region, 'Only the development region is allowed');
   assert.ok(config.lambdaPrefixes.length > 0);
   assert.ok(config.lambdaPrefixes.every(prefix => prefix.startsWith(`${config.product}-development-`)));
-  assert.ok(config.services.every(service => service.cluster.startsWith(`${config.product}-development-`)
+  assert.ok(config.services.every(service => (service.cluster === `${config.product}-development` || service.cluster.startsWith(`${config.product}-development-`))
     && /^[A-Za-z][A-Za-z0-9-]*$/.test(service.service)));
 }
 
@@ -130,9 +130,18 @@ async function throttle(aws, config, functions, action) {
   return deleted;
 }
 
-export async function control({ action, config, aws }) {
+// GitHub may deliver schedules hours late; never turn development off during the day.
+export function scheduledStopAllowed(now = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', hourCycle: 'h23' }).format(now));
+  return hour >= 1 && hour < 7;
+}
+
+export async function control({ action, config, aws, scheduled = false, now = () => new Date() }) {
   assert.ok(['start', 'stop', 'status'].includes(action), 'Invalid action');
   validateConfig(config);
+  if (action === 'stop' && scheduled && !scheduledStopAllowed(now())) {
+    return { product: config.product, changed: false, skipped: true, reason: 'Outside 1 AM–7 AM Australia/Sydney' };
+  }
   assert.equal((await aws('sts', 'get-caller-identity')).Account, account, 'Wrong AWS account');
   const name = `/platform/development-runtime/${config.product}`;
   let snapshot = null;
@@ -165,6 +174,9 @@ export async function control({ action, config, aws }) {
   let deletedFunctionsSkipped = 0;
   if (action === 'stop') {
     const current = await inventory(aws, config);
+    if (scheduled && !scheduledStopAllowed(now())) {
+      return { product: config.product, changed: false, skipped: true, reason: 'Outside 1 AM–7 AM Australia/Sydney' };
+    }
     if (snapshot && snapshot.phase !== 'running') {
       const original = new Map(snapshot.functions.map(fn => [fn.name, fn]));
       current.functions = current.functions.map(fn => original.get(fn.name) ?? fn);
@@ -209,7 +221,7 @@ export function awsCli(config) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const config = JSON.parse(await readFile(new URL('../dev-runtime.json', import.meta.url), 'utf8'));
-    const result = await control({ action: process.argv[2], config, aws: awsCli(config) });
+    const result = await control({ action: process.argv[2], config, aws: awsCli(config), scheduled: process.env.SCHEDULED === 'true' });
     const summary = `${JSON.stringify(result, null, 2)}\n`;
     process.stdout.write(summary);
     if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `\n\`\`\`json\n${summary}\`\`\`\n`);

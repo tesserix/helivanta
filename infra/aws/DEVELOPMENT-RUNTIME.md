@@ -5,12 +5,14 @@ Use the default branch and choose `start`, `stop`, or `status`. Each repository
 controls only its own resources in AWS development account `737498657979`,
 region `ap-south-1`. Co-parenting has no scheduled shutdown.
 
-The workflow requests a stop every day at **1 AM AEST** (`0 15 * * *` UTC).
-AEST is fixed UTC+10: this is 2 AM Melbourne time during AEDT. GitHub schedules
-can run late or be dropped under load; this is not an exact shutdown SLA.
-There is no automatic start. Start the product manually when you need it.
-Setting the repository variable `DEV_AUTO_SHUTDOWN=false` pauses its scheduled
-shutdowns while keeping manual controls available.
+The workflow requests shutdown at **1:07 AM Sydney time**, with two hourly
+attempts around the AEST/AEDT UTC offsets (`7 14-16 * * *`). The controller
+permits scheduled stops only from 1 AM until 7 AM in `Australia/Sydney`,
+including daylight saving. Delayed daytime runs return a skipped result without
+changing AWS. GitHub may delay or drop all attempts, so this is best-effort,
+not an exact-time shutdown guarantee. Manual start, stop and status remain
+available. There is no automatic start. `DEV_AUTO_SHUTDOWN=false` pauses
+scheduled stops. Co-parenting, the blog and AWS foundation are excluded from sleep controls.
 
 ## What changes
 

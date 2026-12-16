@@ -1,5 +1,5 @@
 name: Development start / stop
-run-name: ${{ github.event_name == 'schedule' && 'Scheduled 1 AM AEST shutdown' || inputs.action || 'Check development controls' }}
+run-name: ${{ github.event_name == 'schedule' && 'Scheduled Sydney overnight shutdown' || inputs.action || 'Check development controls' }}
 
 on:
   workflow_dispatch:
@@ -11,8 +11,8 @@ on:
         options: [start, stop, status]
         default: start
   schedule:
-    # Fixed AEST (UTC+10), including during Melbourne daylight saving.
-    - cron: '0 15 * * *'
+    # Retry across both Sydney UTC offsets; the controller enforces 1–7 AM local time.
+    - cron: '7 14-16 * * *'
   pull_request:
     paths: ['.github/workflows/dev-sleep.yml', 'infra/aws/dev-runtime.json', 'infra/aws/scripts/dev-runtime*']
   push:
@@ -68,4 +68,5 @@ jobs:
       - name: Change this product's development runtime
         env:
           ACTION: ${{ github.event_name == 'schedule' && 'stop' || inputs.action }}
+          SCHEDULED: ${{ github.event_name == 'schedule' }}
         run: node infra/aws/scripts/dev-runtime.mjs "$ACTION"

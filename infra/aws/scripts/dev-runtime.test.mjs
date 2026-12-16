@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { control } from './dev-runtime.mjs';
+import { control, scheduledStopAllowed } from './dev-runtime.mjs';
 
 const config = {
   product: 'mark8ly', account: '737498657979', region: 'ap-south-1',
@@ -167,4 +167,75 @@ test('start skips functions deleted by a later deploy and restores remaining fun
   assert.equal(result.deletedFunctionsSkipped, 1);
   assert.equal(f.functions.get('mark8ly-development-ApiReserved'), 2);
   assert.equal(f.snapshot.phase, 'running');
+});
+
+// GitHub fires schedules hours late; a late "1 AM" stop once landed at 6 PM
+// Sydney and switched development off mid-day. Only stop overnight.
+test('a scheduled stop runs only overnight in Sydney', () => {
+  assert.equal(scheduledStopAllowed(new Date('2026-12-15T15:05:00Z')), true);  // 02:05 AEDT
+  assert.equal(scheduledStopAllowed(new Date('2026-12-15T19:30:00Z')), true);  // 06:30 AEDT
+  assert.equal(scheduledStopAllowed(new Date('2026-12-15T20:00:00Z')), false); // 07:00 AEDT
+  assert.equal(scheduledStopAllowed(new Date('2026-12-16T07:19:00Z')), false); // 18:19 AEDT
+  assert.equal(scheduledStopAllowed(new Date('2026-12-15T11:54:00Z')), false); // 22:54 AEDT
+});
+
+
+test('scheduled daytime stops do not read or mutate AWS', async () => {
+  const f = fixture();
+  const result = await control({ action: 'stop', config, aws: f.aws, scheduled: true,
+    now: () => new Date('2026-12-16T07:19:00Z') });
+  assert.equal(result.skipped, true);
+  assert.deepEqual(f.calls, []);
+});
+
+test('scheduled stops respect Sydney daylight saving and the 1 AM to 7 AM window', () => {
+  for (const [date, allowed] of [
+    ['2026-12-15T13:59:59Z', false], ['2026-12-15T14:00:00Z', true],
+    ['2026-12-15T19:59:59Z', true], ['2026-12-15T20:00:00Z', false],
+    ['2026-06-15T14:59:59Z', false], ['2026-06-15T15:00:00Z', true],
+    ['2026-06-15T20:59:59Z', true], ['2026-06-15T21:00:00Z', false],
+    ['2026-10-03T15:00:00Z', true], ['2026-04-04T16:00:00Z', true],
+  ]) assert.equal(scheduledStopAllowed(new Date(date)), allowed, date);
+});
+
+test('scheduled overnight stops and manual daytime controls remain available', async () => {
+  for (const scheduled of [true, false]) {
+    const f = fixture();
+    await control({ action: 'stop', config, aws: f.aws, scheduled,
+      now: () => new Date(scheduled ? '2026-12-15T14:03:00Z' : '2026-12-16T07:19:00Z') });
+    assert.equal(f.snapshot.phase, 'stopped');
+    assert.equal(f.desired, 0);
+  }
+});
+
+test('co-parenting, the blog and foundation cannot be selected for sleep', async () => {
+  for (const product of ['co-parenting', 'tesserix-blog', 'aws-foundation']) {
+    const f = fixture();
+    await assert.rejects(control({ action: 'stop', config: { ...config, product }, aws: f.aws }), /Unsupported product/);
+    assert.deepEqual(f.calls, []);
+  }
+});
+
+test('Home Chef accepts its exact development cluster without admitting a foreign cluster', async () => {
+  const homechef = { product: 'homechef', account: config.account, region: config.region,
+    lambdaPrefixes: ['homechef-development-access'],
+    services: [{ cluster: 'homechef-development', service: 'homechef-development' }] };
+  const f = fixture();
+  const result = await control({ action: 'start', config: homechef, aws: f.aws });
+  assert.equal(result.managedState, 'unmanaged');
+  for (const cluster of ['homechef-production', 'co-parenting-development']) {
+    const bad = { ...homechef, services: [{ ...homechef.services[0], cluster }] };
+    await assert.rejects(control({ action: 'start', config: bad, aws: f.aws }));
+  }
+  assert.deepEqual(writes(f), []);
+});
+
+
+test('a scheduled stop delayed during discovery cannot change workloads in daytime', async () => {
+  const f = fixture();
+  let readings = 0;
+  const result = await control({ action: 'stop', config, aws: f.aws, scheduled: true,
+    now: () => new Date(readings++ === 0 ? '2026-12-15T19:59:59Z' : '2026-12-15T20:00:00Z') });
+  assert.equal(result.skipped, true);
+  assert.deepEqual(writes(f), []);
 });

@@ -1,6 +1,6 @@
 # Full local Compose stack
 
-Use Node 24, Go 1.27.4, pnpm and a running local Docker-compatible engine with
+Use Node 24, Go 1.27.5, pnpm and a running local Docker-compatible engine with
 Compose v2.24.4 or later. Install repository dependencies with `pnpm install`.
 Docker Desktop and the tested Podman engine are supported; no GKE credentials,
 production database or port-forward is used.

@@ -18,7 +18,7 @@ ARG GO_BUILDER_IMAGE=ghcr.io/tesserix/base-go-builder@sha256:3383059c332857daa28
 ARG GO_RUNTIME_IMAGE=ghcr.io/tesserix/base-distroless-static@sha256:c7ba23ce02ba48bdcf081d45369099502e84ce588b25b523cd4e1a70d24028c4
 FROM ${GO_BUILDER_IMAGE} AS builder
 
-ENV GOTOOLCHAIN=go1.27.4
+ENV GOTOOLCHAIN=go1.27.5
 
 # The shared builder defaults to the non-root app user. This stage needs to
 # create /out and populate the module/build caches, so elevate only for the
